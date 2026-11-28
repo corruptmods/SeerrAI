@@ -37,7 +37,11 @@ const ARTIST = MUSIC_FIXTURE_IDS.artist;
 
 const lidarr = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://x');
-  if (url.searchParams.get('apikey') !== 'the-key') {
+  // Seerr AI sends the key as Lidarr's X-Api-Key header, never in the address.
+  if (
+    req.headers['x-api-key'] !== 'the-key' ||
+    url.searchParams.has('apikey')
+  ) {
     res.writeHead(401);
     return res.end();
   }

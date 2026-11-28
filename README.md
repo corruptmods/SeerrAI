@@ -5,14 +5,15 @@
   </picture>
 </p>
 
-**Seerr AI** is a request manager for Plex, Jellyfin and Emby: people find films, series and music and ask for them, and it gets them through Radarr, Sonarr and Lidarr. It is a fork of [Seerr](https://github.com/seerr-team/seerr) and keeps everything Seerr does.
+**Seerr AI** is a request manager for Plex, Jellyfin, Emby and Silo: people find films, series and music and ask for them, and it gets them through Radarr, Sonarr and Lidarr. It is a fork of [Seerr](https://github.com/seerr-team/seerr) and keeps everything Seerr does.
 
 ## Highlights
 
 - **Bring in a playlist**: paste a Spotify or Apple Music share link and every song is found and requested, then kept up to date each day. Songs that were never a single are taken from their album, so you get the song, not the whole album.
 - **AI Search and the admin agent**: describe a title or show a photo; report a problem in plain words and it gets fixed; an agent that finds what Sonarr, Radarr and Lidarr can't, with nothing changed until you approve.
 - **Backfill and Download Check**: stuck titles and albums found through Prowlarr, and fake or wrong downloads turned away before they land.
-- **Plex, Jellyfin and Emby together**, with sign-in through any of them or single sign-on, and who has which library managed from one page.
+- **Plex, Jellyfin, Emby and Silo together**, with sign-in through any of them or single sign-on, and who has which library managed from one page.
+- **Hide What You've Watched**: suggestions leave out what each person has already seen, on any server or on Trakt.
 - **Quality profiles** for Radarr and Sonarr from Seerr AI's presets or TRaSH Guides, explained in plain words.
 - **Status that says why**: what each download is doing, when it should arrive, live as it happens, for films, series and music alike.
 
@@ -22,12 +23,15 @@
 - Request films, series, single seasons or single episodes; get new seasons as they premiere.
 - Status that says what a download is doing and when it should arrive.
 - Discover rows each person arranges, Suggested for You, an Anime page, filters that can leave out streaming services.
+- Hide What You've Watched: Suggested for You, Pick for the Room and AI suggestions leave out what you've seen, from your media server's watch history or your public Trakt profile.
+- Trakt: import a public Trakt list, and have what you add to your Trakt watchlist requested for you.
 - Shared lists with "up next" for each series, that take a film or a whole collection at once; a release calendar, Roulette.
 
 **Media servers**
-- Plex, Jellyfin and Emby, one or all three at once. Available on any counts; Play on each.
-- Library sharing: see who has each library on Plex, Jellyfin and Emby, and give or take one from everyone at once, with a preview first and Undo after.
-- Match Check finds titles a server matched wrongly, nightly and as requests arrive, and puts them right in Plex: at the press of a button, or by itself if you turn that on. Every fix can be undone.
+- Plex, Jellyfin, Emby and [Silo](./docs/seerr-ai/media-servers.md), any mix at once. Available on any counts; Play on each.
+- Watch history from every server (Silo's kept in a local copy), and who's watching now.
+- Library sharing: see who has each library on Plex, Jellyfin, Emby and Silo, and give or take one from everyone at once, with a preview first and Undo after.
+- Match Check finds titles a server matched wrongly, nightly and as requests arrive, on every server, and puts them right in Plex: at the press of a button, or by itself if you turn that on. Every fix can be undone.
 
 **Music**
 - Playlist import from Spotify or Apple Music: each song matched on MusicBrainz and requested within your limit (or as one batch for an admin to approve), with where every song stands, Try again for those that couldn't be found or downloaded, and one notification for the whole playlist. It carries on in the background and after a restart.
@@ -37,13 +41,14 @@
 - Backfill and the admin agent go after albums Lidarr couldn't find.
 
 **Sign-in**
-- Plex, Jellyfin, Emby, a password, passkeys, or single sign-on (Authentik, Authelia, Keycloak, Pocket ID, Google).
+- Plex, Jellyfin, Emby, Silo (a password, or a code approved in Silo), a Seerr AI password, passkeys, or single sign-on (Authentik, Authelia, Keycloak, Pocket ID, Google).
 - Personal API keys for apps and scripts.
 
 **AI** (optional: Claude, OpenAI or a model on your own hardware)
 - AI Search for films, series and music, from a description or a photo; Pick for the Room; spoiler-free Catch Me Up.
 - Tell it what's wrong ("missing episodes", "no subtitles", "this album is missing songs") and it sets about fixing it. Siri can report what's playing.
 - An admin agent that finds what Sonarr, Radarr and Lidarr can't, and changes nothing without approval.
+- A model and an effort for each feature: a cheap one for small jobs, a stronger one where it counts, with only the efforts the chosen model takes on offer.
 
 **Admin tools**
 - Backfill: searches Prowlarr for stuck titles and albums, imports only what's missing, and replaces a torrent that can't finish.
@@ -66,7 +71,7 @@ Every extra can be turned off for everyone, or by each person for themselves.
 | ![The AI panel over Discover, with example requests and problem reports](./docs/seerr-ai/screenshots/ai-search.jpg)<br>**AI Search**: describe a title, request a franchise or report a problem | ![Backfill: stuck titles, missing episodes and the admin agent's recent work](./docs/seerr-ai/screenshots/backfill.jpg)<br>**Backfill**: finds what Sonarr and Radarr can't |
 | ![Health: CPU and memory, every connected service, and what needs attention](./docs/seerr-ai/screenshots/health.jpg)<br>**Health**: every service and what needs attention | ![Calendar: releases and episodes for today, tomorrow and the week ahead](./docs/seerr-ai/screenshots/calendar.jpg)<br>**Calendar**: what's coming |
 | ![Discover: titles deleting soon, recently added and recent requests](./docs/seerr-ai/screenshots/discover.jpg)<br>**Discover** | ![A film's page: poster, overview and crew](./docs/seerr-ai/screenshots/title-page.jpg)<br>**A title page** |
-| ![The Music page: new music and popular albums](./docs/seerr-ai/screenshots/music.jpg)<br>**Music**, requested through Lidarr | ![Settings, Media Servers: Plex as the primary server, Jellyfin and Emby ready to connect](./docs/seerr-ai/screenshots/media-servers.jpg)<br>**Media Servers**: Plex, Jellyfin and Emby, in any mix |
+| ![The Music page: new music and popular albums](./docs/seerr-ai/screenshots/music.jpg)<br>**Music**, requested through Lidarr | ![Settings, Media Servers: Plex as the primary server, Jellyfin and Emby ready to connect](./docs/seerr-ai/screenshots/media-servers.jpg)<br>**Media Servers**: Plex, Jellyfin, Emby and Silo, in any mix |
 | ![Profile, Settings, Appearance: mode, accent colour and dark background](./docs/seerr-ai/screenshots/appearance.jpg)<br>**Appearance**: everyone picks their own look | ![On a phone: Discover, and the sign-in page with Jellyfin, Quick Connect, Plex, Emby, Authentik and a Seerr AI password](./docs/seerr-ai/screenshots/phones.jpg)<br>**On a phone**, with every way to sign in |
 | ![Settings, Quality: a Sonarr server's presets from TRaSH Guides, 720p filled in by Seerr AI](./docs/seerr-ai/screenshots/quality.jpg)<br>**Quality profiles**: presets from Seerr AI or TRaSH Guides, per server | ![What it does: a profile's goal, what it prefers, in bands, and what it never takes](./docs/seerr-ai/screenshots/quality-what-it-does.jpg)<br>**What it does**: every profile in plain words |
 
@@ -86,7 +91,7 @@ services:
     restart: unless-stopped
 ```
 
-Open port 5055 and follow the setup. Images are for amd64 and arm64; on Kubernetes, `helm install seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart`. It can also take over an existing Seerr database: back it up first. [Installing and updating](./docs/seerr-ai/install.md) covers PostgreSQL, updates and building it yourself.
+Open port 5055 and follow the setup. Images are for amd64 and arm64. Releases are named by date (`:2026.11.28`); `:latest` is the newest release and `:develop` the work in progress; on Kubernetes, `helm install seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart`. It can also take over an existing Seerr database: back it up first. [Installing and updating](./docs/seerr-ai/install.md) covers PostgreSQL, updates and building it yourself.
 
 ## Documentation
 

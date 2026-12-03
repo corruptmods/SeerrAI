@@ -326,8 +326,16 @@ Each of these came from a bug that reached a running server.
     (`server/lib/settings/secretFields.ts`); one kept in a database column
     gets `transformer: secretColumn('table.column')`. Both are then stored
     encrypted when the admin gives a key, and Health and the startup pass
-    pick them up. Never look a row up by such a column: its stored text
-    changes every time it's written.
+    pick them up. A secret sent to a server also gets its entry in
+    `SECRET_TARGETS`, so one that couldn't be read is dropped, not sent,
+    once its server changes. Never look a row up by such a column: its
+    stored text changes every time it's written. A database value is bound
+    to its column, not its row (the associated data is `db:table.column`),
+    so copying a value to another row of the same column still opens; a
+    settings value is bound to its full path. A settings migration that
+    reads a secret checks `context.unreadable` (its second argument): an
+    unreadable secret reads as empty but is set, and the migration must not
+    replace it or decide from it that the service isn't set up.
 
 ## What's new
 

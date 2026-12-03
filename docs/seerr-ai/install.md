@@ -233,7 +233,7 @@ $bytes = New-Object byte[] 32
 [Convert]::ToBase64String($bytes) | Set-Content -NoNewline seerr-secrets.key
 ```
 
-Anywhere Node.js is installed:
+On Linux or macOS without openssl, where Node.js is installed (on Windows, use the PowerShell lines above: `>` there doesn't write a file Seerr AI can read):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" > seerr-secrets.key
@@ -326,8 +326,10 @@ Put the key in a Secret, then point the chart at it:
 kubectl create secret generic seerr-ai-secrets-key \
   --from-file=seerr-secrets.key=./seerr-secrets.key
 helm upgrade seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart \
-  --reuse-values --set secretsKey.existingSecret=seerr-ai-secrets-key
+  --reset-then-reuse-values --set secretsKey.existingSecret=seerr-ai-secrets-key
 ```
+
+`--reset-then-reuse-values` needs Helm 3.14 or later; with an older Helm, pass your values file again (`-f values.yaml`) instead. Don't use `--reuse-values`: it keeps only the old chart's values, without the new chart's defaults.
 
 The chart (1.4.0 and later) mounts it read-only and sets `SEERR_SECRETS_KEY_FILE`. If the key in the Secret isn't named `seerr-secrets.key`, set `secretsKey.secretKey` to its name. Without the chart, mount the Secret as a volume and set `SEERR_SECRETS_KEY_FILE` to the file's path. Kubernetes Secrets are only base64-encoded, not encrypted, unless your cluster encrypts them at rest: limit who can read them.
 
@@ -362,14 +364,14 @@ Use your unit's name if it isn't `seerr-ai`.
 
 #### From source, with PM2
 
-Keep the key outside the Seerr AI folder, readable only by the user PM2 runs as (`chmod 600`), and set the variable in the ecosystem file:
+Keep the key outside the Seerr AI folder, readable only by the user PM2 runs as (`chmod 600`), and set the variable in an ecosystem file in the Seerr AI folder. It keeps the name `seerr` from [building from source](../getting-started/buildfromsource.mdx):
 
 ```js
 // ecosystem.config.js
 module.exports = {
   apps: [
     {
-      name: 'seerr-ai',
+      name: 'seerr',
       cwd: '/opt/seerr-ai',
       script: 'dist/index.js',
       env: {
@@ -381,12 +383,13 @@ module.exports = {
 };
 ```
 
-Then:
+Then replace the process started without it, and check the log:
 
 ```bash
-pm2 restart ecosystem.config.js --update-env
+pm2 delete seerr
+pm2 start ecosystem.config.js
 pm2 save
-pm2 logs seerr-ai --lines 50 | grep Secrets
+pm2 logs seerr --lines 50 --nostream | grep Secrets
 ```
 
 #### From source, on Windows
@@ -445,6 +448,10 @@ Keep the old key as long as you keep backups made with it.
 1. Rename `SEERR_SECRETS_KEY_FILE` to `SEERR_SECRETS_PREVIOUS_KEY_FILE` (or `SEERR_SECRETS_KEY` to `SEERR_SECRETS_PREVIOUS_KEY`), so the key is only the previous one. With the chart, move it from `secretsKey.existingSecret` to `secretsKey.previousExistingSecret`.
 2. Restart. Everything is written back as plain text, and the log says so.
 3. Remove the variable and restart. Health shows **Not encrypted**.
+
+### Going back to an older version
+
+A version of Seerr AI from before this feature can't read encrypted secrets: it would send them to your services as they are stored. Before going back to one, [turn encryption off](#turning-encryption-off) and start once with only the previous key, then go back.
 
 ### Moving to a new server
 

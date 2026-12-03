@@ -20,6 +20,7 @@ import {
   TrashIcon,
   WrenchIcon,
 } from '@heroicons/react/24/outline';
+import { PROJECT_BRANCH, PROJECT_URL } from '@server/constants/project';
 import type { HealthCheck, HealthItem, HealthStatus } from '@server/lib/health';
 import type { HealthActivity } from '@server/lib/healthActivity';
 import type { FixOutcome, MatchFix } from '@server/lib/plexFixMatch';
@@ -113,6 +114,19 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   undoDone: 'Put back as Plex had it.',
   undoFailed: 'Could not undo it.',
   plexSignIn: 'Expired Plex sign-ins',
+  security: 'Security',
+  storedSecrets: 'Stored passwords and keys',
+  secretsEncrypted: 'Encrypted',
+  secretsPlain: 'Not encrypted',
+  secretsUnreadable: 'Unreadable',
+  secretsEncryptedTip:
+    'Passwords, API keys and tokens are stored encrypted, with key {keyId}.',
+  secretsPlainTip:
+    'Passwords, API keys and tokens are stored as plain text. Encrypting them is optional.',
+  secretsUnreadableTip:
+    'Some are encrypted with a key Seerr AI wasn’t given, so they act as unset. Nothing is deleted: give the key and restart.',
+  secretsGuide: 'How to encrypt them',
+  secretsFix: 'What to do',
   qualityProfiles: 'Quality profiles',
   backfill: 'Backfill',
   backfillSearchErrors: 'Titles Backfill could not search',
@@ -135,6 +149,55 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   statusWarning: 'Needs attention',
   statusError: 'Problem',
 });
+
+const SECRETS_GUIDE_URL = `${PROJECT_URL}/blob/${PROJECT_BRANCH}/docs/seerr-ai/install.md#encrypting-stored-secrets`;
+
+const SECRETS_SUMMARY = {
+  encrypted: messages.secretsEncrypted,
+  plain: messages.secretsPlain,
+  unreadable: messages.secretsUnreadable,
+} as const;
+
+const SECRETS_TIP = {
+  encrypted: messages.secretsEncryptedTip,
+  plain: messages.secretsPlainTip,
+  unreadable: messages.secretsUnreadableTip,
+} as const;
+
+/** How stored secrets are kept, and a link to the guide. */
+const SecretsNote = ({
+  secrets,
+  detail,
+}: {
+  secrets: NonNullable<HealthCheck['secrets']>;
+  detail?: string;
+}) => {
+  const intl = useIntl();
+  return (
+    <div className="space-y-1 py-1 text-sm text-gray-400">
+      <p>
+        {intl.formatMessage(SECRETS_TIP[secrets.state], {
+          keyId: secrets.keyId ?? '',
+        })}
+      </p>
+      {detail && <p>{detail}</p>}
+      <p>
+        <a
+          href={SECRETS_GUIDE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-indigo-400 hover:underline light:text-accent-text"
+        >
+          {intl.formatMessage(
+            secrets.state === 'unreadable'
+              ? messages.secretsFix
+              : messages.secretsGuide
+          )}
+        </a>
+      </p>
+    </div>
+  );
+};
 
 interface HealthResponse {
   checkedAt: string;
@@ -685,8 +748,9 @@ const CheckRow = ({
     intl.formatMessage(
       messages[check.id as keyof typeof messages] ?? messages.none
     );
-  const summary =
-    check.group === 'services'
+  const summary = check.secrets
+    ? intl.formatMessage(SECRETS_SUMMARY[check.secrets.state])
+    : check.group === 'services'
       ? check.status === 'ok'
         ? check.detail
         : check.reachable
@@ -700,6 +764,7 @@ const CheckRow = ({
   // Match Check always opens: its setting is inside.
   const expandable =
     matchCheck ||
+    !!check.secrets ||
     check.items.length > 0 ||
     (check.status !== 'ok' && !!check.detail);
 
@@ -741,6 +806,9 @@ const CheckRow = ({
               {row(open)}
             </DisclosureButton>
             <DisclosurePanel className="border-t border-gray-700 bg-gray-900/40 px-4 py-2">
+              {check.secrets && (
+                <SecretsNote secrets={check.secrets} detail={check.detail} />
+              )}
               {matchCheck && <MatchSettings onChanged={onChanged} />}
               {matchCheck && <FixedLately onChanged={onChanged} />}
               {recent.length > 0 && (
@@ -942,6 +1010,7 @@ const GROUPS: { id: HealthCheck['group']; label: keyof typeof messages }[] = [
   { id: 'requests', label: 'requests' },
   { id: 'media', label: 'media' },
   { id: 'users', label: 'users' },
+  { id: 'security', label: 'security' },
 ];
 
 /**

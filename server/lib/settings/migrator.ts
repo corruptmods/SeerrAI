@@ -17,6 +17,15 @@ export const writeSettingsFile = async (
   await fs.chmod(file, 0o600).catch(() => undefined);
 };
 
+/**
+ * What a settings migration is told besides the settings: the paths of
+ * secrets that couldn't be read (see lib/settings/secretFields). They read
+ * as empty, but are set: a migration must not treat them as missing.
+ */
+export interface MigrationContext {
+  unreadable: ReadonlySet<string>;
+}
+
 /** settings.json's text for some settings. */
 export type SettingsSerializer = (settings: AllSettings) => string;
 
@@ -28,13 +37,16 @@ const plainJson: SettingsSerializer = (settings) =>
  * migrations see plain values). `serialize` writes them back (sealing
  * secrets again), and `original` is the file as read, kept as the backup
  * so the backup never holds secrets in plain text that the file didn't.
+ * `unreadable` is passed on to each migration (see MigrationContext).
  */
 export const runMigrations = async (
   settings: AllSettings,
   SETTINGS_PATH: string,
   serialize: SettingsSerializer = plainJson,
-  original?: string
+  original?: string,
+  unreadable: ReadonlySet<string> = new Set()
 ): Promise<AllSettings> => {
+  const context: MigrationContext = { unreadable };
   let migrated = settings;
 
   try {
@@ -62,7 +74,10 @@ export const runMigrations = async (
         const { default: migrationFn } = await import(
           path.join(migrationsDir, migration)
         );
-        const newSettings = await migrationFn(structuredClone(migrated));
+        const newSettings = await migrationFn(
+          structuredClone(migrated),
+          context
+        );
         if (JSON.stringify(migrated) !== JSON.stringify(newSettings)) {
           logger.debug(`Migration '${migration}' has been applied.`, {
             label: 'Settings Migrator',

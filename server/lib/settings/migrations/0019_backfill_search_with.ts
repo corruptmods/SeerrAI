@@ -1,4 +1,5 @@
 import type { AllSettings } from '@server/lib/settings';
+import type { MigrationContext } from '@server/lib/settings/migrator';
 
 /**
  * Backfill can now search via Sonarr, Radarr and Lidarr as well as Prowlarr.
@@ -6,8 +7,11 @@ import type { AllSettings } from '@server/lib/settings';
  * set up; without it Backfill couldn't run, so it now searches the *arrs.
  * Runs only while the choice is unset, so it never overrides an admin's.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const migrateBackfillSearchWith = (settings: any): AllSettings => {
+const migrateBackfillSearchWith = (
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  settings: any,
+  context?: MigrationContext
+): AllSettings => {
   const backfill = settings.backfill;
   if (
     !backfill ||
@@ -17,8 +21,11 @@ const migrateBackfillSearchWith = (settings: any): AllSettings => {
     return settings;
   }
   const prowlarr = backfill.prowlarr;
+  // A key that couldn't be read is still set up.
+  const hasKey =
+    !!prowlarr?.apiKey || !!context?.unreadable.has('backfill.prowlarr.apiKey');
   backfill.searchWith =
-    prowlarr && prowlarr.hostname && prowlarr.apiKey ? 'prowlarr' : 'arrs';
+    prowlarr && prowlarr.hostname && hasKey ? 'prowlarr' : 'arrs';
   return settings;
 };
 

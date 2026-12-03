@@ -37,6 +37,7 @@ import {
   runMigrations,
   writeSettingsFile,
 } from '@server/lib/settings/migrator';
+import type { SecretSlot } from '@server/lib/settings/secretFields';
 import { secretSlots, settingsAad } from '@server/lib/settings/secretFields';
 import type { AvailableLocale } from '@server/types/languages';
 import { randomBytes, randomUUID } from 'crypto';
@@ -1449,6 +1450,12 @@ class Settings {
    */
   private unreadable = new Map<string, string>();
   /**
+   * Where each unreadable secret was going when settings were loaded (see
+   * SECRET_TARGETS). Once that changes the secret is dropped, so it is never
+   * sent to another server when its key returns.
+   */
+  private unreadableTargets = new Map<string, string>();
+  /**
    * Values made up for this run only in place of an unreadable one (the
    * session secret, the API key, the push keys): never saved over it.
    */
@@ -2298,9 +2305,56 @@ class Settings {
       secretSlots(this.data).map((slot) => [slot.path, slot])
     );
     return [...this.unreadable.keys()].filter((path) => {
-      const value = slots.get(path)?.get();
-      return value === '' || this.temporary.get(path) === value;
+      const slot = slots.get(path);
+      return !!slot && this.keepsUnreadable(slot);
     });
+  }
+
+  /**
+   * Forgets secrets that couldn't be read, at `paths` or below them (such as
+   * `tautulli`, or `downloadClients[id=2]`): for a service an admin removed
+   * or reset, so its old secret doesn't come back with the key.
+   */
+  public forgetUnreadable(...paths: string[]): void {
+    for (const stored of [...this.unreadable.keys()]) {
+      if (
+        paths.some(
+          (path) =>
+            stored === path ||
+            stored.startsWith(`${path}.`) ||
+            stored.startsWith(`${path}[`)
+        )
+      ) {
+        this.unreadable.delete(stored);
+        this.unreadableTargets.delete(stored);
+        this.temporary.delete(stored);
+      }
+    }
+  }
+
+  /**
+   * Whether an unreadable secret is still to be written back as it was: its
+   * field is there and empty (as the page showed it), or holds the value
+   * made up for this run, and it still goes where it went.
+   */
+  private keepsUnreadable(slot: SecretSlot): boolean {
+    const value = slot.get();
+    const unchanged =
+      value === '' ||
+      (this.temporary.has(slot.path) &&
+        this.temporary.get(slot.path) === value);
+    const target = this.unreadableTargets.get(slot.path);
+    return unchanged && (target === undefined || target === slot.target());
+  }
+
+  /** Notes where each unreadable secret goes, once settings are complete. */
+  private noteUnreadableTargets(): void {
+    this.unreadableTargets.clear();
+    for (const slot of secretSlots(this.data)) {
+      if (this.unreadable.has(slot.path)) {
+        this.unreadableTargets.set(slot.path, slot.target());
+      }
+    }
   }
 
   /**
@@ -2314,6 +2368,7 @@ class Settings {
       ? meta.keyIds.filter((id): id is string => typeof id === 'string')
       : [];
     this.unreadable.clear();
+    this.unreadableTargets.clear();
     this.temporary.clear();
     const found = { plain: 0, encrypted: 0, stale: 0, unreadable: 0 };
     for (const slot of secretSlots(parsed)) {
@@ -2351,18 +2406,23 @@ class Settings {
   private serialize(data: AllSettings): string {
     const out = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
     const { current } = secretKeys();
-    let kept = false;
-    for (const slot of secretSlots(out)) {
+    const slots = secretSlots(out);
+    // Kept while the field is still there and empty, for the same server.
+    // A new value, a field removed (a service taken out) or another server
+    // drops it for good, so a value blanked later doesn't bring it back.
+    // Decided before anything is sealed: a target can be another secret.
+    const keep = new Set(
+      slots
+        .filter(
+          (slot) => this.unreadable.has(slot.path) && this.keepsUnreadable(slot)
+        )
+        .map((slot) => slot.path)
+    );
+    for (const slot of slots) {
       const value = slot.get();
       const unreadable = this.unreadable.get(slot.path);
-      // Kept while the field is still there and empty (as the page showed
-      // it); a field removed (a service taken out) goes with it.
-      if (
-        unreadable &&
-        (value === '' || this.temporary.get(slot.path) === value)
-      ) {
+      if (unreadable && keep.has(slot.path)) {
         slot.set(unreadable);
-        kept = true;
         if (slot.path === 'vapidPrivate' && this.temporary.has('vapidPublic')) {
           // The made-up private key's public half goes with it.
           out.vapidPublic = this.temporary.get('vapidPublic');
@@ -2373,6 +2433,12 @@ class Settings {
         slot.set(sealSecret(value, settingsAad(slot.path)));
       }
     }
+    for (const path of [...this.unreadable.keys()]) {
+      if (!keep.has(path)) {
+        this.forgetUnreadable(path);
+      }
+    }
+    const kept = keep.size > 0;
     const keyIds = [
       ...new Set([
         ...(current ? [current.id] : []),
@@ -2440,7 +2506,8 @@ class Settings {
           parsedJson,
           SETTINGS_PATH,
           (settings) => this.serialize(settings),
-          data
+          data,
+          new Set(this.unreadable.keys())
         );
         const merged = mergeSettings(this.data, migratedData);
 
@@ -2452,6 +2519,7 @@ class Settings {
       } else {
         this.data = parsedJson;
       }
+      this.noteUnreadableTargets();
     }
 
     // A secret that can't be read is made up for this run only, and the one
@@ -2494,6 +2562,30 @@ class Settings {
     }
 
     return this;
+  }
+
+  /**
+   * Saves only if settings.json names other keys than it should: at startup,
+   * once the database pass has said what it still needs. Otherwise the file
+   * is left as it is, not rewritten with fresh encryption every start.
+   */
+  public async saveIfKeyIdsChanged(): Promise<boolean> {
+    const keyIdsIn = (text: string): string => {
+      const meta = (JSON.parse(text) as { secrets?: { keyIds?: unknown } })
+        .secrets;
+      return JSON.stringify(meta?.keyIds ?? []);
+    };
+    let onDisk: string | undefined;
+    try {
+      onDisk = keyIdsIn(await fs.readFile(SETTINGS_PATH, 'utf-8'));
+    } catch {
+      onDisk = undefined;
+    }
+    if (onDisk === keyIdsIn(this.serialize(this.data))) {
+      return false;
+    }
+    await this.save();
+    return true;
   }
 
   public async save(): Promise<void> {

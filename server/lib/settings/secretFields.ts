@@ -49,12 +49,59 @@ export const SECRET_SETTINGS: readonly string[] = [
   'notifications.agents.ntfy.options.token',
 ];
 
+const SERVER = ['hostname', 'port', 'useSsl', 'urlBase', 'baseUrl'];
+const MEDIA_SERVER = ['ip', 'port', 'useSsl', 'urlBase'];
+
+/**
+ * Where each secret is sent: settings beside it (or, starting with `/`,
+ * anywhere in settings) that say which server or account it is for. A secret
+ * that couldn't be read is kept only while these stay the same, so it never
+ * goes to a server other than the one it was entered for. A secret not
+ * listed here (one Seerr AI keeps for itself) has none.
+ */
+export const SECRET_TARGETS: Readonly<Record<string, readonly string[]>> = {
+  'jellyfin.apiKey': MEDIA_SERVER,
+  'emby.apiKey': MEDIA_SERVER,
+  'silo.apiKey': MEDIA_SERVER,
+  'tautulli.apiKey': SERVER,
+  'maintainerr[].apiKey': SERVER,
+  'downloadClients[].apiKey': [...SERVER, 'type'],
+  'downloadClients[].password': [...SERVER, 'type', 'username'],
+  'bazarr.apiKey': SERVER,
+  'backfill.prowlarr.apiKey': SERVER,
+  'oidc.providers[].clientSecret': ['issuerUrl', 'clientId'],
+  'radarr[].apiKey': SERVER,
+  'sonarr[].apiKey': SERVER,
+  'lidarr[].apiKey': SERVER,
+  'music.soulseek.apiKey': ['url'],
+  'ai.apiKey': ['provider', 'baseUrl'],
+  'aiCredit.adminKey': ['/ai.provider', '/ai.baseUrl'],
+  'network.proxy.password': ['hostname', 'port', 'useSsl', 'user'],
+  'notifications.agents.email.options.authPass': [
+    'smtpHost',
+    'smtpPort',
+    'authUser',
+  ],
+  'notifications.agents.webhook.options.authHeader': ['webhookUrl'],
+  'notifications.agents.webhook.options.customHeaders[].value': [
+    '/notifications.agents.webhook.options.webhookUrl',
+  ],
+  'notifications.agents.gotify.options.token': ['url'],
+  'notifications.agents.ntfy.options.password': ['url', 'username'],
+  'notifications.agents.ntfy.options.token': ['url'],
+};
+
 /** One secret found in a settings object. */
 export interface SecretSlot {
   /** Its name, such as `radarr[id=2].apiKey`: also what it is encrypted for. */
   path: string;
   get: () => unknown;
   set: (value: string) => void;
+  /**
+   * Where it is sent, as text: the same text means the same server or
+   * account (see SECRET_TARGETS); empty for a secret with none.
+   */
+  target: () => string;
 }
 
 type Bag = Record<string, unknown>;
@@ -73,6 +120,14 @@ const entryName = (entry: unknown, index: number): string => {
   }
   return `[${index}]`;
 };
+
+const valueAt = (data: unknown, path: string): unknown =>
+  path
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (isBag(node) ? node[part] : undefined),
+      data
+    );
 
 /**
  * Every secret field present in `data` (a settings object as read from
@@ -109,12 +164,26 @@ export const secretSlots = (data: unknown): SecretSlot[] => {
         return;
       }
       if (index === parts.length - 1) {
+        const targets = SECRET_TARGETS[pattern] ?? [];
         slots.push({
           path: here,
           get: () => node[name],
           set: (value) => {
             node[name] = value;
           },
+          target: () =>
+            targets.length
+              ? JSON.stringify(
+                  targets.map((target) =>
+                    // Unset, empty and a missing default are one.
+                    String(
+                      (target.startsWith('/')
+                        ? valueAt(data, target.slice(1))
+                        : node[target]) ?? ''
+                    )
+                  )
+                )
+              : '',
         });
         return;
       }

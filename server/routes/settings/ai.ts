@@ -184,6 +184,7 @@ aiSettingsRoutes.post('/', async (req, res, next) => {
       balanceAt: null,
       outOfCreditAt: null,
     };
+    settings.forgetUnreadable('aiCredit.adminKey');
     forgetSpendReports();
   }
   settings.ai = next_;

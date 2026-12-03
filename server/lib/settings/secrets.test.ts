@@ -368,3 +368,164 @@ describe('settings.json that never had a key', () => {
     assert.equal(saved.radarr[1].apiKey, 'r-two');
   });
 });
+
+/** A Jellyfin install, with services whose keys can't be read. */
+const jellyfinFile = () => {
+  const seal = (value: string, path: string) =>
+    encryptWith(OLD.key, value, settingsAad(path));
+  const data = installed();
+  return {
+    ...data,
+    main: { ...data.main, mediaServerType: MediaServerType.JELLYFIN },
+    jellyfin: {
+      name: 'Lantern Song',
+      ip: 'jellyfin.example.com',
+      port: 8096,
+      apiKey: seal('jf-key', 'jellyfin.apiKey'),
+    },
+    tautulli: {
+      hostname: 'tautulli.example.com',
+      port: 8181,
+      apiKey: seal('tt-key', 'tautulli.apiKey'),
+    },
+    ai: {
+      ...data.ai,
+      provider: 'anthropic',
+      apiKey: seal('ai-secret', 'ai.apiKey'),
+    },
+    aiCredit: { adminKey: seal('admin-key', 'aiCredit.adminKey') },
+    downloadClients: [
+      {
+        id: 1,
+        name: 'Static Garden',
+        type: 'qbittorrent',
+        hostname: 'torrents.example.com',
+        port: 8080,
+        apiKey: '',
+        username: 'glasswing',
+        password: seal('dl-password', 'downloadClients[id=1].password'),
+      },
+    ],
+    backfill: {
+      prowlarr: {
+        hostname: 'prowlarr.example.com',
+        port: 9696,
+        apiKey: seal('pr-key', 'backfill.prowlarr.apiKey'),
+      },
+    },
+    secrets: { keyIds: [OLD.id] },
+  };
+};
+
+/** Loads settings, failing if loading would stop Seerr AI. */
+const loadWithoutExit = async () => {
+  const exit = process.exit;
+  let exited = false;
+  process.exit = (() => {
+    exited = true;
+    throw new Error('process.exit');
+  }) as typeof process.exit;
+  try {
+    return await new Settings().load();
+  } finally {
+    process.exit = exit;
+    assert.equal(exited, false, 'loading settings did not stop Seerr AI');
+  }
+};
+
+describe('settings migrations with secrets that can’t be read', () => {
+  it('starts a Jellyfin install, and makes no new Jellyfin key', async () => {
+    const file = jellyfinFile();
+    await write(file);
+    const settings = await loadWithoutExit();
+    assert.equal(settings.jellyfin.apiKey, '');
+    const saved = await readJson();
+    assert.equal(saved.jellyfin.apiKey, file.jellyfin.apiKey, 'kept as it was');
+
+    setSecretKeys({ current: OLD });
+    assert.equal((await loadWithoutExit()).jellyfin.apiKey, 'jf-key');
+  });
+
+  it('keeps Backfill searching with Prowlarr when its key can’t be read', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    assert.equal(settings.backfill.searchWith, 'prowlarr');
+    assert.equal((await readJson()).backfill.searchWith, 'prowlarr');
+  });
+});
+
+describe('secrets that can’t be read, once settings change', () => {
+  it('drops one whose field is removed', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    const client: Partial<(typeof settings.downloadClients)[0]> = {
+      ...settings.downloadClients[0],
+    };
+    delete client.password;
+    settings.downloadClients = [client as (typeof settings.downloadClients)[0]];
+    await settings.save();
+    assert.equal((await readJson()).downloadClients[0].password, undefined);
+    assert.ok(!settings.unreadableSecrets().some((p) => p.startsWith('down')));
+  });
+
+  it('drops one whose server changes, so it is never sent there', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    settings.downloadClients = [
+      { ...settings.downloadClients[0], hostname: 'elsewhere.example.com' },
+    ];
+    settings.ai = { ...settings.ai, provider: 'openai' };
+    await settings.save();
+
+    setSecretKeys({ current: OLD });
+    const back = await loadWithoutExit();
+    assert.equal(back.downloadClients[0].password, '');
+    assert.equal(back.ai.apiKey, '', 'the old provider’s key');
+    assert.equal(back.aiCredit.adminKey, '', 'nor its admin key');
+    assert.equal(back.tautulli.apiKey, 'tt-key', 'the rest is kept');
+  });
+
+  it('drops one a service reset forgets, and keeps it otherwise', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    // Another setting saved: still kept.
+    settings.main = { ...settings.main, applicationTitle: 'Harbour Lights' };
+    await settings.save();
+    // Tautulli removed, and the admin key reset (same provider).
+    settings.tautulli = { hostname: '', port: 8181, apiKey: '' };
+    settings.aiCredit = { ...settings.aiCredit, adminKey: '' };
+    settings.forgetUnreadable('aiCredit.adminKey');
+    await settings.save();
+
+    setSecretKeys({ current: OLD });
+    const back = await loadWithoutExit();
+    assert.equal(back.tautulli.apiKey, '');
+    assert.equal(back.aiCredit.adminKey, '');
+    assert.equal(back.jellyfin.apiKey, 'jf-key');
+  });
+
+  it('never brings back the old value once a new one was saved', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    settings.tautulli = { ...settings.tautulli, apiKey: 'typed-meanwhile' };
+    await settings.save();
+    settings.tautulli = { ...settings.tautulli, apiKey: '' };
+    await settings.save();
+
+    setSecretKeys({ current: OLD });
+    assert.equal((await loadWithoutExit()).tautulli.apiKey, '');
+  });
+});
+
+describe('loading settings that need nothing', () => {
+  it('leaves settings.json as it is', async () => {
+    setSecretKeys({ current: NEW });
+    await write(encryptedFile(NEW));
+    const settings = await new Settings().load();
+    const before = await readFile();
+    await new Settings().load();
+    assert.equal(await readFile(), before);
+    assert.equal(await settings.saveIfKeyIdsChanged(), false);
+    assert.equal(await readFile(), before);
+  });
+});

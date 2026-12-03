@@ -113,6 +113,7 @@ bazarrSettingsRoutes.put('/', async (req, res, next) => {
 bazarrSettingsRoutes.delete('/', async (_req, res) => {
   const settings = getSettings();
   settings.bazarr = { ...EMPTY };
+  settings.forgetUnreadable('bazarr');
   await settings.save();
   return res.status(200).json(shown(settings.bazarr));
 });

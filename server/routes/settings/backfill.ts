@@ -276,6 +276,7 @@ backfillSettingsRoutes.put('/prowlarr', async (req, res, next) => {
       ...settings.backfill,
       prowlarr: { ...parsed.data, apiKey: '' },
     };
+    settings.forgetUnreadable('backfill.prowlarr');
     await settings.save();
     return res.status(200).json(prowlarrShown(settings.backfill.prowlarr));
   }

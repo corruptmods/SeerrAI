@@ -279,6 +279,7 @@ musicSettingsRoutes.put('/soulseek', async (req, res, next) => {
       ...settings.music,
       soulseek: { url: '', apiKey: '', downloadsPath: '' },
     };
+    settings.forgetUnreadable('music.soulseek');
     await settings.save();
     return res.status(200).json(soulseekShown(settings.music.soulseek));
   }

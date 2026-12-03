@@ -163,8 +163,9 @@ export const storeSecretsAtStartup = async (): Promise<void> => {
   const pass = await passDatabaseSecrets(true);
   const databaseUnreadable = total(pass.unreadable);
   noteSecretsStatus({ databaseUnreadable });
-  // settings.json carries the old key's id while anything needs it.
-  await settings.save();
+  // settings.json carries the old key's id while anything needs it; it is
+  // written only if that changed (loading wrote whatever else needed it).
+  await settings.saveIfKeyIdsChanged();
 
   if (keys.current) {
     const encrypted = opened.plain + pass.encrypted;

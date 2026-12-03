@@ -92,6 +92,7 @@ import {
 import { forgetWatched } from '@server/lib/watched';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { refuseSealedValues } from '@server/middleware/refuseSealed';
 import { quickConnectSecret } from '@server/routes/auth';
 import { checkAvatarChanged } from '@server/routes/avatarproxy';
 import { ApiError } from '@server/types/error';
@@ -115,6 +116,8 @@ import personalCssRoutes from './customCss';
 const TRAKT_USERNAME = /^(?=.*[\w-])[\w.-]{1,64}$/;
 
 const userSettingsRoutes = Router({ mergeParams: true });
+
+userSettingsRoutes.use(refuseSealedValues);
 
 userSettingsRoutes.use('/css', personalCssRoutes);
 

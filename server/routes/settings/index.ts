@@ -68,6 +68,7 @@ import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { requireMusicSettings } from '@server/middleware/music';
 import { perUserRateLimit } from '@server/middleware/perUserRateLimit';
+import { refuseSealedValues } from '@server/middleware/refuseSealed';
 import discoverSettingRoutes from '@server/routes/settings/discover';
 import { appDataPath } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
@@ -103,6 +104,8 @@ import tautulliSettingsRoutes from './tautulli';
 import traktSettingsRoutes from './trakt';
 
 const settingsRoutes = Router();
+
+settingsRoutes.use(refuseSealedValues);
 
 settingsRoutes.use('/notifications', notificationRoutes);
 settingsRoutes.use('/radarr', radarrRoutes);

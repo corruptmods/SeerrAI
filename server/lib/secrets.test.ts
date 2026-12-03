@@ -207,6 +207,20 @@ describe('secret columns', () => {
     assert.equal(column.from(null), null);
   });
 
+  it('encrypts a value that only looks encrypted, as the text it is', () => {
+    const looksSealed = encryptWith(TWO, 'x', 'db:user.plexToken');
+    setSecretKeys({ current: keyOf(ONE) });
+    const column = secretColumn('user.plexToken');
+    const stored = column.to(looksSealed) as string;
+    assert.notEqual(stored, looksSealed);
+    assert.equal(column.from(stored), looksSealed);
+    const sealedSetting = sealSecret(`${SECRET_PREFIX}AAAA`, 'f', {
+      current: keyOf(ONE),
+    });
+    assert.notEqual(sealedSetting, `${SECRET_PREFIX}AAAA`);
+    assert.equal(decryptWith(ONE, sealedSetting, 'f'), `${SECRET_PREFIX}AAAA`);
+  });
+
   it('reads a value no key opens as unset', () => {
     setSecretKeys({ current: keyOf(ONE) });
     const stored = secretColumn('user.plexToken').to('lantern') as string;

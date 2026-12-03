@@ -245,14 +245,15 @@ const remember = (aad: string, plain: string, cipher: string) => {
 
 /**
  * The value as it should be stored: encrypted with the current key, or plain
- * without one. Empty stays empty.
+ * without one. Empty stays empty. A value given here is always plain text,
+ * even one that looks encrypted (kept ciphertext never comes through here).
  */
 export const sealSecret = (
   value: string,
   aad: string,
   given: SecretKeys = secretKeys()
 ): string => {
-  if (!value || isEncrypted(value) || !given.current) {
+  if (!value || !given.current) {
     return value;
   }
   return encryptWith(given.current.key, value, aad);
@@ -296,7 +297,9 @@ export class SecretColumnTransformer implements ValueTransformer {
   }
 
   to(value: unknown): unknown {
-    if (typeof value !== 'string' || !value || isEncrypted(value)) {
+    // Plain text, even if it looks encrypted: unreadable values load as
+    // undefined, so ciphertext read from the column never comes back here.
+    if (typeof value !== 'string' || !value) {
       return value;
     }
     const current = secretKeys().current;
@@ -312,6 +315,23 @@ export class SecretColumnTransformer implements ValueTransformer {
     return cipher;
   }
 }
+
+/**
+ * Whether a request body holds a string that looks encrypted. Such a value
+ * would be stored as is without a key and then read as unreadable, so input
+ * that looks like ciphertext is refused.
+ */
+export const holdsSealedValue = (value: unknown, depth = 0): boolean => {
+  if (typeof value === 'string') {
+    return isEncrypted(value);
+  }
+  if (depth > 20 || typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return Object.values(value).some((entry) =>
+    holdsSealedValue(entry, depth + 1)
+  );
+};
 
 /** Marks a column as a secret: `@Column({ transformer: secretColumn('user.plexToken') })`. */
 export const secretColumn = (

@@ -12,7 +12,7 @@ import {
   keyIdOf,
   setSecretKeys,
 } from '@server/lib/secrets';
-import { getSettings } from '@server/lib/settings';
+import { SETTINGS_PATH, getSettings } from '@server/lib/settings';
 import {
   passDatabaseSecrets,
   secretColumns,
@@ -24,6 +24,7 @@ import express from 'express';
 import session from 'express-session';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 
@@ -380,5 +381,71 @@ describe('API answers with secrets encrypted', () => {
     assert.equal(radarr.status, 200);
     assert.equal(radarr.body[0].apiKey, 'harbour-radarr-key');
     assert.ok(!radarr.text.includes(SECRET_PREFIX));
+  });
+
+  it('refuses a value that looks encrypted, from anyone', async () => {
+    const looksSealed = encryptWith(OLD.key, 'x', 'db:user_settings.x');
+    const friend = await signIn('friend@seerr.dev');
+    const own = await friend
+      .post('/api/v1/user/2/settings/notifications')
+      .send({ pushbulletAccessToken: looksSealed });
+    assert.equal(own.status, 400, own.text);
+    const [row] = await dataSource.query(
+      `SELECT "pushbulletAccessToken" AS "value" FROM "user_settings" WHERE "userId" = ${p(1)}`,
+      [2]
+    );
+    assert.notEqual(row?.value, looksSealed);
+
+    const admin = await signIn('admin@seerr.dev');
+    const main = await admin
+      .post('/api/v1/settings/main')
+      .send({ applicationTitle: `${SECRET_PREFIX}static-garden` });
+    assert.equal(main.status, 400, main.text);
+    assert.notEqual(
+      getSettings().main.applicationTitle,
+      `${SECRET_PREFIX}static-garden`
+    );
+  });
+});
+
+describe('writing a token that looks encrypted', () => {
+  it('encrypts it as the plain text it is, so it reads back as entered', async () => {
+    setSecretKeys({ current: NEW });
+    const looksSealed = encryptWith(OLD.key, 'x', 'db:user.plexToken');
+    await getRepository(User).update(1, { plexToken: looksSealed });
+    const stored = await raw(1, 'plexToken');
+    assert.notEqual(stored, looksSealed, 'encrypted, not passed through');
+    assert.equal(await tokenOf(1), looksSealed);
+    const [check] = await secretsChecks();
+    assert.equal(check.secrets?.state, 'encrypted');
+  });
+});
+
+describe('startup with settings up to date', () => {
+  it('leaves settings.json as it is', async () => {
+    setSecretKeys({ current: NEW });
+    const settings = getSettings();
+    settings.ai = { ...settings.ai, apiKey: 'glasswing-ai-key' };
+    await settings.save();
+    await settings.load();
+    await storeSecretsAtStartup();
+    const before = await fs.readFile(SETTINGS_PATH, 'utf-8');
+    await settings.load();
+    await storeSecretsAtStartup();
+    assert.equal(await fs.readFile(SETTINGS_PATH, 'utf-8'), before);
+  });
+
+  it('writes it when the key ids it names change', async () => {
+    setSecretKeys({ current: NEW });
+    const settings = getSettings();
+    await settings.save();
+    // Written while the database still needed the old key.
+    const file = JSON.parse(await fs.readFile(SETTINGS_PATH, 'utf-8'));
+    file.secrets = { keyIds: [NEW.id, OLD.id] };
+    await fs.writeFile(SETTINGS_PATH, JSON.stringify(file, undefined, ' '));
+    await settings.load();
+    await storeSecretsAtStartup();
+    const saved = JSON.parse(await fs.readFile(SETTINGS_PATH, 'utf-8'));
+    assert.deepEqual(saved.secrets.keyIds, [NEW.id]);
   });
 });

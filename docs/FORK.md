@@ -387,7 +387,9 @@ merged sets the result's prototype). Seerr AI patches it instead
 through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix. The Node.js version is pinned by digest in the Dockerfiles;
-2.0.1 moved it to 22.23.4 for the October 2026 security release.
+2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
+now Node.js 24 LTS (24.23.0), with `engines` at `^24.11.0`, so CI runs on 24
+too.
 
 ## Layout of the fork's own code
 

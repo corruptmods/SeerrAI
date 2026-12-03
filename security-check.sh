@@ -4,7 +4,8 @@
 #    audit of the lockfile). An advisory with no fixed release, for a
 #    package patched in patches/ or one the server never loads, is listed in
 #    package.json under pnpm.auditConfig.ignoreGhsas, and still shown here;
-#  - a Node.js 22 release with security fixes newer than the image's.
+#  - a release of the image's Node.js line (its major version) with security
+#    fixes newer than the image's.
 # It runs in the image's own Node.js, so the host needs only Docker. It
 # stops the build when it finds anything, or can't check.
 # Not checked here: Alpine's packages (the Dockerfile's apk upgrade and
@@ -49,15 +50,15 @@ const newer = (v) => {
 fetch(\"https://nodejs.org/dist/index.json\")
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(\"HTTP \" + r.status))))
   .then((releases) => {
-    const later = releases.filter((r) => r.version.startsWith(\"v22.\") && newer(r.version));
+    const later = releases.filter((r) => r.version.startsWith(\"v\" + have[0] + \".\") && newer(r.version));
     const fixes = later.filter((r) => r.security);
     if (fixes.length) {
-      console.log(\"Node.js \" + fixes[0].version + \" has security fixes; the image has v\" + process.env.IMAGE_NODE + \". Move both FROM lines in the Dockerfile to \" + later[0].version + \", the newest 22.\");
+      console.log(\"Node.js \" + fixes[0].version + \" has security fixes; the image has v\" + process.env.IMAGE_NODE + \". Move both FROM lines in the Dockerfile to \" + later[0].version + \", the newest \" + have[0] + \".\");
       process.exit(1);
     }
     console.log(later.length
       ? \"Node.js \" + later[0].version + \" is out, with no security fixes; the image has v\" + process.env.IMAGE_NODE + \".\"
-      : \"v\" + process.env.IMAGE_NODE + \" is the newest Node.js 22.\");
+      : \"v\" + process.env.IMAGE_NODE + \" is the newest Node.js \" + have[0] + \".\");
   })
   .catch((e) => {
     console.log(\"Could not check Node.js releases: \" + e.message);

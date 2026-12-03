@@ -134,7 +134,7 @@
     "@types/express-session": "1.18.2",
     "@types/js-yaml": "^4.0.9",
     "@types/lodash": "4.17.24",
-    "@types/node": "22.19.0",
+    "@types/node": "24.19.4",
     "@types/node-schedule": "2.1.8",
     "@types/nodemailer": "^8.0.2",
     "@types/react": "19.2.14",
@@ -183,7 +183,7 @@
     "typescript-eslint": "^8.70.0"
   },
   "engines": {
-    "node": "^22.19.0",
+    "node": "^24.11.0",
     "pnpm": "^10.0.0"
   },
   "config": {

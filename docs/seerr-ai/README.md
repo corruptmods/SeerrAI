@@ -17,7 +17,7 @@ Seerr AI is a fork of [Seerr](https://github.com/seerr-team/seerr). These pages 
 
 ## For admins
 
-- **[Installing and updating](./install.md)**: the image, updates, backups, trying a beta.
+- **[Installing and updating](./install.md)**: the image, updates, backups, trying a beta, post-quantum HTTPS.
 - **[Plex, Jellyfin, Emby and Silo together](./media-servers.md#for-admins)**: connecting servers (Silo's API key and its scopes), the primary one, library sharing, showing people only what their libraries hold, removing one.
 - **[Single sign-on](./single-sign-on.md#setting-it-up-admins)**: adding providers, sign-ups, who can sign in.
 - **[Music](./music.md#setting-it-up-admins)**: Lidarr, music libraries, limits.

@@ -168,6 +168,23 @@ None of these is required; each feature finds what it needs once it's connected.
 
 Then read **Settings → How It Works** in the app, and check **Settings → Health**.
 
+## Post-quantum HTTPS
+
+HTTPS connections can use a post-quantum key exchange, X25519MLKEM768 (classic X25519 combined with ML-KEM), so traffic recorded today stays protected from a future quantum computer.
+
+**Outgoing** (Seerr AI to TMDB, your media servers, Radarr and Sonarr, AI providers…): already on. The image's Node.js offers X25519MLKEM768 to every HTTPS server and uses it wherever the server supports it, falling back to X25519 elsewhere. Nothing to set.
+
+**Incoming** (browsers and apps to Seerr AI): Seerr AI itself serves plain HTTP on port 5055, so this is up to the reverse proxy in front of it:
+
+| Proxy | Post-quantum |
+|---|---|
+| Caddy | On by default from 2.10. Leave `curves` unset |
+| Traefik | On by default from v3.5 (the first built for Go 1.24). Leave `curvePreferences` unset: Traefik's list doesn't include it, so setting one turns it off |
+| Nginx | Needs Nginx built with OpenSSL 3.5 or later (`nginx -V` shows it). Then it's on unless your config sets `ssl_ecdh_curve`; if it does, use `ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;` |
+| Nginx Proxy Manager | Follows its Nginx's OpenSSL. Recent images are built on Debian 13 (OpenSSL 3.5) and set no `ssl_ecdh_curve`, so it should be on; check, as below |
+
+To check, open Seerr AI over HTTPS in Chrome or Edge, then DevTools → Security (or Privacy and security): the connection's key exchange shows `X25519MLKEM768`. Or, with OpenSSL 3.5 or later: `openssl s_client -connect your.host:443 </dev/null | grep Negotiated` prints `Negotiated TLS1.3 group: X25519MLKEM768`.
+
 ## For developers
 
 Building outside Docker, running the tests (SQLite and PostgreSQL), writing migrations, and the rules this fork learned the hard way are in [docs/FORK.md](../FORK.md).

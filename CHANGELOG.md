@@ -2,6 +2,13 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Changed
+
+- Seerr AI now runs on Node.js 24 LTS (24.23.0; [release notes](https://nodejs.org/en/blog/release/v24.23.0)), supported until April 2028. Building it yourself outside Docker now needs Node.js 24.
+- New in the guide: [post-quantum HTTPS](./docs/seerr-ai/install.md#post-quantum-https). Seerr AI's own connections already use it where the other end supports it; for connections to Seerr AI, it says which reverse proxies do and how to check.
+
 ## 2026.11.28 (28 November 2026)
 
 ### New

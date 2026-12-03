@@ -321,6 +321,13 @@ Each of these came from a bug that reached a running server.
 13. **A feature switch is enforced on the server.** Hiding a button is not
     turning a feature off: every route a switch covers checks
     `featureEnabled()` too.
+14. **A new stored secret is marked as one.** A password, API key or token
+    kept in settings goes in `SECRET_SETTINGS`
+    (`server/lib/settings/secretFields.ts`); one kept in a database column
+    gets `transformer: secretColumn('table.column')`. Both are then stored
+    encrypted when the admin gives a key, and Health and the startup pass
+    pick them up. Never look a row up by such a column: its stored text
+    changes every time it's written.
 
 ## What's new
 
@@ -426,6 +433,7 @@ too.
 | `server/lib/siloHistory.ts`, `server/lib/watchHistory/silo.ts` | Seerr AI's copy of Silo's play history (`silo_play`) and the watch source that reads it |
 | `server/lib/scanners/silo/` | Silo's full and recently added scans, and its episode list (`silo_episode`) |
 | `server/lib/libraryAccess/silo.ts` | Silo library sharing (needs the `admin:users` scope) |
+| `server/lib/secrets.ts`, `server/lib/settings/secretFields.ts`, `server/lib/storedSecrets.ts` | encrypting stored secrets: keys and AES-256-GCM, which settings are secrets, and the startup pass over the database columns ([guide](./seerr-ai/install.md#encrypting-stored-secrets)) |
 | `server/test/fakeSilo.ts` | an in-process stand-in Silo for tests: scopes (403), cursor paging and its 200 limit, account tags (If-Match), sign-in and device codes |
 
 ## Deliberate decisions

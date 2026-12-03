@@ -4,6 +4,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### New
+
+- **Encrypted passwords and keys** (optional, off until you give a key): the API keys, passwords and tokens Seerr AI stores, in `settings.json` and in the database, can be kept encrypted with a key you keep elsewhere, so a copied `config` folder or database backup doesn't give them away. **Settings → Health** says whether they are. See [Encrypting stored secrets](./docs/seerr-ai/install.md#encrypting-stored-secrets) for Docker, Kubernetes, Unraid, TrueNAS and installs from source.
+
 ### Changed
 
 - Seerr AI now runs on Node.js 24 LTS (24.23.0; [release notes](https://nodejs.org/en/blog/release/v24.23.0)), supported until April 2028. Building it yourself outside Docker now needs Node.js 24.

@@ -185,6 +185,271 @@ HTTPS connections can use a post-quantum key exchange, X25519MLKEM768 (classic X
 
 To check, open Seerr AI over HTTPS in Chrome or Edge, then DevTools → Security (or Privacy and security): the connection's key exchange shows `X25519MLKEM768`. Or, with OpenSSL 3.5 or later: `openssl s_client -connect your.host:443 </dev/null | grep Negotiated` prints `Negotiated TLS1.3 group: X25519MLKEM768`.
 
+## Encrypting stored secrets
+
+Seerr AI can keep the passwords, API keys and tokens it stores encrypted, so a copy of the `config` folder or the database (a backup, an old disk) doesn't give them away. It's optional, and off until you give it a key. Without a key everything works as before.
+
+It uses AES-256-GCM. AES-256 is already safe against quantum computers: nothing needs to change for them.
+
+### What is encrypted
+
+In `settings.json`:
+
+- Seerr AI's own API key, its session secret and its web push private key.
+- API keys for Radarr, Sonarr, Lidarr, Prowlarr, Bazarr, Tautulli, Maintainerr, TheAudioDB and slskd, and the Trakt Client ID.
+- Jellyfin, Emby and Silo API keys.
+- Download client API keys and passwords, and the outgoing proxy's password.
+- The AI provider's key and admin key.
+- Single sign-on client secrets.
+- Notification passwords, tokens and webhook addresses: Discord (webhook and bot token), Slack, email (SMTP password, PGP key and its password), Telegram, Pushbullet, Pushover, webhook (address, Authorization header and custom header values), Gotify and ntfy (topic, password, token).
+
+In the database: each person's Plex, Jellyfin and Emby sign-in tokens, and their own Pushbullet and Pushover tokens.
+
+Not encrypted:
+
+- Everything else in `settings.json` (addresses, names, choices) and in the database (titles, requests, people's names and emails). They stay readable, so you can still check and edit settings by hand.
+- Passwords, personal API keys and passkeys. They were never stored in a form that could be read back: passwords and API keys are hashed, passkeys are public keys.
+- Password reset links and browser notification subscriptions, which are short-lived or useless on their own.
+- Variables you set yourself, such as `DB_PASS`, and the PostgreSQL database as a whole.
+
+Encryption protects copies. It can't protect against someone who can read the key, such as an administrator of the machine Seerr AI runs on.
+
+### Make a key
+
+A key is 32 random bytes, written as base64 (hex works too). Make it once and keep it.
+
+On Linux or macOS:
+
+```bash
+openssl rand -base64 32 > seerr-secrets.key
+chmod 600 seerr-secrets.key
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes) | Set-Content -NoNewline seerr-secrets.key
+```
+
+Anywhere Node.js is installed:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" > seerr-secrets.key
+```
+
+**Keep the key out of the `config` folder**, and back it up somewhere else (a password manager is a good place). A key stored beside what it protects protects nothing.
+
+**If you lose the key**, the secrets can't be read back: you would enter every API key and password again, and people would sign in again. A backup of the `config` folder or the database needs the key that was in use when the backup was made.
+
+### Give Seerr AI the key
+
+Seerr AI reads the key at startup from one of these variables:
+
+| Variable | What |
+|---|---|
+| `SEERR_SECRETS_KEY_FILE` | The path of a file holding the key. Preferred |
+| `SEERR_SECRETS_KEY` | The key itself |
+| `SEERR_SECRETS_PREVIOUS_KEY_FILE`, `SEERR_SECRETS_PREVIOUS_KEY` | The old key, only while [changing the key](#changing-the-key) or [turning encryption off](#turning-encryption-off) |
+
+If both are set, the file wins. A key that isn't 32 bytes, or a file that can't be read, stops Seerr AI from starting, with a message saying why. The key itself is never logged.
+
+On the first start with a key, Seerr AI encrypts everything it has already stored and logs how many. Then check **Settings → Health**: under **Security**, **Stored passwords and keys** says **Encrypted**, with the key's id. The id is a fingerprint, not the key.
+
+**A file or a variable?** Use a file where you can. A variable shows up in `docker inspect`, on the container settings page of most NAS apps, in process listings and in crash reports, and it often ends up in a Compose file that gets copied or shared. A file can be readable by Seerr AI alone, and Docker, Kubernetes and systemd all have a way to hand one over.
+
+The container runs as user and group 1000, so with Docker the key file must be readable by them: `sudo chown 1000:1000 seerr-secrets.key`.
+
+#### Docker Compose
+
+Keep the key next to `compose.yaml`, not in `./config`, and hand it over as a Compose secret:
+
+```yaml
+services:
+  seerr-ai:
+    image: ghcr.io/corruptmods/seerr-ai:latest
+    init: true
+    environment:
+      - TZ=America/New_York
+      - SEERR_SECRETS_KEY_FILE=/run/secrets/seerr_secrets_key
+    secrets:
+      - seerr_secrets_key
+    ports:
+      - 5055:5055
+    volumes:
+      - ./config:/app/config
+    restart: unless-stopped
+
+secrets:
+  seerr_secrets_key:
+    file: ./seerr-secrets.key
+```
+
+Then:
+
+```bash
+sudo chown 1000:1000 seerr-secrets.key
+docker compose up -d
+docker compose logs seerr-ai | grep Secrets
+```
+
+Or, with a variable instead (less private, see above), put the key in a `.env` file beside `compose.yaml` (`SEERR_SECRETS_KEY=...`, then `chmod 600 .env`) and use:
+
+```yaml
+    environment:
+      - SEERR_SECRETS_KEY=${SEERR_SECRETS_KEY}
+```
+
+#### docker run
+
+Mount the key file read-only and point the variable at it:
+
+```bash
+docker run -d --name seerr-ai --init \
+  -e TZ=America/New_York \
+  -e SEERR_SECRETS_KEY_FILE=/run/secrets/seerr-secrets.key \
+  -v /path/to/seerr-secrets.key:/run/secrets/seerr-secrets.key:ro \
+  -p 5055:5055 \
+  -v /path/to/config:/app/config \
+  --restart unless-stopped \
+  ghcr.io/corruptmods/seerr-ai:latest
+```
+
+To add it to a running install, remove the container (`docker rm -f seerr-ai`; the `config` folder stays) and start it again with the two new lines.
+
+#### Kubernetes and Helm
+
+Put the key in a Secret, then point the chart at it:
+
+```bash
+kubectl create secret generic seerr-ai-secrets-key \
+  --from-file=seerr-secrets.key=./seerr-secrets.key
+helm upgrade seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart \
+  --reuse-values --set secretsKey.existingSecret=seerr-ai-secrets-key
+```
+
+The chart (1.4.0 and later) mounts it read-only and sets `SEERR_SECRETS_KEY_FILE`. If the key in the Secret isn't named `seerr-secrets.key`, set `secretsKey.secretKey` to its name. Without the chart, mount the Secret as a volume and set `SEERR_SECRETS_KEY_FILE` to the file's path. Kubernetes Secrets are only base64-encoded, not encrypted, unless your cluster encrypts them at rest: limit who can read them.
+
+#### From source, with systemd
+
+Keep the key where only root can read it, and let systemd hand it to the service:
+
+```bash
+sudo mkdir -p /etc/seerr-ai
+sudo mv seerr-secrets.key /etc/seerr-ai/
+sudo chown root:root /etc/seerr-ai/seerr-secrets.key
+sudo chmod 600 /etc/seerr-ai/seerr-secrets.key
+sudo systemctl edit seerr-ai
+```
+
+In the editor that opens (a drop-in, so your unit file stays as it is), add:
+
+```ini
+[Service]
+LoadCredential=seerr-secrets.key:/etc/seerr-ai/seerr-secrets.key
+Environment=SEERR_SECRETS_KEY_FILE=%d/seerr-secrets.key
+```
+
+`%d` is the folder systemd puts the service's credentials in, readable only by the service. Then:
+
+```bash
+sudo systemctl restart seerr-ai
+journalctl -u seerr-ai | grep Secrets
+```
+
+Use your unit's name if it isn't `seerr-ai`.
+
+#### From source, with PM2
+
+Keep the key outside the Seerr AI folder, readable only by the user PM2 runs as (`chmod 600`), and set the variable in the ecosystem file:
+
+```js
+// ecosystem.config.js
+module.exports = {
+  apps: [
+    {
+      name: 'seerr-ai',
+      cwd: '/opt/seerr-ai',
+      script: 'dist/index.js',
+      env: {
+        NODE_ENV: 'production',
+        SEERR_SECRETS_KEY_FILE: '/home/seerr/.config/seerr-ai/seerr-secrets.key',
+      },
+    },
+  ],
+};
+```
+
+Then:
+
+```bash
+pm2 restart ecosystem.config.js --update-env
+pm2 save
+pm2 logs seerr-ai --lines 50 | grep Secrets
+```
+
+#### From source, on Windows
+
+Make the key (see [Make a key](#make-a-key)) in a folder outside Seerr AI's, such as `C:\SeerrAI-key`, and let only the account that runs Seerr AI read it. In PowerShell:
+
+```powershell
+icacls C:\SeerrAI-key\seerr-secrets.key /inheritance:r /grant:r "$($env:USERNAME):(R)"
+[Environment]::SetEnvironmentVariable('SEERR_SECRETS_KEY_FILE', 'C:\SeerrAI-key\seerr-secrets.key', 'User')
+```
+
+Open a new terminal (so it sees the variable) and start Seerr AI as usual.
+
+If Seerr AI runs as a Windows service (through NSSM or a similar wrapper), grant read access to the service's account instead of your own, and set `SEERR_SECRETS_KEY_FILE` in the service's own environment (with NSSM: `nssm set <service> AppEnvironmentExtra SEERR_SECRETS_KEY_FILE=C:\SeerrAI-key\seerr-secrets.key`), or as a system variable (`'Machine'` instead of `'User'`, from an administrator PowerShell). Then restart the service.
+
+#### Unraid and TrueNAS
+
+Put the key file in a folder of its own, not in Seerr AI's appdata folder, for example `/mnt/user/system/seerr-ai/seerr-secrets.key`, owned by user 1000.
+
+- **Unraid**: edit the container. **Add another Path, Port, Variable, Label or Device** → **Path**: container path `/run/secrets/seerr-secrets.key`, host path the key file, access mode **Read Only**. Then add a **Variable**: key `SEERR_SECRETS_KEY_FILE`, value `/run/secrets/seerr-secrets.key`. Apply.
+- **TrueNAS apps**: edit the app. Under storage, add a host path mount of the key's folder at `/run/secrets/seerr-ai`, read-only. Under environment variables, add `SEERR_SECRETS_KEY_FILE` with the value `/run/secrets/seerr-ai/seerr-secrets.key`. Save.
+
+Both also take `SEERR_SECRETS_KEY` with the key itself. That's easier, but the key then shows on the app's settings page, and in any copy of the template or app configuration.
+
+Check **Settings → Health** once it has restarted.
+
+#### Packages made by others
+
+Packages for the AUR, Synology, Nix and the like are made by their own maintainers, not this project. They keep working without encryption. Where they let you set environment variables (an override file, a service setting, a module option), the same variables apply.
+
+### What Settings → Health shows
+
+| It says | Means | What to do |
+|---|---|---|
+| **Encrypted** | A key is given and every stored secret is encrypted with it | Nothing. Keep the key backed up |
+| **Not encrypted** | No key is given; secrets are stored as plain text | Nothing, or follow the steps above to turn it on |
+| **Unreadable** | Some secrets are encrypted with a key Seerr AI wasn't given: the variable is missing, or holds a different key | See below |
+
+**Unreadable** lists where each one is (a setting, or a database column and how many rows), never the value. Seerr AI still starts, and those secrets act as unset: whatever they belong to stops working until it's fixed. **Nothing is deleted.** Saving a settings page keeps the stored value as it was, unless you type a new one.
+
+To fix it, give Seerr AI the key the secrets were encrypted with and restart. Health and the log name that key's id (`They were encrypted with key 3f9c…`), and the log names the id of the key you gave at startup, so you can tell which key file is the right one.
+
+If that key is lost, type each listed secret again on its settings page, and ask people to sign in again with Plex, Jellyfin or Emby, and to enter their Pushbullet or Pushover tokens again in their profile.
+
+### Changing the key
+
+1. Make a new key (see [Make a key](#make-a-key)).
+2. Point `SEERR_SECRETS_KEY_FILE` at the new key, and `SEERR_SECRETS_PREVIOUS_KEY_FILE` at the old one. With Docker Compose, add a second secret for the old key; with the chart, put the old key in a second Secret and set `secretsKey.previousExistingSecret`.
+3. Restart. Everything is encrypted again with the new key; the log says so, and that the previous key can now be removed.
+4. Remove `SEERR_SECRETS_PREVIOUS_KEY_FILE` (and the old secret) and restart. Health shows the new key's id.
+
+Keep the old key as long as you keep backups made with it.
+
+### Turning encryption off
+
+1. Rename `SEERR_SECRETS_KEY_FILE` to `SEERR_SECRETS_PREVIOUS_KEY_FILE` (or `SEERR_SECRETS_KEY` to `SEERR_SECRETS_PREVIOUS_KEY`), so the key is only the previous one. With the chart, move it from `secretsKey.existingSecret` to `secretsKey.previousExistingSecret`.
+2. Restart. Everything is written back as plain text, and the log says so.
+3. Remove the variable and restart. Health shows **Not encrypted**.
+
+### Moving to a new server
+
+Move the `config` folder (and the PostgreSQL database, if you use one) as usual, and the key separately. Give the new install the same key, the same way as above, before its first start. Started without it, the new install shows **Unreadable** until you add the key and restart; nothing is lost meanwhile.
+
 ## For developers
 
 Building outside Docker, running the tests (SQLite and PostgreSQL), writing migrations, and the rules this fork learned the hard way are in [docs/FORK.md](../FORK.md).

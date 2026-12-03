@@ -44,8 +44,8 @@ RUN if [ -d node_modules/.pnpm ]; then \
   fi
 # Build tools that other packages bring along but the running server never
 # loads: Next's compiler (next.config is plain JavaScript), and @swc/core,
-# ts-node and typescript (the server runs compiled from dist/); node-gyp
-# and the file matching it uses, which only build sqlite3 at install (its
+# ts-node and typescript (the server runs compiled from dist/); node-gyp,
+# the file matching it uses and tar, which only build sqlite3 at install (its
 # undici stays: cheerio uses it at runtime). Source maps go too: nothing
 # reads them.
 RUN rm -rf \
@@ -57,6 +57,7 @@ RUN rm -rf \
   node_modules/.pnpm/tinyglobby@* \
   node_modules/.pnpm/fdir@* \
   node_modules/.pnpm/picomatch@* \
+  node_modules/.pnpm/tar@* \
   node_modules/node-gyp && \
   find node_modules/.pnpm -name '*.map' -type f -delete
 

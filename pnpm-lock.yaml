@@ -28,7 +28,7 @@ overrides:
   typeorm>glob: '>=14.0.6 <15'
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1 <12'
   glob@>=9.0.0 <14.0.2: '>=14.0.6 <15'
-  glob>minimatch: '>=11.0.8 <12'
+  glob@14>minimatch: '>=11.0.8 <12'
   execa>cross-spawn: '>=7.1.0 <8'
 
 patchedDependencies:
@@ -12916,7 +12916,7 @@ snapshots:
       fs.realpath: 1.0.0
       inflight: 1.0.6
       inherits: 2.0.4
-      minimatch: 11.0.10
+      minimatch: 3.1.5
       once: 1.4.0
       path-is-absolute: 1.0.1
 

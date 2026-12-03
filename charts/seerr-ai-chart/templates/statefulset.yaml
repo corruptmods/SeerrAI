@@ -105,9 +105,19 @@ spec:
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- with .Values.extraEnv }}
+          {{- if or .Values.extraEnv .Values.secretsKey.existingSecret .Values.secretsKey.previousExistingSecret }}
           env:
+            {{- if .Values.secretsKey.existingSecret }}
+            - name: SEERR_SECRETS_KEY_FILE
+              value: /run/secrets/seerr-ai/key
+            {{- end }}
+            {{- if .Values.secretsKey.previousExistingSecret }}
+            - name: SEERR_SECRETS_PREVIOUS_KEY_FILE
+              value: /run/secrets/seerr-ai-previous/key
+            {{- end }}
+            {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.extraEnvFrom }}
           envFrom:
@@ -117,6 +127,16 @@ spec:
             - name: config
               mountPath: /app/config
               subPath: {{ .Values.config.persistence.subPath }}
+            {{- if .Values.secretsKey.existingSecret }}
+            - name: secrets-key
+              mountPath: /run/secrets/seerr-ai
+              readOnly: true
+            {{- end }}
+            {{- if .Values.secretsKey.previousExistingSecret }}
+            - name: secrets-previous-key
+              mountPath: /run/secrets/seerr-ai-previous
+              readOnly: true
+            {{- end }}
           {{- with .Values.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -124,6 +144,25 @@ spec:
         - name: config
           persistentVolumeClaim:
             claimName: {{ if .Values.config.persistence.existingClaim }}{{ .Values.config.persistence.existingClaim }}{{- else }}{{ include "seerr.configPersistenceName" . }}{{- end }}
+        {{- if .Values.secretsKey.existingSecret }}
+        - name: secrets-key
+          secret:
+            secretName: {{ .Values.secretsKey.existingSecret }}
+            # Readable by Seerr AI's group (fsGroup), no one else.
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.secretsKey.secretKey }}
+                path: key
+        {{- end }}
+        {{- if .Values.secretsKey.previousExistingSecret }}
+        - name: secrets-previous-key
+          secret:
+            secretName: {{ .Values.secretsKey.previousExistingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.secretsKey.previousSecretKey }}
+                path: key
+        {{- end }}
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
       {{- end }}

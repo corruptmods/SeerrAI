@@ -55,9 +55,16 @@ import type { PlexMatchProblem } from '@server/lib/plexMatchCheck';
 import plexMatchCheck, { problemKey } from '@server/lib/plexMatchCheck';
 import { lastStates } from '@server/lib/quality/engine';
 import { readTrashState } from '@server/lib/quality/trash';
+import type { SecretsState } from '@server/lib/secrets';
+import {
+  noteSecretsStatus,
+  secretKeys,
+  unreadableReason,
+} from '@server/lib/secrets';
 import type { DownloadClientSettings } from '@server/lib/settings';
 import { aiReady, getSettings } from '@server/lib/settings';
 import { siloClient } from '@server/lib/silo';
+import { passDatabaseSecrets } from '@server/lib/storedSecrets';
 import type { ShownId } from '@server/utils/plexMatch';
 import {
   comparedIds,
@@ -94,7 +101,7 @@ export interface HealthItem {
 
 export interface HealthCheck {
   id: string;
-  group: 'services' | 'backfill' | 'requests' | 'media' | 'users';
+  group: 'services' | 'backfill' | 'requests' | 'media' | 'users' | 'security';
   /**
    * For a service: it answered, so a problem is what it reported, not an
    * outage.
@@ -118,6 +125,8 @@ export interface HealthCheck {
    * be read. Unknown, not the same as nothing wrong.
    */
   partial?: boolean;
+  /** Stored secrets only: how they are stored, and the key's id if any. */
+  secrets?: { state: SecretsState; keyId?: string };
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -2012,6 +2021,46 @@ const userChecks = async (page: Page = FIRST_PAGE): Promise<HealthCheck[]> => {
 };
 
 /**
+ * How secrets are stored: encrypted, plain text (encryption is optional), or
+ * encrypted with a key that isn't given, so they act as unset. Each that
+ * can't be read is listed by where it is, never with its value.
+ */
+export const secretsChecks = async (): Promise<HealthCheck[]> => {
+  const keys = secretKeys();
+  const inSettings = getSettings().unreadableSecrets();
+  const inDatabase = (await passDatabaseSecrets(false)).unreadable;
+  noteSecretsStatus({
+    databaseUnreadable: Object.values(inDatabase).reduce((a, b) => a + b, 0),
+  });
+  const items: HealthItem[] = [
+    ...inSettings.map((path) => ({ title: `settings.json: ${path}` })),
+    ...Object.entries(inDatabase).map(([column, count]) => ({
+      title: `Database: ${column}`,
+      detail: `${count} ${count === 1 ? 'row' : 'rows'}`,
+    })),
+  ];
+  const count =
+    inSettings.length +
+    Object.values(inDatabase).reduce((sum, n) => sum + n, 0);
+  const state: SecretsState = count
+    ? 'unreadable'
+    : keys.current
+      ? 'encrypted'
+      : 'plain';
+  return [
+    {
+      id: 'storedSecrets',
+      group: 'security',
+      status: state === 'unreadable' ? 'error' : 'ok',
+      count,
+      ...(state === 'unreadable' ? { detail: unreadableReason(keys) } : {}),
+      items: items.slice(0, ITEM_LIMIT),
+      secrets: { state, ...(keys.current ? { keyId: keys.current.id } : {}) },
+    },
+  ];
+};
+
+/**
  * A group that throws becomes one row saying so, instead of failing the whole
  * page.
  */
@@ -2053,6 +2102,7 @@ export const runHealthChecks = async (): Promise<{
     guarded('requests', requestChecks),
     guarded('media', mediaChecks),
     guarded('users', userChecks),
+    guarded('security', secretsChecks),
   ]);
 
   return {

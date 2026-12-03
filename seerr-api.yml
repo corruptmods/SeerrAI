@@ -9096,7 +9096,13 @@ paths:
                           type: string
                         group:
                           type: string
-                          enum: [services, backfill, requests, media, users]
+                          enum:
+                            - services
+                            - backfill
+                            - requests
+                            - media
+                            - users
+                            - security
                         name:
                           type: string
                         status:
@@ -9135,6 +9141,16 @@ paths:
                         recentCount:
                           type: number
                           description: Match Check only. How many of `recent` the nightly list does not have too.
+                        secrets:
+                          type: object
+                          description: Stored secrets only. Whether passwords, API keys and tokens are stored encrypted, as plain text, or encrypted with a key that isn't given (each listed by where it is, never its value).
+                          properties:
+                            state:
+                              type: string
+                              enum: [encrypted, plain, unreadable]
+                            keyId:
+                              type: string
+                              description: The key's fingerprint, not the key
                   activity:
                     type: object
                     description: What Download Check and the admin agent did in the last week, while Backfill is on. Each part is left out while it is off.

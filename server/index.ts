@@ -31,9 +31,11 @@ import discordBot from '@server/lib/notifications/discordBot';
 import telegramButtons from '@server/lib/notifications/telegramButtons';
 import checkOverseerrMerge from '@server/lib/overseerrMerge';
 import playlists from '@server/lib/playlists';
+import { secretKeys } from '@server/lib/secrets';
 import { sessionStoreFor } from '@server/lib/sessionStore';
 import { getSettings } from '@server/lib/settings';
 import { finishSiloReset } from '@server/lib/siloConnect';
+import { storeSecretsAtStartup } from '@server/lib/storedSecrets';
 import logger from '@server/logger';
 import apiPathCase from '@server/middleware/apiPathCase';
 import { unlessApiKey } from '@server/middleware/auth';
@@ -107,6 +109,31 @@ if (!appDataPermissions()) {
   );
 }
 
+// A key for stored secrets that can't be used stops Seerr AI here, before
+// anything is read or written with it.
+try {
+  const keys = secretKeys();
+  if (keys.current || keys.previous) {
+    logger.info(
+      `Stored secrets: ${
+        keys.current
+          ? `encrypted with key ${keys.current.id}`
+          : 'encryption being turned off'
+      }${keys.previous ? `; previous key ${keys.previous.id} given` : ''}`,
+      { label: 'Secrets' }
+    );
+  }
+} catch (e) {
+  logger.error(e instanceof Error ? e.message : String(e), {
+    label: 'Secrets',
+  });
+  logger.error(
+    'Seerr AI will not start until the key is fixed or removed. See docs/seerr-ai/install.md#encrypting-stored-secrets.',
+    { label: 'Secrets' }
+  );
+  process.exit(1);
+}
+
 app
   .prepare()
   .then(async () => {
@@ -138,6 +165,10 @@ app
     // On Emby servers, move Emby ids to their own columns once, before anything
     // reads them.
     await splitEmbyData();
+
+    // Stored secrets in the database encrypted (or decrypted) as the keys
+    // given ask, after the Emby split moved any.
+    await storeSecretsAtStartup();
 
     // Store the owner's account on Jellyfin/Emby servers set up before it was
     // stored with them.

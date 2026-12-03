@@ -27,9 +27,17 @@ import type { RemovedTitleRequests } from '@server/lib/removedTitles';
 import type { SeasonCalendar, SeasonsSettings } from '@server/lib/seasons';
 import { seasonCalendar, seasonSettings } from '@server/lib/seasons';
 import {
+  noteSecretsStatus,
+  openSecret,
+  sealSecret,
+  secretKeys,
+  secretsStatus,
+} from '@server/lib/secrets';
+import {
   runMigrations,
   writeSettingsFile,
 } from '@server/lib/settings/migrator';
+import { secretSlots, settingsAad } from '@server/lib/settings/secretFields';
 import type { AvailableLocale } from '@server/types/languages';
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
@@ -1419,9 +1427,41 @@ export const SETTINGS_PATH = process.env.CONFIG_DIRECTORY
   ? `${process.env.CONFIG_DIRECTORY}/settings.json`
   : path.join(__dirname, '../../../config/settings.json');
 
+/** What opening settings.json's secrets found. */
+export interface OpenedSettingsSecrets {
+  /** Stored as plain text (and not empty). */
+  plain: number;
+  /** Encrypted, with the current key. */
+  encrypted: number;
+  /** Encrypted, but to be written again: the previous key, or another field. */
+  stale: number;
+  /** Encrypted with a key that isn't given. */
+  unreadable: number;
+}
+
 class Settings {
   private data: AllSettings;
   private saveLock: Promise<void> = Promise.resolve();
+  /**
+   * Encrypted values in settings.json that no key given opens, by path. They
+   * act as unset, and are written back as they were until a new value is
+   * entered, so a key that is missing for a while loses nothing.
+   */
+  private unreadable = new Map<string, string>();
+  /**
+   * Values made up for this run only in place of an unreadable one (the
+   * session secret, the API key, the push keys): never saved over it.
+   */
+  private temporary = new Map<string, string>();
+  /** Key ids settings.json says its secrets were encrypted with. */
+  private storedKeyIds: string[] = [];
+  /** What the last load found, for startup's log. */
+  public openedSecrets: OpenedSettingsSecrets = {
+    plain: 0,
+    encrypted: 0,
+    stale: 0,
+    unreadable: 0,
+  };
 
   constructor(initialSettings?: AllSettings) {
     this.data = {
@@ -2247,8 +2287,117 @@ class Settings {
 
   public async regenerateApiKey(): Promise<MainSettings> {
     this.main.apiKey = this.generateApiKey();
+    this.temporary.delete('main.apiKey');
     await this.save();
     return this.main;
+  }
+
+  /** Paths of secrets that couldn't be read and have no new value yet. */
+  public unreadableSecrets(): string[] {
+    const slots = new Map(
+      secretSlots(this.data).map((slot) => [slot.path, slot])
+    );
+    return [...this.unreadable.keys()].filter((path) => {
+      const value = slots.get(path)?.get();
+      return value === '' || this.temporary.get(path) === value;
+    });
+  }
+
+  /**
+   * Opens settings.json's secrets in place: plain values for readable ones,
+   * empty for unreadable ones (kept aside to write back).
+   */
+  private openSecrets(parsed: Record<string, unknown>): void {
+    const meta = parsed.secrets as { keyIds?: unknown } | undefined;
+    delete parsed.secrets;
+    this.storedKeyIds = Array.isArray(meta?.keyIds)
+      ? meta.keyIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    this.unreadable.clear();
+    this.temporary.clear();
+    const found = { plain: 0, encrypted: 0, stale: 0, unreadable: 0 };
+    for (const slot of secretSlots(parsed)) {
+      const value = slot.get();
+      if (typeof value !== 'string' || !value) {
+        continue;
+      }
+      const opened = openSecret(value, settingsAad(slot.path));
+      if (!opened.readable) {
+        this.unreadable.set(slot.path, value);
+        slot.set('');
+        found.unreadable++;
+        continue;
+      }
+      slot.set(opened.value);
+      if (opened.stored === 'plain') {
+        found.plain++;
+      } else if (opened.current) {
+        found.encrypted++;
+      } else {
+        found.stale++;
+      }
+    }
+    this.openedSecrets = found;
+    noteSecretsStatus({
+      settingsUnreadable: found.unreadable,
+      storedKeyIds: this.storedKeyIds,
+    });
+  }
+
+  /**
+   * settings.json's text: secrets encrypted when a key is given, unreadable
+   * ones as they were read.
+   */
+  private serialize(data: AllSettings): string {
+    const out = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+    const { current } = secretKeys();
+    let kept = false;
+    for (const slot of secretSlots(out)) {
+      const value = slot.get();
+      const unreadable = this.unreadable.get(slot.path);
+      // Kept while the field is still there and empty (as the page showed
+      // it); a field removed (a service taken out) goes with it.
+      if (
+        unreadable &&
+        (value === '' || this.temporary.get(slot.path) === value)
+      ) {
+        slot.set(unreadable);
+        kept = true;
+        if (slot.path === 'vapidPrivate' && this.temporary.has('vapidPublic')) {
+          // The made-up private key's public half goes with it.
+          out.vapidPublic = this.temporary.get('vapidPublic');
+        }
+        continue;
+      }
+      if (typeof value === 'string' && value) {
+        slot.set(sealSecret(value, settingsAad(slot.path)));
+      }
+    }
+    const keyIds = [
+      ...new Set([
+        ...(current ? [current.id] : []),
+        ...(kept || secretsStatus().databaseUnreadable > 0
+          ? this.storedKeyIds
+          : []),
+      ]),
+    ];
+    if (keyIds.length) {
+      out.secrets = { keyIds };
+    }
+    return JSON.stringify(out, undefined, ' ');
+  }
+
+  /** Whether settings.json should be written again to store secrets as asked. */
+  private get secretsNeedWriting(): boolean {
+    const { current } = secretKeys();
+    const found = this.openedSecrets;
+    return (
+      found.stale > 0 ||
+      (!!current && found.plain > 0) ||
+      (!current && found.encrypted > 0) ||
+      (!!current && !this.storedKeyIds.includes(current.id)) ||
+      (!current && this.storedKeyIds.length > 0 && found.unreadable === 0)
+    );
   }
 
   private generateApiKey(): string {
@@ -2281,23 +2430,42 @@ class Settings {
     }
 
     let change = false;
-    if (data && !raw) {
+    if (data) {
       const parsedJson = JSON.parse(data);
-      const migratedData = await runMigrations(parsedJson, SETTINGS_PATH);
-      const merged = mergeSettings(this.data, migratedData);
+      // Secrets are opened first, so migrations see plain values.
+      this.openSecrets(parsedJson);
+      change = this.secretsNeedWriting;
+      if (!raw) {
+        const migratedData = await runMigrations(
+          parsedJson,
+          SETTINGS_PATH,
+          (settings) => this.serialize(settings),
+          data
+        );
+        const merged = mergeSettings(this.data, migratedData);
 
-      if (JSON.stringify(merged) !== JSON.stringify(migratedData)) {
-        change = true;
+        if (JSON.stringify(merged) !== JSON.stringify(migratedData)) {
+          change = true;
+        }
+
+        this.data = merged;
+      } else {
+        this.data = parsedJson;
       }
-
-      this.data = merged;
-    } else if (data) {
-      this.data = JSON.parse(data);
     }
 
+    // A secret that can't be read is made up for this run only, and the one
+    // in settings.json is kept.
+    const fillIn = (path: string, value: string) => {
+      if (this.unreadable.has(path)) {
+        this.temporary.set(path, value);
+      } else {
+        change = true;
+      }
+      return value;
+    };
     if (!this.data.main.apiKey) {
-      this.data.main.apiKey = this.generateApiKey();
-      change = true;
+      this.data.main.apiKey = fillIn('main.apiKey', this.generateApiKey());
     } else if (process.env.API_KEY) {
       if (this.main.apiKey != process.env.API_KEY) {
         this.main.apiKey = process.env.API_KEY;
@@ -2308,14 +2476,18 @@ class Settings {
       change = true;
     }
     if (!this.data.sessionSecret) {
-      this.data.sessionSecret = randomBytes(32).toString('hex');
-      change = true;
+      this.data.sessionSecret = fillIn(
+        'sessionSecret',
+        randomBytes(32).toString('hex')
+      );
     }
     if (!this.data.vapidPublic || !this.data.vapidPrivate) {
       const vapidKeys = webpush.generateVAPIDKeys();
-      this.data.vapidPrivate = vapidKeys.privateKey;
+      if (this.unreadable.has('vapidPrivate')) {
+        this.temporary.set('vapidPublic', this.data.vapidPublic);
+      }
+      this.data.vapidPrivate = fillIn('vapidPrivate', vapidKeys.privateKey);
       this.data.vapidPublic = vapidKeys.publicKey;
-      change = true;
     }
     if (change) {
       await this.save();
@@ -2327,7 +2499,7 @@ class Settings {
   public async save(): Promise<void> {
     const savePromise = this.saveLock.then(async () => {
       const tmp = SETTINGS_PATH + '.tmp';
-      await writeSettingsFile(tmp, JSON.stringify(this.data, undefined, ' '));
+      await writeSettingsFile(tmp, this.serialize(this.data));
       await fs.rename(tmp, SETTINGS_PATH);
     });
 

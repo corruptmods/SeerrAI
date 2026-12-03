@@ -17,9 +17,23 @@ export const writeSettingsFile = async (
   await fs.chmod(file, 0o600).catch(() => undefined);
 };
 
+/** settings.json's text for some settings. */
+export type SettingsSerializer = (settings: AllSettings) => string;
+
+const plainJson: SettingsSerializer = (settings) =>
+  JSON.stringify(settings, undefined, ' ');
+
+/**
+ * Runs the settings migrations on `settings` (secrets already opened, so
+ * migrations see plain values). `serialize` writes them back (sealing
+ * secrets again), and `original` is the file as read, kept as the backup
+ * so the backup never holds secrets in plain text that the file didn't.
+ */
 export const runMigrations = async (
   settings: AllSettings,
-  SETTINGS_PATH: string
+  SETTINGS_PATH: string,
+  serialize: SettingsSerializer = plainJson,
+  original?: string
 ): Promise<AllSettings> => {
   let migrated = settings;
 
@@ -32,10 +46,7 @@ export const runMigrations = async (
     } catch {
       /* empty */
     }
-    await writeSettingsFile(
-      BACKUP_PATH,
-      JSON.stringify(settings, undefined, ' ')
-    );
+    await writeSettingsFile(BACKUP_PATH, original ?? plainJson(settings));
 
     const migrations = (await fs.readdir(migrationsDir)).filter(
       (file) => file.endsWith('.js') || file.endsWith('.ts')
@@ -80,12 +91,10 @@ export const runMigrations = async (
 
     if (settingsBefore !== settingsAfter) {
       // Verify the migrated settings were written.
-      await writeSettingsFile(
-        SETTINGS_PATH,
-        JSON.stringify(migrated, undefined, ' ')
-      );
-      const fileSaved = JSON.parse(await fs.readFile(SETTINGS_PATH, 'utf-8'));
-      if (JSON.stringify(fileSaved) !== settingsAfter) {
+      const text = serialize(migrated);
+      await writeSettingsFile(SETTINGS_PATH, text);
+      const fileSaved = await fs.readFile(SETTINGS_PATH, 'utf-8');
+      if (fileSaved !== text) {
         throw new Error('Unable to save settings after migration.');
       }
     } else if (oldBackup) {

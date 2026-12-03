@@ -1755,6 +1755,7 @@ describe('requests, titles and users', () => {
         'collectionGaps:ok',
         'plexMatches:ok',
         'plexSignIn:ok',
+        'storedSecrets:ok',
       ]
     );
   });

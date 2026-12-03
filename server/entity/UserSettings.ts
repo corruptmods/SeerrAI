@@ -8,6 +8,7 @@ import {
   Notification,
   WEB_PUSH_STARTING_TYPES,
 } from '@server/lib/notifications';
+import { secretColumn } from '@server/lib/secrets';
 import { NotificationAgentKey } from '@server/lib/settings';
 import {
   Column,
@@ -110,13 +111,25 @@ export class UserSettings {
   @Column({ type: 'text', nullable: true, transformer: jsonArrayTransformer })
   public discordIds: string[];
 
-  @Column({ nullable: true })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    transformer: secretColumn('user_settings.pushbulletAccessToken'),
+  })
   public pushbulletAccessToken?: string;
 
-  @Column({ nullable: true })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    transformer: secretColumn('user_settings.pushoverApplicationToken'),
+  })
   public pushoverApplicationToken?: string;
 
-  @Column({ nullable: true })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    transformer: secretColumn('user_settings.pushoverUserKey'),
+  })
   public pushoverUserKey?: string;
 
   @Column({ nullable: true })

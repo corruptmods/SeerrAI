@@ -174,14 +174,19 @@ export const secretSlots = (data: unknown): SecretSlot[] => {
           target: () =>
             targets.length
               ? JSON.stringify(
-                  targets.map((target) =>
-                    // Unset, empty and a missing default are one.
-                    String(
-                      (target.startsWith('/')
-                        ? valueAt(data, target.slice(1))
-                        : node[target]) ?? ''
-                    )
-                  )
+                  targets.map((target) => {
+                    const value = target.startsWith('/')
+                      ? valueAt(data, target.slice(1))
+                      : node[target];
+                    // Unset, empty, false and a missing default are one;
+                    // so are a URL with and without spaces around it or a
+                    // trailing slash.
+                    return value === false || value === null
+                      ? ''
+                      : String(value ?? '')
+                          .trim()
+                          .replace(/\/+$/, '');
+                  })
                 )
               : '',
         });

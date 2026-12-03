@@ -504,6 +504,24 @@ describe('secrets that can’t be read, once settings change', () => {
     assert.equal(back.jellyfin.apiKey, 'jf-key');
   });
 
+  it('keeps one when its server is only written differently', async () => {
+    await write(jellyfinFile());
+    const settings = await loadWithoutExit();
+    // The file has no useSsl or urlBase for Tautulli; a save that fills
+    // them in as off and empty, or adds a trailing slash, is the same server.
+    settings.tautulli = {
+      ...settings.tautulli,
+      hostname: `${settings.tautulli.hostname}/ `,
+      useSsl: false,
+      urlBase: '',
+      apiKey: '',
+    };
+    await settings.save();
+
+    setSecretKeys({ current: OLD });
+    assert.equal((await loadWithoutExit()).tautulli.apiKey, 'tt-key');
+  });
+
   it('never brings back the old value once a new one was saved', async () => {
     await write(jellyfinFile());
     const settings = await loadWithoutExit();

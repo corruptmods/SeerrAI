@@ -78,6 +78,17 @@ export class SiloAvailability {
     return remaining;
   }
 
+  /** Whether a film's files hold this version. */
+  public versionsHave(
+    versions: SiloCatalogItem['versions'],
+    is4k: boolean
+  ): boolean {
+    return is4k
+      ? versions.some(isSilo4k)
+      : versions.some((version) => !isSilo4k(version)) ||
+          (!this.enable4kMovie && versions.length > 0);
+  }
+
   /**
    * One version of a title. Throws when Silo couldn't answer; the caller
    * then keeps the title as it is.
@@ -97,12 +108,10 @@ export class SiloAvailability {
     }
 
     if (media.mediaType !== 'tv') {
-      const versions = item.versions ?? [];
-      const exists = is4k
-        ? versions.some(isSilo4k)
-        : versions.some((version) => !isSilo4k(version)) ||
-          (!this.enable4kMovie && versions.length > 0);
-      return { exists, gone: false };
+      return {
+        exists: this.versionsHave(item.versions ?? [], is4k),
+        gone: false,
+      };
     }
 
     const seasons = new Set<number>();

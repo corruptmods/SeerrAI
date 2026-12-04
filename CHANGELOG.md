@@ -16,6 +16,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 ### Fixed
 
 - Building it yourself with `build.sh` no longer stops at the security check: glob, minimatch and cross-spawn are on fixed releases, and tar, which only unpacks files while sqlite3 is built and is left out of the image, is listed as not counted until node-gyp can use a fixed tar.
+- Titles whose item in Plex, Jellyfin, Emby or Silo changed (after a rescan, a re-match or files that were briefly missing) are no longer shown as "Removed from the library" for a few hours until the next scan: the availability sync now looks a missing title up by its own TMDB, TVDB and IMDb ids and links the item it finds. A title is marked removed at once only when every server and Radarr or Sonarr agree it is gone; otherwise, and when a library looks unavailable or many titles go missing at once, a later sync has to confirm it first. The log says why each title was marked removed. Sonarr or Radarr still listing a removed title also keeps its link there, so its page no longer says "Not in Sonarr yet".
 
 ## 2026.11.28 (28 November 2026)
 

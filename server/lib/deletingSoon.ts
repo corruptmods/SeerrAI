@@ -65,6 +65,13 @@ const lastErrors = new Map<number, { at: Date; message: string }>();
 const attemptedAt = new Map<number, number>();
 let refreshedOnce = false;
 let inFlight: Promise<void> | null = null;
+/**
+ * Titles that left a schedule after their deletion was due, by when that was
+ * seen: Maintainerr deleted them.
+ */
+const deletedAt = new Map<string, number>();
+/** How long a deletion Maintainerr made is remembered. */
+const DELETED_KEEP_MS = 7 * DAY_MS;
 
 const keyOf = (mediaType: MediaType, tmdbId: number) =>
   `${mediaType}:${tmdbId}`;
@@ -155,7 +162,17 @@ export const refreshDeletingSoon = async (): Promise<void> => {
       for (const server of servers) {
         attemptedAt.set(server.id, Date.now());
         try {
-          snapshots.set(server.id, await fetchServer(server));
+          const before = snapshots.get(server.id);
+          const now = await fetchServer(server);
+          for (const [key, entry] of before?.entries ?? []) {
+            if (
+              !now.entries.has(key) &&
+              entry.deleteAt.getTime() <= Date.now()
+            ) {
+              deletedAt.set(key, Date.now());
+            }
+          }
+          snapshots.set(server.id, now);
           lastErrors.delete(server.id);
         } catch (e) {
           // Keep this server's last good answer instead of wiping its badges.
@@ -346,8 +363,24 @@ export const getMaintainerrStatus = () =>
     lastError: lastErrors.get(server.id) ?? null,
   }));
 
+/**
+ * Whether Maintainerr deleted a title, or its deletion is due now: its
+ * removal is expected, so the availability sync marks it removed at once.
+ * From what was last read; never asks Maintainerr.
+ */
+export const deletedByMaintainerr = (
+  mediaType: MediaType,
+  tmdbId: number
+): boolean => {
+  const key = keyOf(mediaType, tmdbId);
+  const seen = deletedAt.get(key);
+  if (seen && Date.now() - seen < DELETED_KEEP_MS) return true;
+  return holdsFor(key).some((hold) => hold.deleteAt.getTime() <= Date.now());
+};
+
 /** Tests only. */
 export const resetDeletingSoonForTests = () => {
+  deletedAt.clear();
   snapshots.clear();
   lastErrors.clear();
   attemptedAt.clear();

@@ -41,6 +41,7 @@ import { MetadataProviderType, getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import { ApiError } from '@server/types/error';
 import schedule from 'node-schedule';
+import { IsNull, Not } from 'typeorm';
 
 let getSystemInfoImpl: (
   kind: JellyfinAPI['kind']
@@ -1790,6 +1791,17 @@ describe('AvailabilitySync', () => {
         .callListeners(false)
         .execute();
 
+      // Radarr still lists it: the first sync only marks it missing; one
+      // past the grace period marks it removed.
+      await availabilitySync.run();
+      const waiting = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 687167 },
+      });
+      assert.strictEqual(waiting.status4k, MediaStatus.AVAILABLE);
+      assert.ok(waiting.missingSince4k);
+      await mediaRepository.update(media.id, {
+        missingSince4k: new Date(Date.now() - 13 * 60 * 60 * 1000),
+      });
       await availabilitySync.run();
 
       const updated = await mediaRepository.findOneOrFail({
@@ -1797,6 +1809,7 @@ describe('AvailabilitySync', () => {
       });
 
       assert.strictEqual(updated.status4k, MediaStatus.DELETED);
+      assert.strictEqual(updated.missingSince4k, null);
       assert.strictEqual(
         updated.externalServiceId4k,
         512,
@@ -2729,6 +2742,19 @@ describe('AvailabilitySync', () => {
         })
       );
 
+      // So many at once are held by the first sync, every one of them
+      // marked missing; a sync past the grace period removes them.
+      await availabilitySync.run();
+      assert.equal(
+        await mediaRepository.count({
+          where: { status: MediaStatus.AVAILABLE, missingSince: Not(IsNull()) },
+        }),
+        60
+      );
+      await mediaRepository.update(
+        { missingSince: Not(IsNull()) },
+        { missingSince: new Date(Date.now() - 13 * 60 * 60 * 1000) }
+      );
       await availabilitySync.run();
 
       assert.equal(

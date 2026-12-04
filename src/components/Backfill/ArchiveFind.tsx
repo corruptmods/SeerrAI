@@ -34,13 +34,24 @@ const safeUrl = (url: string): string | undefined => {
   }
 };
 
-/** A licence link, shown as text unless it is a web address. */
+/** Sites a licence is linked to; any other address is shown as text. */
+const LICENCE_HOSTS = [
+  'creativecommons.org',
+  'rightsstatements.org',
+  'archive.org',
+];
+
+/** A licence link, shown as text unless it is on a known licence site. */
 const LicenceText = ({ licence }: { licence: string }) => {
   const intl = useIntl();
   let href: string | undefined;
   try {
     const parsed = new URL(licence);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      LICENCE_HOSTS.includes(host)
+    ) {
       href = parsed.toString();
     }
   } catch {

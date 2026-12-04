@@ -1243,3 +1243,319 @@ describe('archive.org: screening search results', () => {
     );
   });
 });
+
+/* --------------------------- second review ----------------------------- */
+
+const LOST_EPISODES = [
+  ep(201, 1, 1, 'Pilot', true),
+  ep(202, 1, 2, 'Tabula Rasa'),
+  ep(203, 1, 3, 'The Interview'),
+  ep(204, 1, 4, 'Bonus Round'),
+];
+
+/** "Lost", with episodes whose titles sound like extras. */
+const lostCtx = (): SeriesContext => ({
+  ...namedCtx('Lost'),
+  episodes: LOST_EPISODES,
+});
+
+describe('archive.org: episodes named by their titles', () => {
+  const missing = LOST_EPISODES.filter((e) => !e.hasFile);
+  const check = (ctx: SeriesContext, item: ArchiveItem) =>
+    checkSeries(
+      item.metadata!.identifier!,
+      { identifier: item.metadata!.identifier! },
+      item,
+      ctx,
+      missing,
+      URL
+    );
+
+  it('takes files named by episode title, not as another series', () => {
+    const item = itemOf('lost', 'Lost', [
+      video('Lost - Tabula Rasa.mp4', { length: '1500' }),
+    ]);
+    const result = check(lostCtx(), item);
+    assert.ok(result.ok, !result.ok ? result.problem : '');
+    assert.equal(result.picks[0].episode!.id, 202);
+    // The series name and the title, nothing between.
+    const plain = itemOf('hl', 'Harbour Lights', [
+      video('Harbour Lights Fog Bell.mp4', { length: '1500' }),
+    ]);
+    const hl = checkSeries(
+      'hl',
+      { identifier: 'hl' },
+      plain,
+      seriesCtx(),
+      EPISODES.filter((e) => !e.hasFile),
+      URL
+    );
+    assert.ok(hl.ok, !hl.ok ? hl.problem : '');
+    assert.equal(hl.picks[0].episode!.id, 102);
+    // Numbered file whose own title says the episode title.
+    const titled = itemOf('lost', 'Lost', [
+      video('S01E02.mp4', { length: '1500', title: 'Lost - Tabula Rasa' }),
+    ]);
+    const byNumber = check(lostCtx(), titled);
+    assert.ok(byNumber.ok, !byNumber.ok ? byNumber.problem : '');
+    assert.equal(byNumber.picks[0].episode!.id, 202);
+  });
+
+  it('keeps episodes whose titles hold an extra’s word', () => {
+    const item = itemOf('lost', 'Lost', [
+      video('Lost S01E03 The Interview.mp4', { length: '1500' }),
+      video('Lost S01E04 Bonus Round.mp4', { length: '1500' }),
+      // Numbered, but a promo all the same.
+      video('Lost S01E02 promo.mp4', { length: '1500' }),
+    ]);
+    const result = check(lostCtx(), item);
+    assert.ok(result.ok);
+    assert.deepEqual(
+      result.picks.map((p) => p.episode!.id),
+      [203, 204]
+    );
+  });
+
+  it('takes the usual ways a whole series is titled', () => {
+    for (const title of [
+      'Lost - Complete Series',
+      'Lost: The Complete First Season',
+      'Lost TV Show Episodes',
+      'Lost (TV Series 2004)',
+      'Lost Season 1',
+    ]) {
+      const item = itemOf('lost', title, [
+        video('Lost S01E02.mp4', { length: '1500' }),
+      ]);
+      const result = check(lostCtx(), item);
+      assert.ok(result.ok, `${title}: ${!result.ok ? result.problem : ''}`);
+      assert.equal(
+        screenDocs([{ identifier: 'lost', title }], {
+          kind: 'series',
+          ctx: lostCtx(),
+        }).length,
+        1,
+        title
+      );
+    }
+    for (const title of ['Lost in Space', 'Lost in Space: Complete Series']) {
+      const item = itemOf('lis', title, [
+        video('Lost S01E02.mp4', { length: '1500' }),
+      ]);
+      assert.equal(check(lostCtx(), item).ok, false, title);
+    }
+    assert.equal(seriesNameOf('Lost (TV Series 2004)'), 'Lost');
+  });
+});
+
+describe('archive.org: films, second look', () => {
+  it('times the original by archive.org’s copy of it, and takes the original', () => {
+    const item = itemOf('glasswing_1931', 'Glasswing (1931)', [
+      video('Glasswing.mpeg', { size: String(900 * MB), height: '480' }),
+      video('Glasswing.mp4', {
+        source: 'derivative',
+        original: 'Glasswing.mpeg',
+        size: String(400 * MB),
+        length: '4310',
+        height: '480',
+      }),
+    ]);
+    const result = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      item,
+      movieCtx(),
+      URL
+    );
+    assert.ok(result.ok);
+    assert.equal(result.picks[0].file.name, 'Glasswing.mpeg');
+    assert.equal(result.find.confidence, 'high');
+  });
+
+  it('lets an id overrule a year that is only the upload’s date', () => {
+    const item = itemOf(
+      'glasswing_1931',
+      'Glasswing',
+      [video('Glasswing.mp4', { length: '4310' })],
+      { date: '2011-02-03', 'external-identifier': 'urn:imdb:tt7700001' }
+    );
+    const doc = {
+      identifier: 'glasswing_1931',
+      title: 'Glasswing',
+      date: '2011-02-03',
+      'external-identifier': 'urn:imdb:tt7700001',
+    };
+    const result = checkMovie('glasswing_1931', doc, item, movieCtx(), URL);
+    assert.ok(result.ok, !result.ok ? result.problem : '');
+    assert.equal(result.find.year, undefined);
+    assert.ok(result.find.reasons.some((r) => /^Dated 2011/.test(r)));
+    assert.equal(
+      screenDocs([doc], { kind: 'movie', ctx: movieCtx() }).length,
+      1
+    );
+    // A year the item states is not overruled.
+    const stated = checkMovie(
+      'glasswing_1931',
+      { ...doc, year: '2011' },
+      { ...item, metadata: { ...item.metadata, year: '2011' } },
+      movieCtx(),
+      URL
+    );
+    assert.equal(stated.ok, false);
+  });
+
+  it('takes a film with no year on its exact title and running time, never surely', () => {
+    const item = itemOf('glasswing', 'Glasswing', [
+      video('Glasswing.mp4', { length: '4330' }),
+    ]);
+    const ctx = movieCtx({ ...FILM, imdbId: undefined, tmdbId: 0 });
+    const result = checkMovie(
+      'glasswing',
+      { identifier: 'glasswing', title: 'Glasswing' },
+      item,
+      ctx,
+      URL
+    );
+    assert.ok(result.ok, !result.ok ? result.problem : '');
+    assert.equal(result.find.confidence, 'medium');
+    // Four minutes off: not enough without a year.
+    const off = itemOf('glasswing', 'Glasswing', [
+      video('Glasswing.mp4', { length: String(76 * 60) }),
+    ]);
+    assert.equal(
+      checkMovie('glasswing', { identifier: 'glasswing' }, off, ctx, URL).ok,
+      false
+    );
+  });
+
+  it('never judges a small picture better than SDTV, and names qualities plainly', () => {
+    assert.equal(qualityWords({ height: '360', width: '640' }), 'SDTV');
+    assert.equal(qualityWords({ width: '640' }), 'SDTV');
+    assert.equal(qualityWords({ height: '480', width: '640' }), 'DVDRip');
+    assert.equal(
+      qualityWords({ height: '480', width: '640' }, 'series'),
+      '480p WEBRip'
+    );
+    const hd = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      itemOf('glasswing_1931', 'Glasswing (1931)', [
+        video('Glasswing.mp4', {
+          length: '4310',
+          height: '1080',
+          width: '1440',
+        }),
+      ]),
+      movieCtx(),
+      URL
+    );
+    assert.ok(hd.ok);
+    assert.ok(
+      hd.find.reasons.includes(
+        'Quality judged from its 1440×1080 picture: 1080p'
+      )
+    );
+    assert.equal(hd.picks[0].judgedAs, 'Glasswing (1931) 1080p WEBRip');
+  });
+});
+
+describe('archive.org: albums, second look', () => {
+  const albumOf = (files: NonNullable<ArchiveItem['files']>): ArchiveItem => ({
+    ...ALBUM_ITEM,
+    files: [
+      ...files,
+      {
+        name: 'glasswing_static_garden_archive.torrent',
+        format: 'Archive BitTorrent',
+        source: 'metadata',
+      },
+    ],
+  });
+  const plan = async (item: ArchiveItem) => {
+    const check = checkAlbum(
+      'glasswing_static_garden',
+      { identifier: 'glasswing_static_garden' },
+      item,
+      albumCtx(),
+      URL
+    );
+    assert.ok(check.ok);
+    const torrent = torrentOf(
+      'glasswing_static_garden',
+      item
+        .files!.filter((f) => f.source !== 'metadata')
+        .map((f) => [f.name, 20 * MB] as [string, number])
+    );
+    const judged = await planAlbum(
+      check.picks,
+      torrent,
+      albumCtx(),
+      check.find.format ?? '',
+      check.find
+    );
+    return { ...judged, find: check.find };
+  };
+  const untimed = (name: string, title: string, n: number) => {
+    const file: Record<string, unknown> = audio(name, 'Flac', title, n, 0);
+    delete file.length;
+    return file as unknown as NonNullable<ArchiveItem['files']>[number];
+  };
+
+  it('is never sure of an album whose track lengths could not be compared', async () => {
+    const { find, reasons, summary } = await plan(
+      albumOf([
+        untimed('gw01.flac', 'Opening', 1),
+        untimed('gw02.flac', 'Lantern Song', 2),
+        untimed('gw03.flac', 'Static Garden', 3),
+      ])
+    );
+    assert.equal(summary.fill, 3);
+    assert.equal(find.confidence, 'medium');
+    assert.ok(
+      reasons.includes('No track lengths could be compared with Lidarr’s')
+    );
+    assert.ok(
+      !reasons.includes('Every matched track’s length agrees with Lidarr’s')
+    );
+  });
+
+  it('leaves out bonus tracks the album doesn’t have', async () => {
+    const {
+      plan: entries,
+      find,
+      summary,
+    } = await plan(
+      albumOf([
+        audio('gw01.flac', 'Flac', 'Opening', 1, 201),
+        audio('gw02.flac', 'Flac', 'Lantern Song', 2, 244),
+        audio('gw03.flac', 'Flac', 'Static Garden', 3, 313),
+        audio('gw04.flac', 'Flac', 'Harbour Lights (demo)', 4, 190),
+      ])
+    );
+    assert.equal(summary.fill, 3);
+    const bonus = entries.find((e) => e.path.endsWith('gw04.flac'));
+    assert.ok(bonus && bonus.action !== 'fill');
+    assert.equal(find.confidence, 'high');
+  });
+
+  it('matches tracks by title when the item numbers them its own way', async () => {
+    const { plan: entries, summary } = await plan(
+      albumOf([
+        audio('d1t05.flac', 'Flac', 'Opening', 5, 201),
+        audio('d1t06.flac', 'Flac', 'Lantern Song', 6, 244),
+        audio('d1t07.flac', 'Flac', 'Static Garden', 7, 313),
+      ])
+    );
+    assert.equal(summary.fill, 3);
+    assert.deepEqual(
+      entries
+        .filter((e) => e.action === 'fill')
+        .map((e) => [e.path.split('/').pop(), e.episodeIds[0]]),
+      [
+        ['d1t05.flac', 501],
+        ['d1t06.flac', 502],
+        ['d1t07.flac', 503],
+      ]
+    );
+  });
+});

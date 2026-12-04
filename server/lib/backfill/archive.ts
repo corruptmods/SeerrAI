@@ -204,13 +204,16 @@ const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|webm|mpe?g|ts)$/i;
 
 /**
  * Quality words for the *arrs to parse, from a video's frame size, never
- * better than it is: HD sizes as WEBRip at their resolution, standard
- * definition as DVD, smaller as SDTV, and nothing at all (the *arr's
- * Unknown) when archive.org gives no size. The *arr's quality for the file,
- * and the one it is imported with, comes from these words.
+ * better than it is: HD sizes as WEBRip at their resolution; standard
+ * definition (400 to 576 lines) as the lowest standard-definition quality
+ * above SDTV in that *arr, which is DVD in Radarr and WEBRip-480p in
+ * Sonarr; fewer lines as SDTV; and nothing at all (the *arr's Unknown)
+ * when archive.org gives no size. The *arr's quality for the file, and the
+ * one it is imported with, comes from these words.
  */
 export const qualityWords = (
-  file: Pick<ArchiveFile, 'height' | 'width'>
+  file: Pick<ArchiveFile, 'height' | 'width'>,
+  kind: 'movie' | 'series' = 'movie'
 ): string => {
   const h = numberOf(file.height);
   const w = numberOf(file.width);
@@ -218,9 +221,19 @@ export const qualityWords = (
   if (h >= 1800 || w >= 3200) return '2160p WEBRip';
   if (h >= 1000 || w >= 1700) return '1080p WEBRip';
   if (h >= 700 || w >= 1200) return '720p WEBRip';
-  if (h > 300 || w > 400) return 'DVDRip';
-  return 'SDTV';
+  // With only a width, the fewest lines it could have (16:9).
+  const lines = h || Math.round((w * 9) / 16);
+  if (lines < 400) return 'SDTV';
+  return kind === 'series' ? '480p WEBRip' : 'DVDRip';
 };
+
+/** Quality words as people say them: "DVD", "480p web", "1080p". */
+const qualityLabel = (words: string): string =>
+  words === 'DVDRip'
+    ? 'DVD'
+    : words === '480p WEBRip'
+      ? '480p web'
+      : words.replace(/ WEBRip$/, '');
 
 const qualityReason = (
   file: Pick<ArchiveFile, 'height' | 'width'>,
@@ -228,7 +241,7 @@ const qualityReason = (
 ): string => {
   const size = resolutionOf(file);
   return words
-    ? `Quality judged from its ${size} picture: ${words.replace(/Rip$/, '')}`
+    ? `Quality judged from its ${size} picture: ${qualityLabel(words)}`
     : 'archive.org gives no picture size: quality unknown';
 };
 
@@ -246,13 +259,22 @@ const videoRank = (a: ArchiveFile, b: ArchiveFile): number =>
   numberOf(b.height) - numberOf(a.height) ||
   numberOf(b.size) - numberOf(a.size);
 
+/** Words that make a file not the title itself, whatever else it says. */
+const NEVER_THE_TITLE =
+  /(^|[^a-z])(samples?|trailers?|teasers?|previews?|promos?|clips?|tv[ ._-]?spots?)([^a-z]|$)/i;
+
 /** Names of trailers, clips, samples and other extras. */
 const EXTRA =
   /(^|[^a-z])(samples?|trailers?|teasers?|previews?|clips?|extras?|featurettes?|interviews?|bonus|reviews?|promos?|reels?|tv[ ._-]?spots?|behind[ ._-]?the[ ._-]?scenes|deleted[ ._-]?scenes?|making[ ._-]?of|outtakes?|bloopers?)([^a-z]|$)/i;
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Whether a file is an extra, not counting words of the title's own name. */
+/**
+ * Whether a file is an extra, not counting words of the title's own name
+ * (or, for a series, its episodes' titles: "The Interview"). A name with an
+ * episode number is an episode unless it says it is a trailer, promo,
+ * sample or clip: "S01E04 Bonus Round" is an episode.
+ */
 const isExtra = (file: ArchiveFile, names: string[]): boolean => {
   const strip = (text: string) =>
     names.reduce(
@@ -270,8 +292,32 @@ const isExtra = (file: ArchiveFile, names: string[]): boolean => {
         ),
       text
     );
-  return [baseName(file.name), String(file.title ?? '')].some((text) =>
-    EXTRA.test(strip(text))
+  return [baseName(file.name), String(file.title ?? '')].some((text) => {
+    const left = strip(text);
+    return EPISODE_MARK.test(text)
+      ? NEVER_THE_TITLE.test(left)
+      : EXTRA.test(left);
+  });
+};
+
+/**
+ * Originals given the running time of archive.org's copies of them when
+ * they have none of their own: a derivative names its `original`.
+ */
+const creditOriginals = (
+  videos: ArchiveFile[],
+  item: ArchiveItem
+): ArchiveFile[] => {
+  const timedCopy = new Map<string, ArchiveFile>();
+  for (const f of item.files ?? []) {
+    if (f.source === 'derivative' && f.original && seconds(f.length)) {
+      if (!timedCopy.has(f.original)) timedCopy.set(f.original, f);
+    }
+  }
+  return videos.map((v) =>
+    v.source === 'original' && !seconds(v.length) && timedCopy.has(v.name)
+      ? { ...v, length: timedCopy.get(v.name)!.length }
+      : v
   );
 };
 
@@ -457,6 +503,19 @@ export const checkMovie = (
   if (titleOk) reasons.push(`Title matches "${movie.title}"`);
   if (imdbHit) reasons.push(`IMDb id matches (${movie.imdbId})`);
   if (tmdbHit) reasons.push(`TMDB id matches (${movie.tmdbId})`);
+  // A year field or a year in the title is the film's; a year only from
+  // the item's date is often when it was uploaded, so one that disagrees
+  // counts as no year at all.
+  const meta = item.metadata ?? {};
+  const said = yearOf(meta.year, doc.year) ?? titleYearOf(find.title);
+  if (said === undefined && find.year !== undefined) {
+    if (Math.abs(find.year - movie.year) > 1) {
+      reasons.push(
+        `Dated ${find.year}, likely when it was uploaded: not taken as its year`
+      );
+      find.year = undefined;
+    }
+  }
   if (find.year !== undefined) {
     if (Math.abs(find.year - movie.year) > 1) {
       return { ok: false, problem: `From ${find.year}, not ${movie.year}` };
@@ -470,7 +529,9 @@ export const checkMovie = (
 
   const blocked = restriction(identifier, item);
   if (blocked) return { ok: false, problem: blocked };
-  const videos = videosOf(item, ctx.names).sort(videoRank);
+  const videos = creditOriginals(videosOf(item, ctx.names), item).sort(
+    videoRank
+  );
   if (!videos.length) return { ok: false, problem: 'No video file in it' };
   // A film in parts can't be imported as one file.
   const originals = videos.filter((v) => v.source === 'original');
@@ -511,6 +572,21 @@ export const checkMovie = (
     ...(find.year === undefined ? ['its year'] : []),
     ...(timeChecked ? [] : ['its running time']),
   ];
+  // No year, but the exact title and a running time within 3 minutes.
+  const closeRun =
+    timeChecked &&
+    Math.abs((seconds(chosen.length) ?? 0) / 60 - movie.runtime!) <= 3;
+  if (
+    !idMatch &&
+    unchecked.length === 1 &&
+    unchecked[0] === 'its year' &&
+    closeRun
+  ) {
+    reasons.push(
+      'No year given: taken on its exact title and a running time within 3 minutes'
+    );
+    unchecked.length = 0;
+  }
   if (unchecked.length && !idMatch) {
     return {
       ok: false,
@@ -532,7 +608,7 @@ export const checkMovie = (
   if (chosen.source !== 'original') {
     reasons.push('A copy archive.org made (derivative), not the uploaded file');
   }
-  const words = qualityWords(chosen);
+  const words = qualityWords(chosen, 'movie');
   reasons.push(qualityReason(chosen, words));
   const exact =
     timeChecked &&
@@ -599,10 +675,27 @@ const episodeIn = (
   }
   const titled =
     episodeTitled(name, ctx.episodes) ??
-    episodeNamedIn(name, ctx.episodes, ctx.names);
+    episodeNamedIn(name, ctx.episodes, ctx.names) ??
+    exactlyTitled(name, ctx);
   return titled
     ? { episode: titled, by: `Episode title "${titled.title}" in the name` }
     : undefined;
+};
+
+/**
+ * The one episode whose whole title follows the series' name and nothing
+ * else: "Harbour Lights Fog Bell".
+ */
+const exactlyTitled = (
+  name: string,
+  ctx: SeriesContext
+): SonarrEpisode | undefined => {
+  const rest = afterName(baseName(name), ctx.names)?.join(' ');
+  if (!rest) return undefined;
+  const found = ctx.episodes.filter(
+    (e) => !!e.title && wordsOf(e.title).join(' ') === rest
+  );
+  return found.length === 1 ? found[0] : undefined;
 };
 
 /** Several episodes in one name: S01E01E02, S01E01-02, 1x01-02. */
@@ -619,9 +712,11 @@ const EPISODE_MARK =
  * "Harbour Lights (1987) - S01E02 - Fog" is "Harbour Lights".
  */
 export const seriesNameOf = (name: string): string => {
-  const mark = name.match(EPISODE_MARK);
-  const head = mark ? name.slice(0, mark.index) : name;
-  return bareTitle(head.replace(/[._]+/g, ' '))
+  // Brackets first: "(TV Series 2004)" holds no episode.
+  const plain = bareTitle(name.replace(/[._]+/g, ' '));
+  const mark = plain.match(EPISODE_MARK);
+  const head = mark ? plain.slice(0, mark.index) : plain;
+  return head
     .replace(/\b(19|20)\d{2}\s*$/, '')
     .replace(/[\s\-–—:|,#]+$/, '')
     .trim();
@@ -637,20 +732,75 @@ const wordsOf = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
+/** Words that may follow a series' name and still mean the series. */
+const GENERIC = new Set([
+  'the',
+  'a',
+  'complete',
+  'series',
+  'season',
+  'seasons',
+  'collection',
+  'tv',
+  'show',
+  'shows',
+  'episode',
+  'episodes',
+  'dvd',
+  'box',
+  'set',
+  'full',
+  'all',
+  'of',
+  'and',
+  'first',
+  'second',
+  'third',
+  'fourth',
+  'fifth',
+  'sixth',
+  'seventh',
+  'eighth',
+  'ninth',
+  'tenth',
+]);
+
+const genericWord = (w: string) =>
+  GENERIC.has(w) || /^\d+(st|nd|rd|th)?$/.test(w);
+
 /**
- * Whether a name is another series that starts with this one's name:
- * "Lost in Space" for "Lost".
+ * How a name stands to the series' names: the name itself, the name and
+ * only general words ("Lost: The Complete First Season", "Lost TV Show
+ * Episodes"), or another, longer name that starts with it ("Lost in
+ * Space").
  */
-const longerName = (name: string, names: string[]): boolean => {
+const nameFit = (
+  name: string,
+  names: string[]
+): 'same' | 'general' | 'longer' | undefined => {
+  if (sameShow(name, names)) return 'same';
   const words = wordsOf(name);
-  return names.some((n) => {
+  let fit: 'general' | 'longer' | undefined;
+  for (const n of names) {
     const own = wordsOf(n);
-    return (
-      own.length > 0 &&
-      words.length > own.length &&
-      own.every((w, i) => words[i] === w)
-    );
-  });
+    if (!own.length || words.length <= own.length) continue;
+    if (!own.every((w, i) => words[i] === w)) continue;
+    if (words.slice(own.length).every(genericWord)) return 'general';
+    fit = 'longer';
+  }
+  return fit;
+};
+
+/** The words of a name after the series' name, if it starts with it. */
+const afterName = (name: string, names: string[]): string[] | undefined => {
+  const words = wordsOf(name);
+  for (const n of [...names].sort((a, b) => b.length - a.length)) {
+    const own = wordsOf(n);
+    if (own.length && own.every((w, i) => words[i] === w)) {
+      return words.slice(own.length);
+    }
+  }
+  return undefined;
 };
 
 /** Whether an episode's file runs about an episode's length. */
@@ -667,7 +817,8 @@ const seriesNamed = (
   title: string,
   ctx: SeriesContext
 ): 'name' | 'episode' | undefined => {
-  if (sameShow(seriesNameOf(title), ctx.names)) return 'name';
+  const fit = nameFit(seriesNameOf(title), ctx.names);
+  if (fit === 'same' || fit === 'general') return 'name';
   const lower = title.toLowerCase();
   const startsWithName = ctx.names.some((n) => {
     const own = n.toLowerCase().trim();
@@ -703,7 +854,13 @@ export const checkSeries = (
   const blocked = restriction(identifier, item);
   if (blocked) return { ok: false, problem: blocked };
   const wanted = new Set(missing.map((e) => e.id));
-  const videos = videosOf(item, ctx.names).sort(videoRank);
+  const videos = creditOriginals(
+    videosOf(item, [
+      ...ctx.names,
+      ...ctx.episodes.map((e) => e.title ?? '').filter(Boolean),
+    ]),
+    item
+  ).sort(videoRank);
   if (!videos.length) return { ok: false, problem: 'No video file in it' };
   const runtime = ctx.series.runtime;
   const best = new Map<
@@ -716,14 +873,14 @@ export const checkSeries = (
   for (const file of videos) {
     const own = baseName(file.name);
     const fileTitle = String(file.title ?? '');
-    // A file named for another series ("Lost in Space S01E02" for "Lost").
+    // A file numbered for another series ("Lost in Space S01E02" for
+    // "Lost"). A name without a number is left to the episode titles.
     if (
-      [own, fileTitle].some((name) => {
-        const head = seriesNameOf(name);
-        return (
-          !!head && !sameShow(head, ctx.names) && longerName(head, ctx.names)
-        );
-      })
+      [own, fileTitle].some(
+        (name) =>
+          EPISODE_MARK.test(name) &&
+          nameFit(seriesNameOf(name), ctx.names) === 'longer'
+      )
     ) {
       otherSeries += 1;
       continue;
@@ -749,7 +906,7 @@ export const checkSeries = (
       continue;
     }
     if (best.has(found.episode.id)) continue;
-    const words = qualityWords(file);
+    const words = qualityWords(file, 'series');
     best.set(found.episode.id, {
       by: found.by,
       numbered: !!found.numbered,
@@ -798,7 +955,7 @@ export const checkSeries = (
             : `Running time not checked for ${untimed} of ${picks.length} files`,
         ]
       : []),
-    qualityReason(top, qualityWords(top)),
+    qualityReason(top, qualityWords(top, 'series')),
   ];
   return {
     ok: true,
@@ -819,9 +976,9 @@ export const checkSeries = (
 
 /* --------------------------- screening results --------------------------- */
 
-/** A search result's year: its year field, a year in its title, its date. */
+/** A search result's own year: its year field, or a year in its title. */
 const docYear = (doc: ArchiveDoc): number | undefined =>
-  yearOf(doc.year) ?? titleYearOf(doc.title) ?? yearOf(doc.date);
+  yearOf(doc.year) ?? titleYearOf(doc.title);
 
 const downloadsOf = (doc: ArchiveDoc) => numberOf(first(doc.downloads));
 
@@ -852,8 +1009,10 @@ export const screenDocs = (
       const idMatch = ids.imdbHit || ids.tmdbHit;
       const titleOk = sameShow(bareTitle(title), screen.ctx.names);
       if (!titleOk && !idMatch) continue;
-      const year = docYear(doc);
-      if (year !== undefined && Math.abs(year - movie.year) > 1) continue;
+      // A year only from its date (often the upload's) drops nothing.
+      const own = docYear(doc);
+      if (own !== undefined && Math.abs(own - movie.year) > 1) continue;
+      const year = own ?? yearOf(doc.date);
       scored.push({
         doc,
         score:
@@ -1144,6 +1303,7 @@ export const planAlbum = async (
     for (const track of tracks) tracksOf.set(track.id, track.duration);
   }
   let placed = 0;
+  let checked = 0;
   let differ = 0;
   const plan = judged.plan.map((entry) => {
     const own = byIndex.get(entry.index);
@@ -1154,6 +1314,7 @@ export const planAlbum = async (
     const duration = tracksOf.get(entry.episodeIds[0]);
     const length = seconds(own.file.length);
     if (!duration || !length) return real;
+    checked += 1;
     if (sameTrackLength(length, duration)) return real;
     differ += 1;
     return {
@@ -1180,11 +1341,19 @@ export const planAlbum = async (
             : e
         )
       : plan;
-  if (placed && !differ) {
-    reasons.push('Every matched track’s length agrees with Lidarr’s');
-  } else if (differ) {
+  if (differ) {
     reasons.push(`${differ} track lengths differ from Lidarr’s`);
+  } else if (placed && checked === placed) {
+    reasons.push('Every matched track’s length agrees with Lidarr’s');
+  } else if (checked) {
+    reasons.push(
+      `Lengths agree for the ${checked} of ${placed} matched tracks that could be compared`
+    );
+  } else if (placed) {
+    reasons.push('No track lengths could be compared with Lidarr’s');
   }
-  if (placed === tracks && !differ) find.confidence = 'high';
+  // Sure only with every track placed and every length compared.
+  find.confidence =
+    placed === tracks && checked === placed && !differ ? 'high' : 'medium';
   return { plan: final, summary: summarize(final), reasons };
 };

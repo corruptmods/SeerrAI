@@ -1,29 +1,22 @@
-import { ArchiveOrgAPI, useArchiveOrg } from '@server/api/archiveorg';
-import QBittorrentAPI from '@server/api/downloadclients/qbittorrent';
 import ProwlarrAPI from '@server/api/prowlarr';
 import { getRepository } from '@server/datasource';
 import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import backfill from '@server/lib/backfill/engine';
-import type {
-  RadarrMovieDetail,
-  RadarrParseResult,
-} from '@server/lib/backfill/radarr';
-import BackfillRadarr from '@server/lib/backfill/radarr';
-import type {
-  SonarrQuality,
-  SonarrQualityProfile,
-} from '@server/lib/backfill/sonarr';
-import notificationManager from '@server/lib/notifications';
-import type { RadarrSettings } from '@server/lib/settings';
 import { BACKFILL_DEFAULTS, getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
+import type { FakeArchiveOrg } from '@server/test/fakeArchiveOrg';
+import {
+  FILM_HASH,
+  FILM_TORRENT,
+  ben,
+  startFakeArchiveOrg,
+  useFakeArchiveOrg,
+} from '@server/test/fakeArchiveOrg';
+import type { FilmBackfill } from '@server/test/fakeFilmBackfill';
+import { FILM, stubFilmBackfill } from '@server/test/fakeFilmBackfill';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import type { Server } from 'node:http';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import {
   after,
   afterEach,
@@ -45,328 +38,21 @@ setupTestDb();
  */
 
 const MB = 1024 ** 2;
-const GB = 1024 ** 3;
-const WEBRIP_480: SonarrQuality = {
-  quality: { id: 12, name: 'WEBRip-480p' },
-  revision: { version: 1, real: 0 },
-};
-const PROFILE: SonarrQualityProfile = {
-  id: 6,
-  name: 'Any',
-  upgradeAllowed: true,
-  cutoff: 12,
-  items: [{ quality: WEBRIP_480.quality, allowed: true }],
-  minFormatScore: 0,
-  cutoffFormatScore: 0,
-};
 
-const FILM: RadarrMovieDetail = {
-  id: 55,
-  title: 'Glasswing',
-  year: 1931,
-  tmdbId: 9001,
-  imdbId: 'tt7700001',
-  runtime: 72,
-  path: '/movies/Glasswing (1931)',
-  qualityProfileId: 6,
-  monitored: true,
-  isAvailable: true,
-  hasFile: false,
-  movieFileId: 0,
-  lastSearchTime: '2026-01-01T00:00:00Z',
-};
-
-const parse = (title: string): RadarrParseResult =>
-  title.startsWith('Glasswing (1931)')
-    ? {
-        title,
-        movie: { id: 55, title: 'Glasswing', year: 1931 },
-        parsedMovieInfo: { quality: WEBRIP_480 },
-      }
-    : { title };
-
-const ben = (value: unknown): Buffer => {
-  if (typeof value === 'number') return Buffer.from(`i${value}e`);
-  if (typeof value === 'string' || Buffer.isBuffer(value)) {
-    const b = Buffer.isBuffer(value) ? value : Buffer.from(value);
-    return Buffer.concat([Buffer.from(`${b.length}:`), b]);
-  }
-  if (Array.isArray(value)) {
-    return Buffer.concat([
-      Buffer.from('l'),
-      ...value.map(ben),
-      Buffer.from('e'),
-    ]);
-  }
-  const dict = value as Record<string, unknown>;
-  return Buffer.concat([
-    Buffer.from('d'),
-    ...Object.keys(dict)
-      .sort()
-      .flatMap((k) => [ben(k), ben(dict[k])]),
-    Buffer.from('e'),
-  ]);
-};
-
-const INFO = {
-  name: 'glasswing_1931',
-  'piece length': 4194304,
-  pieces: Buffer.alloc(20),
-  files: [
-    { length: 600 * MB, path: ['Glasswing.mp4'] },
-    { length: 2000, path: ['glasswing_1931_meta.xml'] },
-    { length: 30 * MB, path: ['Glasswing_trailer.mp4'] },
-  ],
-};
-const TORRENT = ben({
-  announce: 'http://bt1.archive.org:6969/announce',
-  'url-list': ['https://archive.org/download/'],
-  info: INFO,
-});
-const HASH = createHash('sha1').update(ben(INFO)).digest('hex');
-
-const ITEM = {
-  metadata: {
-    identifier: 'glasswing_1931',
-    title: 'Glasswing',
-    year: '1931',
-    mediatype: 'movies',
-    collection: ['feature_films'],
-    licenseurl: 'http://creativecommons.org/publicdomain/mark/1.0/',
-  },
-  files: [
-    {
-      name: 'Glasswing.mp4',
-      source: 'original',
-      format: 'h.264',
-      size: String(600 * MB),
-      length: '4321.5',
-      height: '480',
-      width: '640',
-    },
-    {
-      name: 'Glasswing_trailer.mp4',
-      source: 'original',
-      size: String(30 * MB),
-      length: '95',
-    },
-    { name: 'glasswing_1931_meta.xml', source: 'metadata', format: 'Metadata' },
-    {
-      name: 'glasswing_1931_archive.torrent',
-      source: 'metadata',
-      format: 'Archive BitTorrent',
-    },
-  ],
-};
-
-let server: Server;
-let asked: string[];
+let archive: FakeArchiveOrg;
+let film: FilmBackfill;
 
 before(async () => {
-  server = createServer((req, res) => {
-    const url = new URL(req.url ?? '', 'http://x');
-    asked.push(url.pathname);
-    if (url.pathname === '/advancedsearch.php') {
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({
-          response: {
-            numFound: 2,
-            docs: [
-              {
-                identifier: 'glasswing_1931',
-                title: 'Glasswing',
-                year: '1931',
-              },
-              {
-                identifier: 'lantern_song_1950',
-                title: 'Lantern Song',
-                year: '1950',
-              },
-            ],
-          },
-        })
-      );
-      return;
-    }
-    if (url.pathname === '/metadata/glasswing_1931') {
-      res
-        .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify(ITEM));
-      return;
-    }
-    if (url.pathname === '/metadata/lantern_song_1950') {
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({
-          metadata: { identifier: 'lantern_song_1950', title: 'Lantern Song' },
-          files: [],
-        })
-      );
-      return;
-    }
-    if (
-      url.pathname === '/download/glasswing_1931/glasswing_1931_archive.torrent'
-    ) {
-      res.writeHead(200).end(TORRENT);
-      return;
-    }
-    res.writeHead(404).end();
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  archive = await startFakeArchiveOrg();
 });
 
-after(() => {
-  useArchiveOrg(undefined);
-  server.close();
-});
-
-let movie: RadarrMovieDetail;
-let added: { torrent?: Buffer; hash: string }[];
-let priorities: { indexes: number[]; priority: number }[];
-let imports: { path: string; movieId: number }[][];
-let done: boolean;
+after(() => archive.close());
 
 beforeEach(() => {
-  asked = [];
-  added = [];
-  priorities = [];
-  imports = [];
-  done = false;
-  movie = { ...FILM };
-  useArchiveOrg(
-    new ArchiveOrgAPI({
-      baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-      spacingMs: 0,
-      wait: async () => undefined,
-    })
-  );
-  const settings = getSettings();
-  settings.backfill = {
-    ...BACKFILL_DEFAULTS,
-    enabled: true,
-    searchWith: 'prowlarr',
-    prowlarr: {
-      ...BACKFILL_DEFAULTS.prowlarr,
-      hostname: 'prowlarr',
-      apiKey: 'k',
-    },
-    torrentClientId: 1,
-    includeMovies: true,
-    // Even with auto-approve on, an archive.org find waits for an admin.
+  useFakeArchiveOrg(archive);
+  // Even with auto-approve on, an archive.org find waits for an admin.
+  film = stubFilmBackfill({
     autoApprove: { enabled: true, minScore: -10_000, maxSizeGb: 100 },
-    archiveOrg: { enabled: true, movies: true, series: true, music: true },
-  };
-  settings.sonarr = [];
-  settings.radarr = [
-    {
-      id: 0,
-      name: 'Radarr',
-      hostname: 'radarr',
-      port: 7878,
-      apiKey: 'x',
-      useSsl: false,
-      is4k: false,
-    } as unknown as RadarrSettings,
-  ];
-  settings.downloadClients = [
-    {
-      id: 1,
-      name: 'qBittorrent',
-      type: 'qbittorrent',
-      hostname: 'qbittorrent',
-      port: 8080,
-      useSsl: false,
-      urlBase: '',
-      apiKey: '',
-      username: '',
-      password: '',
-    },
-  ];
-
-  mock.method(notificationManager, 'sendNotification', () => undefined);
-  const radarr = BackfillRadarr.prototype;
-  mock.method(radarr, 'getWanted', async (kind: string) => ({
-    records: kind === 'missing' && !movie.hasFile ? [movie] : [],
-    complete: true,
-  }));
-  mock.method(radarr, 'getMovieQueueCount', async () => 0);
-  mock.method(radarr, 'getMovieDetail', async () => movie);
-  mock.method(radarr, 'getMovieFile', async () => null);
-  mock.method(radarr, 'getQualityProfile', async () => PROFILE);
-  mock.method(radarr, 'getQualityDefinitions', async () => []);
-  mock.method(radarr, 'parse', async (title: string) => parse(title));
-  mock.method(radarr, 'getRootFoldersNow', async () => [
-    { path: '/movies', freeSpace: 50 * 1024 * GB },
-  ]);
-  mock.method(radarr, 'getRemotePathMappings', async () => [
-    { host: 'qbittorrent', remotePath: '/downloads/', localPath: '/data/' },
-  ]);
-  mock.method(
-    radarr,
-    'manualImport',
-    async (list: { path: string; movieId: number }[]) => {
-      imports.push(list.map((f) => ({ path: f.path, movieId: f.movieId })));
-      return 31;
-    }
-  );
-  mock.method(radarr, 'getCommand', async () => ({
-    id: 31,
-    name: 'ManualImport',
-    status: 'completed',
-  }));
-  // Prowlarr has nothing.
-  mock.method(ProwlarrAPI.prototype, 'search', async () => []);
-  mock.method(ProwlarrAPI.prototype, 'fetchRelease', async () => {
-    throw new Error('Prowlarr is not asked for archive.org finds');
-  });
-
-  const qbit = QBittorrentAPI.prototype;
-  let inClient = false;
-  mock.method(qbit, 'ensureCategory', async () => undefined);
-  mock.method(
-    qbit,
-    'addTorrent',
-    async (t: { torrent?: Buffer; hash: string }) => {
-      added.push({ torrent: t.torrent, hash: t.hash });
-      inClient = true;
-    }
-  );
-  mock.method(qbit, 'getTorrent', async () =>
-    inClient
-      ? {
-          hash: HASH,
-          name: INFO.name,
-          state: done ? 'stoppedUP' : 'downloading',
-          progress: done ? 1 : 0.5,
-          size: 600 * MB,
-          amount_left: done ? 0 : 300 * MB,
-          eta: 60,
-          dlspeed: 1000,
-          save_path: '/downloads/backfill',
-          content_path: '/downloads/backfill/glasswing_1931',
-        }
-      : undefined
-  );
-  mock.method(qbit, 'getFiles', async () =>
-    INFO.files.map((f, index) => ({
-      index,
-      name: [INFO.name, ...f.path].join('/'),
-      size: f.length,
-      progress: done && index === 0 ? 1 : 0,
-      priority: index === 0 ? 1 : 0,
-    }))
-  );
-  mock.method(
-    qbit,
-    'setFilePriority',
-    async (_hash: string, indexes: number[], priority: number) => {
-      priorities.push({ indexes: [...indexes].sort(), priority });
-    }
-  );
-  mock.method(qbit, 'startTorrent', async () => undefined);
-  mock.method(qbit, 'getCategoryTorrents', async () => []);
-  mock.method(qbit, 'stopTorrent', async () => undefined);
-  mock.method(qbit, 'deleteTorrent', async () => {
-    inClient = false;
   });
 });
 
@@ -382,7 +68,9 @@ const searched = async (): Promise<BackfillSeries> => {
   while (backfill.isSearching(row.id)) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  return getRepository(BackfillSeries).findOneOrFail({ where: { id: row.id } });
+  return getRepository(BackfillSeries).findOneOrFail({
+    where: { id: row.id },
+  });
 };
 
 describe('Backfill: archive.org as a fallback', () => {
@@ -393,7 +81,7 @@ describe('Backfill: archive.org as a fallback', () => {
     };
     const row = await searched();
     assert.equal(row.status, 'none');
-    assert.deepEqual(asked, []);
+    assert.deepEqual(archive.asked, []);
   });
 
   it('is never asked for a kind of title left out', async () => {
@@ -402,7 +90,7 @@ describe('Backfill: archive.org as a fallback', () => {
       archiveOrg: { enabled: true, movies: false, series: true, music: true },
     };
     await searched();
-    assert.deepEqual(asked, []);
+    assert.deepEqual(archive.asked, []);
   });
 
   it('offers what it finds for approval, then hands the approved torrent to the usual download and import', async () => {
@@ -417,7 +105,7 @@ describe('Backfill: archive.org as a fallback', () => {
     assert.equal(candidate.status, 'ready');
     assert.equal(candidate.guid, 'archive.org:glasswing_1931');
     assert.equal(candidate.indexer, 'archive.org');
-    assert.equal(candidate.infoHash, HASH);
+    assert.equal(candidate.infoHash, FILM_HASH);
     assert.equal(candidate.summary?.fill, 1);
     const find = candidate.summary?.archive;
     assert.equal(
@@ -431,23 +119,26 @@ describe('Backfill: archive.org as a fallback', () => {
 
     // Not taken on its own, auto-approve or not: nothing downloads yet.
     assert.equal(await getRepository(BackfillJob).count(), 0);
-    assert.equal(added.length, 0);
+    assert.equal(film.added.length, 0);
 
     const job = await backfill.approve(candidate.id, { mode: 'missing' });
-    assert.equal(added.length, 1);
-    assert.equal(added[0].hash, HASH);
-    assert.ok(added[0].torrent?.equals(TORRENT), 'archive.org’s own torrent');
-    assert.deepEqual(priorities, [
+    assert.equal(film.added.length, 1);
+    assert.equal(film.added[0].hash, FILM_HASH);
+    assert.ok(
+      film.added[0].torrent?.equals(FILM_TORRENT),
+      'archive.org’s own torrent'
+    );
+    assert.deepEqual(film.priorities, [
       { indexes: [1, 2], priority: 0 },
       { indexes: [0], priority: 1 },
     ]);
 
-    done = true;
+    film.done = true;
     await backfill.tick();
-    assert.deepEqual(imports, [
+    assert.deepEqual(film.imports, [
       [{ path: '/data/backfill/glasswing_1931/Glasswing.mp4', movieId: 55 }],
     ]);
-    movie = { ...movie, hasFile: true, movieFileId: 901 };
+    film.movie = { ...film.movie, hasFile: true, movieFileId: 901 };
     await backfill.tick();
     const finished = await getRepository(BackfillJob).findOneOrFail({
       where: { id: job.id },
@@ -456,7 +147,7 @@ describe('Backfill: archive.org as a fallback', () => {
   });
 
   it('turns down an item from another year, saying why', async () => {
-    movie = { ...FILM, year: 1958, imdbId: undefined };
+    film.movie = { ...FILM, year: 1958, imdbId: undefined };
     const row = await searched();
     assert.equal(row.status, 'none');
     const [candidate] = await getRepository(BackfillCandidate).find({
@@ -465,7 +156,7 @@ describe('Backfill: archive.org as a fallback', () => {
     assert.equal(candidate.status, 'rejected');
     assert.equal(candidate.reason, 'From 1931, not 1958');
     assert.ok(
-      !asked.includes(
+      !archive.asked.includes(
         '/download/glasswing_1931/glasswing_1931_archive.torrent'
       ),
       'no torrent fetched for an item turned down'
@@ -503,6 +194,6 @@ describe('Backfill: archive.org as a fallback', () => {
     };
     await searched();
     assert.equal(searchArchive.mock.callCount(), 0);
-    assert.deepEqual(asked, []);
+    assert.deepEqual(archive.asked, []);
   });
 });

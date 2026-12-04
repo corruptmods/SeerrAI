@@ -159,7 +159,7 @@ import type {
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAxiosError } from 'axios';
-import { In, IsNull, MoreThan, Not } from 'typeorm';
+import { In, IsNull, Like, MoreThan, Not } from 'typeorm';
 
 /*
  * Backfill's engine.
@@ -2700,6 +2700,38 @@ class Backfill {
       });
     }
     return found;
+  }
+
+  /**
+   * Searches archive.org for one title on request (the admin agent), and
+   * keeps what it finds with the title's other candidates, for approval.
+   * Earlier archive.org finds no one acted on are replaced.
+   */
+  public async searchArchiveFor(
+    row: BackfillSeries
+  ): Promise<BackfillCandidate[]> {
+    const candidates = getRepository(BackfillCandidate);
+    const target = await this.target(row);
+    const earlier = await candidates.find({
+      where: { seriesId: row.id, status: In(['skipped', 'approved', 'dead']) },
+    });
+    const passedOver = new Set(
+      earlier.flatMap((c) => [c.guid, c.infoHash ?? ''].filter(Boolean))
+    );
+    const found = await this.searchArchive(row, target, passedOver);
+    await candidates.delete({
+      seriesId: row.id,
+      guid: Like(`${archiveGuid('')}%`),
+      status: In(['ready', 'rejected', 'failed']),
+    });
+    const saved = await candidates.save(found);
+    if (saved.some((c) => c.status === 'ready')) {
+      await getRepository(BackfillSeries).update(
+        { id: row.id, status: In(['stuck', 'none']) },
+        { status: 'found' }
+      );
+    }
+    return saved;
   }
 
   /**

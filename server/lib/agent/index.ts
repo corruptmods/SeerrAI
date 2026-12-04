@@ -41,6 +41,7 @@ import {
   prowlarrUnavailable,
   readTitleRef,
   runTool,
+  startApprovedArchiveGrab,
   startApprovedGrab,
   titleRef,
 } from '@server/lib/agent/tools';
@@ -1315,6 +1316,15 @@ class Agent {
     const lines: string[] = [];
     for (const change of decision.changes) {
       try {
+        if (change.kind === 'archiveGrab') {
+          const said = await startApprovedArchiveGrab(
+            state,
+            change,
+            `AI agent, approved by ${decision.by}`
+          );
+          lines.push(`Done: ${change.headline}. ${said}`);
+          continue;
+        }
         if (change.kind === 'replace' || change.kind === 'oversizeGrab') {
           // The grab records itself, like any download it starts.
           const said = await startApprovedGrab(

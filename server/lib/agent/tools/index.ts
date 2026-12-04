@@ -8,6 +8,7 @@ import {
   requestTitle,
   searchUpgrade,
 } from '@server/lib/agent/tools/admin';
+import { archiveGrab, searchArchive } from '@server/lib/agent/tools/archive';
 import type {
   AgentState,
   AgentTool,
@@ -32,6 +33,7 @@ import { fixSubtitles } from '@server/lib/agent/tools/subtitles';
 import { findTitle, nameOf, titleStatus } from '@server/lib/agent/tools/titles';
 import { z } from 'zod';
 
+export { startApprovedArchiveGrab } from '@server/lib/agent/tools/archive';
 export {
   Refused,
   ToolError,
@@ -82,6 +84,8 @@ export const TOOLS: AgentTool[] = [
   releaseFiles,
   checkLanguage,
   grab,
+  searchArchive,
+  archiveGrab,
   stopDownload,
   relinkFile,
   askAdmin,

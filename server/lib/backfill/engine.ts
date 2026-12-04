@@ -2562,7 +2562,11 @@ class Backfill {
     const source = target.source;
     const query =
       source.kind === 'movie'
-        ? movieQuery(source.ctx.names, source.ctx.movie.imdbId)
+        ? movieQuery(
+            source.ctx.names,
+            source.ctx.movie.imdbId,
+            source.ctx.movie.tmdbId
+          )
         : source.kind === 'album'
           ? albumQuery(source.ctx.artist.artistName, source.ctx.album.title)
           : seriesQuery(source.ctx.names);

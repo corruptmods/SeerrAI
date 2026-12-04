@@ -105,7 +105,7 @@ Without a category or label, a magnet link Backfill was reading when Seerr AI st
 
 Matching is strict, and anything unsure is left out rather than offered:
 
-- **Films**: the title must match, the year be within one, the IMDb id agree when the item gives one, and the video's running time be within 5 minutes (or 8%) of Radarr's. With no running time to compare, only a matching IMDb id will do. A wrong year or running time is shown as turned down, with the reason; an item about something else isn't shown at all.
+- **Films**: the title must match, the year be within one (from the title, "Glasswing (1931)", when the item gives no year), the IMDb or TMDB id agree when the item gives one, and the video's running time be within 5 minutes (or 8%) of Radarr's. With no running time to compare, only a matching IMDb or TMDB id will do. A wrong year or running time is shown as turned down, with the reason; an item about something else isn't shown at all.
 - **TV episodes**: the series title must match, and each file must name a missing episode (S01E02, 1x02, its air date or its exact title) and run about an episode's length. An item holding a whole season offers only the episodes you're missing; a file holding two episodes is left out.
 - **Music**: the album and artist must match, and the item's tracks are matched to the album's by number, title and length. FLAC is preferred, then the highest-bitrate MP3; live recordings in the etree collection are searched too. Only missing tracks are taken.
 

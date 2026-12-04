@@ -5,6 +5,7 @@ import {
   archiveGuid,
   archiveIdOf,
   archiveSearches,
+  audioKind,
   checkAlbum,
   checkMovie,
   checkSeries,
@@ -14,6 +15,7 @@ import {
   planSeries,
   restriction,
   seconds,
+  titleYearOf,
 } from '@server/lib/backfill/archive';
 import type BackfillLidarr from '@server/lib/backfill/lidarr';
 import type { AlbumTrack } from '@server/lib/backfill/lidarr';
@@ -233,6 +235,83 @@ describe('archive.org: films', () => {
     assert.ok(own.find.reasons.includes('IMDb id matches (tt7700001)'));
   });
 
+  it('reads ids as archive.org gives them: lists, TMDB urns and imdb links', () => {
+    const noRuntime = movieCtx({ ...FILM, runtime: undefined });
+    // A list holding other ids too.
+    const listed = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      filmItem({
+        'external-identifier': ['youtube:Zq0Glasswing', 'urn:imdb:tt7700001'],
+      }),
+      noRuntime,
+      URL
+    );
+    assert.ok(listed.ok);
+    assert.ok(listed.find.reasons.includes('IMDb id matches (tt7700001)'));
+    // A TMDB urn alone is as good as an IMDb id.
+    const tmdb = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      filmItem({ 'external-identifier': 'urn:themoviedb:9001' }),
+      noRuntime,
+      URL
+    );
+    assert.ok(tmdb.ok);
+    assert.ok(tmdb.find.reasons.includes('TMDB id matches (9001)'));
+    assert.equal(tmdb.find.confidence, 'high');
+    const otherTmdb = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      filmItem({
+        'external-identifier': ['urn:themoviedb:9002'],
+      }),
+      movieCtx(),
+      URL
+    );
+    assert.equal(otherTmdb.ok, false);
+    assert.equal(!otherTmdb.ok && otherTmdb.unrelated, true);
+    assert.match(!otherTmdb.ok ? otherTmdb.problem : '', /TMDB id \(9002\)/);
+    // An imdb field, bare or as a link.
+    for (const imdb of ['tt7700001', 'http://imdb.com/title/tt7700001']) {
+      const check = checkMovie(
+        'glasswing_1931',
+        FILM_DOC,
+        filmItem({ imdb }),
+        noRuntime,
+        URL
+      );
+      assert.ok(check.ok, imdb);
+      assert.ok(check.find.reasons.includes('IMDb id matches (tt7700001)'));
+    }
+    const otherImdb = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      filmItem({ imdb: 'http://imdb.com/title/tt7700002' }),
+      movieCtx(),
+      URL
+    );
+    assert.equal(!otherImdb.ok && otherImdb.unrelated, true);
+  });
+
+  it('takes the year from "Title (1931)" when the item gives none', () => {
+    const item = filmItem({ title: 'Glasswing (1931)', licenseurl: undefined });
+    delete item.metadata!.date;
+    const check = checkMovie(
+      'glasswing_1931',
+      { identifier: 'glasswing_1931', title: 'Glasswing (1931)' },
+      item,
+      movieCtx({ ...FILM, imdbId: undefined }),
+      URL
+    );
+    assert.ok(check.ok);
+    assert.equal(check.find.year, 1931);
+    assert.equal(check.find.licence, undefined);
+    assert.ok(check.find.reasons.includes('Year matches (1931)'));
+    assert.equal(titleYearOf('Lantern Song (1940)'), 1940);
+    assert.equal(titleYearOf('Lantern Song 1940s'), undefined);
+  });
+
   it('needs a running time or an IMDb id to go on', () => {
     const check = checkMovie(
       'glasswing_1931',
@@ -294,6 +373,26 @@ describe('archive.org: what can’t be downloaded', () => {
     assert.equal(
       restriction('glasswing_1931', {}),
       'archive.org has no such item'
+    );
+    // A dark item comes back with nothing but is_dark.
+    assert.equal(
+      restriction('glasswing_1931', { is_dark: true }),
+      'Taken down on archive.org'
+    );
+    // access-restricted-item is the string "true", as on tvnews items.
+    assert.equal(
+      restriction(
+        'glasswing_1931',
+        filmItem({ 'access-restricted-item': 'false' })
+      ),
+      null
+    );
+    assert.match(
+      restriction(
+        'glasswing_1931',
+        filmItem({ collection: ['feature_films', 'printdisabled'] })
+      )!,
+      /printdisabled/
     );
   });
 
@@ -644,6 +743,83 @@ describe('archive.org: albums', () => {
     assert.equal(check.find.confidence, 'medium');
   });
 
+  it('reads archive.org’s audio formats, lossless first', () => {
+    const kind = (name: string, format: string) =>
+      audioKind({ name, format })?.label;
+    assert.equal(kind('a.flac', '24bit Flac'), 'FLAC 24bit');
+    assert.equal(kind('a.flac', 'Flac'), 'FLAC');
+    assert.equal(kind('a.flac', 'FLAC'), 'FLAC');
+    assert.equal(kind('a.mp3', 'VBR MP3'), 'MP3-VBR-V0');
+    assert.equal(kind('a.mp3', '320Kbps MP3'), 'MP3-320');
+    assert.equal(kind('a.mp3', '128Kbps MP3'), 'MP3-128');
+    assert.equal(kind('a.ogg', 'Ogg Vorbis'), undefined);
+    assert.equal(kind('a.ffp', 'Flac FingerPrint'), undefined);
+    const rank = (name: string, format: string) =>
+      audioKind({ name, format })!.rank;
+    assert.ok(rank('a.flac', '24bit Flac') < rank('a.flac', 'Flac'));
+    assert.ok(rank('a.flac', 'Flac') < rank('a.mp3', '320Kbps MP3'));
+    assert.ok(rank('a.mp3', '320Kbps MP3') < rank('a.mp3', 'VBR MP3'));
+    assert.ok(rank('a.mp3', 'VBR MP3') < rank('a.mp3', '128Kbps MP3'));
+    assert.ok(rank('a.mp3', '128Kbps MP3') < rank('a.mp3', '64Kbps MP3'));
+  });
+
+  it('takes a live recording’s VBR MP3s over its low-bitrate ones and Ogg', () => {
+    const item: ArchiveItem = {
+      metadata: {
+        identifier: 'gw2001-05-08',
+        title: 'Static Garden',
+        creator: 'Glasswing',
+        collection: ['Glasswing', 'etree'],
+      },
+      files: [
+        ...ALBUM_ITEM.files!.filter((f) => f.name.endsWith('.mp3')),
+        audio('gw01_64kb.mp3', '64Kbps MP3', 'Opening', 1, 201, 'derivative'),
+        audio(
+          'gw02_64kb.mp3',
+          '64Kbps MP3',
+          'Lantern Song',
+          2,
+          244,
+          'derivative'
+        ),
+        audio(
+          'gw03_64kb.mp3',
+          '64Kbps MP3',
+          'Static Garden',
+          3,
+          313,
+          'derivative'
+        ),
+        audio('gw01.ogg', 'Ogg Vorbis', 'Opening', 1, 201, 'derivative'),
+        audio('gw02.ogg', 'Ogg Vorbis', 'Lantern Song', 2, 244, 'derivative'),
+        audio('gw03.ogg', 'Ogg Vorbis', 'Static Garden', 3, 313, 'derivative'),
+        { name: 'gw.ffp', format: 'Flac FingerPrint', source: 'original' },
+        {
+          name: 'gw2001-05-08_archive.torrent',
+          format: 'Archive BitTorrent',
+          source: 'metadata',
+        },
+      ],
+    };
+    // Lengths as "MM:SS" here, as some audio items give them.
+    item.files![0].length = '3:21';
+    item.files![1].length = '4:04';
+    item.files![2].length = '5:13';
+    const check = checkAlbum(
+      'gw2001-05-08',
+      { identifier: 'gw2001-05-08' },
+      item,
+      albumCtx(),
+      URL
+    );
+    assert.ok(check.ok);
+    assert.equal(check.find.format, 'MP3-VBR-V0');
+    assert.deepEqual(
+      check.picks.map((p) => p.file.name),
+      ['gw01.mp3', 'gw02.mp3', 'gw03.mp3']
+    );
+  });
+
   it('turns down another artist’s album of the same name', () => {
     const check = checkAlbum(
       'x',
@@ -672,8 +848,8 @@ describe('archive.org: settings and queries', () => {
 
   it('builds queries by title, IMDb id and artist, leaving lending items out', () => {
     assert.equal(
-      movieQuery(['Glasswing'], 'tt7700001'),
-      '(title:("Glasswing") OR external-identifier:("urn:imdb:tt7700001")) AND mediatype:(movies) AND NOT collection:(inlibrary OR lendinglibrary OR printdisabled OR stream_only OR internetarchivebooks)'
+      movieQuery(['Glasswing'], 'tt7700001', 9001),
+      '(title:("Glasswing") OR external-identifier:("urn:imdb:tt7700001") OR external-identifier:("urn:themoviedb:9001")) AND mediatype:(movies) AND NOT collection:(inlibrary OR lendinglibrary OR printdisabled OR stream_only OR internetarchivebooks)'
     );
     assert.match(
       albumQuery('Glasswing', 'Static "Garden"'),
@@ -683,6 +859,8 @@ describe('archive.org: settings and queries', () => {
 
   it('reads lengths and guids', () => {
     assert.equal(seconds('4310.2'), 4310.2);
+    assert.equal(seconds('362.74'), 362.74);
+    assert.equal(seconds('03:25'), 205);
     assert.equal(seconds('4:05'), 245);
     assert.equal(seconds('1:01:01'), 3661);
     assert.equal(seconds(''), undefined);

@@ -112,6 +112,14 @@ export const yearOf = (...values: unknown[]): number | undefined => {
   return undefined;
 };
 
+/** A year in brackets in a title: "Glasswing (1940)". */
+export const titleYearOf = (title: unknown): number | undefined => {
+  const match = String(first(title) ?? '').match(
+    /[([](1[89]\d{2}|20\d{2})[)\]]/
+  );
+  return match ? Number(match[1]) : undefined;
+};
+
 /** Seconds from "5423.07", "90:23" or "1:30:23". */
 export const seconds = (value: unknown): number | undefined => {
   const text = String(value ?? '').trim();
@@ -126,10 +134,24 @@ export const seconds = (value: unknown): number | undefined => {
 
 const numberOf = (value: unknown): number => Number(value) || 0;
 
-/** IMDb ids an item carries ("urn:imdb:tt0012345"). */
+/**
+ * IMDb ids an item carries: in `external-identifier` ("urn:imdb:tt0012345",
+ * one string or a list), or in an `imdb` field ("tt0012345", or a link
+ * such as "http://imdb.com/title/tt0012345").
+ */
 export const imdbIdsOf = (...values: unknown[]): string[] => [
   ...new Set(
     values.flatMap(list).flatMap((v) => v.match(/\btt\d{6,9}\b/g) ?? [])
+  ),
+];
+
+/** TMDB ids an item carries ("urn:themoviedb:193125"). */
+export const tmdbIdsOf = (...values: unknown[]): number[] => [
+  ...new Set(
+    values
+      .flatMap(list)
+      .flatMap((v) => [...v.matchAll(/\burn:themoviedb:(\d+)\b/gi)])
+      .map((m) => Number(m[1]))
   ),
 ];
 
@@ -147,8 +169,9 @@ export const restriction = (
   identifier: string,
   item: ArchiveItem
 ): string | null => {
+  // A dark item comes back with no metadata or files at all.
+  if (truthy(item.is_dark)) return 'Taken down on archive.org';
   if (!item.metadata || !item.files) return 'archive.org has no such item';
-  if (item.is_dark) return 'Taken down on archive.org';
   const meta = item.metadata;
   if (truthy(meta['access-restricted-item'])) {
     return 'Access-restricted on archive.org (lending library)';
@@ -212,11 +235,14 @@ const findOf = (
   itemUrl: string
 ): Omit<ArchiveFind, 'confidence' | 'reasons'> => {
   const meta = item.metadata ?? {};
+  const title = first(meta.title) ?? first(doc.title) ?? identifier;
   return {
     identifier,
     url: itemUrl,
-    title: first(meta.title) ?? doc.title ?? identifier,
-    year: yearOf(meta.year, meta.date, doc.year, doc.date),
+    title,
+    // Many feature films give no year or date, only "Title (1940)".
+    year:
+      yearOf(meta.year, meta.date, doc.year, doc.date) ?? titleYearOf(title),
     mediatype: first(meta.mediatype) ?? doc.mediatype,
     collections: list(meta.collection ?? doc.collection),
     licence: first(meta.licenseurl ?? doc.licenseurl),
@@ -231,15 +257,23 @@ const quoted = (text: string) =>
 
 const SKIP_COLLECTIONS = `NOT collection:(${[...NOT_DOWNLOADABLE].join(' OR ')})`;
 
-/** Advanced Search queries for a film: by its names, and its IMDb id. */
-export const movieQuery = (names: string[], imdbId?: string): string => {
+/** Advanced Search queries for a film: by its names, IMDb and TMDB ids. */
+export const movieQuery = (
+  names: string[],
+  imdbId?: string,
+  tmdbId?: number
+): string => {
   const titles = names
     .slice(0, 3)
     .map((n) => `title:(${quoted(n)})`)
     .join(' OR ');
-  const ids = imdbId
-    ? ` OR external-identifier:(${quoted(`urn:imdb:${imdbId}`)})`
-    : '';
+  const ids = [
+    imdbId ? `urn:imdb:${imdbId}` : '',
+    tmdbId ? `urn:themoviedb:${tmdbId}` : '',
+  ]
+    .filter(Boolean)
+    .map((id) => ` OR external-identifier:(${quoted(id)})`)
+    .join('');
   return `(${titles}${ids}) AND mediatype:(movies) AND ${SKIP_COLLECTIONS}`;
 };
 
@@ -305,14 +339,28 @@ export const checkMovie = (
     item.metadata?.['external-identifier'],
     item.metadata?.imdb
   );
-  const imdbMatch = !!movie.imdbId && ids.includes(movie.imdbId);
-  if (movie.imdbId && ids.length && !imdbMatch) {
+  const tmdbIds = tmdbIdsOf(
+    doc['external-identifier'],
+    item.metadata?.['external-identifier']
+  );
+  if (movie.imdbId && ids.length && !ids.includes(movie.imdbId)) {
     return {
       ok: false,
       unrelated: true,
       problem: `Another film by its IMDb id (${ids[0]})`,
     };
   }
+  if (movie.tmdbId && tmdbIds.length && !tmdbIds.includes(movie.tmdbId)) {
+    return {
+      ok: false,
+      unrelated: true,
+      problem: `Another film by its TMDB id (${tmdbIds[0]})`,
+    };
+  }
+  const imdbHit = !!movie.imdbId && ids.includes(movie.imdbId);
+  const tmdbHit = !!movie.tmdbId && tmdbIds.includes(movie.tmdbId);
+  // Either id agreeing is as good as both.
+  const imdbMatch = imdbHit || tmdbHit;
   if (!sameShow(bareTitle(find.title), ctx.names)) {
     if (!imdbMatch) {
       return {
@@ -324,7 +372,8 @@ export const checkMovie = (
   } else {
     reasons.push(`Title matches "${movie.title}"`);
   }
-  if (imdbMatch) reasons.push(`IMDb id matches (${movie.imdbId})`);
+  if (imdbHit) reasons.push(`IMDb id matches (${movie.imdbId})`);
+  if (tmdbHit) reasons.push(`TMDB id matches (${movie.tmdbId})`);
   if (find.year === undefined) {
     if (!imdbMatch) return { ok: false, problem: 'The item gives no year' };
   } else if (Math.abs(find.year - movie.year) > 1) {
@@ -372,7 +421,7 @@ export const checkMovie = (
     }
   }
   if (!chosen) {
-    // No running time to check against: only on the IMDb id's word.
+    // No running time to check against: only on an id's word.
     if (!imdbMatch) {
       return {
         ok: false,
@@ -562,20 +611,28 @@ export const checkSeries = (
   };
 };
 
-/** An audio file's kind, best first. */
-const audioKind = (
-  file: ArchiveFile
+/**
+ * An audio file's kind, best first, from its file name and archive.org's
+ * format ("24bit Flac", "Flac", "VBR MP3", "320Kbps MP3", "64Kbps MP3"…).
+ * Other audio (Ogg Vorbis) and side files ("Flac FingerPrint") are left out.
+ */
+export const audioKind = (
+  file: Pick<ArchiveFile, 'name' | 'format'>
 ): { rank: number; label: string } | undefined => {
-  const format = (file.format ?? '').toLowerCase();
+  const format = String(file.format ?? '').toLowerCase();
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  if (ext === 'flac' || format.includes('flac')) {
-    return { rank: 0, label: /24bit/.test(format) ? 'FLAC 24bit' : 'FLAC' };
+  if (ext === 'flac') {
+    return /24\s*bit/.test(format)
+      ? { rank: 0, label: 'FLAC 24bit' }
+      : { rank: 1, label: 'FLAC' };
   }
-  if (ext === 'mp3' || format.includes('mp3')) {
+  if (ext === 'mp3') {
     const kbps = Number(format.match(/(\d+)\s*kbps/)?.[1] ?? 0);
-    if (kbps >= 256) return { rank: 1, label: `MP3-${kbps}` };
-    if (/vbr/.test(format) || !kbps) return { rank: 2, label: 'MP3-VBR-V0' };
-    return { rank: 3, label: `MP3-${kbps}` };
+    if (kbps >= 256) return { rank: 2, label: `MP3-${kbps}` };
+    // archive.org's VBR MP3s are high quality; an MP3 of unknown bitrate is
+    // taken for one too.
+    if (/vbr/.test(format) || !kbps) return { rank: 3, label: 'MP3-VBR-V0' };
+    return { rank: 4 + (320 - kbps) / 1000, label: `MP3-${kbps}` };
   }
   return undefined;
 };

@@ -1,3 +1,4 @@
+import { ArchiveOrgAPI, ArchiveUnavailable } from '@server/api/archiveorg';
 import { getRepository } from '@server/datasource';
 import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
@@ -178,6 +179,23 @@ describe('Admin agent: archive.org', () => {
       /no longer offers the item "glasswing_1931"/
     );
     assert.equal(await getRepository(BackfillJob).count(), 0);
+  });
+
+  it('says archive.org is resting rather than that it has nothing', async () => {
+    mock.method(ArchiveOrgAPI.prototype, 'search', async () => {
+      throw new ArchiveUnavailable(
+        'archive.org asked to slow down',
+        new Date(Date.now() + 30 * 60_000)
+      );
+    });
+    const state = await stateOf();
+    const tried = await runTool(state, 'search_archive', { title: TITLE });
+    assert.equal(tried.isError, true);
+    assert.match(
+      tried.text,
+      /archive\.org is resting after being busy, until /
+    );
+    assert.doesNotMatch(tried.text, /has nothing/);
   });
 
   it('turns down a reference that is not an archive.org find', async () => {

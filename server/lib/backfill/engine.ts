@@ -548,6 +548,8 @@ class Backfill {
    */
   private ticking = false;
   private searching = new Set<number>();
+  /** Why archive.org could not be searched for a title just now. */
+  private archiveTrouble = new Map<number, string>();
   private failures = new Map<number, number>();
   private starting = new Set<number>();
   /** Hashes of magnet links being read for their file lists. */
@@ -2575,8 +2577,16 @@ class Backfill {
     let docs;
     try {
       docs = await api.search(query, ARCHIVE_ROWS);
+      this.archiveTrouble.delete(row.id);
     } catch (e) {
-      logger.warn('archive.org could not be searched', {
+      const resting = e instanceof ArchiveUnavailable ? e.until : undefined;
+      this.archiveTrouble.set(
+        row.id,
+        resting
+          ? `archive.org is resting after being busy, until ${resting.toLocaleString()}; nothing was searched`
+          : `archive.org could not be searched: ${message(e)}`
+      );
+      logger[resting ? 'info' : 'warn']('archive.org could not be searched', {
         label: LABEL,
         seriesId: row.id,
         title: target.title,
@@ -2699,8 +2709,16 @@ class Backfill {
           item: id,
           errorMessage: message(e),
         });
-        // Busy or out of reach: the rest of the items would fail the same.
-        if (e instanceof ArchiveUnavailable) break;
+        // Left alone now: the rest of the items would fail the same.
+        if (e instanceof ArchiveUnavailable && api.restingUntil()) {
+          this.archiveTrouble.set(
+            row.id,
+            `archive.org is resting after being busy, until ${api
+              .restingUntil()!
+              .toLocaleString()}; not every item was checked`
+          );
+          break;
+        }
         candidate.status = 'failed';
         candidate.reason = plainProblem(e, ARCHIVE_INDEXER).slice(0, 250);
       }
@@ -2742,7 +2760,13 @@ class Backfill {
       const passedOver = new Set(
         earlier.flatMap((c) => [c.guid, c.infoHash ?? ''].filter(Boolean))
       );
+      this.archiveTrouble.delete(row.id);
       const found = await this.searchArchive(row, target, passedOver);
+      // Nothing because archive.org could not be asked is not "nothing".
+      const trouble = this.archiveTrouble.get(row.id);
+      if (!found.some((c) => c.status === 'ready') && trouble) {
+        throw new Error(trouble);
+      }
       await candidates.delete({
         seriesId: row.id,
         guid: Like(`${archiveGuid('')}%`),
@@ -2828,8 +2852,9 @@ class Backfill {
   private fetch(candidate: BackfillCandidate): Promise<FetchedRelease> {
     const item = archiveIdOf(candidate);
     if (item) {
+      // Approved: fetched even while archive.org rests from searches.
       return archiveOrg()
-        .torrent(item)
+        .torrent(item, { duringRest: true })
         .then((data): FetchedRelease => ({ kind: 'torrent', data }));
     }
     return indexerLimits.guard(
@@ -3501,6 +3526,25 @@ class Backfill {
     } catch (e) {
       if (e instanceof IndexerLimitReached) {
         await this.waitOutLimit(job, e, candidate.indexerId);
+        return;
+      }
+      // archive.org busy or out of reach: waited out like an unreachable
+      // app, not counted as the download failing.
+      if (e instanceof ArchiveUnavailable) {
+        const until = e.until ?? archiveOrg().restingUntil();
+        const waiting = until
+          ? `Waiting for archive.org (${e.message}); trying again after ${until.toLocaleString()}`
+          : `Waiting for archive.org (${e.message}); trying again each minute`;
+        job.stage = 'Waiting for archive.org';
+        if (job.log?.at(-1)?.message !== waiting) {
+          this.note(job, 'warn', waiting);
+        }
+        logger.info('Backfill is waiting for archive.org to fetch a torrent', {
+          label: LABEL,
+          jobId: job.id,
+          errorMessage: e.message,
+        });
+        await jobs.save(job);
         return;
       }
       logger.warn('Backfill could not fetch a release from its indexer', {

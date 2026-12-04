@@ -43,8 +43,15 @@ const NETWORK_RETRIES = 2;
 const MAX_WAIT_MS = 60_000;
 /** Longest one request waits in all, over its retries. */
 const MAX_TOTAL_WAIT_MS = 60_000;
-/** How long archive.org is left alone after giving up on a request. */
+/** How long archive.org is left alone after it stays busy. */
 const REST_MS = 30 * 60_000;
+/**
+ * Requests given up on (5xx or out of reach) within this while, for
+ * different things, before archive.org as a whole is left alone; one
+ * item's trouble is that item's.
+ */
+const TROUBLE_WINDOW_MS = 10 * 60_000;
+const TROUBLED_PATHS = 3;
 const TIMEOUT_MS = 30_000;
 const MB = 1024 * 1024;
 /** Largest answers read: a search, an item's metadata, a torrent. */
@@ -134,7 +141,25 @@ export const SEARCH_FIELDS = [
 ] as const;
 
 /** archive.org could not be asked now, and why. */
-export class ArchiveUnavailable extends Error {}
+export class ArchiveUnavailable extends Error {
+  constructor(
+    message: string,
+    /** While archive.org is left alone: until when. */
+    public readonly until?: Date
+  ) {
+    super(message);
+    this.name = 'ArchiveUnavailable';
+  }
+}
+
+/** Options of a request. */
+export interface ArchiveAsk {
+  /**
+   * Sent even while archive.org is left alone (a download an admin
+   * approved), though still after any wait it asked for.
+   */
+  duringRest?: boolean;
+}
 
 const sleep = (ms: number): Promise<void> =>
   new Promise<void>((r) => setTimeout(r, ms));
@@ -173,6 +198,8 @@ export class ArchiveOrgAPI {
   /** Busy or out of reach: every request fails at once before this. */
   private restUntil = 0;
   private restReason = '';
+  /** Recent requests given up on, by path. */
+  private troubles: { path: string; at: number }[] = [];
   /** Oldest first, for dropping the least recently used. */
   private cache = new Map<
     string,
@@ -245,12 +272,16 @@ export class ArchiveOrgAPI {
   }
 
   /** The item's torrent file. */
-  public async torrent(identifier: string): Promise<Buffer> {
+  public async torrent(
+    identifier: string,
+    ask: ArchiveAsk = {}
+  ): Promise<Buffer> {
     const id = encodeURIComponent(identifier);
     const data = await this.send<ArrayBuffer>(
       `/download/${id}/${id}_archive.torrent`,
       'arraybuffer',
-      MAX_TORRENT_BYTES
+      MAX_TORRENT_BYTES,
+      ask
     );
     const buffer = Buffer.from(data);
     if (buffer.length > MAX_TORRENT_BYTES) {
@@ -259,7 +290,7 @@ export class ArchiveOrgAPI {
     return buffer;
   }
 
-  /** Forgets cached answers and any rest (tests, or a manual search). */
+  /** For tests: forgets cached answers and any rest. */
   public forget(): void {
     this.cache.clear();
     this.cacheBytes = 0;
@@ -339,26 +370,46 @@ export class ArchiveOrgAPI {
   private rest(reason: string): ArchiveUnavailable {
     this.restUntil = Date.now() + this.restMs;
     this.restReason = reason;
-    logger.warn(
-      `archive.org left alone until ${new Date(this.restUntil).toISOString()}`,
-      { label: LABEL, reason }
+    this.troubles = [];
+    const until = new Date(this.restUntil);
+    logger.warn(`archive.org left alone until ${until.toISOString()}`, {
+      label: LABEL,
+      reason,
+    });
+    return new ArchiveUnavailable(reason, until);
+  }
+
+  /**
+   * A request given up on: archive.org is left alone after a 429, or after
+   * trouble with several different requests lately; otherwise only this
+   * request failed.
+   */
+  private gaveUp(path: string, reason: string, slowDown: boolean) {
+    const now = Date.now();
+    this.troubles = this.troubles.filter(
+      (t) => t.at > now - TROUBLE_WINDOW_MS && t.path !== path
     );
+    this.troubles.push({ path, at: now });
+    if (slowDown || this.troubles.length >= TROUBLED_PATHS) {
+      return this.rest(reason);
+    }
     return new ArchiveUnavailable(reason);
   }
 
   private async send<T>(
     path: string,
     responseType: 'json' | 'arraybuffer',
-    maxBytes: number
+    maxBytes: number,
+    ask: ArchiveAsk = {}
   ): Promise<T> {
     let waited = 0;
     let networkTries = 0;
     for (let attempt = 0; ; attempt++) {
-      if (this.restUntil > Date.now()) {
+      if (this.restUntil > Date.now() && !ask.duringRest) {
+        const until = new Date(this.restUntil);
         throw new ArchiveUnavailable(
-          `${this.restReason || 'archive.org is busy'}; not asked again before ${new Date(
-            this.restUntil
-          ).toISOString()}`
+          `${this.restReason || 'archive.org is busy'}; resting until ${until.toISOString()}`,
+          until
         );
       }
       const release = await this.slot();
@@ -372,6 +423,7 @@ export class ArchiveOrgAPI {
           maxContentLength: maxBytes,
           maxBodyLength: maxBytes,
         });
+        this.troubles = [];
         return response.data;
       } catch (e) {
         const status = isAxiosError(e) ? (e.response?.status ?? 0) : 0;
@@ -395,12 +447,14 @@ export class ArchiveOrgAPI {
             status,
             code,
           });
-          throw this.rest(
+          throw this.gaveUp(
+            path.split('?')[0],
             unreached
               ? `archive.org could not be reached (${code})`
               : status === 429
                 ? 'archive.org asked to slow down'
-                : `archive.org answered ${status}`
+                : `archive.org answered ${status}`,
+            status === 429
           );
         }
         waited += wait;

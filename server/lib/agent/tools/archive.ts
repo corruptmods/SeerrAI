@@ -102,7 +102,9 @@ export const searchArchive: AgentTool = {
       title.arrId,
       adminPresent(state.run)
     );
-    const found = await backfill.searchArchiveFor(row);
+    const found = await backfill.searchArchiveFor(row).catch((e: unknown) => {
+      throw new ToolError(e instanceof Error ? e.message : String(e));
+    });
     if (!found.length) {
       return 'archive.org has nothing that could be this title (or it could not be searched now).';
     }

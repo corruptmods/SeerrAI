@@ -207,7 +207,7 @@ describe('archive.org client', () => {
     assert.ok(Math.max(...waits) <= 60_000, String(waits));
     assert.ok(api.restingUntil());
     // Every request now fails at once, without asking archive.org.
-    await assert.rejects(api.search('q'), /not asked again before/);
+    await assert.rejects(api.search('q'), /resting until/);
     await assert.rejects(api.torrent('glasswing_1931'), ArchiveUnavailable);
     assert.equal(seen.length, 2);
     // Until the rest is over.
@@ -231,6 +231,52 @@ describe('archive.org client', () => {
     answers = [{ status: 0 }];
     await other.metadata('glasswing_1931');
     assert.equal(seen.length, 5);
+  });
+
+  it('leaves archive.org alone only when several different requests fail', async () => {
+    const fails = (n: number) =>
+      Array.from({ length: n }, () => ({ status: 503 }));
+    const api = client();
+    // One item's trouble is that item's.
+    answers = fails(4);
+    await assert.rejects(api.metadata('slow_a'), ArchiveUnavailable);
+    assert.equal(api.restingUntil(), null);
+    answers = fails(4);
+    await assert.rejects(api.metadata('slow_a'), ArchiveUnavailable);
+    assert.equal(api.restingUntil(), null, 'the same item again');
+    answers = fails(4);
+    await assert.rejects(api.metadata('slow_b'), ArchiveUnavailable);
+    assert.equal(api.restingUntil(), null);
+    // A third different request in a row: archive.org itself is struggling.
+    answers = fails(4);
+    await assert.rejects(
+      api.metadata('slow_c'),
+      (e: unknown) => e instanceof ArchiveUnavailable && !!e.until
+    );
+    assert.ok(api.restingUntil());
+    // A success in between starts the count again.
+    const other = client();
+    answers = fails(4);
+    await assert.rejects(other.metadata('slow_a'), ArchiveUnavailable);
+    await other.metadata('slow_x');
+    answers = fails(4);
+    await assert.rejects(other.metadata('slow_b'), ArchiveUnavailable);
+    answers = fails(4);
+    await assert.rejects(other.metadata('slow_c'), ArchiveUnavailable);
+    assert.equal(other.restingUntil(), null);
+  });
+
+  it('still fetches an approved torrent while archive.org rests from searches', async () => {
+    answers = [
+      { status: 429, headers: { 'Retry-After': '120' } },
+      { status: 429, headers: { 'Retry-After': '120' } },
+    ];
+    const api = client();
+    await assert.rejects(api.search('q'), ArchiveUnavailable);
+    assert.ok(api.restingUntil());
+    await assert.rejects(api.torrent('glasswing_1931'), /resting until/);
+    const data = await api.torrent('glasswing_1931', { duringRest: true });
+    assert.equal(data.toString(), 'd4:infod4:name3:abcee');
   });
 
   it('never has more than two requests out at once', async () => {

@@ -1,3 +1,4 @@
+import { ArchiveOrgAPI, ArchiveUnavailable } from '@server/api/archiveorg';
 import ProwlarrAPI from '@server/api/prowlarr';
 import { getRepository } from '@server/datasource';
 import BackfillCandidate from '@server/entity/BackfillCandidate';
@@ -158,6 +159,36 @@ describe('Backfill: archive.org as a fallback', () => {
       0
     );
     assert.deepEqual(archive.asked, ['/advancedsearch.php']);
+  });
+
+  it('keeps an approved download waiting while archive.org is busy, without failing it', async () => {
+    const row = await searched();
+    const candidate = await getRepository(BackfillCandidate).findOneOrFail({
+      where: { seriesId: row.id, status: 'ready' },
+    });
+    const until = new Date(Date.now() + 30 * 60_000);
+    const busy = mock.method(ArchiveOrgAPI.prototype, 'torrent', async () => {
+      throw new ArchiveUnavailable('archive.org asked to slow down', until);
+    });
+    const job = await backfill.approve(candidate.id, { mode: 'missing' });
+    // Well past the ten tries an ordinary problem gets.
+    for (let i = 0; i < 12; i++) await backfill.tick();
+    const waiting = await getRepository(BackfillJob).findOneOrFail({
+      where: { id: job.id },
+    });
+    assert.equal(waiting.status, 'queued');
+    assert.equal(waiting.stage, 'Waiting for archive.org');
+    assert.equal(
+      waiting.log?.filter((l) => /Waiting for archive\.org/.test(l.message))
+        .length,
+      1,
+      'said once'
+    );
+    assert.equal(film.added.length, 0);
+    // Back: the torrent is fetched and the download starts.
+    busy.mock.restore();
+    await backfill.tick();
+    assert.equal(film.added.length, 1);
   });
 
   it('refuses to approve a find once rTorrent is the torrent client', async () => {

@@ -336,6 +336,18 @@ components:
               type: integer
               minimum: 7
               maximum: 365
+        archiveOrg:
+          type: object
+          description: The Internet Archive (archive.org) as a fallback source. When nothing usable is found for a title, archive.org is searched and what it has is offered for an admin to approve, with its licence and collection; it is never downloaded on its own. Needs a torrent client other than rTorrent. Off by default; kept as it is when left out.
+          properties:
+            enabled:
+              type: boolean
+            movies:
+              type: boolean
+            series:
+              type: boolean
+            music:
+              type: boolean
     BackfillAnswer:
       type: object
       additionalProperties: true
@@ -409,6 +421,42 @@ components:
         overridable:
           type: number
           description: Files only the quality profile turned down, which an admin can approve anyway. Absent when none, and for a turned-down pack that can't be approved anyway (turned down for anything else too, its size included).
+        archive:
+          type: object
+          description: Present for a find from archive.org (Backfill's fallback), which always waits for an admin's approval.
+          properties:
+            identifier:
+              type: string
+            url:
+              type: string
+              description: The item's page on archive.org.
+            title:
+              type: string
+            year:
+              type: number
+            mediatype:
+              type: string
+            collections:
+              type: array
+              items:
+                type: string
+            licence:
+              type: string
+              description: The item's licence link (licenseurl), if it gives one.
+            rights:
+              type: string
+            confidence:
+              type: string
+              enum: [high, medium]
+            reasons:
+              type: array
+              description: Why it is taken to be this title.
+              items:
+                type: string
+            resolution:
+              type: string
+            format:
+              type: string
     BackfillCandidate:
       type: object
       description: A pack found for a title, without its Prowlarr links.

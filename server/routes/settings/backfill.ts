@@ -103,6 +103,15 @@ const body = z.object({
       days: z.coerce.number().int().min(7).max(365),
     })
     .optional(),
+  // Left out by older pages: the saved choice stays.
+  archiveOrg: z
+    .object({
+      enabled: z.boolean(),
+      movies: z.boolean(),
+      series: z.boolean(),
+      music: z.boolean(),
+    })
+    .optional(),
 });
 
 const shown = (settings: BackfillSettings) => ({
@@ -135,6 +144,7 @@ const withKey = (data: z.infer<typeof body>): BackfillSettings => ({
   blockedGroups: getSettings().backfill.blockedGroups,
   downloadCheck: getSettings().backfill.downloadCheck,
   stepDown: data.stepDown ?? getSettings().backfill.stepDown,
+  archiveOrg: data.archiveOrg ?? getSettings().backfill.archiveOrg,
 });
 
 const prowlarrFailed = (e: unknown) => {

@@ -412,6 +412,17 @@ export interface BackfillSettings {
     enabled: boolean;
     days: number;
   };
+  /**
+   * The Internet Archive as a fallback source (lib/backfill/archive): when
+   * nothing usable is found for a title, archive.org is searched and what
+   * it has is offered for approval, never taken on its own. Off by default.
+   */
+  archiveOrg: {
+    enabled: boolean;
+    movies: boolean;
+    series: boolean;
+    music: boolean;
+  };
 }
 
 export const BACKFILL_DEFAULTS: BackfillSettings = {
@@ -459,6 +470,7 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
     keepDays: 30,
   },
   stepDown: { enabled: false, days: 30 },
+  archiveOrg: { enabled: false, movies: true, series: true, music: true },
 };
 
 /**

@@ -328,9 +328,6 @@ export const keepTitle = async (
   if (!item.canKeep) {
     throw new KeepNotAllowedError('Keeping this title is turned off.');
   }
-  keptAt.set(key, Date.now());
-  deletedAt.delete(key);
-
   const servers = new Map(configuredServers().map((s) => [s.id, s]));
   const keptOn: string[] = [];
 
@@ -362,6 +359,10 @@ export const keepTitle = async (
     });
     keptOn.push(server.name);
   }
+
+  // Kept everywhere it was due: leaving the schedule now isn't deletion.
+  keptAt.set(key, Date.now());
+  deletedAt.delete(key);
 
   await recordMediaEvent({
     tmdbId,

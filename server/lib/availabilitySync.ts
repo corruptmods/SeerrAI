@@ -29,7 +29,7 @@ import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import MediaLibraryItem from '@server/entity/MediaLibraryItem';
 import MediaRequest from '@server/entity/MediaRequest';
-import type Season from '@server/entity/Season';
+import Season from '@server/entity/Season';
 import { User } from '@server/entity/User';
 import { detectAnime } from '@server/lib/animeDecision';
 import type { IndexedItem, LibraryIndex } from '@server/lib/availabilityLookup';
@@ -312,6 +312,7 @@ class AvailabilitySync {
     this.sonarrServers = settings.sonarr;
     this.enable4kMovie = this.radarrServers.some((server) => server.is4k);
     this.enable4kShow = this.sonarrServers.some((server) => server.is4k);
+    let failed = false;
 
     try {
       logger.info(`Starting availability sync...`, {
@@ -374,16 +375,18 @@ class AvailabilitySync {
         }
       }
     } catch (ex) {
+      failed = true;
       logger.error('Failed to complete availability sync.', {
         errorMessage: ex.message,
         label: 'AvailabilitySync',
       });
     } finally {
-      // What was decided for the titles checked stands, however far the run
-      // got. A cancelled run marks nothing removed: the titles it found
-      // missing only get their missing mark, for a later sync to confirm.
+      // A run that was stopped or failed part way marks nothing removed:
+      // its counts (404s per library, titles going at once) are short. The
+      // titles it found missing get their missing mark, for a later sync to
+      // confirm.
       try {
-        await this.settleRemovals(!this.running);
+        await this.settleRemovals(!this.running || failed);
       } catch (e) {
         logger.error('Failed to mark titles removed.', {
           label: 'AvailabilitySync',
@@ -562,6 +565,16 @@ class AvailabilitySync {
         )
         .map((season) => season.seasonNumber);
 
+      // A season that waited is there again: its wait is over. Only when
+      // every source answered.
+      if (
+        exists &&
+        !sonarr.errored &&
+        checks.every((check) => !check.errored)
+      ) {
+        await this.clearSeasonMarks(media, is4k, seasonsMissing);
+      }
+
       if (!exists && this.versionPresent(media, is4k)) {
         // No server has the show: it is marked removed when the run ends,
         // with its seasons.
@@ -663,6 +676,26 @@ class AvailabilitySync {
     return true;
   }
 
+  /** Clears the missing marks of a version's seasons, but these. */
+  private async clearSeasonMarks(
+    media: Media,
+    is4k: boolean,
+    missing: number[]
+  ): Promise<void> {
+    const column = missingColumn(is4k);
+    for (const season of media.seasons ?? []) {
+      if (!season[column] || missing.includes(season.seasonNumber)) {
+        continue;
+      }
+      season[column] = null;
+      await getRepository(Season).update(season.id, { [column]: null });
+      logger.info(
+        `Season ${season.seasonNumber} of the ${versionName(media, is4k)} [TMDB ID ${media.tmdbId}] is in the library again; it is no longer waiting to be marked removed.`,
+        { label: 'AvailabilitySync' }
+      );
+    }
+  }
+
   /** A version found again: it is no longer waiting to be marked removed. */
   private async foundAgain(media: Media, is4k: boolean): Promise<void> {
     forgetMaintainerrDeletion(media.mediaType, media.tmdbId);
@@ -744,6 +777,13 @@ class AvailabilitySync {
     );
   }
 
+  /** The seasons a season removal is of. */
+  private seasonsOf(removal: Removal): Season[] {
+    return (removal.media.seasons ?? []).filter((season) =>
+      removal.seasons?.includes(season.seasonNumber)
+    );
+  }
+
   /** What a removal is of, for messages. */
   private removalName(removal: Removal): string {
     const { media, is4k, seasons } = removal;
@@ -761,10 +801,22 @@ class AvailabilitySync {
    */
   private async settleRemovals(cancelled: boolean): Promise<void> {
     const now = Date.now();
-    const since = (removal: Removal): number | undefined => {
-      const at = removal.media[missingColumn(removal.is4k)];
+    const markOf = (at: Date | null | undefined): number | undefined => {
       const time = at ? new Date(at).getTime() : undefined;
       return time && now - time < STALE_MARK_DAYS * DAY_MS ? time : undefined;
+    };
+    // A show's own mark; for seasons, their marks: missing since the latest.
+    const since = (removal: Removal): number | undefined => {
+      const column = missingColumn(removal.is4k);
+      if (!removal.seasons) {
+        return markOf(removal.media[column]);
+      }
+      const times = this.seasonsOf(removal).map((season) =>
+        markOf(season[column])
+      );
+      return times.length && times.every((time) => time !== undefined)
+        ? Math.max(...(times as number[]))
+        : undefined;
     };
     const confirmed = (removal: Removal): boolean => {
       const missingSince = since(removal);
@@ -835,11 +887,20 @@ class AvailabilitySync {
       const { media, is4k } = removal;
       const column = missingColumn(is4k);
       const missingSince = since(removal);
-      if (missingSince === undefined) {
+      if (!removal.seasons && missingSince === undefined) {
         media[column] = new Date(now);
         await getRepository(Media).update(media.id, {
           [column]: media[column],
         });
+      }
+      // Seasons wait on their own marks, not the show's.
+      for (const season of removal.seasons ? this.seasonsOf(removal) : []) {
+        if (markOf(season[column]) === undefined) {
+          season[column] = new Date(now);
+          await getRepository(Season).update(season.id, {
+            [column]: season[column],
+          });
+        }
       }
       logger.info(
         `The ${this.removalName(removal)} was not found, but is not marked removed yet: ${reason}. Missing since ${new Date(
@@ -1244,6 +1305,7 @@ class AvailabilitySync {
               MediaStatus.PARTIALLY_AVAILABLE)
         ) {
           mediaSeason[is4k ? 'status4k' : 'status'] = MediaStatus.DELETED;
+          mediaSeason[missingColumn(is4k)] = null;
           removed.push(mediaSeason.seasonNumber);
         }
       }
@@ -1726,7 +1788,7 @@ class AvailabilitySync {
     ratingKey: string,
     is4k: boolean,
     strict = false
-  ): Promise<boolean | 'another'> {
+  ): Promise<boolean | 'another' | undefined> {
     const plexMedia = await this.plexClient?.getMetadata(ratingKey);
 
     // Matched to another title since (a re-match, or Fix Match): judged by
@@ -1755,7 +1817,7 @@ class AvailabilitySync {
       // A movie item can hold 1080p and 4K versions; it counts for the
       // version it has.
       if (!plexMedia.Media?.length) {
-        return !strict;
+        return strict ? undefined : true;
       }
       return is4k
         ? plexMedia.Media.some((mediaItem) => (mediaItem.width ?? 0) >= 2000)
@@ -1768,12 +1830,15 @@ class AvailabilitySync {
     if (!is4k && (!this.enable4kShow || !strict)) {
       return true;
     }
-    return (await this.plexShowHas(ratingKey, is4k)) ?? !strict;
+    return (
+      (await this.plexShowHas(ratingKey, is4k)) ?? (strict ? undefined : true)
+    );
   }
 
   /**
    * Whether a Plex show item has an episode of this version (4K: 2000 pixels
-   * wide or more). Undefined when no episode of it could be read.
+   * wide or more). Undefined when that can't be told: no episode could be
+   * read, or a season couldn't.
    */
   private async plexShowHas(
     ratingKey: string,
@@ -1784,6 +1849,7 @@ class AvailabilitySync {
       return undefined;
     }
     let verified = false;
+    let failed = false;
     for (const season of seasons) {
       try {
         const episodes = await this.plexClient?.getChildrenMetadata(
@@ -1801,9 +1867,10 @@ class AvailabilitySync {
         }
       } catch {
         // Can't fetch this season's episodes: check the others.
+        failed = true;
       }
     }
-    return verified ? false : undefined;
+    return verified && !failed ? false : undefined;
   }
 
   private async mediaExistsInPlex(
@@ -1898,9 +1965,14 @@ class AvailabilitySync {
           continue;
         }
         try {
-          if (
-            (await this.plexItemHas(media, item.itemId, is4k, true)) !== true
-          ) {
+          const has = await this.plexItemHas(media, item.itemId, is4k, true);
+          if (has === undefined) {
+            // Its version can't be told yet (no episodes read): its "not
+            // found" is no answer.
+            unsure = true;
+            continue;
+          }
+          if (has !== true) {
             continue;
           }
         } catch (ex) {
@@ -2355,6 +2427,7 @@ class AvailabilitySync {
     const lookup = await this.lookUp('silo', media);
     const stored = media[is4k ? 'siloMediaId4k' : 'siloMediaId'];
     let found = false;
+    let foundSeasons: Set<number> | undefined;
     let unsure = this.lookupUnsure(lookup);
     for (const item of lookup.items) {
       const catalogItem = this.siloItems.get(item.itemId);
@@ -2366,12 +2439,23 @@ class AvailabilitySync {
         continue;
       }
       if (media.mediaType === 'tv') {
-        // A series' versions are its episodes', which the listing doesn't
-        // show: only a non-4K series with no 4K one apart is taken as is.
-        if (is4k || this.enable4kShow) {
+        // A series' versions are its episodes', as the scans recorded them.
+        let seasons: Set<number> | undefined;
+        try {
+          seasons = await this.silo.seriesSeasons(item.itemId, is4k);
+        } catch {
           unsure = true;
           continue;
         }
+        if (seasons === undefined && (is4k || this.enable4kShow)) {
+          // None recorded yet: its version can't be told.
+          unsure = true;
+          continue;
+        }
+        if (seasons && !seasons.size) {
+          continue;
+        }
+        foundSeasons = seasons;
       } else if (!this.silo.versionsHave(catalogItem.versions ?? [], is4k)) {
         continue;
       }
@@ -2383,12 +2467,14 @@ class AvailabilitySync {
     result.unsure = unsure;
     result.heldLibraries = lookup.held;
     if (found) {
-      // Its episodes are read by the next Silo scan; its seasons are kept
-      // until then.
+      // Its seasons are those of its recorded episodes; without any, they
+      // are kept until the next Silo scan reads them.
       result.exists = true;
       result.gone = false;
       if (media.mediaType === 'tv') {
-        result.seasonsMap = kept();
+        result.seasonsMap = foundSeasons
+          ? new Map([...foundSeasons].map((season) => [season, true]))
+          : kept();
       }
     }
     return result;
@@ -2551,19 +2637,24 @@ class AvailabilitySync {
 
   /**
    * Whether a Jellyfin or Emby item's video is of this version, by its width
-   * as the scans tell 4K. Undefined without a video stream to measure.
+   * as the scans tell 4K: a file with no video stream counts as non-4K, as
+   * there. Undefined without media info.
    */
   private jellyfinVersion(
     item: JellyfinLibraryItemExtended,
     is4k: boolean
   ): boolean | undefined {
-    const widths = (item.MediaSources ?? []).flatMap((source) =>
+    const sources = item.MediaSources ?? [];
+    if (!sources.length) {
+      return undefined;
+    }
+    const widths = sources.flatMap((source) =>
       (source.MediaStreams ?? [])
         .filter((stream) => stream.Type === 'Video')
         .map((stream) => stream.Width ?? 0)
     );
     if (!widths.length) {
-      return undefined;
+      return !is4k;
     }
     return widths.some((width) => (is4k ? width > 2000 : width <= 2000));
   }

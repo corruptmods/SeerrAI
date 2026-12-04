@@ -36,10 +36,11 @@ export interface LibraryIndex {
   /** Items in the library: how many the server listed. */
   count: number;
   /**
-   * Items without an id to look them up by: not matched yet (an item the
-   * server just created again), or matched by an agent whose ids aren't
-   * read here (HAMA's AniDB ids). A title can be one of them, so "not
-   * found" in this library is no answer.
+   * Items without an id to look them up by, added lately (or of unknown
+   * date): an item the server just created again isn't matched yet, and a
+   * title can be one of them, so "not found" in this library is no answer.
+   * Older ones (local media, an agent whose ids aren't read here) were
+   * there before the title went missing, so they aren't it.
    */
   unmatched: number;
   /** Items by "tmdb:1", "tvdb:2", "imdb:tt3". */
@@ -48,6 +49,15 @@ export interface LibraryIndex {
 
 /** Items read per page. */
 const PAGE_SIZE = 200;
+
+/** How lately an item without ids was added to count as possibly a title. */
+export const RECENT_UNMATCHED_DAYS = 3;
+
+/** Whether an item added then (ms; NaN or undefined: unknown) is recent. */
+const addedLately = (at: number | undefined): boolean =>
+  at === undefined ||
+  !Number.isFinite(at) ||
+  Date.now() - at < RECENT_UNMATCHED_DAYS * 24 * 60 * 60 * 1000;
 
 const keysOf = (ids: TitleIds): string[] => [
   ...(ids.tmdbId ? [`tmdb:${ids.tmdbId}`] : []),
@@ -144,7 +154,12 @@ export const indexPlexLibrary = async (
         libraryId: library.id,
         ids: plexItemIds(item),
       });
-      if (!indexed) unmatched += 1;
+      if (
+        !indexed &&
+        addedLately(item.addedAt ? item.addedAt * 1000 : undefined)
+      ) {
+        unmatched += 1;
+      }
     }
     if (!items.length || offset + PAGE_SIZE >= (totalSize ?? 0)) break;
   }
@@ -173,7 +188,12 @@ export const indexJellyfinLibrary = async (
         libraryId: library.id,
         ids: jellyfinIds(item),
       });
-      if (!indexed) unmatched += 1;
+      if (
+        !indexed &&
+        addedLately(item.DateCreated ? Date.parse(item.DateCreated) : undefined)
+      ) {
+        unmatched += 1;
+      }
     }
     if (!Items.length || start + PAGE_SIZE >= TotalRecordCount) break;
   }
@@ -215,7 +235,12 @@ export const indexSiloLibrary = async (
         libraryId: library.id,
         ids: siloIds(item),
       });
-      if (!indexed) unmatched += 1;
+      if (
+        !indexed &&
+        addedLately(item.added_at ? Date.parse(item.added_at) : undefined)
+      ) {
+        unmatched += 1;
+      }
     }
   }
   return { library, count, unmatched, byId, items };

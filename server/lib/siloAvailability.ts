@@ -114,13 +114,34 @@ export class SiloAvailability {
       };
     }
 
+    return {
+      exists: true,
+      gone: false,
+      seasons: this.seasonsIn(await this.remainingEpisodes(id), is4k),
+    };
+  }
+
+  /**
+   * The seasons of a series with an episode of this version, from the
+   * episodes the scans recorded for it. Undefined when none are recorded
+   * (a series Silo just listed): its version can't be told yet.
+   */
+  public async seriesSeasons(
+    seriesId: string,
+    is4k: boolean
+  ): Promise<Set<number> | undefined> {
+    const rows = await this.remainingEpisodes(seriesId);
+    return rows.length ? this.seasonsIn(rows, is4k) : undefined;
+  }
+
+  private seasonsIn(rows: SiloEpisode[], is4k: boolean): Set<number> {
     const seasons = new Set<number>();
-    for (const row of await this.remainingEpisodes(id)) {
+    for (const row of rows) {
       const onSide = is4k
         ? row.uhd
         : row.standard || (!this.enable4kShow && row.uhd);
       if (onSide) seasons.add(row.season);
     }
-    return { exists: true, gone: false, seasons };
+    return seasons;
   }
 }

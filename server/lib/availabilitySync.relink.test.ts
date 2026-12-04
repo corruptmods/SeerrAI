@@ -30,6 +30,7 @@ import availabilitySync, {
 } from '@server/lib/availabilitySync';
 import {
   deletedByMaintainerr,
+  keepTitle,
   refreshDeletingSoon,
   resetDeletingSoonForTests,
 } from '@server/lib/deletingSoon';
@@ -42,6 +43,7 @@ import type {
 import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import schedule from 'node-schedule';
+import { IsNull, Not } from 'typeorm';
 
 /*
  * The availability sync finds a title its stored item id no longer points
@@ -90,11 +92,10 @@ stub(PlexAPI.prototype, 'getMetadata', async (key: string) => {
   if (plexItems[key]) return plexItems[key];
   throw notFound();
 });
-stub(
-  PlexAPI.prototype,
-  'getChildrenMetadata',
-  async (key: string) => plexChildren[key] ?? []
-);
+stub(PlexAPI.prototype, 'getChildrenMetadata', async (key: string) => {
+  if (plexErrors[key]) throw plexErrors[key];
+  return plexChildren[key] ?? [];
+});
 stub(
   PlexAPI.prototype,
   'getLibraryContents',
@@ -372,6 +373,13 @@ const placeIn = (media: Media, libraryId: string, itemId: string) =>
       is4k: false,
       itemId,
     })
+  );
+
+/** Backdates the missing marks of a show's seasons. */
+const backdateSeasons = (media: Media, hours: number) =>
+  getRepository(Season).update(
+    { media: { id: media.id }, missingSince: Not(IsNull()) },
+    { missingSince: new Date(Date.now() - hours * HOUR) }
   );
 
 const backdate = (media: Media, hours: number) =>
@@ -1202,14 +1210,62 @@ describe('a season no server has', () => {
       MediaStatus.AVAILABLE,
       MediaStatus.AVAILABLE,
     ]);
-    assert.ok((await reload(9852)).missingSince);
+    // The season waits on its own mark, not the show's.
+    let media = await reload(9852);
+    assert.equal(media.missingSince, null);
+    assert.equal(media.seasons[0].missingSince, null);
+    assert.ok(media.seasons[1].missingSince);
 
-    await backdate(show, MISSING_GRACE_HOURS + 1);
+    await backdateSeasons(show, MISSING_GRACE_HOURS + 1);
     await availabilitySync.run();
     assert.deepEqual(await seasons(9852), [
       MediaStatus.AVAILABLE,
       MediaStatus.DELETED,
     ]);
+    media = await reload(9852);
+    assert.equal(media.missingSince, null);
+    assert.equal(media.seasons[1].missingSince, null);
+  });
+
+  it("is not the show's wait: the show going later waits on its own", async () => {
+    const show = await partShow(9891);
+    const unmatched = plexShow('local-rk', []);
+    unmatched.guid = 'local://44';
+    listIn('1', unmatched);
+    await availabilitySync.run();
+    await backdateSeasons(show, MISSING_GRACE_HOURS + 1);
+
+    // Now the whole show is gone, on the same weak evidence.
+    delete plexItems['rk-9891'];
+    plexLibraries['1'] = [unmatched as unknown as PlexLibraryItem];
+    await availabilitySync.run();
+
+    const media = await reload(9891);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+    assert.ok(Date.now() - media.missingSince.getTime() < HOUR);
+  });
+
+  it('forgets the wait once the season is back', async () => {
+    const show = await partShow(9892);
+    const unmatched = plexShow('local-rk', []);
+    unmatched.guid = 'local://45';
+    listIn('1', unmatched);
+    await availabilitySync.run();
+    assert.ok((await reload(9892)).seasons[1].missingSince);
+
+    plexShow('rk-9892', ['tmdb://9892'], [1, 2]);
+    await availabilitySync.run();
+
+    const media = await reload(9892);
+    assert.deepEqual(
+      media.seasons.map((season) => [season.status, season.missingSince]),
+      [
+        [MediaStatus.AVAILABLE, null],
+        [MediaStatus.AVAILABLE, null],
+      ]
+    );
+    void show;
   });
 
   it('waits while its library looks unavailable', async () => {
@@ -1341,5 +1397,226 @@ describe('a title Maintainerr deleted', () => {
     await availabilitySync.run();
 
     assert.equal((await reload(9864)).status, MediaStatus.AVAILABLE);
+  });
+});
+
+describe('an item whose version cannot be told yet', () => {
+  const sonarr4k = () => {
+    const settings = getSettings();
+    settings.sonarr = [
+      ...settings.sonarr,
+      { ...settings.sonarr[0], id: 1, name: 'Sonarr 4K', is4k: true },
+    ];
+  };
+
+  it('waits on a show found by its ids before Plex lists its seasons', async () => {
+    sonarr4k();
+    await saveShow(9871, { ratingKey: 'old-rk' });
+    listIn('1', plexShow('new-rk', ['tmdb://9871', 'tvdb://109871']));
+    plexChildren['new-rk'] = [];
+
+    await availabilitySync.run();
+
+    const media = await reload(9871);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+  });
+
+  it("waits on a show found by its ids when one season's episodes can't be read", async () => {
+    sonarr4k();
+    await saveShow(9872, { ratingKey: 'old-rk' });
+    listIn('1', plexShow('new-rk', ['tmdb://9872', 'tvdb://109872']));
+    plexErrors['new-rk-s1'] = new Error('Request failed with status code 503');
+    plexChildren['new-rk-s2'] = episodes(13, 3840);
+
+    await availabilitySync.run();
+
+    const media = await reload(9872);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+  });
+
+  it('waits on a film found by its ids before Plex reads its file', async () => {
+    radarr();
+    await saveMovie(9873, { ratingKey: 'old-rk' });
+    const item = plexMovie('new-rk', ['tmdb://9873']);
+    item.Media = [];
+    listIn('2', item);
+
+    await availabilitySync.run();
+
+    const media = await reload(9873);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+  });
+
+  it('relinks a show whose episodes say its version, with a 4K Sonarr', async () => {
+    sonarr4k();
+    await saveShow(9874, { ratingKey: 'old-rk' });
+    listIn('1', plexShow('new-rk', ['tmdb://9874', 'tvdb://109874']));
+
+    await availabilitySync.run();
+
+    const media = await reload(9874);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.equal(media.ratingKey, 'new-rk');
+    assert.equal(media.missingSince, null);
+  });
+});
+
+describe('items without ids in a library', () => {
+  const DAY = 24 * HOUR;
+  const unmatchedFilm = (addedAgo: number) => {
+    const item = plexMovie('local-rk', []);
+    item.guid = 'local://46';
+    item.addedAt = Math.floor((Date.now() - addedAgo) / 1000);
+    listIn('2', item);
+  };
+
+  it('make a missing film wait when one was added lately', async () => {
+    radarr();
+    await saveMovie(9881, { ratingKey: 'gone-rk' });
+    unmatchedFilm(HOUR);
+
+    await availabilitySync.run();
+
+    const media = await reload(9881);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+  });
+
+  it('do not when they were all there for days', async () => {
+    radarr();
+    await saveMovie(9882, { ratingKey: 'gone-rk' });
+    unmatchedFilm(10 * DAY);
+
+    await availabilitySync.run();
+
+    assert.equal((await reload(9882)).status, MediaStatus.DELETED);
+  });
+
+  for (const [when, ago, status] of [
+    ['lately', HOUR, MediaStatus.AVAILABLE],
+    ['days ago', 10 * DAY, MediaStatus.DELETED],
+  ] as const) {
+    it(`go by when Jellyfin added them (${when})`, async () => {
+      connect('jellyfin');
+      radarr();
+      await saveMovie(9883, { jellyfinMediaId: 'jf-gone' });
+      jellyfinLibrary = [
+        {
+          Name: 'Home video',
+          Id: 'jf-local',
+          Type: 'Movie',
+          HasSubtitles: false,
+          LocationType: 'FileSystem',
+          MediaType: 'Video',
+          ProviderIds: {},
+          DateCreated: new Date(Date.now() - ago).toISOString(),
+        } as unknown as JellyfinLibraryItemExtended,
+      ];
+
+      await availabilitySync.run();
+
+      assert.equal((await reload(9883)).status, status);
+    });
+  }
+});
+
+describe('a run that ends on an error', () => {
+  it('marks nothing removed and keeps library items, but records the missing marks', async (t) => {
+    radarr();
+    const film = await saveMovie(9826, { ratingKey: 'gone-1' });
+    await placeIn(film, '2', 'gone-1');
+    await saveMovie(9827, { ratingKey: 'gone-2' });
+    const sync = availabilitySync as unknown as {
+      loadAvailableMediaPaginated: (size: number) => AsyncGenerator<Media>;
+    };
+    const original = sync.loadAvailableMediaPaginated;
+    t.mock.method(
+      sync,
+      'loadAvailableMediaPaginated',
+      async function* (size: number) {
+        for await (const media of original.call(availabilitySync, size)) {
+          yield media;
+          throw new Error('Connection terminated');
+        }
+      }
+    );
+
+    await availabilitySync.run();
+
+    const media = await reload(9826);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.ok(media.missingSince);
+    assert.equal(
+      await getRepository(MediaLibraryItem).count({
+        where: { mediaId: film.id },
+      }),
+      1
+    );
+    assert.equal((await reload(9827)).missingSince, null);
+  });
+});
+
+describe('keeping a title from Maintainerr', () => {
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  let scheduled: number[] = [];
+  const maintainerr = () => {
+    getSettings().maintainerr = [
+      {
+        id: 0,
+        name: 'Maintainerr',
+        hostname: 'maintainerr.test',
+        port: 6246,
+        useSsl: false,
+        urlBase: '',
+        apiKey: '',
+        showBadges: true,
+        showDeletingSoon: true,
+        allowKeep: true,
+        keepDays: 0,
+        soonDays: 7,
+      } as MaintainerrSettings,
+    ];
+    mock.method(MaintainerrAPI.prototype, 'getCollections', async () => [
+      {
+        id: 1,
+        title: 'Old films',
+        isActive: true,
+        arrAction: [...DELETING_ACTIONS][0],
+        deleteAfterDays: 1,
+        type: 'movie',
+      },
+    ]);
+    mock.method(MaintainerrAPI.prototype, 'getCollectionMedia', async () =>
+      scheduled.map((tmdbId) => ({
+        tmdbId,
+        addDate: new Date(Date.now() - 2 * 24 * HOUR).toISOString(),
+        mediaServerId: `rk-${tmdbId}`,
+      }))
+    );
+  };
+
+  it('is no deletion once kept, but a keep that failed is', async () => {
+    maintainerr();
+    scheduled = [9875, 9876];
+    await refreshDeletingSoon();
+    mock.method(MaintainerrAPI.prototype, 'postpone', async () => undefined);
+    await keepTitle(MediaType.MOVIE, 9875, 'admin');
+    mock.method(MaintainerrAPI.prototype, 'postpone', async () => {
+      throw new Error('Request failed with status code 500');
+    });
+    await assert.rejects(keepTitle(MediaType.MOVIE, 9876, 'admin'));
+
+    // Both leave the schedule: one kept, the other deleted.
+    scheduled = [];
+    await refreshDeletingSoon();
+
+    assert.equal(deletedByMaintainerr(MediaType.MOVIE, 9875), false);
+    assert.equal(deletedByMaintainerr(MediaType.MOVIE, 9876), true);
   });
 });

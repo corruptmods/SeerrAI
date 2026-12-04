@@ -754,7 +754,7 @@ const RunDetail = () => {
                 sending ? runMessages.sending : runMessages.send
               )}
             >
-              <PaperAirplaneIcon />
+              <PaperAirplaneIcon className="max-sm:mr-0" />
               <span className="hidden sm:inline">
                 {intl.formatMessage(
                   sending ? runMessages.sending : runMessages.send

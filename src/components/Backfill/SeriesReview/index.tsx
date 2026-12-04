@@ -1,4 +1,7 @@
 import { AgentForTitle } from '@app/components/Backfill/Agent/parts';
+import ArchiveFind, {
+  ArchiveBadge,
+} from '@app/components/Backfill/ArchiveFind';
 import ApproveModal from '@app/components/Backfill/SeriesReview/ApproveModal';
 import CoverageMap from '@app/components/Backfill/SeriesReview/CoverageMap';
 import StartSearchModal from '@app/components/Backfill/StartSearchModal';
@@ -656,6 +659,9 @@ const SeriesReview = () => {
                   <Badge badgeType="dark">{selected.indexer}</Badge>
                   <Badge badgeType="dark">{formatBytes(selected.size)}</Badge>
                 </div>
+                {selected.summary.archive && (
+                  <ArchiveFind find={selected.summary.archive} />
+                )}
                 <dl className="space-y-2 border-t border-gray-700 pt-4 text-sm">
                   {(
                     [
@@ -846,7 +852,11 @@ const SeriesReview = () => {
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-400">
                             <ProtocolBadge protocol={c.protocol} />
-                            <span>{c.indexer}</span>
+                            {c.summary?.archive ? (
+                              <ArchiveBadge find={c.summary.archive} />
+                            ) : (
+                              <span>{c.indexer}</span>
+                            )}
                             {c.reason && <span>· {c.reason}</span>}
                             {c.status === 'rejected' &&
                               !!c.summary?.overridable && (

@@ -20,5 +20,7 @@ export const toolMessages: Record<ToolWords, MessageDescriptor> =
     propose_change: 'asked to make a change',
     replace_season: 'asked to replace a season',
     fix_subtitles: 'fixed subtitles',
+    search_archive: 'searched archive.org',
+    archive_grab: 'asked to download from archive.org',
     other: 'did something else',
   });

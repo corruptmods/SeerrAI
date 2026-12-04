@@ -9,6 +9,27 @@ import {
 import type { AgentRunDetail } from '@server/interfaces/api/agentInterfaces';
 import { useIntl } from 'react-intl';
 
+/** An archive.org item's page in a proposal, as a link. */
+const ARCHIVE_ITEM = /^(Item: )(https:\/\/archive\.org\/details\/[^\s]+)$/;
+
+const DetailLine = ({ kind, line }: { kind: string; line: string }) => {
+  const item = kind === 'archiveGrab' ? ARCHIVE_ITEM.exec(line) : null;
+  if (!item) return <>{line}</>;
+  return (
+    <>
+      {item[1]}
+      <a
+        href={item[2]}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="text-indigo-400 hover:underline light:text-accent-text"
+      >
+        {item[2]}
+      </a>
+    </>
+  );
+};
+
 const messages = defineMessages('components.Backfill.Agent.ProposalCard', {
   proposalTitle: 'Waiting for your approval',
   proposalIntro:
@@ -62,7 +83,7 @@ const ProposalCard = ({
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-300">
               {change.details.map((line, j) => (
                 <li key={j} className="break-words">
-                  {line}
+                  <DetailLine kind={change.kind} line={line} />
                 </li>
               ))}
             </ul>

@@ -60,6 +60,13 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   includeSpecials: 'Include specials (season 0)',
   searchesPerScan: 'Titles searched per scan',
   researchAfterDays: 'Days before searching a title again',
+  archiveOrg: 'Internet Archive',
+  archiveOrgEnabled: 'Search archive.org when nothing usable is found',
+  archiveOrgEnabledTip:
+    'Films, TV episodes and music that people uploaded to the Internet Archive (archive.org), matched strictly. What it finds always waits for your approval, with its licence and collection shown; nothing downloads on its own. Downloads go to the torrent client above (not rTorrent, which can’t download from archive.org’s servers).',
+  archiveOrgMovies: 'Movies',
+  archiveOrgSeries: 'TV episodes',
+  archiveOrgMusic: 'Music',
   approval: 'Approval',
   autoApprove: 'Approve some packs automatically',
   autoApproveTip:
@@ -210,6 +217,12 @@ const SettingsBackfill = () => {
               stepDown: {
                 enabled: values.stepDown.enabled,
                 days: Number(values.stepDown.days),
+              },
+              archiveOrg: {
+                enabled: values.archiveOrg.enabled,
+                movies: values.archiveOrg.movies,
+                series: values.archiveOrg.series,
+                music: values.archiveOrg.music,
               },
               historyDays: Number(values.historyDays),
               agent: {
@@ -451,6 +464,43 @@ const SettingsBackfill = () => {
                   {checkbox('includeCutoffUnmet', values.includeCutoffUnmet)}
                 </div>
               </div>
+
+              <h4 className="mt-8 text-lg font-semibold text-gray-200">
+                {intl.formatMessage(messages.archiveOrg)}
+              </h4>
+              <div className="form-row">
+                <label htmlFor="archiveOrg.enabled" className="checkbox-label">
+                  {intl.formatMessage(messages.archiveOrgEnabled)}
+                  <span className="label-tip">
+                    {intl.formatMessage(messages.archiveOrgEnabledTip)}
+                  </span>
+                </label>
+                <div className="form-input-area">
+                  {checkbox('archiveOrg.enabled', values.archiveOrg.enabled)}
+                </div>
+              </div>
+              {values.archiveOrg.enabled &&
+                (
+                  [
+                    ['movies', messages.archiveOrgMovies],
+                    ['series', messages.archiveOrgSeries],
+                    ...(musicReady
+                      ? ([['music', messages.archiveOrgMusic]] as const)
+                      : []),
+                  ] as const
+                ).map(([kind, label]) => (
+                  <div className="form-row" key={kind}>
+                    <label
+                      htmlFor={`archiveOrg.${kind}`}
+                      className="checkbox-label"
+                    >
+                      {intl.formatMessage(label)}
+                    </label>
+                    <div className="form-input-area">
+                      {checkbox(`archiveOrg.${kind}`, values.archiveOrg[kind])}
+                    </div>
+                  </div>
+                ))}
 
               <h4 className="mt-8 text-lg font-semibold text-gray-200">
                 {intl.formatMessage(messages.approval)}

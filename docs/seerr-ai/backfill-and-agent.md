@@ -98,20 +98,24 @@ Without a category or label, a magnet link Backfill was reading when Seerr AI st
 **Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page for an admin's **Approve**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
 
 - **archive.org** as its source, linking to the item's page;
-- the item's **licence** (a link when the uploader gave one, "None given" when not) and any rights statement, so you can decide whether you may download it;
+- the item's **licence** (linked when it is on creativecommons.org, rightsstatements.org or archive.org, shown as text otherwise, "None given" when there is none) and any rights statement, so you can decide whether you may download it;
 - its **collections**;
 - how sure the match is (**High** or **Medium**) and **why it's this title**: for example "Year matches (1931)", "IMDb id matches (tt0000000)" or "Runs 72 min (Radarr: 72 min)";
 - the resolution and format of the files it would take.
 
 Matching is strict, and anything unsure is left out rather than offered:
 
-- **Films**: the title must match, the year be within one (from the title, "Glasswing (1931)", when the item gives no year), the IMDb or TMDB id agree when the item gives one, and the video's running time be within 5 minutes (or 8%) of Radarr's. With no running time to compare, only a matching IMDb or TMDB id will do. A wrong year or running time is shown as turned down, with the reason; an item about something else isn't shown at all.
-- **TV episodes**: the series title must match, and each file must name a missing episode (S01E02, 1x02, its air date or its exact title) and run about an episode's length. An item holding a whole season offers only the episodes you're missing; a file holding two episodes is left out.
+- **Films**: the title must match, the year be within one (a year in the title, "Glasswing (1931)", counts before the item's date, which is often when it was uploaded), the IMDb or TMDB id agree when the item gives one, and the video's running time be within 5 minutes (or 8%) of Radarr's. An id the uploader gave can stand in for one of title, year or running time, never more, as trailers and clips carry the film's id too; a find whose running time wasn't checked is never **High**. Trailers, clips, samples, reels, featurettes and other extras are never taken. A wrong year or running time is shown as turned down, with the reason; an item about something else isn't shown at all.
+- **TV episodes**: the item's title must be the series' name (what comes before its season or episode, so "Lost in Space" is not "Lost"), or the name and one episode's exact title. Each file must name a missing episode (S01E02, 1x02, its air date or its exact title) and run within 5 minutes (or a quarter) of an episode's length; files named for another series are left out. An item holding a whole season offers only the episodes you're missing; a file holding two episodes is left out. A find is **High** only when every file is numbered and its length checked.
 - **Music**: the album and artist must match, and the item's tracks are matched to the album's by number, title and length. FLAC is preferred, then the highest-bitrate MP3; live recordings in the etree collection are searched too. Only missing tracks are taken.
+
+Search results are screened by their title, year, ids and artist before any item is opened, so the right one is reached even when talk shows and clips come first; those that agree on most, then the most downloaded, are opened first.
+
+**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (up to 576 lines) as DVD, smaller as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and **Approve anyway** still works.
 
 Items that can't be downloaded freely are skipped: lending-library and print-disabled items, stream-only items, items with restricted access, and files the uploader marked private.
 
-**How it downloads**: through archive.org's own torrent for the item, which the Internet Archive seeds from its servers, so it needs Backfill's torrent client (qBittorrent, Transmission or Deluge; not rTorrent, which can't download from web seeds). Only the chosen files are downloaded, then imported by Radarr, Sonarr or Lidarr as usual, so no extra path mappings are needed beyond the ones Backfill already uses. Searches are spaced out and slow down when archive.org asks; they send only a generic "Seerr AI" user agent, nothing about you or your server. The server log says what was searched, which items were checked and why each was taken or passed over.
+**How it downloads**: through archive.org's own torrent for the item, which the Internet Archive seeds from its servers, so it needs Backfill's torrent client (qBittorrent, Transmission or Deluge; not rTorrent, which can't download from web seeds). Only the chosen files are downloaded, then imported by Radarr, Sonarr or Lidarr as usual, so no extra path mappings are needed beyond the ones Backfill already uses. Searches are spaced out and slow down when archive.org asks; if it stays busy or out of reach, it is left alone for 30 minutes and Backfill carries on without it. They send only a generic "Seerr AI" user agent, nothing about you or your server. The server log says what was searched, which items were checked and why each was taken or passed over.
 
 The admin agent can search archive.org too (below), only while this setting is on, and only with your approval.
 

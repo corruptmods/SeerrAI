@@ -8,7 +8,7 @@ import { episodeNamedIn, episodeTitled } from '@server/lib/agent/numbering';
 import type { AlbumContext } from '@server/lib/backfill/albums';
 import { judgeAlbumPack } from '@server/lib/backfill/albums';
 import type { PackFile, SeriesContext } from '@server/lib/backfill/matcher';
-import { normalize, sameShow } from '@server/lib/backfill/matcher';
+import { sameShow } from '@server/lib/backfill/matcher';
 import type { MovieContext } from '@server/lib/backfill/movies';
 import { movieAsEpisodes } from '@server/lib/backfill/movies';
 import { baseName, titleForParse } from '@server/lib/backfill/naming';
@@ -48,15 +48,27 @@ const GUID_PREFIX = 'archive.org:';
 export const archiveGuid = (identifier: string): string =>
   `${GUID_PREFIX}${identifier}`;
 
-/** The item a candidate came from, if it is an archive.org find. */
-export const archiveIdOf = (candidate: {
+/** What tells an archive.org find from an indexer's release. */
+export interface ArchiveMarked {
   guid?: string | null;
-}): string | null =>
-  candidate.guid?.startsWith(GUID_PREFIX)
+  indexer?: string | null;
+  indexerId?: number | null;
+}
+
+/**
+ * The item a candidate came from, if it is an archive.org find: its guid,
+ * its indexer and its indexer id must all say so, so a release that only
+ * names itself so is not taken for one.
+ */
+export const archiveIdOf = (candidate: ArchiveMarked): string | null =>
+  candidate.guid?.startsWith(GUID_PREFIX) &&
+  candidate.indexer === ARCHIVE_INDEXER &&
+  candidate.indexerId === ARCHIVE_INDEXER_ID &&
+  candidate.guid.length > GUID_PREFIX.length
     ? candidate.guid.slice(GUID_PREFIX.length)
     : null;
 
-export const isArchiveFind = (candidate: { guid?: string | null }): boolean =>
+export const isArchiveFind = (candidate: ArchiveMarked): boolean =>
   archiveIdOf(candidate) !== null;
 
 /** What an admin is shown about an archive.org find before approving. */
@@ -190,21 +202,39 @@ const isPrivate = (file: ArchiveFile) => truthy(file.private);
 
 const VIDEO = /\.(mkv|mp4|m4v|avi|mov|wmv|webm|mpe?g|ts)$/i;
 
-/** Resolution words as the *arrs parse them. */
-const resolutionTag = (height: number): string | undefined =>
-  !height
-    ? undefined
-    : height >= 2000
-      ? '2160p'
-      : height >= 1000
-        ? '1080p'
-        : height >= 700
-          ? '720p'
-          : height >= 560
-            ? '576p'
-            : '480p';
+/**
+ * Quality words for the *arrs to parse, from a video's frame size, never
+ * better than it is: HD sizes as WEBRip at their resolution, standard
+ * definition as DVD, smaller as SDTV, and nothing at all (the *arr's
+ * Unknown) when archive.org gives no size. The *arr's quality for the file,
+ * and the one it is imported with, comes from these words.
+ */
+export const qualityWords = (
+  file: Pick<ArchiveFile, 'height' | 'width'>
+): string => {
+  const h = numberOf(file.height);
+  const w = numberOf(file.width);
+  if (!h && !w) return '';
+  if (h >= 1800 || w >= 3200) return '2160p WEBRip';
+  if (h >= 1000 || w >= 1700) return '1080p WEBRip';
+  if (h >= 700 || w >= 1200) return '720p WEBRip';
+  if (h > 300 || w > 400) return 'DVDRip';
+  return 'SDTV';
+};
 
-const resolutionOf = (file: ArchiveFile): string | undefined => {
+const qualityReason = (
+  file: Pick<ArchiveFile, 'height' | 'width'>,
+  words: string
+): string => {
+  const size = resolutionOf(file);
+  return words
+    ? `Quality judged from its ${size} picture: ${words.replace(/Rip$/, '')}`
+    : 'archive.org gives no picture size: quality unknown';
+};
+
+const resolutionOf = (
+  file: Pick<ArchiveFile, 'height' | 'width'>
+): string | undefined => {
   const w = numberOf(file.width);
   const h = numberOf(file.height);
   return w && h ? `${w}×${h}` : h ? `${h}p` : undefined;
@@ -216,14 +246,43 @@ const videoRank = (a: ArchiveFile, b: ArchiveFile): number =>
   numberOf(b.height) - numberOf(a.height) ||
   numberOf(b.size) - numberOf(a.size);
 
-/** Public video files that are not samples or previews. */
-const videosOf = (item: ArchiveItem): ArchiveFile[] =>
+/** Names of trailers, clips, samples and other extras. */
+const EXTRA =
+  /(^|[^a-z])(samples?|trailers?|teasers?|previews?|clips?|extras?|featurettes?|interviews?|bonus|reviews?|promos?|reels?|tv[ ._-]?spots?|behind[ ._-]?the[ ._-]?scenes|deleted[ ._-]?scenes?|making[ ._-]?of|outtakes?|bloopers?)([^a-z]|$)/i;
+
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Whether a file is an extra, not counting words of the title's own name. */
+const isExtra = (file: ArchiveFile, names: string[]): boolean => {
+  const strip = (text: string) =>
+    names.reduce(
+      (t, n) =>
+        t.replace(
+          new RegExp(
+            n
+              .split(/[^\p{L}\p{N}]+/u)
+              .filter(Boolean)
+              .map(escape)
+              .join('[^\\p{L}\\p{N}]+'),
+            'giu'
+          ),
+          ' '
+        ),
+      text
+    );
+  return [baseName(file.name), String(file.title ?? '')].some((text) =>
+    EXTRA.test(strip(text))
+  );
+};
+
+/** Public video files that are not trailers, clips, samples or extras. */
+const videosOf = (item: ArchiveItem, names: string[] = []): ArchiveFile[] =>
   (item.files ?? []).filter(
     (f) =>
       VIDEO.test(f.name) &&
       !isPrivate(f) &&
       f.source !== 'metadata' &&
-      !/(^|[._ -])(sample|trailer|preview)([._ -]|$)/i.test(f.name) &&
+      !isExtra(f, names) &&
       numberOf(f.size) >= 5 * 1024 * 1024
   );
 
@@ -240,9 +299,12 @@ const findOf = (
     identifier,
     url: itemUrl,
     title,
-    // Many feature films give no year or date, only "Title (1940)".
+    // Many feature films give no year, only "Title (1940)"; their date is
+    // often when they were uploaded, so a year in the title comes first.
     year:
-      yearOf(meta.year, meta.date, doc.year, doc.date) ?? titleYearOf(title),
+      yearOf(meta.year, doc.year) ??
+      titleYearOf(title) ??
+      yearOf(meta.date, doc.date),
     mediatype: first(meta.mediatype) ?? doc.mediatype,
     collections: list(meta.collection ?? doc.collection),
     licence: first(meta.licenseurl ?? doc.licenseurl),
@@ -323,7 +385,51 @@ export const sameRuntime = (fileSeconds: number, runtimeMinutes: number) =>
   Math.abs(fileSeconds / 60 - runtimeMinutes) <=
   Math.max(5, runtimeMinutes * 0.08);
 
-/** Checks an item against a film, from its metadata alone. */
+/** The ids an item or search result carries for a film. */
+const filmIdsOf = (doc: ArchiveDoc, item?: ArchiveItem) => ({
+  imdb: imdbIdsOf(
+    doc['external-identifier'],
+    doc.imdb,
+    item?.metadata?.['external-identifier'],
+    item?.metadata?.imdb
+  ),
+  tmdb: tmdbIdsOf(
+    doc['external-identifier'],
+    item?.metadata?.['external-identifier']
+  ),
+});
+
+/** How a film's ids compare with an item's: agree, disagree or say nothing. */
+const compareIds = (
+  movie: MovieContext['movie'],
+  ids: { imdb: string[]; tmdb: number[] }
+): { imdbHit: boolean; tmdbHit: boolean; conflict?: string } => {
+  if (movie.imdbId && ids.imdb.length && !ids.imdb.includes(movie.imdbId)) {
+    return {
+      imdbHit: false,
+      tmdbHit: false,
+      conflict: `Another film by its IMDb id (${ids.imdb[0]})`,
+    };
+  }
+  if (movie.tmdbId && ids.tmdb.length && !ids.tmdb.includes(movie.tmdbId)) {
+    return {
+      imdbHit: false,
+      tmdbHit: false,
+      conflict: `Another film by its TMDB id (${ids.tmdb[0]})`,
+    };
+  }
+  return {
+    imdbHit: !!movie.imdbId && ids.imdb.includes(movie.imdbId),
+    tmdbHit: !!movie.tmdbId && ids.tmdb.includes(movie.tmdbId),
+  };
+};
+
+/**
+ * Checks an item against a film, from its metadata alone. Its title, its
+ * year and its running time must all agree; an IMDb or TMDB id the
+ * uploader gave can stand in for one of them at most, as trailers, clips
+ * and reviews carry the film's id too.
+ */
 export const checkMovie = (
   identifier: string,
   doc: ArchiveDoc,
@@ -334,51 +440,27 @@ export const checkMovie = (
   const find = findOf(identifier, doc, item, itemUrl);
   const { movie } = ctx;
   const reasons: string[] = [];
-  const ids = imdbIdsOf(
-    doc['external-identifier'],
-    item.metadata?.['external-identifier'],
-    item.metadata?.imdb
+  const { imdbHit, tmdbHit, conflict } = compareIds(
+    movie,
+    filmIdsOf(doc, item)
   );
-  const tmdbIds = tmdbIdsOf(
-    doc['external-identifier'],
-    item.metadata?.['external-identifier']
-  );
-  if (movie.imdbId && ids.length && !ids.includes(movie.imdbId)) {
+  if (conflict) return { ok: false, unrelated: true, problem: conflict };
+  const idMatch = imdbHit || tmdbHit;
+  const titleOk = sameShow(bareTitle(find.title), ctx.names);
+  if (!titleOk && !idMatch) {
     return {
       ok: false,
       unrelated: true,
-      problem: `Another film by its IMDb id (${ids[0]})`,
+      problem: `Titled "${find.title}", not this film`,
     };
   }
-  if (movie.tmdbId && tmdbIds.length && !tmdbIds.includes(movie.tmdbId)) {
-    return {
-      ok: false,
-      unrelated: true,
-      problem: `Another film by its TMDB id (${tmdbIds[0]})`,
-    };
-  }
-  const imdbHit = !!movie.imdbId && ids.includes(movie.imdbId);
-  const tmdbHit = !!movie.tmdbId && tmdbIds.includes(movie.tmdbId);
-  // Either id agreeing is as good as both.
-  const imdbMatch = imdbHit || tmdbHit;
-  if (!sameShow(bareTitle(find.title), ctx.names)) {
-    if (!imdbMatch) {
-      return {
-        ok: false,
-        unrelated: true,
-        problem: `Titled "${find.title}", not this film`,
-      };
-    }
-  } else {
-    reasons.push(`Title matches "${movie.title}"`);
-  }
+  if (titleOk) reasons.push(`Title matches "${movie.title}"`);
   if (imdbHit) reasons.push(`IMDb id matches (${movie.imdbId})`);
   if (tmdbHit) reasons.push(`TMDB id matches (${movie.tmdbId})`);
-  if (find.year === undefined) {
-    if (!imdbMatch) return { ok: false, problem: 'The item gives no year' };
-  } else if (Math.abs(find.year - movie.year) > 1) {
-    return { ok: false, problem: `From ${find.year}, not ${movie.year}` };
-  } else {
+  if (find.year !== undefined) {
+    if (Math.abs(find.year - movie.year) > 1) {
+      return { ok: false, problem: `From ${find.year}, not ${movie.year}` };
+    }
     reasons.push(
       find.year === movie.year
         ? `Year matches (${movie.year})`
@@ -388,7 +470,7 @@ export const checkMovie = (
 
   const blocked = restriction(identifier, item);
   if (blocked) return { ok: false, problem: blocked };
-  const videos = videosOf(item).sort(videoRank);
+  const videos = videosOf(item, ctx.names).sort(videoRank);
   if (!videos.length) return { ok: false, problem: 'No video file in it' };
   // A film in parts can't be imported as one file.
   const originals = videos.filter((v) => v.source === 'original');
@@ -404,6 +486,7 @@ export const checkMovie = (
       };
     }
   }
+  // A file that runs the film's length first.
   let chosen: ArchiveFile | undefined;
   if (movie.runtime) {
     const timed = videos.filter((v) => seconds(v.length));
@@ -420,34 +503,49 @@ export const checkMovie = (
       );
     }
   }
-  if (!chosen) {
-    // No running time to check against: only on an id's word.
-    if (!imdbMatch) {
-      return {
-        ok: false,
-        problem: 'Its running time could not be checked against the film’s',
-      };
-    }
-    chosen = videos[0];
-    reasons.push('Running time not checked');
+  const timeChecked = !!chosen;
+  chosen ??= videos[0];
+  // What could not be checked; an id may stand in for one of these only.
+  const unchecked = [
+    ...(titleOk ? [] : ['its title']),
+    ...(find.year === undefined ? ['its year'] : []),
+    ...(timeChecked ? [] : ['its running time']),
+  ];
+  if (unchecked.length && !idMatch) {
+    return {
+      ok: false,
+      problem:
+        find.year === undefined
+          ? 'The item gives no year'
+          : 'Its running time could not be checked against the film’s',
+    };
+  }
+  if (unchecked.length > 1) {
+    return {
+      ok: false,
+      problem: `Only its id agrees; ${unchecked.join(' and ')} could not be checked`,
+    };
+  }
+  if (unchecked.length) {
+    reasons.push(`${unchecked[0]} not checked: taken on the id's word`);
   }
   if (chosen.source !== 'original') {
     reasons.push('A copy archive.org made (derivative), not the uploaded file');
   }
-  const tag = resolutionTag(numberOf(chosen.height));
+  const words = qualityWords(chosen);
+  reasons.push(qualityReason(chosen, words));
   const exact =
-    imdbMatch ||
-    (find.year === movie.year &&
-      !!movie.runtime &&
-      Math.abs((seconds(chosen.length) ?? 0) / 60 - movie.runtime) <= 3);
+    timeChecked &&
+    titleOk &&
+    (idMatch ||
+      (find.year === movie.year &&
+        Math.abs((seconds(chosen.length) ?? 0) / 60 - movie.runtime!) <= 3));
   return {
     ok: true,
     picks: [
       {
         file: chosen,
-        judgedAs: `${movie.title} (${movie.year}) ${tag ?? ''} WEBRip`
-          .replace(/\s+/g, ' ')
-          .trim(),
+        judgedAs: `${movie.title} (${movie.year}) ${words}`.trim(),
       },
     ],
     find: {
@@ -473,7 +571,7 @@ const sameDay = (a: string, airDateUtc?: string) => {
 const episodeIn = (
   name: string,
   ctx: SeriesContext
-): { episode: SonarrEpisode; by: string } | undefined => {
+): { episode: SonarrEpisode; by: string; numbered?: true } | undefined => {
   const sxe =
     name.match(/\bS(\d{1,2})[ ._-]?E(\d{1,3})(?![\d]|[ ._-]?E\d)/i) ??
     name.match(/\b(\d{1,2})x(\d{2,3})\b/i);
@@ -484,7 +582,11 @@ const episodeIn = (
       (e) => e.seasonNumber === season && e.episodeNumber === number
     );
     return ep
-      ? { episode: ep, by: `S${pad(season)}E${pad(number)} in the name` }
+      ? {
+          episode: ep,
+          by: `S${pad(season)}E${pad(number)} in the name`,
+          numbered: true,
+        }
       : undefined;
   }
   const date = name.match(/\b((?:19|20)\d{2})[-._ ](\d{2})[-._ ](\d{2})\b/);
@@ -503,6 +605,83 @@ const episodeIn = (
     : undefined;
 };
 
+/** Several episodes in one name: S01E01E02, S01E01-02, 1x01-02. */
+const MULTI_EPISODE =
+  /\bS\d{1,2}[ ._-]?E\d{1,3}(?:[ ._-]?E\d{1,3}|-\d{1,3})\b|\b\d{1,2}x\d{2,3}(?:[ ._-]?x\d{2,3}|-\d{2,3})\b/i;
+
+/** Where a name's season, episode or air date starts. */
+const EPISODE_MARK =
+  /\bS\d{1,2}[ ._-]?E\d{1,3}|\b\d{1,2}x\d{2,3}\b|\bseasons?[ ._-]*\d|\bseries[ ._-]*\d|\bepisodes?[ ._-]*\d|\bep\.?[ ._-]*\d|\b(?:19|20)\d{2}[-._ ]\d{2}[-._ ]\d{2}\b/i;
+
+/**
+ * The series a name gives: what comes before its season, episode or air
+ * date, without bracketed notes, a year or trailing separators.
+ * "Harbour Lights (1987) - S01E02 - Fog" is "Harbour Lights".
+ */
+export const seriesNameOf = (name: string): string => {
+  const mark = name.match(EPISODE_MARK);
+  const head = mark ? name.slice(0, mark.index) : name;
+  return bareTitle(head.replace(/[._]+/g, ' '))
+    .replace(/\b(19|20)\d{2}\s*$/, '')
+    .replace(/[\s\-–—:|,#]+$/, '')
+    .trim();
+};
+
+/** Words of a name, for telling whole words apart. */
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/&/g, ' and ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * Whether a name is another series that starts with this one's name:
+ * "Lost in Space" for "Lost".
+ */
+const longerName = (name: string, names: string[]): boolean => {
+  const words = wordsOf(name);
+  return names.some((n) => {
+    const own = wordsOf(n);
+    return (
+      own.length > 0 &&
+      words.length > own.length &&
+      own.every((w, i) => words[i] === w)
+    );
+  });
+};
+
+/** Whether an episode's file runs about an episode's length. */
+export const episodeLength = (fileSeconds: number, runtimeMinutes: number) =>
+  Math.abs(fileSeconds / 60 - runtimeMinutes) <=
+  Math.max(5, runtimeMinutes * 0.25);
+
+/**
+ * How an item's title names the series: as the whole series name before
+ * any episode ("Harbour Lights S01" or "Harbour Lights"), or as the name
+ * and then one episode's exact title ("Harbour Lights - Fog").
+ */
+const seriesNamed = (
+  title: string,
+  ctx: SeriesContext
+): 'name' | 'episode' | undefined => {
+  if (sameShow(seriesNameOf(title), ctx.names)) return 'name';
+  const lower = title.toLowerCase();
+  const startsWithName = ctx.names.some((n) => {
+    const own = n.toLowerCase().trim();
+    return (
+      own.length >= 3 &&
+      lower.startsWith(own) &&
+      /^\s*[-–—:|]\s*\S/.test(title.slice(own.length))
+    );
+  });
+  return startsWithName && episodeNamedIn(title, ctx.episodes, ctx.names)
+    ? 'episode'
+    : undefined;
+};
+
 /** Checks an item for missing episodes of a series, from its metadata. */
 export const checkSeries = (
   identifier: string,
@@ -513,14 +692,8 @@ export const checkSeries = (
   itemUrl: string
 ): ArchiveCheck => {
   const find = findOf(identifier, doc, item, itemUrl);
-  const named = (text: string) => {
-    const t = ` ${normalize(text)}`;
-    return ctx.names.some((n) => {
-      const k = normalize(n);
-      return k.length >= 3 && t.includes(k);
-    });
-  };
-  if (!named(find.title)) {
+  const named = seriesNamed(find.title, ctx);
+  if (!named) {
     return {
       ok: false,
       unrelated: true,
@@ -530,59 +703,83 @@ export const checkSeries = (
   const blocked = restriction(identifier, item);
   if (blocked) return { ok: false, problem: blocked };
   const wanted = new Set(missing.map((e) => e.id));
-  const videos = videosOf(item).sort(videoRank);
+  const videos = videosOf(item, ctx.names).sort(videoRank);
   if (!videos.length) return { ok: false, problem: 'No video file in it' };
   const runtime = ctx.series.runtime;
-  const best = new Map<number, { pick: ArchivePick; by: string }>();
+  const best = new Map<
+    number,
+    { pick: ArchivePick; by: string; numbered: boolean; timed: boolean }
+  >();
   const lone = videos.filter((v) => v.source === 'original').length <= 1;
-  let tooLong = 0;
+  let wrongLength = 0;
+  let otherSeries = 0;
   for (const file of videos) {
     const own = baseName(file.name);
+    const fileTitle = String(file.title ?? '');
+    // A file named for another series ("Lost in Space S01E02" for "Lost").
+    if (
+      [own, fileTitle].some((name) => {
+        const head = seriesNameOf(name);
+        return (
+          !!head && !sameShow(head, ctx.names) && longerName(head, ctx.names)
+        );
+      })
+    ) {
+      otherSeries += 1;
+      continue;
+    }
     // An item holding one episode may name it only in its title.
+    const fromItem = lone && !episodeIn(own, ctx) && !fileTitle;
     const found =
       episodeIn(own, ctx) ??
-      (file.title ? episodeIn(file.title, ctx) : undefined) ??
+      (fileTitle ? episodeIn(fileTitle, ctx) : undefined) ??
       (lone ? episodeIn(find.title, ctx) : undefined);
     if (!found || !wanted.has(found.episode.id)) continue;
-    // S01E01E02 or S01E01-02: several episodes in one file are left out.
-    if (/\bS\d{1,2}[ ._-]?E\d{1,3}(?:[ ._-]?E\d{1,3}|-\d{1,3})\b/i.test(own)) {
+    // Several episodes in one file are left out, wherever they are named.
+    if (
+      [own, fileTitle, ...(fromItem ? [find.title] : [])].some((name) =>
+        MULTI_EPISODE.test(name)
+      )
+    ) {
       continue;
     }
     const length = seconds(file.length);
-    if (
-      length &&
-      runtime &&
-      (length < runtime * 60 * 0.6 || length > runtime * 60 * 1.5)
-    ) {
-      tooLong += 1;
+    if (length && runtime && !episodeLength(length, runtime)) {
+      wrongLength += 1;
       continue;
     }
     if (best.has(found.episode.id)) continue;
-    const tag = resolutionTag(numberOf(file.height));
+    const words = qualityWords(file);
     best.set(found.episode.id, {
       by: found.by,
+      numbered: !!found.numbered,
+      timed: !!(length && runtime),
       pick: {
         file,
         episode: found.episode,
         judgedAs: `${titleForParse(ctx.series.title)} - S${pad(
           found.episode.seasonNumber
-        )}E${pad(found.episode.episodeNumber)} ${tag ?? ''} WEBRip`
-          .replace(/\s+/g, ' ')
-          .trim(),
+        )}E${pad(found.episode.episodeNumber)} ${words}`.trim(),
       },
     });
   }
   if (!best.size) {
     return {
       ok: false,
-      problem: tooLong
+      problem: wrongLength
         ? 'Its files don’t run an episode’s length'
-        : 'No missing episode is named in it',
+        : otherSeries
+          ? 'Its files are named for another series'
+          : 'No missing episode is named in it',
     };
   }
   const picks = [...best.values()];
+  const top = picks.map((p) => p.pick.file).sort(videoRank)[0];
+  const untimed = picks.filter((p) => !p.timed).length;
   const reasons = [
-    `Item titled "${find.title}"`,
+    named === 'name'
+      ? `Item titled "${find.title}"`
+      : `Item titled "${find.title}": the series and an episode’s title`,
     ...picks
       .slice(0, 6)
       .map(
@@ -594,21 +791,93 @@ export const checkSeries = (
           }`
       ),
     ...(picks.length > 6 ? [`and ${picks.length - 6} more`] : []),
+    ...(untimed
+      ? [
+          untimed === picks.length
+            ? 'Running time not checked'
+            : `Running time not checked for ${untimed} of ${picks.length} files`,
+        ]
+      : []),
+    qualityReason(top, qualityWords(top)),
   ];
-  const top = picks.map((p) => p.pick.file).sort(videoRank)[0];
   return {
     ok: true,
     picks: picks.map((p) => p.pick),
     find: {
       ...find,
-      confidence: picks.every((p) => / in the name$/.test(p.by))
-        ? 'high'
-        : 'medium',
+      // Never sure without a number in each name and each length checked.
+      confidence:
+        named === 'name' && picks.every((p) => p.numbered && p.timed)
+          ? 'high'
+          : 'medium',
       reasons,
       resolution: resolutionOf(top),
       format: top.format,
     },
   };
+};
+
+/* --------------------------- screening results --------------------------- */
+
+/** A search result's year: its year field, a year in its title, its date. */
+const docYear = (doc: ArchiveDoc): number | undefined =>
+  yearOf(doc.year) ?? titleYearOf(doc.title) ?? yearOf(doc.date);
+
+const downloadsOf = (doc: ArchiveDoc) => numberOf(first(doc.downloads));
+
+/** What a search result is for: the film, the series or the album. */
+export type ArchiveScreen =
+  | { kind: 'movie'; ctx: MovieContext }
+  | { kind: 'series'; ctx: SeriesContext }
+  | { kind: 'album'; ctx: AlbumContext };
+
+/**
+ * Search results worth opening, best first, from what the search answer
+ * already says (title, year, ids, creator): results plainly about
+ * something else are dropped before any item is opened, so the right item
+ * is reached even far down the results. Then those that agree on most,
+ * then the most downloaded.
+ */
+export const screenDocs = (
+  docs: ArchiveDoc[],
+  screen: ArchiveScreen
+): ArchiveDoc[] => {
+  const scored: { doc: ArchiveDoc; score: number }[] = [];
+  for (const doc of docs) {
+    const title = first(doc.title) ?? '';
+    if (screen.kind === 'movie') {
+      const { movie } = screen.ctx;
+      const ids = compareIds(movie, filmIdsOf(doc));
+      if (ids.conflict) continue;
+      const idMatch = ids.imdbHit || ids.tmdbHit;
+      const titleOk = sameShow(bareTitle(title), screen.ctx.names);
+      if (!titleOk && !idMatch) continue;
+      const year = docYear(doc);
+      if (year !== undefined && Math.abs(year - movie.year) > 1) continue;
+      scored.push({
+        doc,
+        score:
+          (idMatch ? 4 : 0) + (titleOk ? 2 : 0) + (year === movie.year ? 1 : 0),
+      });
+    } else if (screen.kind === 'series') {
+      const named = seriesNamed(title, screen.ctx);
+      if (!named) continue;
+      scored.push({ doc, score: named === 'name' ? 1 : 0 });
+    } else {
+      const artist = screen.ctx.artist.artistName;
+      const album = screen.ctx.album.title;
+      if (!list(doc.creator).some((c) => sameShow(c, [artist]))) continue;
+      if (!namesAlbum(title, album, artist) && !sameShow(title, [album])) {
+        continue;
+      }
+      scored.push({ doc, score: sameShow(title, [album]) ? 1 : 0 });
+    }
+  }
+  return scored
+    .sort(
+      (a, b) => b.score - a.score || downloadsOf(b.doc) - downloadsOf(a.doc)
+    )
+    .map((s) => s.doc);
 };
 
 /**

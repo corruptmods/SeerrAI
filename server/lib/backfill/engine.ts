@@ -1,4 +1,4 @@
-import { archiveOrg } from '@server/api/archiveorg';
+import { ArchiveUnavailable, archiveOrg } from '@server/api/archiveorg';
 import type { TorrentClient } from '@server/api/downloadclients';
 import {
   downloadClientFor,
@@ -44,10 +44,12 @@ import {
   checkAlbum,
   checkMovie,
   checkSeries,
+  isArchiveFind,
   movieQuery,
   planAlbum,
   planMovie,
   planSeries,
+  screenDocs,
   seriesQuery,
 } from '@server/lib/backfill/archive';
 import type { OwnArrSearch } from '@server/lib/backfill/arrSearch';
@@ -526,7 +528,7 @@ interface SearchAllEnd {
 const KICK_EVERY_MS = 30_000;
 
 /** archive.org search results read, items opened, torrents fetched. */
-const ARCHIVE_ROWS = 25;
+const ARCHIVE_ROWS = 50;
 const ARCHIVE_ITEMS = 6;
 const ARCHIVE_TORRENTS = 3;
 
@@ -2582,12 +2584,17 @@ class Backfill {
       });
       return [];
     }
-    logger.info(`archive.org has ${docs.length} items for ${target.title}`, {
-      label: LABEL,
-      seriesId: row.id,
-      items: docs.slice(0, 10).map((doc) => doc.identifier),
-    });
-    const fresh = docs.filter(
+    // Only results that could be the title, best first, are opened.
+    const screened = screenDocs(docs, source);
+    logger.info(
+      `archive.org has ${docs.length} items for ${target.title}; ${screened.length} could be it`,
+      {
+        label: LABEL,
+        seriesId: row.id,
+        items: screened.slice(0, 10).map((doc) => doc.identifier),
+      }
+    );
+    const fresh = screened.filter(
       (doc) => !passedOver.has(archiveGuid(doc.identifier))
     );
     const found: BackfillCandidate[] = [];
@@ -2686,14 +2693,16 @@ class Backfill {
           });
         }
       } catch (e) {
-        candidate.status = 'failed';
-        candidate.reason = plainProblem(e, ARCHIVE_INDEXER).slice(0, 250);
         logger.warn('archive.org item could not be read', {
           label: LABEL,
           seriesId: row.id,
           item: id,
           errorMessage: message(e),
         });
+        // Busy or out of reach: the rest of the items would fail the same.
+        if (e instanceof ArchiveUnavailable) break;
+        candidate.status = 'failed';
+        candidate.reason = plainProblem(e, ARCHIVE_INDEXER).slice(0, 250);
       }
       found.push(candidate);
     }
@@ -2714,28 +2723,43 @@ class Backfill {
   public async searchArchiveFor(
     row: BackfillSeries
   ): Promise<BackfillCandidate[]> {
-    const candidates = getRepository(BackfillCandidate);
-    const target = await this.target(row);
-    const earlier = await candidates.find({
-      where: { seriesId: row.id, status: In(['skipped', 'approved', 'dead']) },
-    });
-    const passedOver = new Set(
-      earlier.flatMap((c) => [c.guid, c.infoHash ?? ''].filter(Boolean))
-    );
-    const found = await this.searchArchive(row, target, passedOver);
-    await candidates.delete({
-      seriesId: row.id,
-      guid: Like(`${archiveGuid('')}%`),
-      status: In(['ready', 'rejected', 'failed']),
-    });
-    const saved = await candidates.save(found);
-    if (saved.some((c) => c.status === 'ready')) {
-      await getRepository(BackfillSeries).update(
-        { id: row.id, status: In(['stuck', 'none']) },
-        { status: 'found' }
+    // A search running for the title replaces its finds when it ends.
+    if (this.searching.has(row.id)) {
+      throw new Error(
+        'Backfill is searching for this title now; try again when it is done.'
       );
     }
-    return saved;
+    this.searching.add(row.id);
+    try {
+      const candidates = getRepository(BackfillCandidate);
+      const target = await this.target(row);
+      const earlier = await candidates.find({
+        where: {
+          seriesId: row.id,
+          status: In(['skipped', 'approved', 'dead']),
+        },
+      });
+      const passedOver = new Set(
+        earlier.flatMap((c) => [c.guid, c.infoHash ?? ''].filter(Boolean))
+      );
+      const found = await this.searchArchive(row, target, passedOver);
+      await candidates.delete({
+        seriesId: row.id,
+        guid: Like(`${archiveGuid('')}%`),
+        indexerId: ARCHIVE_INDEXER_ID,
+        status: In(['ready', 'rejected', 'failed']),
+      });
+      const saved = await candidates.save(found);
+      if (saved.some((c) => c.status === 'ready')) {
+        await getRepository(BackfillSeries).update(
+          { id: row.id, status: In(['stuck', 'none']) },
+          { status: 'found' }
+        );
+      }
+      return saved;
+    } finally {
+      this.searching.delete(row.id);
+    }
   }
 
   /**
@@ -3075,6 +3099,12 @@ class Backfill {
     if (!client) {
       throw new Error(
         `No ${candidate.protocol === 'torrent' ? 'torrent' : 'Usenet'} client is chosen in Settings → Backfill.`
+      );
+    }
+    // The client may have changed since the search.
+    if (isArchiveFind(candidate) && client.type === 'rtorrent') {
+      throw new Error(
+        'archive.org items download from its web seeds, which rTorrent can’t use. Choose qBittorrent, Transmission or Deluge for Backfill to download this.'
       );
     }
     const includeAi = options.includeAi ?? true;
@@ -4205,6 +4235,9 @@ class Backfill {
       summary: PlanSummary;
       protocol?: string;
       seeders?: number | null;
+      guid?: string | null;
+      indexer?: string | null;
+      indexerId?: number | null;
     },
     wanted?: Set<number>
   ): boolean {
@@ -4214,6 +4247,7 @@ class Backfill {
       pack.summary.fill > 0 &&
       // archive.org finds always wait for an admin.
       !pack.summary.archive &&
+      !isArchiveFind(pack) &&
       !unseeded(pack) &&
       !pack.summary.outsideSize &&
       pack.summary.replaces === 0 &&

@@ -99,8 +99,9 @@ describe('Backfill: archive.org as a fallback', () => {
     const candidates = await getRepository(BackfillCandidate).find({
       where: { seriesId: row.id },
     });
-    // The unrelated item is left out altogether.
+    // The unrelated item is left out altogether, without being opened.
     assert.equal(candidates.length, 1);
+    assert.ok(!archive.asked.includes('/metadata/lantern_song_1950'));
     const [candidate] = candidates;
     assert.equal(candidate.status, 'ready');
     assert.equal(candidate.guid, 'archive.org:glasswing_1931');
@@ -146,21 +147,36 @@ describe('Backfill: archive.org as a fallback', () => {
     assert.equal(finished.status, 'done');
   });
 
-  it('turns down an item from another year, saying why', async () => {
+  it('leaves out a search result from another year without opening it', async () => {
     film.movie = { ...FILM, year: 1958, imdbId: undefined };
     const row = await searched();
     assert.equal(row.status, 'none');
-    const [candidate] = await getRepository(BackfillCandidate).find({
-      where: { seriesId: row.id },
-    });
-    assert.equal(candidate.status, 'rejected');
-    assert.equal(candidate.reason, 'From 1931, not 1958');
-    assert.ok(
-      !archive.asked.includes(
-        '/download/glasswing_1931/glasswing_1931_archive.torrent'
-      ),
-      'no torrent fetched for an item turned down'
+    assert.equal(
+      await getRepository(BackfillCandidate).count({
+        where: { seriesId: row.id },
+      }),
+      0
     );
+    assert.deepEqual(archive.asked, ['/advancedsearch.php']);
+  });
+
+  it('refuses to approve a find once rTorrent is the torrent client', async () => {
+    const row = await searched();
+    const candidate = await getRepository(BackfillCandidate).findOneOrFail({
+      where: { seriesId: row.id, status: 'ready' },
+    });
+    const settings = getSettings();
+    settings.downloadClients = settings.downloadClients.map((c) =>
+      c.id === settings.backfill.torrentClientId
+        ? { ...c, type: 'rtorrent' }
+        : c
+    );
+    await assert.rejects(
+      backfill.approve(candidate.id, { mode: 'missing' }),
+      /rTorrent can’t use/
+    );
+    assert.equal(film.added.length, 0);
+    assert.equal(await getRepository(BackfillJob).count(), 0);
   });
 
   it('is not searched when the usual sources found something usable', async () => {

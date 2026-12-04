@@ -9,12 +9,16 @@ import {
   checkAlbum,
   checkMovie,
   checkSeries,
+  episodeLength,
   movieQuery,
   planAlbum,
   planMovie,
   planSeries,
+  qualityWords,
   restriction,
+  screenDocs,
   seconds,
+  seriesNameOf,
   titleYearOf,
 } from '@server/lib/backfill/archive';
 import type BackfillLidarr from '@server/lib/backfill/lidarr';
@@ -164,7 +168,13 @@ describe('archive.org: films', () => {
     );
     assert.ok(check.ok);
     assert.equal(check.picks[0].file.name, 'Glasswing.mpeg');
-    assert.equal(check.picks[0].judgedAs, 'Glasswing (1931) 480p WEBRip');
+    // 640×480: standard definition, judged as DVD, not a web release.
+    assert.equal(check.picks[0].judgedAs, 'Glasswing (1931) DVDRip');
+    assert.ok(
+      check.find.reasons.includes(
+        'Quality judged from its 640×480 picture: DVD'
+      )
+    );
     assert.equal(check.find.confidence, 'high');
     assert.equal(
       check.find.licence,
@@ -259,7 +269,8 @@ describe('archive.org: films', () => {
     );
     assert.ok(tmdb.ok);
     assert.ok(tmdb.find.reasons.includes('TMDB id matches (9001)'));
-    assert.equal(tmdb.find.confidence, 'high');
+    // Its running time was not checked: never sure.
+    assert.equal(tmdb.find.confidence, 'medium');
     const otherTmdb = checkMovie(
       'glasswing_1931',
       FILM_DOC,
@@ -864,10 +875,371 @@ describe('archive.org: settings and queries', () => {
     assert.equal(seconds('4:05'), 245);
     assert.equal(seconds('1:01:01'), 3661);
     assert.equal(seconds(''), undefined);
-    assert.equal(
-      archiveIdOf({ guid: archiveGuid('glasswing_1931') }),
-      'glasswing_1931'
+    const own = {
+      guid: archiveGuid('glasswing_1931'),
+      indexer: 'archive.org',
+      indexerId: -1,
+    };
+    assert.equal(archiveIdOf(own), 'glasswing_1931');
+    assert.equal(archiveIdOf({ ...own, guid: 'https://indexer/1' }), null);
+    // An indexer's release naming itself so is not an archive.org find.
+    assert.equal(archiveIdOf({ ...own, indexerId: 3 }), null);
+    assert.equal(archiveIdOf({ ...own, indexer: 'Knaben' }), null);
+    assert.equal(archiveIdOf({ guid: own.guid }), null);
+    assert.equal(archiveIdOf({ ...own, guid: 'archive.org:' }), null);
+  });
+});
+
+/* ---------------------------- review cases ----------------------------- */
+
+const video = (
+  name: string,
+  over: Partial<NonNullable<ArchiveItem['files']>[number]> = {}
+) => ({
+  name,
+  source: 'original',
+  format: 'h.264',
+  size: String(200 * MB),
+  ...over,
+});
+
+const itemOf = (
+  identifier: string,
+  title: string,
+  files: NonNullable<ArchiveItem['files']>,
+  meta: Partial<ArchiveItem['metadata']> = {}
+): ArchiveItem => ({
+  metadata: { identifier, title, collection: ['classic_tv'], ...meta },
+  files: [
+    ...files,
+    {
+      name: `${identifier}_archive.torrent`,
+      source: 'metadata',
+      format: 'Archive BitTorrent',
+    },
+  ],
+});
+
+/** A series context for another name, with the same episodes. */
+const namedCtx = (name: string): SeriesContext => {
+  const ctx = seriesCtx();
+  return {
+    ...ctx,
+    series: { ...ctx.series, title: name },
+    names: [name],
+  };
+};
+
+describe('archive.org: series names and episodes, strictly', () => {
+  const missing = EPISODES.filter((e) => !e.hasFile);
+  const check = (ctx: SeriesContext, item: ArchiveItem) =>
+    checkSeries(
+      item.metadata!.identifier!,
+      { identifier: item.metadata!.identifier! },
+      item,
+      ctx,
+      missing,
+      URL
     );
-    assert.equal(archiveIdOf({ guid: 'https://indexer/1' }), null);
+
+  it('does not take "Lost in Space" for "Lost"', () => {
+    const lostInSpace = itemOf('lost_in_space', 'Lost in Space', [
+      video('Lost in Space S01E02.mp4', { length: '1500' }),
+    ]);
+    const asItem = check(namedCtx('Lost'), lostInSpace);
+    assert.equal(asItem.ok, false);
+    assert.equal(!asItem.ok && asItem.unrelated, true);
+    // Its files under an item titled "Lost": still another series.
+    const misfiled = itemOf('lost_tv', 'Lost', [
+      video('Lost in Space S01E02.mp4', { length: '1500' }),
+    ]);
+    const asFiles = check(namedCtx('Lost'), misfiled);
+    assert.deepEqual(asFiles, {
+      ok: false,
+      problem: 'Its files are named for another series',
+    });
+    assert.equal(seriesNameOf('Lost in Space S01E02'), 'Lost in Space');
+    assert.equal(
+      seriesNameOf('Harbour Lights (1955) - S01E02 - Fog Bell'),
+      'Harbour Lights'
+    );
+    assert.equal(seriesNameOf('Harbour.Lights.1x02.avi'), 'Harbour Lights');
+  });
+
+  it('does not take "TLW 1x02" for "The Lost World"', () => {
+    const tlw = itemOf('tlw', 'TLW 1x02', [
+      video('TLW 1x02.avi', { length: '1500' }),
+    ]);
+    const result = check(namedCtx('The Lost World'), tlw);
+    assert.equal(!result.ok && result.unrelated, true);
+  });
+
+  it('is never sure of an episode whose running time is unknown', () => {
+    const item = itemOf('hl_s01e02', 'Harbour Lights S01E02', [
+      video('hl.mp4'),
+    ]);
+    const result = check(seriesCtx(), item);
+    assert.ok(result.ok);
+    assert.equal(result.picks[0].episode!.id, 102);
+    assert.equal(result.find.confidence, 'medium');
+    assert.ok(result.find.reasons.includes('Running time not checked'));
+    // Timed and numbered: sure.
+    const timed = itemOf('hl_s01e02', 'Harbour Lights S01E02', [
+      video('hl.mp4', { length: '1490' }),
+    ]);
+    const sure = check(seriesCtx(), timed);
+    assert.ok(sure.ok);
+    assert.equal(sure.find.confidence, 'high');
+  });
+
+  it('turns down a file far from an episode’s length', () => {
+    // 35 minutes for a 25-minute episode.
+    const item = itemOf('hl', 'Harbour Lights', [
+      video('Harbour Lights S01E02.mp4', { length: '2100' }),
+    ]);
+    assert.deepEqual(check(seriesCtx(), item), {
+      ok: false,
+      problem: 'Its files don’t run an episode’s length',
+    });
+    assert.equal(episodeLength(29 * 60, 25), true);
+    assert.equal(episodeLength(35 * 60, 25), false);
+  });
+
+  it('leaves out two episodes in one file, however they are named', () => {
+    const byFileTitle = itemOf('hl', 'Harbour Lights', [
+      video('hl_02.mp4', {
+        length: '1500',
+        title: 'Harbour Lights S01E02E03',
+      }),
+    ]);
+    assert.equal(check(seriesCtx(), byFileTitle).ok, false);
+    const byItemTitle = itemOf('hl_2', 'Harbour Lights S01E02-03', [
+      video('hl.mp4', { length: '1500' }),
+    ]);
+    assert.equal(check(seriesCtx(), byItemTitle).ok, false);
+  });
+});
+
+describe('archive.org: films, strictly', () => {
+  it('does not take another item on the film’s id alone', () => {
+    // Uploader-set id, another title, no year, no running time.
+    const item = itemOf(
+      'totally_other',
+      'Totally Other',
+      [video('Totally_Other.mp4', { size: String(600 * MB) })],
+      { 'external-identifier': 'urn:imdb:tt7700001' }
+    );
+    const result = checkMovie(
+      'totally_other',
+      { identifier: 'totally_other' },
+      item,
+      movieCtx(),
+      URL
+    );
+    assert.equal(result.ok, false);
+    assert.match(
+      !result.ok ? result.problem : '',
+      /^Only its id agrees; its title and its year and its running time could not be checked$/
+    );
+  });
+
+  it('skips trailers and reels, even with the film’s id, for the film itself', () => {
+    const item = itemOf(
+      'glasswing_1931',
+      'Glasswing (1931)',
+      [
+        video('trailers_reel.mp4', { size: String(900 * MB) }),
+        video('Glasswing.mp4', { size: String(400 * MB), length: '4310' }),
+      ],
+      { 'external-identifier': 'urn:imdb:tt7700001' }
+    );
+    const result = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      item,
+      movieCtx(),
+      URL
+    );
+    assert.ok(result.ok);
+    assert.equal(result.picks[0].file.name, 'Glasswing.mp4');
+    const onlyTrailers = itemOf(
+      'glasswing_trailers',
+      'Glasswing',
+      [video('Glasswing_trailer.mp4'), video('Glasswing - Featurette.mp4')],
+      { 'external-identifier': 'urn:imdb:tt7700001', year: '1931' }
+    );
+    const none = checkMovie(
+      'glasswing_trailers',
+      FILM_DOC,
+      onlyTrailers,
+      movieCtx(),
+      URL
+    );
+    assert.deepEqual(none, { ok: false, problem: 'No video file in it' });
+    // A word of the film's own name is not an extra.
+    const reel = checkMovie(
+      'reel_life',
+      { identifier: 'reel_life' },
+      itemOf('reel_life', 'Reel Life (1931)', [
+        video('Reel_Life.mp4', { length: '4310' }),
+      ]),
+      movieCtx({ ...FILM, title: 'Reel Life', imdbId: undefined }),
+      URL
+    );
+    assert.ok(reel.ok);
+  });
+
+  it('lets an id stand in for one unchecked thing, and is then never sure', () => {
+    const item = itemOf(
+      'glasswing_1931',
+      'Glasswing',
+      [video('Glasswing.mp4', { length: '4310', height: '480' })],
+      { 'external-identifier': 'urn:themoviedb:9001' }
+    );
+    const result = checkMovie(
+      'glasswing_1931',
+      { identifier: 'glasswing_1931' },
+      item,
+      movieCtx(),
+      URL
+    );
+    assert.ok(result.ok);
+    assert.ok(
+      result.find.reasons.includes(
+        "its year not checked: taken on the id's word"
+      )
+    );
+    assert.equal(result.find.confidence, 'high');
+    const untimed = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      itemOf('glasswing_1931', 'Glasswing (1931)', [video('Glasswing.mp4')], {
+        'external-identifier': 'urn:themoviedb:9001',
+      }),
+      movieCtx(),
+      URL
+    );
+    assert.ok(untimed.ok);
+    assert.equal(untimed.find.confidence, 'medium');
+  });
+
+  it('prefers the year in the title over a date that is the upload’s', () => {
+    const item = itemOf(
+      'glasswing_1931',
+      'Glasswing (1931)',
+      [video('Glasswing.mp4', { length: '4310' })],
+      { date: '2009-05-01' }
+    );
+    const result = checkMovie(
+      'glasswing_1931',
+      { identifier: 'glasswing_1931' },
+      item,
+      movieCtx({ ...FILM, imdbId: undefined }),
+      URL
+    );
+    assert.ok(result.ok);
+    assert.equal(result.find.year, 1931);
+  });
+
+  it('judges quality from the picture size, never better than it is', () => {
+    assert.equal(qualityWords({}), '');
+    assert.equal(qualityWords({ height: '240', width: '320' }), 'SDTV');
+    assert.equal(qualityWords({ height: '416', width: '560' }), 'DVDRip');
+    assert.equal(qualityWords({ height: '576', width: '720' }), 'DVDRip');
+    assert.equal(qualityWords({ height: '544', width: '1280' }), '720p WEBRip');
+    assert.equal(qualityWords({ height: '720' }), '720p WEBRip');
+    assert.equal(
+      qualityWords({ height: '1080', width: '1920' }),
+      '1080p WEBRip'
+    );
+    assert.equal(
+      qualityWords({ height: '2160', width: '3840' }),
+      '2160p WEBRip'
+    );
+    // No size given: nothing for the *arr to read, so Unknown.
+    const result = checkMovie(
+      'glasswing_1931',
+      FILM_DOC,
+      itemOf('glasswing_1931', 'Glasswing (1931)', [
+        video('Glasswing.mp4', { length: '4310' }),
+      ]),
+      movieCtx(),
+      URL
+    );
+    assert.ok(result.ok);
+    assert.equal(result.picks[0].judgedAs, 'Glasswing (1931)');
+    assert.ok(
+      result.find.reasons.includes(
+        'archive.org gives no picture size: quality unknown'
+      )
+    );
+  });
+});
+
+describe('archive.org: screening search results', () => {
+  it('reaches the right film far down the results, before opening any', () => {
+    const docs: ArchiveDoc[] = [
+      { identifier: 'talk_1', title: 'Glasswing Tonight: Episode 4' },
+      { identifier: 'clip_2', title: 'Glasswing clip', year: '1931' },
+      { identifier: 'review_3', title: 'Reviewing Glasswing' },
+      { identifier: 'remake_4', title: 'Glasswing', year: '1958' },
+      {
+        identifier: 'other_5',
+        title: 'Glasswing',
+        'external-identifier': 'urn:imdb:tt0000002',
+      },
+      { identifier: 'talk_6', title: 'The Glasswing Hour' },
+      { identifier: 'talk_7', title: 'Glasswing (1931) commentary' },
+      {
+        identifier: 'nearby_8',
+        title: 'Glasswing',
+        year: '1932',
+        downloads: 999,
+      },
+      {
+        identifier: 'glasswing_1931',
+        title: 'Glasswing (1931)',
+        date: '2011-02-03',
+        downloads: 50,
+        'external-identifier': ['youtube:x', 'urn:imdb:tt7700001'],
+      },
+      { identifier: 'plain_10', title: 'Glasswing', downloads: 5000 },
+    ];
+    const screened = screenDocs(docs, { kind: 'movie', ctx: movieCtx() });
+    assert.deepEqual(
+      screened.map((d) => d.identifier),
+      ['glasswing_1931', 'plain_10', 'nearby_8']
+    );
+  });
+
+  it('keeps series and albums by their names', () => {
+    const series = screenDocs(
+      [
+        { identifier: 'a', title: 'Lost in Space S01E02' },
+        { identifier: 'b', title: 'Harbour Lights S01E02', downloads: 3 },
+        {
+          identifier: 'c',
+          title: 'Harbour Lights - Night Ferry',
+          downloads: 9,
+        },
+        { identifier: 'd', title: 'Harbour Lights Revisited' },
+      ],
+      { kind: 'series', ctx: seriesCtx() }
+    );
+    assert.deepEqual(
+      series.map((d) => d.identifier),
+      ['b', 'c']
+    );
+    const albums = screenDocs(
+      [
+        { identifier: 'x', title: 'Static Garden', creator: 'Lantern Song' },
+        { identifier: 'y', title: 'Static Garden', creator: 'Glasswing' },
+      ],
+      { kind: 'album', ctx: albumCtx() }
+    );
+    assert.deepEqual(
+      albums.map((d) => d.identifier),
+      ['y']
+    );
   });
 });

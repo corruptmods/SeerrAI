@@ -679,7 +679,11 @@ describe('Plex Scanner', () => {
         }));
       getLibraryContentsImpl = async (id) => {
         const key = id === hd.id ? 'glasswing-hd' : 'glasswing-uhd';
-        return { totalSize: 1, items: [fakePlexShowItem(key)] };
+        // Listed with its ids, as includeGuids=1 has them.
+        return {
+          totalSize: 1,
+          items: [{ ...fakePlexShowItem(key), Guid: [{ id: 'tmdb://9500' }] }],
+        };
       };
       const seasonsOf = (key: string) =>
         Object.keys(items[key]).map((n) =>

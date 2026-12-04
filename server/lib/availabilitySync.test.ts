@@ -93,6 +93,23 @@ Object.defineProperty(JellyfinAPI.prototype, 'getEpisodes', {
   configurable: true,
 });
 
+// Looking a title up by its ids reads the libraries: none holds it.
+Object.defineProperty(JellyfinAPI.prototype, 'getLibraryPage', {
+  get() {
+    return async () => ({ Items: [], TotalRecordCount: 0 });
+  },
+  set() {},
+  configurable: true,
+});
+
+Object.defineProperty(PlexAPI.prototype, 'getLibraryContents', {
+  get() {
+    return async () => ({ items: [], totalSize: 0 });
+  },
+  set() {},
+  configurable: true,
+});
+
 Object.defineProperty(JellyfinAPI.prototype, 'setUserId', {
   get() {
     return () => {};
@@ -327,6 +344,13 @@ function connectServers(...kinds: MediaServerKind[]): void {
   }
   settings.jellyfin = { ...settings.jellyfin, apiKey: 'test-api-key' };
   settings.emby = { ...settings.emby, apiKey: 'test-emby-key' };
+  // A library of each type to look titles up in by their ids.
+  for (const kind of ['plex', 'jellyfin', 'emby'] as const) {
+    settings[kind].libraries = [
+      { id: `${kind}-tv`, name: 'TV', enabled: true, type: 'show' },
+      { id: `${kind}-films`, name: 'Films', enabled: true, type: 'movie' },
+    ];
+  }
 }
 
 function configureJellyfin(): void {

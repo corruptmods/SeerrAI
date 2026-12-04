@@ -1,8 +1,9 @@
 import type JellyfinAPI from '@server/api/jellyfin';
 import type PlexAPI from '@server/api/plexapi';
+import type { PlexLibraryItem } from '@server/api/plexapi';
 import type SiloAPI from '@server/api/silo/client';
 import type { SiloCatalogItem } from '@server/api/silo/types';
-import { jellyfinIds, plexIds, sameTitle } from '@server/lib/plexMatchCheck';
+import { jellyfinIds, plexIds } from '@server/lib/plexMatchCheck';
 import type { Library } from '@server/lib/settings';
 
 /*
@@ -34,6 +35,13 @@ export interface LibraryIndex {
   library: Library;
   /** Items in the library: how many the server listed. */
   count: number;
+  /**
+   * Items without an id to look them up by: not matched yet (an item the
+   * server just created again), or matched by an agent whose ids aren't
+   * read here (HAMA's AniDB ids). A title can be one of them, so "not
+   * found" in this library is no answer.
+   */
+  unmatched: number;
   /** Items by "tmdb:1", "tvdb:2", "imdb:tt3". */
   byId: Map<string, IndexedItem[]>;
 }
@@ -58,36 +66,57 @@ export const titleIds = (media: {
   ...(media.imdbId ? { imdbId: media.imdbId } : {}),
 });
 
+const hamaTvdbRegex = /hama:\/\/tvdb[0-9]?-([0-9]+)/;
+
 /**
- * Whether an item's ids name another title, by each side's primary id first
- * (TMDB for films, TVDB for series), as Match Check compares them. Undefined
- * when they share no kind of id.
+ * A Plex item's ids, from its new or legacy agent (as Match Check reads
+ * them), and the TVDB id the HAMA agent's guid carries, as the scans read it.
+ */
+export const plexItemIds = (
+  item: Pick<PlexLibraryItem, 'guid' | 'Guid'>
+): TitleIds => {
+  const ids: TitleIds = plexIds(item as PlexLibraryItem);
+  const hama = (item.guid ?? '').match(hamaTvdbRegex);
+  if (hama && !ids.tvdbId) ids.tvdbId = Number(hama[1]);
+  return ids;
+};
+
+/**
+ * Whether an item's ids name another title. TMDB decides when both have it,
+ * as the scans file a title by its TMDB id; a TVDB or IMDb id that differs
+ * alongside it is the agent's own choice of entry, not another title.
+ * Otherwise only when no id both sides have agrees. Undefined when they
+ * share no kind of id.
  */
 export const namesAnotherTitle = (
-  kind: 'movie' | 'tv',
   title: TitleIds,
   item: TitleIds
 ): boolean | undefined => {
-  const same = sameTitle(kind === 'movie' ? 'movie' : 'series', title, item);
-  return same === undefined ? undefined : !same;
+  if (title.tmdbId && item.tmdbId) {
+    return title.tmdbId !== item.tmdbId;
+  }
+  const kinds = (['tvdbId', 'imdbId'] as const).filter(
+    (kind) => title[kind] && item[kind]
+  );
+  if (!kinds.length) return undefined;
+  return !kinds.some((kind) => title[kind] === item[kind]);
 };
 
-const add = (byId: Map<string, IndexedItem[]>, item: IndexedItem): void => {
-  for (const key of keysOf(item.ids)) {
+/** Indexes an item; false when it has no id to index it by. */
+const add = (byId: Map<string, IndexedItem[]>, item: IndexedItem): boolean => {
+  const keys = keysOf(item.ids);
+  for (const key of keys) {
     byId.set(key, [...(byId.get(key) ?? []), item]);
   }
+  return keys.length > 0;
 };
 
 /** The items of an index naming this title, and none naming another. */
-export const findIn = (
-  index: LibraryIndex,
-  kind: 'movie' | 'tv',
-  title: TitleIds
-): IndexedItem[] => {
+export const findIn = (index: LibraryIndex, title: TitleIds): IndexedItem[] => {
   const found = new Map<string, IndexedItem>();
   for (const key of keysOf(title)) {
     for (const item of index.byId.get(key) ?? []) {
-      if (namesAnotherTitle(kind, title, item.ids) === false) {
+      if (namesAnotherTitle(title, item.ids) === false) {
         found.set(item.itemId, item);
       }
     }
@@ -102,6 +131,7 @@ export const indexPlexLibrary = async (
 ): Promise<LibraryIndex> => {
   const byId = new Map<string, IndexedItem[]>();
   let count = 0;
+  let unmatched = 0;
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const { items, totalSize } = await plex.getLibraryContents(library.id, {
       offset,
@@ -109,15 +139,16 @@ export const indexPlexLibrary = async (
     });
     for (const item of items) {
       count += 1;
-      add(byId, {
+      const indexed = add(byId, {
         itemId: String(item.ratingKey),
         libraryId: library.id,
-        ids: plexIds(item),
+        ids: plexItemIds(item),
       });
+      if (!indexed) unmatched += 1;
     }
     if (!items.length || offset + PAGE_SIZE >= (totalSize ?? 0)) break;
   }
-  return { library, count, byId };
+  return { library, count, unmatched, byId };
 };
 
 /** A Jellyfin or Emby library's movies or series, by id. */
@@ -127,6 +158,7 @@ export const indexJellyfinLibrary = async (
 ): Promise<LibraryIndex> => {
   const byId = new Map<string, IndexedItem[]>();
   let count = 0;
+  let unmatched = 0;
   for (let start = 0; ; start += PAGE_SIZE) {
     const { Items, TotalRecordCount } = await client.getLibraryPage(
       library.id,
@@ -136,15 +168,16 @@ export const indexJellyfinLibrary = async (
     );
     for (const item of Items) {
       count += 1;
-      add(byId, {
+      const indexed = add(byId, {
         itemId: item.Id,
         libraryId: library.id,
         ids: jellyfinIds(item),
       });
+      if (!indexed) unmatched += 1;
     }
     if (!Items.length || start + PAGE_SIZE >= TotalRecordCount) break;
   }
-  return { library, count, byId };
+  return { library, count, unmatched, byId };
 };
 
 const siloIds = (item: SiloCatalogItem): TitleIds => {
@@ -169,6 +202,7 @@ export const indexSiloLibrary = async (
   const byId = new Map<string, IndexedItem[]>();
   const items = new Map<string, SiloCatalogItem>();
   let count = 0;
+  let unmatched = 0;
   for await (const page of client.catalogItemPages({
     libraryId: library.id,
     type: kind === 'show' ? 'series' : 'movie',
@@ -176,12 +210,13 @@ export const indexSiloLibrary = async (
     for (const item of page) {
       count += 1;
       items.set(item.content_id, item);
-      add(byId, {
+      const indexed = add(byId, {
         itemId: item.content_id,
         libraryId: library.id,
         ids: siloIds(item),
       });
+      if (!indexed) unmatched += 1;
     }
   }
-  return { library, count, byId, items };
+  return { library, count, unmatched, byId, items };
 };

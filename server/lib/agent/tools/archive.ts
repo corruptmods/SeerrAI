@@ -9,7 +9,12 @@ import {
   readTitleRef,
 } from '@server/lib/agent/tools/base';
 import { nameOf } from '@server/lib/agent/tools/titles';
-import { archiveIdOf, archiveSearches } from '@server/lib/backfill/archive';
+import {
+  ARCHIVE_INDEXER_ID,
+  archiveGuid,
+  archiveIdOf,
+  archiveSearches,
+} from '@server/lib/backfill/archive';
 import backfill from '@server/lib/backfill/engine';
 import { baseName } from '@server/lib/backfill/naming';
 import { selectEntries } from '@server/lib/backfill/plan';
@@ -116,8 +121,49 @@ const grabInput = z.object({
   reason: z.string().trim().min(3).max(600),
 });
 
+/** What a proposal pins down: the item, its torrent and the files shown. */
+interface Shown {
+  identifier?: string;
+  infoHash: string | null;
+  files: string[];
+}
+
+const filesOf = (plan: { path: string; size: number }[]) =>
+  plan.map((e) => `${e.path} | ${e.size}`).sort();
+
+/**
+ * The title's find for an archive.org item and torrent. Any search for the
+ * title replaces its finds, so it is looked up by what it is, not by row;
+ * when gone, the item is searched again (and must come back the same).
+ */
+const findShown = async (
+  rowId: number,
+  shown: Shown & { identifier: string },
+  research: () => Promise<unknown>
+): Promise<BackfillCandidate | null> => {
+  const lookUp = () =>
+    getRepository(BackfillCandidate).findOne({
+      where: {
+        seriesId: rowId,
+        guid: archiveGuid(shown.identifier),
+        indexerId: ARCHIVE_INDEXER_ID,
+        ...(shown.infoHash ? { infoHash: shown.infoHash } : {}),
+        status: 'ready',
+      },
+      order: { id: 'DESC' },
+    });
+  const found = await lookUp();
+  if (found) return found;
+  await research();
+  return lookUp();
+};
+
 /** The find a reference names, checked to be this title's and usable. */
-const findFor = async (state: AgentState, args: z.infer<typeof grabInput>) => {
+const findFor = async (
+  state: AgentState,
+  args: z.infer<typeof grabInput>,
+  shown?: Shown
+) => {
   const title = readTitleRef(args.title);
   if (!archiveSearches(getSettings().backfill, title.kind)) {
     throw new ToolError(OFF);
@@ -128,12 +174,20 @@ const findFor = async (state: AgentState, args: z.infer<typeof grabInput>) => {
     title.arrId,
     adminPresent(state.run)
   );
-  const candidate = await getRepository(BackfillCandidate).findOne({
-    where: { id: Number(args.item.slice(2)), seriesId: row.id },
-  });
+  const candidate = shown?.identifier
+    ? await findShown(row.id, { ...shown, identifier: shown.identifier }, () =>
+        backfill.searchArchiveFor(row).catch((e: unknown) => {
+          throw new ToolError(e instanceof Error ? e.message : String(e));
+        })
+      )
+    : await getRepository(BackfillCandidate).findOne({
+        where: { id: Number(args.item.slice(2)), seriesId: row.id },
+      });
   if (!candidate || !archiveIdOf(candidate)) {
     throw new ToolError(
-      'That is not an archive.org item found for this title. Use a reference search_archive gave, like ia12.'
+      shown?.identifier
+        ? `archive.org no longer offers the item "${shown.identifier}" as it was shown; nothing was started.`
+        : 'That is not an archive.org item found for this title. Use a reference search_archive gave, like ia12.'
     );
   }
   if (candidate.status !== 'ready') {
@@ -211,9 +265,10 @@ export const archiveGrab: AgentTool = {
       params: {
         grab: args,
         shown: {
+          identifier: archiveIdOf(candidate) ?? undefined,
           infoHash: candidate.infoHash,
-          files: plan.map((e) => `${e.path} | ${e.size}`).sort(),
-        },
+          files: filesOf(plan),
+        } satisfies Shown,
       },
     };
     state.bind(title, name);
@@ -232,11 +287,9 @@ export const startApprovedArchiveGrab = async (
   by: string
 ): Promise<string> => {
   const args = grabInput.parse(change.params.grab);
-  const { title, candidate, plan, bytes } = await findFor(state, args);
-  const shown = change.params.shown as
-    | { infoHash: string | null; files: string[] }
-    | undefined;
-  const files = plan.map((e) => `${e.path} | ${e.size}`).sort();
+  const shown = change.params.shown as Shown | undefined;
+  const { title, candidate, plan, bytes } = await findFor(state, args, shown);
+  const files = filesOf(plan);
   if (
     shown &&
     (shown.infoHash !== candidate.infoHash ||

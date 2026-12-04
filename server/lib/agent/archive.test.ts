@@ -1,4 +1,5 @@
 import { getRepository } from '@server/datasource';
+import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
 import { User } from '@server/entity/User';
 import type { ProposedChange } from '@server/lib/agent/changes';
@@ -136,6 +137,47 @@ describe('Admin agent: archive.org', () => {
     assert.equal(job.agentRunId, 7);
     assert.equal(job.approvedByName, 'AI agent, approved by Admin');
     assert.equal(film.added[0].hash, FILM_HASH);
+  });
+
+  it('a proposal survives a search that replaced the find, and the find being gone', async () => {
+    const proposed: ProposedChange[] = [];
+    const state = await stateOf(proposed);
+    const found = await runTool(state, 'search_archive', { title: TITLE });
+    const ref = found.text.match(/\b(ia\d+):/)![1];
+    await runTool(state, 'archive_grab', {
+      title: TITLE,
+      item: ref,
+      reason: 'Same film, year and running time',
+    });
+    const [change] = proposed;
+    // Searched again: the find is a new row now.
+    const again = await runTool(state, 'search_archive', { title: TITLE });
+    assert.notEqual(again.text.match(/\b(ia\d+):/)![1], ref);
+    // Then gone altogether (a Backfill search replaced it): looked for again.
+    await getRepository(BackfillCandidate).clear();
+    const said = await startApprovedArchiveGrab(state, change, 'Admin');
+    assert.match(said, /^Started Backfill job #\d+/);
+    assert.equal(film.added[0].hash, FILM_HASH);
+  });
+
+  it('starts nothing when the item is no longer the one shown', async () => {
+    const proposed: ProposedChange[] = [];
+    const state = await stateOf(proposed);
+    const found = await runTool(state, 'search_archive', { title: TITLE });
+    const ref = found.text.match(/\b(ia\d+):/)![1];
+    await runTool(state, 'archive_grab', {
+      title: TITLE,
+      item: ref,
+      reason: 'Same film',
+    });
+    const [change] = proposed;
+    const shown = change.params.shown as { infoHash: string };
+    shown.infoHash = 'f'.repeat(40);
+    await assert.rejects(
+      startApprovedArchiveGrab(state, change, 'Admin'),
+      /no longer offers the item "glasswing_1931"/
+    );
+    assert.equal(await getRepository(BackfillJob).count(), 0);
   });
 
   it('turns down a reference that is not an archive.org find', async () => {

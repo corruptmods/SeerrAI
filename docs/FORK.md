@@ -387,7 +387,7 @@ below it on its own (`pnpm why <package>`).
 
 `compression` is a direct dependency, held at 1.8.2 for
 [CVE-2026-87776](https://github.com/advisories/GHSA-vc2v-76pw-4v95). Some advisories are knowingly
-left. tar's advisories fixed only in 8 (the 19 tar entries in `auditConfig`):
+left. tar's advisories fixed only in 8 (the 20 tar entries in `auditConfig`):
 tar 8 breaks node-gyp (even 13.1.0 asks for tar 7; its header download
 fails with "extract needs input or file"). tar only unpacks sqlite3's own
 bundled source and, outside Docker, Node.js headers from nodejs.org while

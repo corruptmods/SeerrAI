@@ -19225,6 +19225,41 @@ paths:
                     type: string
                   kind:
                     type: string
+  /downloads/cancel:
+    post:
+      summary: Cancel a download
+      description: Removes a download from the download client with its files. Radarr's, Sonarr's and Lidarr's grabs are removed from their queues and blocklisted; with `search` they look for another release. A Backfill download ends its job. Requires MANAGE_REQUESTS or ADMIN.
+      tags:
+        - media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - downloadId
+              properties:
+                downloadId:
+                  type: string
+                search:
+                  type: boolean
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removedFrom:
+                    type: array
+                    items:
+                      type: string
+        '404':
+          description: Not in any queue
+        '502':
+          description: Radarr, Sonarr, Lidarr or the download client refused
   /media/{mediaId}/search-missing:
     post:
       summary: Ask Radarr, Sonarr or Lidarr to search for what a title is missing

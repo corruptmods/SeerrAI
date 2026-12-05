@@ -8,6 +8,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - **Encrypted passwords and keys** (optional, off until you give a key): the API keys, passwords and tokens Seerr AI stores, in `settings.json` and in the database, can be kept encrypted with a key you keep elsewhere, so a copied `config` folder or database backup doesn't give them away. **Settings → Health** says whether they are. See [Encrypting stored secrets](./docs/seerr-ai/install.md#encrypting-stored-secrets) for Docker, Kubernetes, Unraid, TrueNAS and installs from source.
 - **The Internet Archive in Backfill** (off by default; Settings → Backfill → Internet Archive, with a switch for movies, TV episodes and music): when Backfill finds nothing usable, it can look on archive.org, match strictly, and offer what it finds for your approval, showing the item's licence, collections and why it's the title. Nothing downloads until you approve it; the admin agent can search there too. See [The Internet Archive](./docs/seerr-ai/backfill-and-agent.md#the-internet-archive).
+- **Cancel a download** (for anyone who manages requests): a download that's stuck, such as one with no one to download from or still getting a torrent's details, can be cancelled from its download box, on a title's page, its Manage panel or the pop-up on a request. It's removed from the download client with its files; one from Radarr, Sonarr or Lidarr is blocklisted there, and you choose whether they look for another release. A Backfill download ends its job.
 
 ### Changed
 

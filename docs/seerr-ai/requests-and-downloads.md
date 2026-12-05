@@ -72,6 +72,16 @@ About a minute after an import, Seerr AI asks the media server what it added, an
 
 Admins can add SABnzbd, NZBGet, qBittorrent, Transmission, Deluge and rTorrent in **Settings → Services → Download Clients**. Progress then updates every few seconds, with the client's own steps (checking, repairing, unpacking, no peers and so on). Seerr AI only reads from them.
 
+### Cancelling a download
+
+Anyone who can manage requests sees **Cancel download** under each download: in the pop-up on a downloading pill, and in a title's **Manage** panel. Use it for a download that's stuck, such as one with no one to download from or still getting a torrent's details. It then asks:
+
+- **Remove and find another**: Radarr, Sonarr or Lidarr removes it from the download client with its files, blocklists that release, and searches for another.
+- **Remove**: the same, but no search. You can search again later from the **Manage** panel.
+- **Keep**: leaves it alone.
+
+A download Backfill started ends its job instead, as **End** does on the Backfill page. A download that's importing or imported can't be cancelled.
+
 ## Who asked, and why it was declined
 
 - **Requested by**: a film's or series' page lists its requests among its details: who asked, when, 4K or not, which seasons, and where each stands.

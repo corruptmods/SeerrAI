@@ -2467,7 +2467,7 @@ describe('series type and anime', () => {
       .send({ seasons: [1], seriesType: null });
     assert.strictEqual(edited.body.seriesType, null);
     // Omitted, it stays unchanged.
-    edited = await agent
+    await agent
       .put(`/request/${res.body.id}`)
       .send({ seasons: [1], seriesType: 'anime' });
     edited = await agent.put(`/request/${res.body.id}`).send({ seasons: [1] });

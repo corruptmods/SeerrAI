@@ -1593,7 +1593,7 @@ class Agent {
     let asked: string | null = null;
     const proposed: ProposedChange[] = [];
     let messages: ConverseMessage[] | null = null;
-    let answerIssue = false;
+    let answerIssue: boolean;
     try {
       const problem = this.problem(user);
       if (problem || !user) {

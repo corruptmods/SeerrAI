@@ -1332,7 +1332,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     const wanted = lidarrTargets(entity, OPEN_PARTS).map(
       (target) => target.mbId
     );
-    let media: Media | null = null;
+    let media: Media | null;
 
     try {
       media = await getRepository(Media).findOne({

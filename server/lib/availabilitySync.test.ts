@@ -2862,6 +2862,19 @@ describe('AvailabilitySync', () => {
       assert.deepStrictEqual(await seasonsOf(), untouched);
     });
 
+    it('keeps the seasons when Plex answers with nothing for a show', async () => {
+      configurePlex();
+      configureSonarr([{ syncEnabled: true }]);
+      await saveShow({ ratingKey: 'plex-empty-rk' });
+      // A successful answer with no item in it, as mid-scan.
+      getMetadataImpl = async () =>
+        undefined as unknown as Awaited<ReturnType<typeof getMetadataImpl>>;
+
+      await availabilitySync.run();
+
+      assert.deepStrictEqual(await seasonsOf(), untouched);
+    });
+
     it('keeps the seasons when Jellyfin fails to answer for a show', async () => {
       configureJellyfin();
       configureSonarr([{ syncEnabled: true }]);

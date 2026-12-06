@@ -436,7 +436,9 @@ class RtorrentAPI implements TorrentClient {
       return await xmlRpcResult(String(data));
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 401) {
-        throw new Error('rTorrent did not accept the username or password.');
+        throw new Error('rTorrent did not accept the username or password.', {
+          cause: e,
+        });
       }
       throw e;
     }

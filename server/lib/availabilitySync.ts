@@ -1809,8 +1809,10 @@ class AvailabilitySync {
         await this.plexClient?.getChildrenMetadata(ratingKey);
     }
 
+    // An answer with nothing in it (Plex mid-scan, or a library being
+    // refreshed) says nothing: a gone item is a 404.
     if (!plexMedia) {
-      return false;
+      return undefined;
     }
 
     if (media.mediaType === 'movie') {
@@ -1894,6 +1896,13 @@ class AvailabilitySync {
       const library = this.libraryOf('plex', media, ratingKey);
       try {
         const has = await this.plexItemHas(media, ratingKey, is4k);
+        if (has === undefined) {
+          // An empty answer: keep it, as for any Plex error.
+          notes.push(`item ${ratingKey} answered empty`);
+          existsInPlex = true;
+          preventSeasonSearch = true;
+          continue;
+        }
         this.countAnswer(library, false);
         if (has === 'another') {
           // Plex matched this item to another title since: it is not this
@@ -2318,7 +2327,7 @@ class AvailabilitySync {
       const cacheKey = `${is4k ? '4k' : 'std'}-${seasonMeta.ratingKey}`;
 
       if (!(cacheKey in this.plexEpisodeExistsCache)) {
-        let seasonExistsInPlex = false;
+        let seasonExistsInPlex: boolean;
         try {
           // Plex can keep empty season entries; verify episode files exist.
           const episodes = await this.plexClient?.getChildrenMetadata(
@@ -2746,7 +2755,7 @@ class AvailabilitySync {
       const cacheKey = `${is4k ? '4k' : 'std'}-${server}:${seriesId}-${seasonMeta.Id}`;
 
       if (!(cacheKey in this.jellyfinEpisodeExistsCache)) {
-        let seasonExistsInJellyfin = false;
+        let seasonExistsInJellyfin: boolean;
         try {
           // Jellyfin keeps season entries after all episodes are deleted;
           // verify files exist. getEpisodes already drops virtual episodes.

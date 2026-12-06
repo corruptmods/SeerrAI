@@ -22,7 +22,7 @@ const SHOWN = 60;
 const WEEK_MS = 7 * 24 * 3600_000;
 
 const view = (row: DownloadCheck): DownloadCheckRow => {
-  let params: Record<string, unknown> = {};
+  let params: Record<string, unknown>;
   try {
     params = JSON.parse(row.params || '{}');
   } catch {

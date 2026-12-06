@@ -4,6 +4,7 @@
     "target": "ES2020",
     "module": "commonjs",
     "moduleResolution": "bundler",
+    "types": ["node"],
     "outDir": "../dist",
     "noEmit": false,
     "incremental": true,

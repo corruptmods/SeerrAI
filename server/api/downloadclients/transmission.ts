@@ -417,7 +417,8 @@ class TransmissionAPI implements TorrentClient {
       if (!isAxiosError(e)) throw e;
       if (e.response?.status === 401) {
         throw new Error(
-          'Transmission did not accept the username or password.'
+          'Transmission did not accept the username or password.',
+          { cause: e }
         );
       }
       if (!e.response) {

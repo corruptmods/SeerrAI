@@ -8,7 +8,7 @@ Seerr AI helm chart for Kubernetes
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | corruptmods |  | <https://github.com/corruptmods> |
 

@@ -1,5 +1,3 @@
-import { defineMessages as intlDefineMessages } from 'react-intl';
-
 type Messages<T extends Record<string, string>> = {
   [K in keyof T]: {
     id: string;
@@ -19,8 +17,6 @@ export default function defineMessages<T extends Record<string, string>>(
       defaultMessage: messages[key],
     },
   ]);
-  const modifiedMessages: Messages<T> = Object.fromEntries(
-    modifiedMessagesEntries
-  );
-  return intlDefineMessages(modifiedMessages);
+  // react-intl's own defineMessages only returns what it's given.
+  return Object.fromEntries(modifiedMessagesEntries);
 }

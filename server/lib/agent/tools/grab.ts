@@ -276,7 +276,7 @@ const prepareWhole = async (
     why: args.reason,
     whole: true,
   };
-  let name = row.title;
+  let name: string;
   let target: string;
   if (title.kind === 'movie') {
     const movieCtx = await backfill.movieContext(row);
@@ -655,7 +655,7 @@ const prepareGrab = async (
   const plan: PlanEntry[] = [];
   const targets: string[] = [];
   const doubts: string[] = [];
-  let name = row.title;
+  let name: string;
   if (title.kind === 'movie') {
     const ctx = await backfill.movieContext(row);
     name = ctx.movie.title;

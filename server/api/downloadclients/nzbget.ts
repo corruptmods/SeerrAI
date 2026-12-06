@@ -304,7 +304,9 @@ class NzbgetAPI implements UsenetClient {
       return data.result;
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 401) {
-        throw new Error('NZBGet did not accept the username or password.');
+        throw new Error('NZBGet did not accept the username or password.', {
+          cause: e,
+        });
       }
       throw e;
     }

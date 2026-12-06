@@ -10,10 +10,27 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `3f3fee54` (23 November 2026).
+Upstream `develop` has been read through `a60e1da6` (5 December 2026).
 Start the next read from that commit.
 
-From `e59ffce7` to `3f3fee54`:
+From `3f3fee5e` to `a60e1da6`:
+- Taken: #3766 (notification emails stay readable in Gmail's dark mode:
+  `color-scheme` metas set to light only, `bgcolor` on the wrappers, and a
+  solid card behind the request email's text instead of the poster
+  gradient), applied to the fork's Backfill and confirmation emails too.
+  From #3026, its rule that a successful but empty answer from Plex is no
+  answer: the availability sync keeps the title, as for any Plex error.
+- Already here: #3764 (deleting files from a server with id 0 uses that
+  server), #3026 (shows split across 1080p and 4K Plex libraries: the
+  fork's `MediaLibraryItem` rows do this, with a lookup by the title's own
+  ids too), #3754's first half (`images.unoptimized`).
+- Not taken: #3754's second half (removing sharp; the image proxy and AI
+  photos use it), #3026's `plexRatingKeys` column (redundant), #3744
+  (hardened base images need a Docker Hub login in CI and are on Node 22),
+  #3746 (upstream's issue labeller), docs and blog (#3773, #3758), and
+  translations for languages the fork doesn't ship.
+
+From `e59ffce7` to `3f3fee5e`:
 - Already here: #3461 (requests whose server was deleted are failed, with
   the reason; the fork also fails ones with no default server, and Lidarr's,
   and the reconciler sends the notification), #3659 (pending requests

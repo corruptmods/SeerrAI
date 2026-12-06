@@ -388,7 +388,7 @@ describe('the Suggested for You row', () => {
         data: 'x',
         enabled: true,
         isBuiltIn: false,
-        order: order++,
+        order,
       })
     );
 

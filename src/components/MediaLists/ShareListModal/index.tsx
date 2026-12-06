@@ -154,7 +154,7 @@ const ShareListModal = ({
         title={intl.formatMessage(messages.title, { name: listName })}
       >
         {error && (
-          <p className="mb-3 rounded bg-red-900/40 px-3 py-2 text-sm text-red-200">
+          <p className="mb-3 rounded-sm bg-red-900/40 px-3 py-2 text-sm text-red-200">
             {error}
           </p>
         )}
@@ -170,7 +170,7 @@ const ShareListModal = ({
 
         <input
           aria-label={intl.formatMessage(messages.search)}
-          className="mb-3 w-full rounded border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white"
+          className="mb-3 w-full rounded-sm border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white"
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder={intl.formatMessage(messages.search)}
           type="search"
@@ -180,13 +180,13 @@ const ShareListModal = ({
         {!users && !selected.length ? (
           <LoadingSpinner />
         ) : candidates.length ? (
-          <ul className="max-h-64 space-y-1 overflow-y-auto">
+          <ul className="space-y-1 max-h-64 overflow-y-auto">
             {candidates.map((user) => (
               <li key={`share-${user.id}`}>
-                <label className="flex items-center space-x-3 py-1 text-sm text-gray-200">
+                <label className="space-x-3 flex items-center py-1 text-sm text-gray-200">
                   <input
                     checked={isSelected(user.id)}
-                    className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+                    className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                     onChange={() => toggle(user)}
                     type="checkbox"
                   />

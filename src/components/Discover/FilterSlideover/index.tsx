@@ -83,14 +83,14 @@ const FilterSlideover = ({
       })}
       onClose={() => onClose()}
     >
-      <div className="flex flex-col space-y-4">
+      <div className="space-y-4 flex flex-col">
         <div>
           <div className="mb-2 text-lg font-semibold">
             {intl.formatMessage(
               type === 'movie' ? messages.releaseDate : messages.firstAirDate
             )}
           </div>
-          <div className="relative z-40 flex space-x-2">
+          <div className="relative z-40 space-x-2 flex">
             <div className="flex flex-col">
               <div className="mb-2">{intl.formatMessage(messages.from)}</div>
               <Datepicker

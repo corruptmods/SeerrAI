@@ -77,7 +77,7 @@ const VoiceInputButton = ({
       aria-label={label}
       aria-pressed={listening}
       title={label}
-      className={`flex flex-none items-center justify-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+      className={`flex flex-none items-center justify-center rounded-full transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
         listening
           ? 'animate-pulse bg-red-600 text-white'
           : 'text-gray-400 hover:text-strong'

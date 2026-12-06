@@ -52,12 +52,12 @@ const Suggested = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.suggested)} />
-      <div className="mb-5 mt-1 flex flex-col justify-between lg:flex-row lg:items-end">
+      <div className="mt-1 mb-5 flex flex-col justify-between lg:flex-row lg:items-end">
         <Header subtext={intl.formatMessage(messages.subtitle)}>
           {intl.formatMessage(messages.suggested)}
         </Header>
-        <div className="mt-2 flex flex-grow flex-col sm:flex-row lg:flex-grow-0">
-          <div className="mb-2 flex flex-grow sm:mb-0 lg:flex-grow-0">
+        <div className="mt-2 flex grow flex-col sm:flex-row lg:grow-0">
+          <div className="mb-2 flex grow sm:mb-0 lg:grow-0">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-surface px-3 text-sm text-gray-100">
               <CircleStackIcon className="h-6 w-6" />
             </span>

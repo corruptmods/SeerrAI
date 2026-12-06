@@ -31,7 +31,7 @@ const IssueTriage = ({ issueId }: { issueId: number }) => {
   }
 
   return (
-    <div className="mt-6 space-y-3" data-testid="ai-issue-triage">
+    <div className="space-y-3 mt-6" data-testid="ai-issue-triage">
       {!answer && (
         <Button
           buttonType="default"

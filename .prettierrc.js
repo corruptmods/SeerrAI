@@ -1,5 +1,7 @@
 module.exports = {
   plugins: ['prettier-plugin-organize-imports', 'prettier-plugin-tailwindcss'],
+  // Tailwind 4 reads the theme and the app's own classes from the stylesheet.
+  tailwindStylesheet: './src/styles/globals.css',
   singleQuote: true,
   trailingComma: 'es5',
   overrides: [

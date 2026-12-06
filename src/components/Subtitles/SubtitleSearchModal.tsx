@@ -296,7 +296,7 @@ const SubtitleSearchModal = ({
                 type="checkbox"
                 checked={sdhOnly}
                 onChange={(e) => setSdhOnly(e.target.checked)}
-                className="h-5 w-5 rounded border-gray-500 bg-gray-700 text-indigo-600"
+                className="h-5 w-5 rounded-sm border-gray-500 bg-gray-700 text-indigo-600"
               />
               {intl.formatMessage(messages.sdhOnly)}
             </label>
@@ -351,7 +351,7 @@ const SubtitleSearchModal = ({
                       <Tag>{intl.formatMessage(partMessages.forced)}</Tag>
                     )}
                   </div>
-                  <span className="break-all text-xs text-gray-300">
+                  <span className="text-xs break-all text-gray-300">
                     {result.ai
                       ? intl.formatMessage(messages.transcribeDetail)
                       : result.releases[0]}
@@ -360,7 +360,7 @@ const SubtitleSearchModal = ({
                     {result.matched.map((field) => (
                       <span
                         key={`m-${field}`}
-                        className="rounded bg-green-500/10 px-1.5 text-xs text-green-200 light:text-success-text"
+                        className="rounded-sm bg-green-500/10 px-1.5 text-xs text-green-200 light:text-success-text"
                       >
                         ✓ {fieldName(field)}
                       </span>
@@ -368,7 +368,7 @@ const SubtitleSearchModal = ({
                     {result.missed.map((field) => (
                       <span
                         key={`x-${field}`}
-                        className="rounded bg-red-500/10 px-1.5 text-xs text-red-200 light:text-danger-text"
+                        className="rounded-sm bg-red-500/10 px-1.5 text-xs text-red-200 light:text-danger-text"
                       >
                         ✗ {fieldName(field)}
                       </span>

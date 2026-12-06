@@ -64,11 +64,11 @@ const ServerInstance = ({
   const serviceUrl = externalUrl ?? internalUrl;
 
   return (
-    <li className="col-span-1 rounded-lg bg-gray-800 shadow ring-1 ring-gray-500">
-      <div className="flex w-full items-center justify-between space-x-6 p-6">
+    <li className="col-span-1 rounded-lg bg-gray-800 shadow-sm ring-1 ring-gray-500">
+      <div className="space-x-6 flex w-full items-center justify-between p-6">
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <h3 className="min-w-0 break-words font-medium leading-5 text-strong">
+            <h3 className="min-w-0 leading-5 font-medium wrap-break-word text-strong">
               <a
                 href={serviceUrl}
                 target="_blank"
@@ -95,7 +95,7 @@ const ServerInstance = ({
               </Badge>
             )}
           </div>
-          <p className="mt-1 break-words text-sm leading-5 text-gray-300">
+          <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
             <span className="mr-2 font-bold">
               {intl.formatMessage(messages.address)}
             </span>
@@ -108,7 +108,7 @@ const ServerInstance = ({
               {address ?? internalUrl}
             </a>
           </p>
-          <p className="mt-1 break-words text-sm leading-5 text-gray-300">
+          <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
             <span className="mr-2 font-bold">
               {detail?.label ?? intl.formatMessage(messages.activeProfile)}
             </span>
@@ -123,9 +123,9 @@ const ServerInstance = ({
         >
           {logo ??
             (isSonarr ? (
-              <SonarrLogo className="service-logo h-10 w-10 flex-shrink-0" />
+              <SonarrLogo className="service-logo h-10 w-10 shrink-0" />
             ) : (
-              <RadarrLogo className="service-logo h-10 w-10 flex-shrink-0" />
+              <RadarrLogo className="service-logo h-10 w-10 shrink-0" />
             ))}
         </a>
       </div>

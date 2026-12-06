@@ -14,7 +14,7 @@ const CompanyCard = ({ image, url, name }: CompanyCardProps) => {
   return (
     <Link
       href={url}
-      className={`relative flex h-32 w-56 transform-gpu cursor-pointer items-center justify-center p-8 shadow ring-1 transition duration-300 ease-in-out sm:h-36 sm:w-72 ${
+      className={`relative flex h-32 w-56 transform-gpu cursor-pointer items-center justify-center p-8 shadow-sm ring-1 transition duration-300 ease-in-out sm:h-36 sm:w-72 ${
         isHovered
           ? 'scale-105 bg-gray-700 ring-gray-500'
           : 'scale-100 bg-surface ring-subtle'
@@ -43,7 +43,7 @@ const CompanyCard = ({ image, url, name }: CompanyCardProps) => {
         />
       </div>
       <div
-        className={`absolute bottom-0 left-0 right-0 z-0 h-12 rounded-b-xl bg-gradient-to-t ${
+        className={`absolute right-0 bottom-0 left-0 z-0 h-12 rounded-b-xl bg-linear-to-t/srgb ${
           isHovered ? 'from-surface' : 'from-page'
         }`}
       />

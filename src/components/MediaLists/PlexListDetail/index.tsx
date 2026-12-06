@@ -175,7 +175,7 @@ const PlexListDetail = () => {
               .join(' · ')}
           </p>
           {data.description && (
-            <p className="mt-2 max-w-3xl whitespace-pre-line break-words text-sm text-strong">
+            <p className="mt-2 max-w-3xl text-sm wrap-break-word whitespace-pre-line text-strong">
               {data.description}
             </p>
           )}
@@ -204,10 +204,10 @@ const PlexListDetail = () => {
 
       {data.canAutoRequest && (
         <div className="mb-4">
-          <label className="flex items-center space-x-2 text-xs text-muted sm:text-sm">
+          <label className="space-x-2 flex items-center text-xs text-muted sm:text-sm">
             <input
               checked={data.autoRequest}
-              className="h-4 w-4 flex-none rounded border-strong bg-field text-indigo-600"
+              className="h-4 w-4 flex-none rounded-sm border-strong bg-field text-indigo-600"
               disabled={isSaving}
               onChange={toggleAutoRequest}
               type="checkbox"
@@ -216,11 +216,11 @@ const PlexListDetail = () => {
               {intl.formatMessage(messages.autorequest)}
             </span>
           </label>
-          <p className="ml-6 mt-1 text-xs text-muted">
+          <p className="mt-1 ml-6 text-xs text-muted">
             {intl.formatMessage(messages.autorequesttip)}
           </p>
           {data.autoRequest && data.autoRequestProblem && (
-            <p className="ml-6 mt-1 text-xs text-yellow-400 light:text-warning-text">
+            <p className="mt-1 ml-6 text-xs text-yellow-400 light:text-warning-text">
               {intl.formatMessage(messages.autorequestproblem, {
                 problem: data.autoRequestProblem,
               })}
@@ -230,7 +230,7 @@ const PlexListDetail = () => {
       )}
 
       {unmatched > 0 && (
-        <p className="mb-4 text-xs text-yellow-400 light:text-warning-text sm:text-sm">
+        <p className="mb-4 text-xs text-yellow-400 sm:text-sm light:text-warning-text">
           {intl.formatMessage(messages.unmatched, { count: unmatched })}
         </p>
       )}
@@ -254,7 +254,7 @@ const PlexListDetail = () => {
                   mutateParent={() => mutate()}
                 />
                 {data.ranked && (
-                  <span className="pointer-events-none absolute -left-1 -top-1 z-10 flex h-7 min-w-7 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-sm font-bold text-white shadow ring-2 ring-[rgb(var(--media-scrim-raised))]">
+                  <span className="pointer-events-none absolute -top-1 -left-1 z-10 flex h-7 min-w-7 items-center justify-center rounded-full bg-indigo-600 px-1.5 text-sm font-bold text-white shadow-sm ring-2 ring-[rgb(var(--media-scrim-raised))]">
                     <span aria-hidden="true">{rank}</span>
                     <span className="sr-only">
                       {intl.formatMessage(messages.rank, { rank })}

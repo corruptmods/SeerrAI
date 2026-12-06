@@ -261,7 +261,7 @@ const Login = () => {
           ) ?? []
         }
       />
-      <div className="absolute right-4 top-4 z-50">
+      <div className="absolute top-4 right-4 z-50">
         <LanguagePicker />
       </div>
       <div className="relative z-40 mt-10 flex flex-col items-center px-4 sm:mx-auto sm:w-full sm:max-w-md">
@@ -271,7 +271,7 @@ const Login = () => {
       </div>
       <div className="relative z-50 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div
-          className="bg-gray-800/50 shadow light:bg-surface/90 sm:rounded-lg"
+          className="bg-gray-800/50 shadow-sm sm:rounded-lg light:bg-surface/90"
           style={{ backdropFilter: 'blur(5px)' }}
         >
           <>
@@ -287,7 +287,7 @@ const Login = () => {
             >
               <div className="mb-4 rounded-md bg-red-600 p-4">
                 <div className="flex">
-                  <div className="flex-shrink-0">
+                  <div className="shrink-0">
                     <XCircleIcon className="h-5 w-5 text-red-300" />
                   </div>
                   <div className="ml-3">
@@ -336,11 +336,11 @@ const Login = () => {
               {additionalLoginOptions.length > 0 &&
                 (loginFormVisible ? (
                   <div className="flex items-center py-5">
-                    <div className="flex-grow border-t border-gray-600" />
-                    <span className="mx-2 flex-shrink text-sm text-gray-400">
+                    <div className="grow border-t border-gray-600" />
+                    <span className="mx-2 shrink text-sm text-gray-400">
                       {intl.formatMessage(messages.orsigninwith)}
                     </span>
-                    <div className="flex-grow border-t border-gray-600" />
+                    <div className="grow border-t border-gray-600" />
                   </div>
                 ) : (
                   <h2 className="mb-6 text-center text-lg font-bold text-neutral-200 light:text-strong">

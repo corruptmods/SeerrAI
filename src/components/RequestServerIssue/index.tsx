@@ -43,7 +43,7 @@ const RequestServerIssue = ({
 
   const line = (
     <p
-      className={`flex min-w-0 flex-shrink-0 items-start gap-1.5 whitespace-normal text-sm text-red-300 light:text-danger-text ${
+      className={`flex min-w-0 shrink-0 items-start gap-1.5 text-sm whitespace-normal text-red-300 light:text-danger-text ${
         className ?? ''
       }`}
       data-testid="request-server-issue"
@@ -54,11 +54,13 @@ const RequestServerIssue = ({
       />
       {compact ? (
         <>
-          <span className="min-w-0 break-words sm:line-clamp-2">{fact}</span>
+          <span className="min-w-0 wrap-break-word sm:line-clamp-2">
+            {fact}
+          </span>
           {manages && <span className="sr-only">{hint}</span>}
         </>
       ) : (
-        <span className="min-w-0 break-words">
+        <span className="min-w-0 wrap-break-word">
           {manages ? `${fact} ${hint}` : fact}
         </span>
       )}

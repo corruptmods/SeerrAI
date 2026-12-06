@@ -110,14 +110,14 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
   return (
     <div
-      className="relative flex w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow ring-1 ring-red-500 sm:w-96"
+      className="relative flex w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-red-500 sm:w-96"
       data-testid="request-card"
     >
       <div className="w-20 sm:w-28">
         <div className="w-full" style={{ paddingBottom: '150%' }}>
           <div className="absolute inset-0 z-10 flex min-w-0 flex-1 flex-col p-4">
             <div
-              className="whitespace-normal text-base font-bold text-strong sm:text-lg"
+              className="text-base font-bold whitespace-normal text-strong sm:text-lg"
               data-testid="request-card-title"
             >
               {intl.formatMessage(messages.mediaerror, {
@@ -136,7 +136,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                   [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
                   { type: 'or' }
                 ) && (
-                  <div className="card-field !hidden truncate sm:!block">
+                  <div className="card-field hidden! truncate sm:block!">
                     <Link
                       href={`/users/${requestData.requestedBy.id}`}
                       className="group flex items-center"
@@ -196,7 +196,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                 />
               </>
             )}
-            <div className="flex flex-1 items-end space-x-2">
+            <div className="space-x-2 flex flex-1 items-end">
               {hasPermission(Permission.MANAGE_REQUESTS) &&
                 requestData?.media.id && (
                   <>
@@ -368,7 +368,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
         }}
       />
       <div
-        className="relative flex w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow ring-1 ring-subtle sm:w-96"
+        className="relative flex w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow-sm ring-1 ring-subtle sm:w-96"
         data-testid="request-card"
         data-seerr="request-card"
         ref={ref}
@@ -413,7 +413,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
             }
             title={isMovie(title) ? title.title : title.name}
             // Long names wrap to a second line.
-            className="line-clamp-2 whitespace-normal break-words text-base font-bold leading-tight text-strong hover:underline sm:text-lg sm:leading-snug"
+            className="line-clamp-2 text-base leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline sm:text-lg sm:leading-snug"
           >
             {isMovie(title) ? title.title : title.name}
           </Link>
@@ -518,7 +518,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
               />
             )}
           <RequestServerIssue request={requestData} compact className="mt-1" />
-          <div className="flex flex-1 items-end space-x-2">
+          <div className="space-x-2 flex flex-1 items-end">
             {requestData.status === MediaRequestStatus.FAILED &&
               hasPermission(Permission.MANAGE_REQUESTS) && (
                 <>
@@ -679,7 +679,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
               ? `/movie/${requestData.media.tmdbId}`
               : `/tv/${requestData.media.tmdbId}`
           }
-          className="w-20 flex-shrink-0 scale-100 transform-gpu cursor-pointer overflow-hidden rounded-md shadow-sm transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
+          className="w-20 shrink-0 scale-100 transform-gpu cursor-pointer overflow-hidden rounded-md shadow-xs transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
           // The title on the card is the same link.
           tabIndex={-1}
           aria-hidden

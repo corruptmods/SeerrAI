@@ -85,7 +85,7 @@ const SettingsMaintainerr = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.maintainerrSettings)}
         </h3>
@@ -135,7 +135,7 @@ const SettingsMaintainerr = () => {
                 port={server.port}
                 isSSL={server.useSsl}
                 logo={
-                  <MaintainerrLogo className="service-logo h-10 w-10 flex-shrink-0" />
+                  <MaintainerrLogo className="service-logo h-10 w-10 shrink-0" />
                 }
                 detail={{
                   label: intl.formatMessage(messages.features),
@@ -147,11 +147,11 @@ const SettingsMaintainerr = () => {
                 }
               />
             ))}
-            <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
+            <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
               <div className="flex h-full w-full items-center justify-center">
                 <Button
                   buttonType="ghost"
-                  className="mb-3 mt-3"
+                  className="mt-3 mb-3"
                   onClick={() =>
                     setEditModal({ open: true, maintainerr: null })
                   }

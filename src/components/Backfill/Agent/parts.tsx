@@ -176,14 +176,14 @@ export const RunRow = ({
     <li>
       <Link
         href={`/backfill/agent/${run.id}`}
-        className="flex gap-3 px-5 py-3 transition hover:bg-gray-700/40 focus:outline-none focus-visible:bg-gray-700/40"
+        className="flex gap-3 px-5 py-3 transition hover:bg-gray-700/40 focus:outline-hidden focus-visible:bg-gray-700/40"
       >
         <span className="pt-0.5">
           <RunStatusIcon status={run.status} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-2">
-            <span className="min-w-0 break-words font-semibold text-strong">
+            <span className="min-w-0 font-semibold wrap-break-word text-strong">
               {heading}
             </span>
             <span className="flex-none">
@@ -191,7 +191,7 @@ export const RunRow = ({
             </span>
           </span>
           {!byAsk && run.title && run.ask && (
-            <span className="block break-words text-sm text-gray-400">
+            <span className="block text-sm wrap-break-word text-gray-400">
               “{run.ask}”
             </span>
           )}
@@ -199,13 +199,13 @@ export const RunRow = ({
             <RunMeta run={run} />
           </span>
           {run.status === 'waiting' && run.question ? (
-            <span className="mt-1 block break-words text-sm text-yellow-200 light:text-warning-text sm:line-clamp-2">
+            <span className="mt-1 block text-sm wrap-break-word text-yellow-200 sm:line-clamp-2 light:text-warning-text">
               {run.question}
             </span>
           ) : (
             (run.summary || run.error) && (
               <span
-                className={`mt-1 block break-words text-sm sm:line-clamp-2 ${
+                className={`mt-1 block text-sm wrap-break-word sm:line-clamp-2 ${
                   run.error ? 'text-red-300' : 'text-gray-300'
                 }`}
               >
@@ -422,11 +422,11 @@ export const AgentForTitle = ({
         <AskAgent problem={null} title={title} />
         {data.runs.length > 0 && (
           <div className="overflow-hidden rounded-md border border-gray-700">
-            <div className="flex items-center justify-between border-b border-gray-700 bg-gray-800 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+            <div className="flex items-center justify-between border-b border-gray-700 bg-gray-800 px-4 py-2 text-xs font-semibold tracking-wider text-gray-400 uppercase">
               <span>{intl.formatMessage(messages.earlier)}</span>
               <Link
                 href="/backfill/agent"
-                className="font-medium normal-case tracking-normal text-indigo-300 hover:text-indigo-200 light:text-accent-text light:hover:text-accent-text"
+                className="font-medium tracking-normal text-indigo-300 normal-case hover:text-indigo-200 light:text-accent-text light:hover:text-accent-text"
               >
                 {intl.formatMessage(messages.allConversations)}
               </Link>

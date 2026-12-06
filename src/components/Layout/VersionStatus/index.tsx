@@ -59,10 +59,10 @@ const VersionStatus = ({ onClick }: VersionStatusProps) => {
       ) : (
         <ServerIcon className="h-6 w-6" />
       )}
-      <div className="flex min-w-0 flex-1 flex-col break-words px-2 last:pr-0">
+      <div className="flex min-w-0 flex-1 flex-col px-2 wrap-break-word last:pr-0">
         <span className="font-bold">{versionStream}</span>
         {data.commitsBehind !== undefined && data.commitsBehind !== -1 && (
-          <span className="break-words">
+          <span className="wrap-break-word">
             {data.commitTag === 'local' ? (
               '(⌐■_■)'
             ) : data.commitsBehind > 0 ? (

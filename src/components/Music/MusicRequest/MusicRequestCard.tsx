@@ -102,7 +102,7 @@ const MusicRequestCard = ({
       />
       {/* As tall as a film's card (2:3 poster). */}
       <div
-        className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
+        className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
         data-testid="request-card"
         ref={ref}
       >
@@ -139,7 +139,7 @@ const MusicRequestCard = ({
           <Link
             href={href}
             title={title}
-            className="line-clamp-2 whitespace-normal break-words text-base font-bold leading-tight text-strong hover:underline sm:text-lg sm:leading-snug"
+            className="line-clamp-2 text-base leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline sm:text-lg sm:leading-snug"
           >
             {musicRequestName(requestData, intl)}
           </Link>
@@ -192,7 +192,7 @@ const MusicRequestCard = ({
               />
             )}
           <RequestServerIssue request={requestData} compact className="mt-1" />
-          <div className="flex flex-1 items-end space-x-2">
+          <div className="space-x-2 flex flex-1 items-end">
             {requestData.status === MediaRequestStatus.FAILED && manages && (
               <>
                 <Tooltip content={intl.formatMessage(globalMessages.retry)}>
@@ -275,7 +275,7 @@ const MusicRequestCard = ({
         </div>
         <Link
           href={href}
-          className="relative z-10 w-20 flex-shrink-0 scale-100 transform-gpu self-center overflow-hidden rounded-md shadow-sm transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
+          className="relative z-10 w-20 shrink-0 scale-100 transform-gpu self-center overflow-hidden rounded-md shadow-xs transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
           // Duplicates the title link.
           tabIndex={-1}
           aria-hidden

@@ -41,10 +41,10 @@ const Toast = ({
         leaveTo="opacity-0 scale-90"
       >
         <div className="pointer-events-auto w-full max-w-sm rounded-lg bg-surface shadow-lg ring-1 ring-gray-500">
-          <div className="overflow-hidden rounded-lg ring-1 ring-black ring-opacity-5">
+          <div className="overflow-hidden rounded-lg ring-1 ring-black/5">
             <div className="p-4">
               <div className="flex items-start">
-                <div className="flex-shrink-0">
+                <div className="shrink-0">
                   {appearance === 'success' && (
                     <CheckCircleIcon className="h-6 w-6 text-success-text" />
                   )}
@@ -59,14 +59,14 @@ const Toast = ({
                   )}
                 </div>
                 {/* Long words and addresses wrap rather than run off the edge. */}
-                <div className="ml-3 w-0 flex-1 text-strong [overflow-wrap:anywhere]">
+                <div className="ml-3 w-0 flex-1 [overflow-wrap:anywhere] text-strong">
                   {children}
                 </div>
-                <div className="ml-4 flex flex-shrink-0">
+                <div className="ml-4 flex shrink-0">
                   <button
                     onClick={() => onDismiss()}
                     aria-label={intl.formatMessage(globalMessages.close)}
-                    className="inline-flex text-muted transition duration-150 ease-in-out focus:text-gray-500 focus:outline-none"
+                    className="inline-flex text-muted transition duration-150 ease-in-out focus:text-gray-500 focus:outline-hidden"
                   >
                     <XMarkIcon className="h-5 w-5" />
                   </button>

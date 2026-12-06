@@ -44,7 +44,7 @@ const ListItemCard = ({
           // In the card's action slot, so they reveal and scale with the
           // poster.
           actionSlot={
-            <div className="flex w-full space-x-1">
+            <div className="space-x-1 flex w-full">
               <Button
                 buttonSize="sm"
                 buttonType={item.watchedAt ? 'success' : 'primary'}
@@ -88,7 +88,7 @@ const ListItemCard = ({
       {item.mediaType === 'tv' &&
         !!item.totalEpisodes &&
         (item.availableEpisodes ?? 0) < item.totalEpisodes && (
-          <p className="mt-1 break-words text-xs text-muted">
+          <p className="mt-1 text-xs wrap-break-word text-muted">
             {intl.formatMessage(messages.episodeprogress, {
               available: item.availableEpisodes ?? 0,
               total: item.totalEpisodes,
@@ -101,8 +101,8 @@ const ListItemCard = ({
           <p
             className={
               progress.state === 'up_next'
-                ? 'mt-1 break-words text-xs font-medium text-indigo-300 light:text-accent-text'
-                : 'mt-1 break-words text-xs text-muted'
+                ? 'mt-1 text-xs font-medium wrap-break-word text-indigo-300 light:text-accent-text'
+                : 'mt-1 text-xs wrap-break-word text-muted'
             }
           >
             {progress.state === 'up_next' && progress.next
@@ -115,7 +115,7 @@ const ListItemCard = ({
                 : intl.formatMessage(messages.notstarted)}
           </p>
           {progress.state === 'up_next' && progress.next && (
-            <p className="break-words text-xs text-muted">
+            <p className="text-xs wrap-break-word text-muted">
               {intl.formatMessage(messages.tocatchup, {
                 remaining: progress.remaining,
               })}

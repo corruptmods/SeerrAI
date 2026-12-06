@@ -71,7 +71,7 @@ const Row = ({
   return (
     <li className="rounded-lg p-4 ring-1 ring-gray-700">
       <div className="font-medium text-strong">{title}</div>
-      <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto,1fr]">
+      <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-gray-500">{intl.formatMessage(messages.limit)}</dt>
         <dd className="text-gray-300">{limit}</dd>
         {now !== undefined && (
@@ -107,7 +107,7 @@ const SongPace = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.pace)}</h3>
         <p className="description">
           {intl.formatMessage(messages.paceDescription)}

@@ -420,7 +420,7 @@ const SeriesReview = () => {
               </Button>
             </div>
           </div>
-          <div className="mt-4 space-y-2">
+          <div className="space-y-2 mt-4">
             {problem && <Alert type="error" title={problem} />}
             {!data.readiness.ready && (
               <Alert type="warning" title={data.readiness.problem} />
@@ -517,12 +517,12 @@ const SeriesReview = () => {
               <ol className="divide-y divide-gray-700 px-5 py-2 text-sm">
                 {album.tracks.map((track) => (
                   <li key={track.id} className="flex items-center gap-3 py-1.5">
-                    <span className="w-8 shrink-0 text-right tabular-nums text-gray-500">
+                    <span className="w-8 shrink-0 text-right text-gray-500 tabular-nums">
                       {track.number}
                     </span>
                     {/* Green: the chosen pack covers it. */}
                     <span
-                      className={`min-w-0 flex-1 break-words ${
+                      className={`min-w-0 flex-1 wrap-break-word ${
                         covered.has(track.id)
                           ? 'text-green-300 light:text-success-text'
                           : 'text-gray-200'
@@ -651,7 +651,7 @@ const SeriesReview = () => {
               </p>
             ) : (
               <>
-                <div className="break-all text-sm font-semibold text-strong">
+                <div className="text-sm font-semibold break-all text-strong">
                   {selected.title}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -676,10 +676,10 @@ const SeriesReview = () => {
                       className="flex items-center justify-between gap-3"
                     >
                       <dt className="flex items-center gap-2 text-gray-300">
-                        <span className={`h-3 w-3 rounded-sm ${dot}`} />
+                        <span className={`h-3 w-3 rounded-xs ${dot}`} />
                         {intl.formatMessage(label)}
                       </dt>
-                      <dd className="whitespace-nowrap font-semibold text-strong">
+                      <dd className="font-semibold whitespace-nowrap text-strong">
                         {intl.formatMessage(
                           series.kind === 'movie'
                             ? messages.filesCount
@@ -794,7 +794,7 @@ const SeriesReview = () => {
         ) : (
           <div className={`overflow-x-auto ${SCROLL_LIST}`}>
             <table className="min-w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-gray-900 text-left text-xs uppercase tracking-wider text-gray-500">
+              <thead className="sticky top-0 z-10 bg-gray-900 text-left text-xs tracking-wider text-gray-500 uppercase">
                 <tr>
                   <th className="w-8 px-4 py-3" />
                   <th className="px-4 py-3">
@@ -846,8 +846,8 @@ const SeriesReview = () => {
                             onChange={() => setSelectedId(c.id)}
                           />
                         </td>
-                        <td className="min-w-[16rem] max-w-xl px-4 py-3 align-top">
-                          <div className="break-all font-semibold text-strong">
+                        <td className="max-w-xl min-w-[16rem] px-4 py-3 align-top">
+                          <div className="font-semibold break-all text-strong">
                             {c.title}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-400">
@@ -894,11 +894,11 @@ const SeriesReview = () => {
                             )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 align-top text-gray-200">
+                        <td className="px-4 py-3 align-top whitespace-nowrap text-gray-200">
                           {c.summary?.quality ?? '—'}
                         </td>
                         <td
-                          className={`whitespace-nowrap px-4 py-3 align-top font-semibold ${
+                          className={`px-4 py-3 align-top font-semibold whitespace-nowrap ${
                             (c.summary?.score ?? 0) > 0
                               ? 'text-green-400'
                               : (c.summary?.score ?? 0) < 0
@@ -910,16 +910,16 @@ const SeriesReview = () => {
                             ? `${c.summary.score > 0 ? '+' : ''}${intl.formatNumber(c.summary.score)}`
                             : '—'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 align-top text-gray-300">
+                        <td className="px-4 py-3 align-top whitespace-nowrap text-gray-300">
                           {formatBytes(c.size)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 align-top text-gray-300">
+                        <td className="px-4 py-3 align-top whitespace-nowrap text-gray-300">
                           {c.protocol === 'usenet' ? '—' : (c.seeders ?? '—')}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 align-top text-gray-200">
+                        <td className="px-4 py-3 align-top whitespace-nowrap text-gray-200">
                           {c.summary ? `${c.summary.covered}` : '—'}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 align-top">
+                        <td className="px-4 py-3 align-top whitespace-nowrap">
                           <Badge
                             badgeType={
                               verdict === 'best'
@@ -945,7 +945,7 @@ const SeriesReview = () => {
                                   key={entry.index}
                                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs"
                                 >
-                                  <span className="w-28 whitespace-nowrap font-mono text-gray-300">
+                                  <span className="w-28 font-mono whitespace-nowrap text-gray-300">
                                     {episodeLabel(entry) ||
                                       (entry.episodeIds.length &&
                                       series.kind === 'movie'
@@ -973,19 +973,19 @@ const SeriesReview = () => {
                                     {entry.score}
                                   </span>
                                   {entry.matchedBy === 'ai' && (
-                                    <span className="rounded bg-purple-500/20 px-2 py-0.5 text-purple-200 light:text-purple-700">
+                                    <span className="rounded-sm bg-purple-500/20 px-2 py-0.5 text-purple-200 light:text-purple-700">
                                       {intl.formatMessage(messages.aiBadge)}
                                     </span>
                                   )}
                                   {entry.matchedBy === 'title' && (
-                                    <span className="rounded bg-gray-500/20 px-2 py-0.5 text-gray-300 light:text-gray-700">
+                                    <span className="rounded-sm bg-gray-500/20 px-2 py-0.5 text-gray-300 light:text-gray-700">
                                       {intl.formatMessage(
                                         messages.byTitleBadge
                                       )}
                                     </span>
                                   )}
                                   <span
-                                    className={`rounded px-2 py-0.5 ${ACTION_STYLE[entry.action]}`}
+                                    className={`rounded-sm px-2 py-0.5 ${ACTION_STYLE[entry.action]}`}
                                   >
                                     {intl.formatMessage(messages[entry.action])}
                                   </span>
@@ -1041,7 +1041,7 @@ const SeriesReview = () => {
               <div className="min-w-0 flex-1">
                 <Link
                   href={`/backfill/jobs/${job.id}`}
-                  className="block text-gray-200 [overflow-wrap:anywhere] hover:underline"
+                  className="block [overflow-wrap:anywhere] text-gray-200 hover:underline"
                 >
                   {job.title}
                 </Link>

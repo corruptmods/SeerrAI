@@ -123,13 +123,13 @@ const WatchSuggestions = () => {
         <p className="mb-3 text-sm text-gray-300">
           {intl.formatMessage(messages.description)}
         </p>
-        <ul className="max-h-72 space-y-2 overflow-y-auto">
+        <ul className="space-y-2 max-h-72 overflow-y-auto">
           {suggestions.map((suggestion) => (
             <li key={`suggestion-${suggestion.id}`}>
-              <label className="flex items-center space-x-3 text-sm text-gray-200">
+              <label className="space-x-3 flex items-center text-sm text-gray-200">
                 <input
                   checked={chosen.includes(suggestion.id)}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+                  className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                   onChange={() =>
                     setSelected(
                       chosen.includes(suggestion.id)
@@ -141,12 +141,12 @@ const WatchSuggestions = () => {
                 />
                 {suggestion.posterPath && (
                   <PosterBackground
-                    className="h-12 w-8 flex-none rounded bg-cover bg-center"
+                    className="h-12 w-8 flex-none rounded-sm bg-cover bg-center"
                     posterPath={suggestion.posterPath}
                     size="w92"
                   />
                 )}
-                <span className="min-w-0 flex-1 break-words">
+                <span className="min-w-0 flex-1 wrap-break-word">
                   <span className="font-semibold">
                     {suggestion.title ?? suggestion.tmdbId}
                   </span>{' '}

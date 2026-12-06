@@ -166,8 +166,8 @@ const Blocklist = () => {
       <div className="mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
         <Header>{intl.formatMessage(globalMessages.blocklist)}</Header>
 
-        <div className="mt-2 flex flex-grow flex-col sm:flex-row lg:flex-grow-0">
-          <div className="mb-2 flex flex-grow sm:mb-0 sm:mr-2 lg:flex-grow-0">
+        <div className="mt-2 flex grow flex-col sm:flex-row lg:grow-0">
+          <div className="mb-2 flex grow sm:mr-2 sm:mb-0 lg:grow-0">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
               <FunnelIcon className="h-6 w-6" />
             </span>
@@ -199,7 +199,7 @@ const Blocklist = () => {
             </select>
           </div>
 
-          <div className="mb-2 flex flex-grow sm:mb-0 sm:mr-2 md:flex-grow-0">
+          <div className="mb-2 flex grow sm:mr-2 sm:mb-0 md:grow-0">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
               <MagnifyingGlassIcon className="h-6 w-6" />
             </span>
@@ -247,7 +247,7 @@ const Blocklist = () => {
 
       <div className="actions">
         <nav
-          className="mb-3 flex flex-col items-center space-y-3 sm:flex-row sm:space-y-0"
+          className="space-y-3 mb-3 flex flex-col items-center sm:space-y-0 sm:flex-row"
           aria-label={intl.formatMessage(messages.pagination)}
         >
           <div className="hidden lg:flex lg:flex-1">
@@ -299,7 +299,7 @@ const Blocklist = () => {
               })}
             </span>
           </div>
-          <div className="flex flex-auto justify-center space-x-2 sm:flex-1 sm:justify-end">
+          <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
             <Button
               disabled={!hasPrevPage}
               onClick={() => updateQueryParams('page', (page - 1).toString())}
@@ -396,14 +396,14 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
         </div>
       )}
       <div className="relative flex w-full flex-col justify-between overflow-hidden sm:flex-row">
-        <div className="relative z-10 flex w-full items-center overflow-hidden pl-4 pr-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
+        <div className="relative z-10 flex w-full items-center overflow-hidden pr-4 pl-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
           <Link
             href={
               item.mediaType === 'movie'
                 ? `/movie/${item.tmdbId}`
                 : `/tv/${item.tmdbId}`
             }
-            className="relative h-auto w-12 flex-shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105"
+            className="relative h-auto w-12 shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105"
           >
             <CachedImage
               type="tmdb"
@@ -435,14 +435,14 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
                   : `/tv/${item.tmdbId}`
               }
             >
-              <span className="mr-2 min-w-0 break-words text-lg font-bold text-strong hover:underline xl:truncate xl:text-xl">
+              <span className="mr-2 min-w-0 text-lg font-bold wrap-break-word text-strong hover:underline xl:truncate xl:text-xl">
                 {title && (isMovie(title) ? title.title : title.name)}
               </span>
             </Link>
           </div>
         </div>
 
-        <div className="z-10 ml-4 mt-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
+        <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
           <div className="card-field">
             <span className="card-field-name">Status</span>
             <Badge badgeType="danger">
@@ -478,7 +478,7 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
                           height={20}
                           style={{ objectFit: 'cover' }}
                         />
-                        <span className="ml-1 min-w-0 break-words text-sm font-semibold group-hover:text-strong group-hover:underline xl:truncate">
+                        <span className="ml-1 min-w-0 text-sm font-semibold wrap-break-word group-hover:text-strong group-hover:underline xl:truncate">
                           {item.user.displayName}
                         </span>
                       </span>
@@ -502,7 +502,7 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
                 {intl.formatMessage(messages.reason)}
               </span>
               <span
-                className="min-w-0 break-words text-sm text-gray-300 xl:truncate"
+                className="min-w-0 text-sm wrap-break-word text-gray-300 xl:truncate"
                 title={item.reason}
               >
                 {item.reason}
@@ -512,13 +512,13 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
           <div className="card-field">
             {item.mediaType === 'movie' ? (
               <div className="pointer-events-none z-40 self-start rounded-full border border-blue-500 bg-blue-600/fill shadow-md">
-                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium uppercase tracking-wider text-white sm:h-5">
+                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
                   {intl.formatMessage(globalMessages.movie)}
                 </div>
               </div>
             ) : (
               <div className="pointer-events-none z-40 self-start rounded-full border border-purple-600 bg-purple-600/fill shadow-md">
-                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium uppercase tracking-wider text-white sm:h-5">
+                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
                   {intl.formatMessage(globalMessages.tvshow)}
                 </div>
               </div>
@@ -526,7 +526,7 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
           </div>
         </div>
       </div>
-      <div className="z-10 mt-4 flex w-full flex-col justify-center space-y-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+      <div className="z-10 space-y-2 mt-4 flex w-full flex-col justify-center pr-4 pl-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
         {hasPermission(Permission.MANAGE_BLOCKLIST) && (
           <ConfirmButton
             onClick={() =>

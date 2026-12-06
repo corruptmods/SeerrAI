@@ -162,14 +162,14 @@ const OverrideRuleTiles = ({
   return (
     <>
       {rules.map((rule) => (
-        <li className="flex h-full flex-col rounded-lg bg-gray-800 text-left shadow ring-1 ring-gray-500">
-          <div className="flex w-full flex-1 items-center justify-between space-x-6 p-6">
+        <li className="flex h-full flex-col rounded-lg bg-gray-800 text-left shadow-sm ring-1 ring-gray-500">
+          <div className="space-x-6 flex w-full flex-1 items-center justify-between p-6">
             <div className="min-w-0 flex-1">
               <span className="text-lg">
                 {intl.formatMessage(messages.conditions)}
               </span>
               {rule.users && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.users)}
                   </span>
@@ -188,7 +188,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.genre && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.genre)}
                   </span>
@@ -202,7 +202,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.language && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.language)}
                   </span>
@@ -226,7 +226,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.keywords && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.keywords)}
                   </span>
@@ -246,7 +246,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.certification && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.certification)}
                   </span>
@@ -267,7 +267,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.country && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.country)}
                   </span>
@@ -303,7 +303,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.rootFolder && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.rootfolder)}
                   </span>
@@ -311,7 +311,7 @@ const OverrideRuleTiles = ({
                 </p>
               )}
               {rule.sonarrServiceId != null && rule.seriesType && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.seriesType)}
                   </span>
@@ -327,7 +327,7 @@ const OverrideRuleTiles = ({
               {rule.radarrServiceId != null &&
                 (rule.seriesType === 'anime' ||
                   rule.seriesType === 'standard') && (
-                  <p className="break-words text-sm leading-5 text-gray-300">
+                  <p className="text-sm leading-5 wrap-break-word text-gray-300">
                     <span className="mr-2 font-bold">
                       {intl.formatMessage(messages.movieAnime)}
                     </span>
@@ -339,7 +339,7 @@ const OverrideRuleTiles = ({
                   </p>
                 )}
               {rule.tags && rule.tags.length > 0 && (
-                <p className="break-words text-sm leading-5 text-gray-300">
+                <p className="text-sm leading-5 wrap-break-word text-gray-300">
                   <span className="mr-2 font-bold">
                     {intl.formatMessage(messages.tags)}
                   </span>

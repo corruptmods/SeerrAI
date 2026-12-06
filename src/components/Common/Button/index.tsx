@@ -42,9 +42,9 @@ function Button<P extends ElementTypes = 'button'>(
   ref?: React.Ref<Element<P>>
 ): JSX.Element {
   const buttonStyle = [
-    'inline-flex items-center justify-center border leading-5 font-medium rounded-md focus:outline-none transition ease-in-out duration-150 cursor-pointer disabled:opacity-50 whitespace-nowrap',
+    'inline-flex items-center justify-center border leading-5 font-medium rounded-md focus:outline-hidden transition ease-in-out duration-150 cursor-pointer disabled:opacity-50 whitespace-nowrap',
   ];
-  // Theme colours (tailwind.config.js): fills are see-through in dark
+  // Theme colours (@theme in globals.css): fills are see-through in dark
   // (bg-accent/accent-fill; solid for an accent with dark text), solid in
   // light.
   switch (buttonType) {

@@ -205,7 +205,7 @@ const PlaylistSongs = ({
         key={song.id}
         className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-gray-800/60"
       >
-        <div className="relative h-11 w-11 flex-none overflow-hidden rounded">
+        <div className="relative h-11 w-11 flex-none overflow-hidden rounded-sm">
           <MusicImage
             src={
               song.albumMbid
@@ -217,10 +217,10 @@ const PlaylistSongs = ({
           />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="break-words text-sm font-semibold text-strong">
+          <div className="text-sm font-semibold wrap-break-word text-strong">
             {song.title}
           </div>
-          <div className="break-words text-xs text-muted">
+          <div className="text-xs wrap-break-word text-muted">
             {song.artistMbid ? (
               <Link
                 href={`/music/artist/${song.artistMbid}`}
@@ -234,7 +234,7 @@ const PlaylistSongs = ({
             {song.length ? ` · ${trackLength(song.length)}` : ''}
           </div>
           {progress && (
-            <div className="mt-0.5 break-words text-xs text-muted">
+            <div className="mt-0.5 text-xs wrap-break-word text-muted">
               {progressText(progress)}
             </div>
           )}
@@ -253,7 +253,7 @@ const PlaylistSongs = ({
           )}
           {/* Shown inline: tooltips don't work on a phone. */}
           {(song.state === 'failed' || song.state === 'notGot') && tip && (
-            <div className="mt-0.5 break-words text-xs text-red-300 light:text-danger-text">
+            <div className="mt-0.5 text-xs wrap-break-word text-red-300 light:text-danger-text">
               {tip}
             </div>
           )}
@@ -285,7 +285,7 @@ const PlaylistSongs = ({
             <Tooltip content={intl.formatMessage(messages.tryAgain)}>
               <button
                 type="button"
-                className="rounded p-1 text-gray-400 hover:text-strong"
+                className="rounded-sm p-1 text-gray-400 hover:text-strong"
                 aria-label={intl.formatMessage(messages.tryAgain)}
                 onClick={() => onRetry(song)}
               >
@@ -296,7 +296,7 @@ const PlaylistSongs = ({
           <Tooltip content={intl.formatMessage(messages.remove)}>
             <button
               type="button"
-              className="rounded p-1 text-gray-400 hover:text-red-400"
+              className="rounded-sm p-1 text-gray-400 hover:text-red-400"
               aria-label={intl.formatMessage(messages.remove)}
               onClick={() => onRemove(song)}
             >
@@ -370,7 +370,7 @@ const PlaylistSongs = ({
               href={playlist.sourceUrl}
               target="_blank"
               rel="noreferrer"
-              className="block break-words font-semibold text-strong hover:underline"
+              className="block font-semibold wrap-break-word text-strong hover:underline"
             >
               {intl.formatMessage(messages.linkedTo, {
                 name: playlist.sourceName ?? '',
@@ -520,7 +520,7 @@ const PlaylistSongs = ({
               )}
             </div>
           )}
-          <ul className="mb-8 space-y-1">{found.map(row)}</ul>
+          <ul className="space-y-1 mb-8">{found.map(row)}</ul>
           {notFound.length > 0 && (
             <>
               <h2 className="mb-1 text-lg font-semibold text-gray-200">

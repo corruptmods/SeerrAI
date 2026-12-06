@@ -336,7 +336,7 @@ const UserLinkedAccountsSettings = () => {
             return (
               <li
                 key={acct.kind}
-                className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 sm:p-6"
+                className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
               >
                 <div className={`w-12 ${acct.connected ? '' : 'opacity-50'}`}>
                   {acct.kind === 'plex' ? (
@@ -348,7 +348,7 @@ const UserLinkedAccountsSettings = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="break-words text-sm font-bold text-gray-300">
+                  <div className="text-sm font-bold wrap-break-word text-gray-300">
                     {SERVER_NAMES[acct.kind]}
                     {!acct.connected && (
                       <span className="ml-2 font-normal text-gray-400">
@@ -356,14 +356,14 @@ const UserLinkedAccountsSettings = () => {
                       </span>
                     )}
                   </div>
-                  <div className="break-words text-xl font-semibold text-strong">
+                  <div className="text-xl font-semibold wrap-break-word text-strong">
                     {acct.username}
                   </div>
                   {acct.kind === 'silo' && acct.connected && user && (
                     <SiloProfilePicker userId={user.id} />
                   )}
                 </div>
-                <div className="flex-grow" />
+                <div className="grow" />
                 {mayUnlink(acct) && (
                   <ConfirmButton
                     onClick={() => {
@@ -381,7 +381,7 @@ const UserLinkedAccountsSettings = () => {
           {providerLinks?.map((link) => (
             <li
               key={`oidc-${link.provider}`}
-              className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 sm:p-6"
+              className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
             >
               <div
                 className={`flex aspect-square w-12 items-center justify-center rounded-full bg-neutral-800 ${
@@ -401,7 +401,7 @@ const UserLinkedAccountsSettings = () => {
                 )}
               </div>
               <div className="min-w-0">
-                <div className="break-words text-sm font-bold text-gray-300">
+                <div className="text-sm font-bold wrap-break-word text-gray-300">
                   {link.name}
                   {!link.available && (
                     <span className="ml-2 font-normal text-gray-400">
@@ -409,11 +409,11 @@ const UserLinkedAccountsSettings = () => {
                     </span>
                   )}
                 </div>
-                <div className="break-words text-xl font-semibold text-strong">
+                <div className="text-xl font-semibold wrap-break-word text-strong">
                   {link.username}
                 </div>
               </div>
-              <div className="flex-grow" />
+              <div className="grow" />
               {mayUnlinkProvider(link) && (
                 <ConfirmButton
                   onClick={() => {

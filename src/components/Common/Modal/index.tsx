@@ -108,7 +108,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
     return ReactDOM.createPortal(
       <TransitionChild
         as="div"
-        className="fixed bottom-0 left-0 right-0 top-0 z-50 flex h-full w-full items-center justify-center bg-overlay/70"
+        className="fixed top-0 right-0 bottom-0 left-0 z-50 flex h-full w-full items-center justify-center bg-overlay/70"
         enter="transition-opacity duration-300"
         enterFrom="opacity-0"
         enterTo="opacity-100"
@@ -133,7 +133,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
           </div>
         </Transition>
         <Transition
-          className={`hide-scrollbar relative inline-block w-full overflow-auto bg-surface px-4 pb-4 pt-4 text-left align-bottom shadow-xl ring-1 ring-subtle transition-all focus:outline-none sm:my-8 sm:max-w-3xl sm:rounded-lg sm:align-middle ${dialogClass}`}
+          className={`relative hide-scrollbar inline-block w-full overflow-auto bg-surface px-4 pt-4 pb-4 text-left align-bottom shadow-xl ring-1 ring-subtle transition-all focus:outline-hidden sm:my-8 sm:max-w-3xl sm:rounded-lg sm:align-middle ${dialogClass}`}
           role="dialog"
           data-seerr="modal"
           aria-modal="true"
@@ -164,14 +164,14 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                 type="button"
                 onClick={onCancel}
                 aria-label={intl.formatMessage(globalMessages.close)}
-                className="-mr-1 -mt-1 h-8 w-8 rounded-md bg-surface/panel p-1 text-muted transition duration-150 hover:text-strong focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="-mt-1 -mr-1 h-8 w-8 rounded-md bg-surface/panel p-1 text-muted transition duration-150 hover:text-strong focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
               >
                 <XMarkIcon className="h-6 w-6" />
               </button>
             </div>
           )}
           {backdrop && (
-            <div className="absolute left-0 right-0 top-0 z-0 h-64 max-h-full w-full">
+            <div className="absolute top-0 right-0 left-0 z-0 h-64 max-h-full w-full">
               <CachedImage
                 type="tmdb"
                 alt=""
@@ -195,14 +195,14 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
           <div className="relative -mx-4 overflow-x-hidden px-4 pt-0.5 sm:flex sm:items-center">
             <div
               className={`mt-3 min-w-0 text-center text-strong sm:mt-0 sm:text-left ${
-                showCloseButton ? 'px-8 sm:pl-0 sm:pr-10' : ''
+                showCloseButton ? 'px-8 sm:pr-10 sm:pl-0' : ''
               }`}
             >
               {(title || subTitle) && (
-                <div className="flex flex-col space-y-1">
+                <div className="space-y-1 flex flex-col">
                   {title && (
                     <span
-                      className="text-overseerr break-words pb-0.5 text-2xl font-bold leading-7"
+                      className="text-overseerr pb-0.5 text-2xl leading-7 font-bold wrap-break-word"
                       id={titleId}
                       data-testid="modal-title"
                     >
@@ -211,7 +211,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                   )}
                   {subTitle && (
                     <span
-                      className="break-words text-lg font-semibold leading-6 text-gray-200"
+                      className="text-lg leading-6 font-semibold wrap-break-word text-gray-200"
                       id={subTitleId}
                       data-testid="modal-title"
                     >

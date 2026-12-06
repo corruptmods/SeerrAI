@@ -82,7 +82,7 @@ const DayPicker = ({
         aria-label={`${label}: ${intl.formatMessage(messages.day)}`}
         value={day}
         onChange={(e) => set(month, Number(e.target.value))}
-        className="!w-auto !py-1.5 !pl-2.5 text-sm"
+        className="w-auto! py-1.5! pl-2.5! text-sm"
       >
         {Array.from({ length: DAYS_IN_MONTH[month - 1] }, (_, i) => (
           <option key={i + 1} value={i + 1}>
@@ -94,7 +94,7 @@ const DayPicker = ({
         aria-label={`${label}: ${intl.formatMessage(messages.month)}`}
         value={month}
         onChange={(e) => set(Number(e.target.value), day)}
-        className="!w-auto min-w-[5.5rem] !py-1.5 !pl-2.5 text-sm"
+        className="w-auto! min-w-[5.5rem] py-1.5! pl-2.5! text-sm"
       >
         {DAYS_IN_MONTH.map((_, i) => (
           <option key={i + 1} value={i + 1}>

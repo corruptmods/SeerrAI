@@ -71,7 +71,7 @@ const ProposalCard = ({
       <p className="mt-1 text-xs text-yellow-100/80 light:text-warning-text">
         {intl.formatMessage(messages.proposalIntro)}
       </p>
-      <ol className="mt-3 space-y-3">
+      <ol className="space-y-3 mt-3">
         {proposal.changes.map((change, i) => (
           <li
             key={`${change.kind}-${i}`}
@@ -80,9 +80,9 @@ const ProposalCard = ({
             <div className="text-sm font-medium text-strong">
               {change.headline}
             </div>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-300">
+            <ul className="space-y-0.5 mt-1 list-disc pl-5 text-xs text-gray-300">
               {change.details.map((line, j) => (
-                <li key={j} className="break-words">
+                <li key={j} className="wrap-break-word">
                   <DetailLine kind={change.kind} line={line} />
                 </li>
               ))}

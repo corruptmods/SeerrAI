@@ -115,8 +115,10 @@ const Row = ({ item }: { item: CalendarItem }) => {
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="break-words font-semibold text-gray-100">{item.title}</p>
-        <p className="break-words text-sm text-gray-400">
+        <p className="font-semibold wrap-break-word text-gray-100">
+          {item.title}
+        </p>
+        <p className="text-sm wrap-break-word text-gray-400">
           {whatIsDue(intl, item)}
         </p>
       </div>
@@ -195,7 +197,7 @@ const Calendar = () => {
       {error && !data ? (
         <p className="text-gray-400">{intl.formatMessage(messages.error)}</p>
       ) : !data ? (
-        <div aria-busy="true" className="max-w-3xl space-y-3">
+        <div aria-busy="true" className="space-y-3 max-w-3xl">
           {Array.from({ length: 6 }, (_, i) => (
             <div
               key={`calendar-skeleton-${i}`}
@@ -218,7 +220,7 @@ const Calendar = () => {
                   className="mb-6 xl:mb-0 xl:rounded-xl xl:border xl:border-gray-800 xl:bg-gray-800/30 xl:p-3 light:xl:border-subtle"
                 >
                   <h2
-                    className={`mb-1 px-2 text-sm font-bold uppercase tracking-wider ${
+                    className={`mb-1 px-2 text-sm font-bold tracking-wider uppercase ${
                       key === todayKey ? 'text-indigo-400' : 'text-gray-400'
                     }`}
                   >

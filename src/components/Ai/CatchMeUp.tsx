@@ -132,7 +132,7 @@ const CatchMeUp = ({
               {intl.formatMessage(messages.before)}
             </p>
             <div className="flex gap-3">
-              <label className="flex-1 space-y-1">
+              <label className="space-y-1 flex-1">
                 <span className="block text-gray-400">
                   {intl.formatMessage(messages.season)}
                 </span>
@@ -150,7 +150,7 @@ const CatchMeUp = ({
                   ))}
                 </select>
               </label>
-              <label className="flex-1 space-y-1">
+              <label className="space-y-1 flex-1">
                 <span className="block text-gray-400">
                   {intl.formatMessage(messages.episode)}
                 </span>
@@ -194,7 +194,7 @@ const CatchMeUp = ({
           </form>
         )}
         {recap.answer && (
-          <p className="whitespace-pre-line leading-relaxed text-gray-200">
+          <p className="leading-relaxed whitespace-pre-line text-gray-200">
             {recap.answer.text}
           </p>
         )}

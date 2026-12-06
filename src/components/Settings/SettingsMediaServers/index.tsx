@@ -270,16 +270,16 @@ const SettingsMediaServers = () => {
             return (
               <li
                 key={server.kind}
-                className={`col-span-1 flex flex-col rounded-lg shadow ring-1 ${
+                className={`col-span-1 flex flex-col rounded-lg shadow-sm ring-1 ${
                   server.connected
                     ? 'bg-gray-800 ring-gray-500'
                     : 'bg-gray-900 ring-gray-700'
                 }`}
               >
-                <div className="flex flex-1 items-start justify-between space-x-4 p-6">
+                <div className="space-x-4 flex flex-1 items-start justify-between p-6">
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h4 className="min-w-0 break-words font-medium leading-5 text-strong">
+                      <h4 className="min-w-0 leading-5 font-medium wrap-break-word text-strong">
                         {name}
                       </h4>
                       {server.primary && (
@@ -296,7 +296,7 @@ const SettingsMediaServers = () => {
                     {server.connected && (
                       <>
                         {server.name && server.name !== name && (
-                          <p className="break-words text-sm leading-5 text-gray-300">
+                          <p className="text-sm leading-5 wrap-break-word text-gray-300">
                             {server.name}
                           </p>
                         )}
@@ -342,7 +342,7 @@ const SettingsMediaServers = () => {
                   </div>
                   <Logo
                     aria-hidden="true"
-                    className={`service-logo h-10 w-10 flex-shrink-0 ${
+                    className={`service-logo h-10 w-10 shrink-0 ${
                       server.connected ? '' : 'opacity-40'
                     }`}
                   />

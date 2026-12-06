@@ -18,7 +18,7 @@ const Failed = ({ error, onRetry }: { error: Error; onRetry: () => void }) => {
       <div className="min-w-0 flex-1">
         <p>{intl.formatMessage(messages.failed)}</p>
         {/* Shown on screen: phones have no console. */}
-        <p className="mt-1 break-words text-xs text-gray-400">
+        <p className="mt-1 text-xs wrap-break-word text-gray-400">
           {`${error.name}: ${error.message}`.slice(0, 300)}
         </p>
       </div>

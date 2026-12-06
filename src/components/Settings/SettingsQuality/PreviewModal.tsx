@@ -251,7 +251,7 @@ const PreviewModal = ({
     ];
     const all = groups.size === 1;
     return (
-      <ul className="mt-1 space-y-0.5">
+      <ul className="space-y-0.5 mt-1">
         {order
           .filter((effect) => groups.has(effect))
           .map((effect) => {
@@ -486,17 +486,17 @@ const PreviewModal = ({
                 <p className="text-xs text-gray-400">
                   {intl.formatMessage(messages.moveTip)}
                 </p>
-                <div className="mt-2 space-y-2">
+                <div className="space-y-2 mt-2">
                   {withTitles.map((own) => (
                     <div
                       key={own.id}
                       className="flex flex-wrap items-center gap-2"
                     >
-                      <span className="min-w-0 flex-1 break-words text-gray-300">
+                      <span className="min-w-0 flex-1 wrap-break-word text-gray-300">
                         {own.name}
                       </span>
                       <select
-                        className="!w-56 flex-none"
+                        className="w-56! flex-none"
                         aria-label={own.name}
                         value={moves[own.id] ?? ''}
                         onChange={(e) =>
@@ -527,7 +527,7 @@ const PreviewModal = ({
           </div>
         )}
         {busy && (
-          <div className="mt-4 space-y-1.5" aria-live="polite">
+          <div className="space-y-1.5 mt-4" aria-live="polite">
             <div className="flex flex-wrap justify-between gap-x-3 text-xs text-gray-300">
               <span>
                 {progress

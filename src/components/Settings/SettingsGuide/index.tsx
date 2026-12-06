@@ -178,7 +178,7 @@ const SettingsGuide = () => {
       </div>
 
       <Section title={t('flowTitle')}>
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-gray-300">
+        <ol className="space-y-2 list-decimal pl-5 text-sm text-gray-300">
           {(['flow1', 'flow2', 'flow3', 'flow4', 'flow5'] as const).map((m) => (
             <li key={m}>{t(m)}</li>
           ))}

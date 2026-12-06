@@ -78,12 +78,12 @@ const SlideOver = ({
                 onClick={(e) => e.stopPropagation()}
               >
                 <div
-                  className="flex h-full flex-col rounded-lg bg-surface/panel shadow-xl ring-1 ring-subtle backdrop-blur"
+                  className="flex h-full flex-col rounded-lg bg-surface/panel shadow-xl ring-1 ring-subtle backdrop-blur-sm"
                   data-seerr="slide-over"
                 >
                   <header className="space-y-1 border-b border-subtle px-4 py-4">
-                    <div className="flex items-center justify-between space-x-3">
-                      <h2 className="text-overseerr text-2xl font-bold leading-7">
+                    <div className="space-x-3 flex items-center justify-between">
+                      <h2 className="text-overseerr text-2xl leading-7 font-bold">
                         {title}
                       </h2>
                       <div className="flex h-7 items-center">
@@ -98,7 +98,7 @@ const SlideOver = ({
                     </div>
                     {subText && (
                       <div>
-                        <p className="font-semibold leading-5 text-default">
+                        <p className="leading-5 font-semibold text-default">
                           {subText}
                         </p>
                       </div>

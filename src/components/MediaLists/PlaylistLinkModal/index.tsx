@@ -75,7 +75,7 @@ const PlaylistLinkModal = ({
         title={intl.formatMessage(messages.title)}
       >
         {error && (
-          <p className="mb-3 rounded bg-red-900/40 px-3 py-2 text-sm text-red-200">
+          <p className="mb-3 rounded-sm bg-red-900/40 px-3 py-2 text-sm text-red-200">
             {error}
           </p>
         )}
@@ -86,7 +86,7 @@ const PlaylistLinkModal = ({
           {intl.formatMessage(messages.privateNote)}
         </p>
         <input
-          className="w-full rounded border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white"
+          className="w-full rounded-sm border-gray-600 bg-gray-700 px-3 py-2 text-sm text-white"
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && url.trim() && !busy) void link();

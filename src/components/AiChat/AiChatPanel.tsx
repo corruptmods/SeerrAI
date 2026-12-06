@@ -354,7 +354,7 @@ const AiChatPanel = ({
                 type="button"
                 onClick={() => setPhoto(undefined)}
                 aria-label={intl.formatMessage(messages.removePhoto)}
-                className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-gray-800 text-gray-200 ring-1 ring-gray-600 hover:text-strong"
+                className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-gray-800 text-gray-200 ring-1 ring-gray-600 hover:text-strong"
               >
                 <XMarkIcon className="h-4 w-4" />
               </button>
@@ -391,7 +391,7 @@ const AiChatPanel = ({
               }
             }}
             placeholder={placeholder}
-            className="w-full rounded-full border border-gray-600 bg-gray-900/80 px-4 py-2 text-strong placeholder-gray-400 focus:border-gray-500 focus:outline-none focus:ring-0"
+            className="w-full rounded-full border border-gray-600 bg-gray-900/80 px-4 py-2 text-strong placeholder-gray-400 focus:border-gray-500 focus:ring-0 focus:outline-hidden"
           />
           {/* On phones this offers the camera or photo library. */}
           <input
@@ -420,7 +420,7 @@ const AiChatPanel = ({
             className={`h-10 w-10 ${
               voice.listening
                 ? ''
-                : 'bg-accent !text-on-accent hover:bg-accent-hover'
+                : 'bg-accent text-on-accent! hover:bg-accent-hover'
             }`}
             listening={voice.listening}
             onToggle={() => {
@@ -558,7 +558,7 @@ const AiChatPanel = ({
                   </div>
                 )}
                 {turn.reply !== undefined && (
-                  <div className="mr-8 whitespace-pre-line text-sm text-gray-200">
+                  <div className="mr-8 text-sm whitespace-pre-line text-gray-200">
                     {turn.fix && (
                       <WrenchScrewdriverIcon
                         className={`mr-1.5 inline h-4 w-4 align-text-bottom ${

@@ -106,7 +106,7 @@ const Row = ({
   // Larger buttons side by side on a phone; stacked arrows in the narrow
   // sidebar.
   const buttonBase =
-    'rounded hover:text-strong focus:text-strong focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:text-gray-700';
+    'rounded-sm hover:text-strong focus:text-strong focus:outline-hidden focus:ring-2 focus:ring-indigo-500 disabled:text-gray-700';
   const arrow = `${buttonBase} text-muted ${phone ? 'p-2' : 'p-0.5'}`;
   const iconSize = phone ? 'h-5 w-5' : 'h-4 w-4';
 
@@ -127,22 +127,22 @@ const Row = ({
         <div className="absolute -bottom-1.5 left-0 w-full border-t-4 border-indigo-500" />
       )}
       <Bars3Icon
-        className="h-5 w-5 flex-shrink-0 text-gray-500"
+        className="h-5 w-5 shrink-0 text-gray-500"
         aria-hidden="true"
       />
       {cloneElement(item.icon, {
-        className: `h-5 w-5 flex-shrink-0 ${
+        className: `h-5 w-5 shrink-0 ${
           hidden ? 'text-gray-600' : 'text-default'
         }`,
       })}
       <span
-        className={`min-w-0 flex-1 break-words text-sm font-medium ${
+        className={`min-w-0 flex-1 text-sm font-medium wrap-break-word ${
           hidden ? 'text-gray-500 line-through' : 'text-strong'
         }`}
       >
         {item.name}
       </span>
-      <div className={`flex flex-shrink-0 ${phone ? '' : 'flex-col'}`}>
+      <div className={`flex shrink-0 ${phone ? '' : 'flex-col'}`}>
         <button
           type="button"
           ref={(el) => buttonRef(`${item.id}-up`, el)}
@@ -172,7 +172,7 @@ const Row = ({
         <button
           type="button"
           ref={(el) => buttonRef(`${item.id}-show`, el)}
-          className={`${buttonBase} flex-shrink-0 ${
+          className={`${buttonBase} shrink-0 ${
             hidden ? 'text-gray-500' : 'text-indigo-400 light:text-accent-text'
           } ${phone ? 'p-2' : 'p-1'}`}
           aria-label={intl.formatMessage(messages.show, { item: item.name })}
@@ -188,7 +188,7 @@ const Row = ({
         </button>
       ) : (
         <span
-          className={`flex-shrink-0 text-gray-600 ${phone ? 'p-2' : 'p-1'}`}
+          className={`shrink-0 text-gray-600 ${phone ? 'p-2' : 'p-1'}`}
           role="img"
           aria-label={intl.formatMessage(messages.alwaysShown, {
             item: item.name,
@@ -374,7 +374,7 @@ const NavEditor = ({
       )}
       <button
         type="button"
-        className="flex items-center gap-2 rounded-md border border-strong px-3 py-1.5 text-sm font-medium text-gray-200 hover:bg-surface-raised focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        className="flex items-center gap-2 rounded-md border border-strong px-3 py-1.5 text-sm font-medium text-gray-200 hover:bg-surface-raised focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
         onClick={() => {
           onChange({ order: [...NAV_ITEMS], hidden: [] });
           setAnnouncement(intl.formatMessage(messages.resetDone));

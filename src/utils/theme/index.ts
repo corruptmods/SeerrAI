@@ -1,8 +1,8 @@
 /*
  * Renders a look onto the page.
  *
- * Semantic colours (bg-page, text-strong, bg-accent, …; tailwind.config.js)
- * and gray-* / indigo-* all read CSS variables. A look is those variables as
+ * Semantic colours (bg-page, text-strong, bg-accent, …; the @theme in
+ * src/styles/globals.css) and gray-* / indigo-* all read CSS variables. A look is those variables as
  * one stylesheet per mode, plus attributes on <html>:
  *
  *   data-mode="dark|light"      the mode showing now

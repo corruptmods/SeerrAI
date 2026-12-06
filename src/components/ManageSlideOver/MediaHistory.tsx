@@ -148,7 +148,7 @@ const MediaHistory = (props: MediaHistoryProps) => {
       <h3 className="mb-2 text-xl font-bold">
         {intl.formatMessage(messages.history)}
       </h3>
-      <div className="overflow-hidden rounded-md border border-gray-700 shadow">
+      <div className="overflow-hidden rounded-md border border-gray-700 shadow-sm">
         <ul>
           {shown.map((event) => {
             const { icon: EventIcon, className } =
@@ -162,7 +162,7 @@ const MediaHistory = (props: MediaHistoryProps) => {
             return (
               <li
                 key={`history-${event.id}`}
-                className="flex items-start space-x-3 border-b border-gray-700 px-4 py-3 last:border-b-0"
+                className="space-x-3 flex items-start border-b border-gray-700 px-4 py-3 last:border-b-0"
               >
                 <EventIcon
                   className={`mt-0.5 h-5 w-5 flex-none ${className}`}
@@ -180,13 +180,13 @@ const MediaHistory = (props: MediaHistoryProps) => {
                     {event.is4k && <Badge badgeType="warning">4K</Badge>}
                   </div>
                   {detail && (
-                    <p className="mt-0.5 break-words text-xs text-gray-400">
+                    <p className="mt-0.5 text-xs wrap-break-word text-gray-400">
                       {detail}
                     </p>
                   )}
                 </div>
                 <time
-                  className="flex-none whitespace-nowrap text-xs text-gray-400"
+                  className="flex-none text-xs whitespace-nowrap text-gray-400"
                   dateTime={event.occurredAt}
                   title={intl.formatDate(when, {
                     dateStyle: 'medium',

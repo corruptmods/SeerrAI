@@ -158,7 +158,7 @@ const UserLibrarySettings = () => {
           {intl.formatMessage(messages.noAccounts)}
         </p>
       )}
-      <div className="section max-w-3xl space-y-8">
+      <div className="section space-y-8 max-w-3xl">
         {data?.map((account) => {
           const server = SERVER_NAMES[account.kind];
           const choice = choices[account.kind];
@@ -193,7 +193,7 @@ const UserLibrarySettings = () => {
                 </p>
               ) : (
                 choice && (
-                  <div className="mt-3 space-y-3">
+                  <div className="space-y-3 mt-3">
                     {account.person.disabled && (
                       <p className="text-sm text-yellow-300 light:text-warning-text">
                         {intl.formatMessage(messages.disabled, { server })}
@@ -232,7 +232,7 @@ const UserLibrarySettings = () => {
                               disabled={choice.all}
                               onChange={() => toggle(account.kind, library.id)}
                             />
-                            <span className="min-w-0 break-words">
+                            <span className="min-w-0 wrap-break-word">
                               {library.title}
                             </span>
                           </label>

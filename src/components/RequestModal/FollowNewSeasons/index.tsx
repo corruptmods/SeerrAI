@@ -19,14 +19,14 @@ const FollowNewSeasons = ({ checked, onChange }: FollowNewSeasonsProps) => {
 
   return (
     <div className="mt-4 border-t border-gray-700 pt-4">
-      <div className="mb-2 flex items-center space-x-2 text-sm font-semibold text-gray-300">
+      <div className="space-x-2 mb-2 flex items-center text-sm font-semibold text-gray-300">
         <CalendarDaysIcon className="h-4 w-4" />
         <span>{intl.formatMessage(messages.title)}</span>
       </div>
-      <label className="flex items-start space-x-2 text-sm text-gray-200">
+      <label className="space-x-2 flex items-start text-sm text-gray-200">
         <input
           type="checkbox"
-          className="mt-0.5 h-4 w-4 flex-none rounded border-gray-600 bg-gray-700 text-indigo-600"
+          className="mt-0.5 h-4 w-4 flex-none rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
         />

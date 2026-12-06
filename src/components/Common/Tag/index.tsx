@@ -8,7 +8,7 @@ type TagProps = {
 
 const Tag = ({ children, iconSvg }: TagProps) => {
   return (
-    <div className="inline-flex cursor-pointer items-center rounded-full bg-surface px-2 py-1 text-sm leading-snug text-gray-200 ring-1 ring-inset ring-strong transition hover:bg-surface-raised">
+    <div className="inline-flex cursor-pointer items-center rounded-full bg-surface px-2 py-1 text-sm leading-snug text-gray-200 ring-1 ring-strong transition ring-inset hover:bg-surface-raised">
       {iconSvg ? (
         React.cloneElement(iconSvg, {
           className: 'mr-1 h-4 w-4',

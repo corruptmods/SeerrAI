@@ -161,7 +161,7 @@ const NothingYet = ({ hints }: { hints: MusicPageHint[] }) => {
         {intl.formatMessage(messages.emptySearch)}
       </p>
       {hints.length > 0 && (
-        <ul className="mt-5 space-y-2 border-t border-subtle pt-5 text-sm text-muted">
+        <ul className="space-y-2 mt-5 border-t border-subtle pt-5 text-sm text-muted">
           {hints.map((hint) => (
             <li key={hint}>{said[hint]}</li>
           ))}
@@ -222,7 +222,7 @@ const DiscoverMusic = () => {
       <PageTitle
         title={row ? [title, intl.formatMessage(messages.music)] : title}
       />
-      <div className="mb-4 mt-1">
+      <div className="mt-1 mb-4">
         <Header>{title}</Header>
       </div>
       <div className="mb-5 flex">

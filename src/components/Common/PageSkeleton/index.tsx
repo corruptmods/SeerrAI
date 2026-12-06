@@ -20,7 +20,7 @@ export const SliderRowsSkeleton = ({ rows = 3 }: { rows?: number }) => (
         <div className="slider-header">
           <Bar className="h-7 w-44 sm:h-9 sm:w-56" />
         </div>
-        <div className="flex space-x-4 overflow-hidden">
+        <div className="space-x-4 flex overflow-hidden">
           {Array.from({ length: 8 }, (_, card) => (
             <div key={`slider-skeleton-${row}-${card}`} className="flex-none">
               <TitleCardPlaceholder />
@@ -53,7 +53,7 @@ export const MediaPageSkeleton = () => (
       </div>
     </div>
     <div className="media-overview">
-      <div className="flex-1 space-y-3">
+      <div className="space-y-3 flex-1">
         <Bar className="mb-2 h-7 w-40" />
         <Bar className="h-4 w-full" />
         <Bar className="h-4 w-full" />
@@ -67,7 +67,7 @@ export const MediaPageSkeleton = () => (
 /** Requests and issues: a page heading over a column of cards. */
 export const CardListSkeleton = ({ cards = 6 }: { cards?: number }) => (
   <div aria-busy="true" aria-live="polite">
-    <div className="mb-4 mt-1 flex flex-col justify-between lg:flex-row lg:items-end">
+    <div className="mt-1 mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
       <Bar className="h-9 w-40" />
       <Bar className="mt-2 h-10 w-full lg:mt-0 lg:w-96" />
     </div>
@@ -83,7 +83,7 @@ export const CardListSkeleton = ({ cards = 6 }: { cards?: number }) => (
 /** The watch lists page: a grid of list cards. */
 export const ListCardsSkeleton = ({ cards = 6 }: { cards?: number }) => (
   <div aria-busy="true" aria-live="polite">
-    <div className="mb-4 mt-1 flex items-end justify-between">
+    <div className="mt-1 mb-4 flex items-end justify-between">
       <Bar className="h-9 w-40" />
       <Bar className="h-10 w-28" />
     </div>
@@ -100,7 +100,7 @@ export const ListCardsSkeleton = ({ cards = 6 }: { cards?: number }) => (
 /** One watch list: its heading over a grid of posters. */
 export const PosterGridSkeleton = ({ cards = 12 }: { cards?: number }) => (
   <div aria-busy="true" aria-live="polite">
-    <div className="mb-6 mt-1">
+    <div className="mt-1 mb-6">
       <Bar className="h-9 w-56" />
     </div>
     <ul className="cards-vertical">

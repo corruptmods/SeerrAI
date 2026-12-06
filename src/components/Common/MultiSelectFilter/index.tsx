@@ -64,7 +64,7 @@ const MultiSelectFilter = ({
       <button
         aria-expanded={isOpen}
         aria-haspopup="listbox"
-        className="flex w-full min-w-0 items-center justify-between rounded-r-md border border-field-border bg-field px-3 py-2 text-left text-sm leading-5 text-strong transition hover:bg-gray-600 focus:border-blue-500 focus:outline-none"
+        className="flex w-full min-w-0 items-center justify-between rounded-r-md border border-field-border bg-field px-3 py-2 text-left text-sm leading-5 text-strong transition hover:bg-gray-600 focus:border-blue-500 focus:outline-hidden"
         id={name}
         onClick={() => setOpen((open) => !open)}
         type="button"
@@ -75,21 +75,21 @@ const MultiSelectFilter = ({
 
       {isOpen && (
         <div
-          className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-md border border-gray-600 bg-gray-800 p-1 shadow-lg"
+          className="absolute top-full right-0 left-0 z-50 mt-1 max-h-72 overflow-y-auto rounded-md border border-gray-600 bg-gray-800 p-1 shadow-lg"
           role="listbox"
         >
           {options.map((option) => (
             <label
-              className="flex cursor-pointer items-center space-x-2 rounded px-2 py-2 text-sm text-gray-200 hover:bg-gray-700"
+              className="space-x-2 flex cursor-pointer items-center rounded-sm px-2 py-2 text-sm text-gray-200 hover:bg-gray-700"
               key={`${name}-${option.value}`}
             >
               <input
                 checked={selected.includes(option.value)}
-                className="h-4 w-4 flex-none rounded border-gray-600 bg-gray-700 text-indigo-600"
+                className="h-4 w-4 flex-none rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                 onChange={() => toggle(option.value)}
                 type="checkbox"
               />
-              <span className="min-w-0 break-words">{option.label}</span>
+              <span className="min-w-0 wrap-break-word">{option.label}</span>
             </label>
           ))}
         </div>

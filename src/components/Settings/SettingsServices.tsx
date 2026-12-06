@@ -282,11 +282,11 @@ const SettingsServices = () => {
                   }
                 />
               ))}
-              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
+              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
                 <div className="flex h-full w-full items-center justify-center">
                   <Button
                     buttonType="ghost"
-                    className="mb-3 mt-3"
+                    className="mt-3 mb-3"
                     onClick={() =>
                       setEditRadarrModal({ open: true, radarr: null })
                     }
@@ -300,7 +300,7 @@ const SettingsServices = () => {
           </>
         )}
       </div>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.sonarrsettings)}
         </h3>
@@ -371,7 +371,7 @@ const SettingsServices = () => {
                   }
                 />
               ))}
-              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
+              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
                 <div className="flex h-full w-full items-center justify-center">
                   <Button
                     buttonType="ghost"
@@ -401,7 +401,7 @@ const SettingsServices = () => {
       {settings.currentSettings.mediaServers.some(
         (server) => server.kind === 'plex'
       ) && <SettingsTautulli />}
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.overrideRules)}
         </h3>
@@ -422,7 +422,7 @@ const SettingsServices = () => {
               revalidate={revalidate}
             />
           )}
-          <li className="min-h-[8rem] rounded-lg border-2 border-dashed border-gray-400 shadow sm:min-h-[11rem]">
+          <li className="min-h-[8rem] rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:min-h-[11rem]">
             <div className="flex h-full w-full items-center justify-center">
               <Button
                 buttonType="ghost"

@@ -231,12 +231,12 @@ const DiscoverSliderEdit = ({
           className={`absolute -bottom-2 left-0 w-full border-t-4 border-indigo-500`}
         />
       )}
-      <div className="flex w-full flex-col rounded-t-lg border-l border-r border-t border-gray-800 bg-page p-4 text-muted md:flex-row md:items-center md:space-x-2">
+      <div className="flex w-full flex-col rounded-t-lg border-t border-r border-l border-gray-800 bg-page p-4 text-muted md:space-x-2 md:flex-row md:items-center">
         <div
-          className={`${slider.data ? 'mb-4' : 'mb-0'} flex space-x-2 md:mb-0`}
+          className={`${slider.data ? 'mb-4' : 'mb-0'} space-x-2 flex md:mb-0`}
         >
           {!personalOnly && <Bars3Icon className="h-6 w-6" />}
-          <div className="w-7/12 min-w-0 break-words md:w-full">
+          <div className="w-7/12 min-w-0 wrap-break-word md:w-full">
             {getSliderTitle(slider)}
           </div>
         </div>
@@ -247,7 +247,7 @@ const DiscoverSliderEdit = ({
         >
           {(slider.type === DiscoverSliderType.TMDB_MOVIE_KEYWORD ||
             slider.type === DiscoverSliderType.TMDB_TV_KEYWORD) && (
-            <div className="flex space-x-2">
+            <div className="space-x-2 flex">
               {slider.data?.split(',').map((keywordId) => (
                 <KeywordTag
                   key={`slider-keywords-${slider.id}-${keywordId}`}
@@ -294,7 +294,7 @@ const DiscoverSliderEdit = ({
           )}
         </div>
         {personalOnly ? (
-          <div className="absolute right-4 top-4 md:relative md:right-0 md:top-0">
+          <div className="absolute top-4 right-4 md:relative md:top-0 md:right-0">
             <Tooltip content={intl.formatMessage(messages.showForMe)}>
               <div>
                 <SlideCheckbox
@@ -306,7 +306,7 @@ const DiscoverSliderEdit = ({
             </Tooltip>
           </div>
         ) : (
-          <div className="flex items-center space-x-2">
+          <div className="space-x-2 flex items-center">
             <Tooltip
               content={intl.formatMessage(
                 hiddenForMe ? messages.hiddenForMe : messages.hideForMe
@@ -314,7 +314,7 @@ const DiscoverSliderEdit = ({
             >
               <button
                 type="button"
-                className={`absolute right-36 top-4 md:relative md:right-0 md:top-0 ${
+                className={`absolute top-4 right-36 md:relative md:top-0 md:right-0 ${
                   hiddenForMe
                     ? 'text-accent-soft light:text-accent-text'
                     : 'hover:text-strong'
@@ -370,7 +370,7 @@ const DiscoverSliderEdit = ({
                 </Button>
               </>
             )}
-            <div className="absolute right-14 top-4 flex px-2 md:relative md:right-0 md:top-0">
+            <div className="absolute top-4 right-14 flex px-2 md:relative md:top-0 md:right-0">
               <button
                 className={'hover:text-strong disabled:text-gray-800'}
                 onClick={() =>
@@ -392,7 +392,7 @@ const DiscoverSliderEdit = ({
                 <ChevronDownIcon className="h-7 w-7 md:h-6 md:w-6" />
               </button>
             </div>
-            <div className="absolute right-4 top-4 flex-1 text-right md:relative md:right-0 md:top-0">
+            <div className="absolute top-4 right-4 flex-1 text-right md:relative md:top-0 md:right-0">
               <Tooltip content={intl.formatMessage(messages.enable)}>
                 <div>
                   <SlideCheckbox

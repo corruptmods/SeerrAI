@@ -397,9 +397,9 @@ const ListDetail = () => {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           {isRenaming ? (
-            <div className="mt-8 flex items-center space-x-2 md:mb-0">
+            <div className="mt-8 space-x-2 flex items-center md:mb-0">
               <input
-                className="min-w-0 flex-1 rounded border-strong bg-field px-3 py-1 text-2xl font-bold leading-7 text-strong sm:text-4xl sm:leading-9"
+                className="min-w-0 flex-1 rounded-sm border-strong bg-field px-3 py-1 text-2xl leading-7 font-bold text-strong sm:text-4xl sm:leading-9"
                 disabled={isSavingName}
                 onChange={(e) => setDraftName(e.target.value)}
                 onKeyDown={(e) => {
@@ -554,10 +554,10 @@ const ListDetail = () => {
       )}
 
       {!isPlaylist && data.isOwner && (
-        <label className="mb-4 flex items-center space-x-2 text-xs text-muted sm:text-sm">
+        <label className="space-x-2 mb-4 flex items-center text-xs text-muted sm:text-sm">
           <input
             checked={!!data.watchedSync}
-            className="h-4 w-4 flex-none rounded border-strong bg-field text-indigo-600"
+            className="h-4 w-4 flex-none rounded-sm border-strong bg-field text-indigo-600"
             disabled={isSavingWatchedSync}
             onChange={toggleWatchedSync}
             type="checkbox"
@@ -571,7 +571,7 @@ const ListDetail = () => {
         data.isOwner &&
         data.watchedSync &&
         !!data.cannotCheck?.length && (
-          <p className="-mt-2 mb-4 text-xs text-yellow-400 light:text-warning-text sm:text-sm">
+          <p className="-mt-2 mb-4 text-xs text-yellow-400 sm:text-sm light:text-warning-text">
             {intl.formatMessage(messages.cannotcheck, {
               names: intl.formatList(
                 data.cannotCheck.map((person) => person.displayName),

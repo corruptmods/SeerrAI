@@ -250,7 +250,7 @@ const MobileMenu = ({
     // Above Discover's Save bar while arranging the menu.
     <div
       ref={barRef}
-      className={`fixed bottom-0 left-0 right-0 ${
+      className={`fixed right-0 bottom-0 left-0 ${
         editing && isOpen ? 'z-[60]' : 'z-50'
       }`}
     >
@@ -264,7 +264,7 @@ const MobileMenu = ({
         leave="transition duration-500"
         leaveFrom="opacity-100 -translate-y-full"
         leaveTo="opacity-0 translate-y-0"
-        className={`absolute left-0 right-0 top-0 flex w-full -translate-y-full flex-col space-y-6 border-t border-strong bg-page/bar px-6 py-6 font-semibold text-gray-100 backdrop-blur ${
+        className={`absolute top-0 right-0 left-0 space-y-6 flex w-full -translate-y-full flex-col border-t border-strong bg-page/bar px-6 py-6 font-semibold text-gray-100 backdrop-blur-sm ${
           editing ? 'max-h-[75vh] overflow-y-auto' : ''
         }`}
         data-seerr="more-menu"
@@ -307,7 +307,7 @@ const MobileMenu = ({
                   pendingRequestsCount > 0 &&
                   hasPermission(Permission.MANAGE_REQUESTS) && (
                     <div className="ml-auto flex">
-                      <Badge className="rounded-md !border-accent-hover bg-gradient-to-br from-accent to-accent-alt">
+                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
                         {pendingRequestsCount}
                       </Badge>
                     </div>
@@ -316,7 +316,7 @@ const MobileMenu = ({
                   openIssuesCount > 0 &&
                   hasPermission(Permission.MANAGE_ISSUES) && (
                     <div className="ml-auto flex">
-                      <Badge className="rounded-md !border-accent-hover bg-gradient-to-br from-accent to-accent-alt">
+                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
                         {openIssuesCount}
                       </Badge>
                     </div>
@@ -327,7 +327,7 @@ const MobileMenu = ({
         )}
       </Transition>
       <div
-        className="tab-bar-blur padding-bottom-safe border-t border-strong bg-surface/bar"
+        className="tab-bar-blur border-t border-strong bg-surface/bar padding-bottom-safe"
         data-seerr="bottom-bar"
       >
         <div className="flex h-full items-center justify-between px-3 py-4 text-gray-100 sm:px-6">
@@ -343,7 +343,7 @@ const MobileMenu = ({
                   typeof link.content === 'string' ? link.content : undefined
                 }
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex flex-col items-center space-y-1 ${
+                className={`relative space-y-1 flex flex-col items-center ${
                   isActive ? 'text-accent-text' : ''
                 }`}
               >
@@ -363,10 +363,10 @@ const MobileMenu = ({
                         className={`${
                           router.pathname.match(link.activeRegExp)
                             ? ''
-                            : '!border-accent-hover bg-gradient-to-br from-accent to-accent-alt'
+                            : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
                         } flex ${
                           pendingRequestsCount > 99 ? 'w-6' : 'w-4'
-                        } h-4 items-center justify-center !px-[5px] !py-[7px] text-[8px]`}
+                        } h-4 items-center justify-center px-[5px]! py-[7px]! text-[8px]`}
                       >
                         {pendingRequestsCount > 99
                           ? '99+'
@@ -379,7 +379,7 @@ const MobileMenu = ({
           })}
           {editing ? (
             <button
-              className={`flex flex-col items-center space-y-1 ${
+              className={`space-y-1 flex flex-col items-center ${
                 isOpen
                   ? 'text-accent-text'
                   : 'text-indigo-300 light:text-accent-text'
@@ -400,7 +400,7 @@ const MobileMenu = ({
           ) : (
             hasMenu && (
               <button
-                className={`flex flex-col items-center space-y-1 ${
+                className={`space-y-1 flex flex-col items-center ${
                   isOpen ? 'text-accent-text' : ''
                 }`}
                 onClick={() => toggle()}

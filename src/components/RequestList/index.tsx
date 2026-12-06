@@ -393,7 +393,7 @@ const RequestList = () => {
               <button
                 type="button"
                 aria-label={intl.formatMessage(messages.sortDirection)}
-                className="inline-flex flex-none items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-gray-100 transition hover:bg-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="inline-flex flex-none items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-gray-100 transition hover:bg-gray-700 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
                 onClick={() =>
                   setCurrentSortDirection(
                     currentSortDirection === 'asc' ? 'desc' : 'asc'
@@ -440,7 +440,7 @@ const RequestList = () => {
         (hasPermission(Permission.MANAGE_REQUESTS) ||
           hasPermission(Permission.REQUEST_ADVANCED)) && (
           <div className="service-error-banner">
-            <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" />
+            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
             <span>
               {intl.formatMessage(messages.unableToConnect, {
                 services: [
@@ -499,7 +499,7 @@ const RequestList = () => {
       )}
       <div className="actions">
         <nav
-          className="mb-3 flex flex-col items-center space-y-3 sm:flex-row sm:space-y-0"
+          className="space-y-3 mb-3 flex flex-col items-center sm:space-y-0 sm:flex-row"
           aria-label={intl.formatMessage(messages.pagination)}
         >
           <div className="hidden lg:flex lg:flex-1">
@@ -550,7 +550,7 @@ const RequestList = () => {
               })}
             </span>
           </div>
-          <div className="flex flex-auto justify-center space-x-2 sm:flex-1 sm:justify-end">
+          <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
             <Button
               disabled={!hasPrevPage}
               onClick={() => updateQueryParams('page', (page - 1).toString())}

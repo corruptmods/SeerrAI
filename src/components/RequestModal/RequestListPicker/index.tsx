@@ -78,24 +78,24 @@ const RequestListPicker = ({
 
   return (
     <div className="mt-4 border-t border-gray-700 pt-4">
-      <div className="mb-2 flex items-center space-x-2 text-sm font-semibold text-gray-300">
+      <div className="space-x-2 mb-2 flex items-center text-sm font-semibold text-gray-300">
         <BookmarkIcon className="h-4 w-4" />
         <span>{intl.formatMessage(messages.addtolists)}</span>
       </div>
       {/* Scrolls past four lists. Its height fits four whole rows of boxes,
           and its padding the focus ring, so neither is cut off. */}
-      <ul className="-m-1 max-h-[7.25rem] space-y-1 overflow-y-auto p-1">
+      <ul className="-m-1 space-y-1 max-h-[7.25rem] overflow-y-auto p-1">
         {lists.map((list) => (
           <li key={`request-list-${list.id}`}>
-            <label className="flex items-center space-x-2 text-sm text-gray-200">
+            <label className="space-x-2 flex items-center text-sm text-gray-200">
               <input
                 checked={selected.includes(list.id)}
-                className="h-4 w-4 flex-none rounded border-gray-600 bg-gray-700 text-indigo-600 disabled:opacity-60"
+                className="h-4 w-4 flex-none rounded-sm border-gray-600 bg-gray-700 text-indigo-600 disabled:opacity-60"
                 disabled={alreadyOn.includes(list.id)}
                 onChange={() => toggle(list.id)}
                 type="checkbox"
               />
-              <span className="min-w-0 break-words">{list.name}</span>
+              <span className="min-w-0 wrap-break-word">{list.name}</span>
               {alreadyOn.includes(list.id) && (
                 <span className="flex-none text-xs text-gray-500">
                   {intl.formatMessage(messages.alreadyon)}

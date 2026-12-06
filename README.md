@@ -11,7 +11,7 @@
 
 - **Bring in a playlist**: paste a Spotify or Apple Music share link and every song is found and requested, then kept up to date each day. Songs that were never a single are taken from their album, so you get the song, not the whole album.
 - **AI Search and the admin agent**: describe a title or show a photo; report a problem in plain words and it gets fixed; an agent that finds what Sonarr, Radarr and Lidarr can't, with nothing changed until you approve.
-- **Backfill and Download Check**: stuck titles and albums found through Prowlarr, and fake or wrong downloads turned away before they land.
+- **Backfill and Download Check**: stuck titles and albums found through Prowlarr (and, if you like, the Internet Archive), fake or wrong downloads turned away before they land, and a stuck download cancelled with one click.
 - **Plex, Jellyfin, Emby and Silo together**, with sign-in through any of them or single sign-on, and who has which library managed from one page.
 - **Hide What You've Watched**: suggestions leave out what each person has already seen, on any server or on Trakt.
 - **Quality profiles** for Radarr and Sonarr from Seerr AI's presets or TRaSH Guides, explained in plain words.
@@ -43,6 +43,7 @@
 **Sign-in**
 - Plex, Jellyfin, Emby, Silo (a password, or a code approved in Silo), a Seerr AI password, passkeys, or single sign-on (Authentik, Authelia, Keycloak, Pocket ID, Google).
 - Personal API keys for apps and scripts.
+- Stored passwords, API keys and tokens can be kept [encrypted](./docs/seerr-ai/install.md#encrypting-stored-secrets) with a key you keep elsewhere, so a copied config folder or database backup doesn't give them away.
 
 **AI** (optional: Claude, OpenAI or a model on your own hardware)
 - AI Search for films, series and music, from a description or a photo; Pick for the Room; spoiler-free Catch Me Up.
@@ -51,7 +52,8 @@
 - A model and an effort for each feature: a cheap one for small jobs, a stronger one where it counts, with only the efforts the chosen model takes on offer.
 
 **Admin tools**
-- Backfill: searches Prowlarr for stuck titles and albums, imports only what's missing, and replaces a torrent that can't finish.
+- Backfill: searches Prowlarr for stuck titles and albums, and the Internet Archive if you turn it on, imports only what's missing, and replaces a torrent that can't finish.
+- Cancel a stuck download: it's removed from the download client, the release blocklisted, and another one searched for if you like.
 - Download Check: catches fake and wrong downloads and stuck imports, and says why it turned each one down.
 - Quality profiles for Radarr and Sonarr, from Seerr AI's presets or TRaSH Guides, with your own adjustments and a plain-words view of what each one takes. Off until you apply it.
 - A Health page with alerts, and live progress from six download clients.
@@ -91,7 +93,7 @@ services:
     restart: unless-stopped
 ```
 
-Open port 5055 and follow the setup. Images are for amd64 and arm64. Releases are named by date (`:2026.11.28`); `:latest` is the newest release and `:develop` the work in progress; on Kubernetes, `helm install seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart`. It can also take over an existing Seerr database: back it up first. [Installing and updating](./docs/seerr-ai/install.md) covers PostgreSQL, updates and building it yourself.
+Open port 5055 and follow the setup. Images are for amd64 and arm64. Releases are named by date (`:2026.12.6`); `:latest` is the newest release and `:develop` the work in progress; on Kubernetes, `helm install seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart`. It can also take over an existing Seerr database: back it up first. [Installing and updating](./docs/seerr-ai/install.md) covers PostgreSQL, updates and building it yourself.
 
 ## Documentation
 

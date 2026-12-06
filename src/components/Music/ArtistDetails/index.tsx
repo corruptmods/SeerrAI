@@ -360,9 +360,11 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
           <span className="media-attributes">
             {attributes
               .map((value, k) => <span key={k}>{value}</span>)
-              .reduce<
-                React.ReactNode[]
-              >((all, item, k) => (k ? [...all, <span key={`sep-${k}`}>|</span>, item] : [item]), [])}
+              .reduce<React.ReactNode[]>(
+                (all, item, k) =>
+                  k ? [...all, <span key={`sep-${k}`}>|</span>, item] : [item],
+                []
+              )}
           </span>
         </div>
         <div className="media-actions">

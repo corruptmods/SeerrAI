@@ -1652,7 +1652,7 @@ class Agent {
           string,
           { title: TitleRef; notes: AgentNote[] }
         >();
-        for (let i = 0; i < unfiled.length; ) {
+        for (let i = 0; i < unfiled.length;) {
           const title = unfiled[i].title ?? bound;
           if (!title) {
             i++;
@@ -1751,7 +1751,7 @@ class Agent {
         (run.trigger === 'report' && !reportOf(run).replace) ||
         BROAD_ASK.test(run.ask ?? '');
 
-      for (; !direct; ) {
+      for (; !direct;) {
         // An admin may stop it or say something mid-run: checked before every
         // step.
         const live = this.live.get(run.id);

@@ -872,8 +872,7 @@ class Backfill {
    * the agent can look for another. Set by the agent.
    */
   public onAgentDownloadFailed:
-    | ((job: BackfillJob) => Promise<AgentHandBack>)
-    | null = null;
+    ((job: BackfillJob) => Promise<AgentHandBack>) | null = null;
 
   private nothingFound(row: BackfillSeries) {
     try {

@@ -47,11 +47,7 @@ export interface DiscordBotApprover {
 }
 
 export type DiscordBotTroubleReason =
-  | 'token'
-  | 'unreachable'
-  | 'access'
-  | 'permissions'
-  | 'other';
+  'token' | 'unreachable' | 'access' | 'permissions' | 'other';
 
 export interface DiscordBotTrouble {
   message: string;

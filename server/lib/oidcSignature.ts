@@ -1,4 +1,4 @@
-import type { JsonWebKey, KeyObject } from 'node:crypto';
+import type { KeyObject, webcrypto } from 'node:crypto';
 import {
   constants,
   createHmac,
@@ -33,7 +33,7 @@ const EC_CURVES: Record<string, string> = {
   ES512: 'P-521',
 };
 
-interface PublishedKey extends JsonWebKey {
+interface PublishedKey extends webcrypto.JsonWebKey {
   kid?: string;
   use?: string;
   alg?: string;

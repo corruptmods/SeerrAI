@@ -882,13 +882,11 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
               <ul className="media-crew">
                 {(data.createdBy.length > 0
                   ? [
-                      ...data.createdBy.map(
-                        (person): Partial<Crew> => ({
-                          id: person.id,
-                          job: 'Creator',
-                          name: person.name,
-                        })
-                      ),
+                      ...data.createdBy.map((person): Partial<Crew> => ({
+                        id: person.id,
+                        job: 'Creator',
+                        name: person.name,
+                      })),
                       ...sortedCrew,
                     ]
                   : sortedCrew

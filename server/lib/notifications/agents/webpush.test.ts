@@ -7,11 +7,11 @@ import { initI18n } from '@server/i18n';
 import { Notification } from '@server/lib/notifications';
 import type { NotificationPayload } from '@server/lib/notifications/agents/agent';
 import WebPushAgent from '@server/lib/notifications/agents/webpush';
+import webpush from '@server/lib/notifications/pushService';
 import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import webpush from 'web-push';
 
 setupTestDb();
 

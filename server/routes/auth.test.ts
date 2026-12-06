@@ -1688,8 +1688,7 @@ describe('waiting on Jellyfin', () => {
     assert.strictEqual(res.status, 200);
     assert.ok(axiosHeadMock.mock.callCount() > 0);
     const config = axiosHeadMock.mock.calls[0].arguments[1] as
-      | { timeout?: number }
-      | undefined;
+      { timeout?: number } | undefined;
     assert.strictEqual(config?.timeout, 5000);
   });
 });

@@ -71,8 +71,7 @@ export const retryErrorMessage = (
 ): string => {
   const data = isAxiosError(e)
     ? (e.response?.data as
-        | { code?: string; serverIssue?: RequestServerIssue }
-        | undefined)
+        { code?: string; serverIssue?: RequestServerIssue } | undefined)
     : undefined;
   if (
     (data?.code === 'chooseServer' || data?.code === 'noServer') &&

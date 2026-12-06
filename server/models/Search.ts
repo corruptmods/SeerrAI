@@ -146,10 +146,7 @@ export const mapPersonResult = (
 
 export const mapSearchResults = (
   results: (
-    | TmdbMovieResult
-    | TmdbTvResult
-    | TmdbPersonResult
-    | TmdbCollectionResult
+    TmdbMovieResult | TmdbTvResult | TmdbPersonResult | TmdbCollectionResult
   )[],
   media?: Media[]
 ): Results[] =>

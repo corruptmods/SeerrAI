@@ -181,12 +181,7 @@ export interface SiloDeviceStart {
 }
 
 export type SiloDeviceStatus =
-  | 'pending'
-  | 'approved'
-  | 'denied'
-  | 'consumed'
-  | 'canceled'
-  | 'expired';
+  'pending' | 'approved' | 'denied' | 'consumed' | 'canceled' | 'expired';
 
 /** POST /auth/device/poll. */
 export interface SiloDevicePoll {

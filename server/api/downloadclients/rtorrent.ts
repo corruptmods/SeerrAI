@@ -122,12 +122,7 @@ export const rtorrentDownload = (torrent: RtorrentTorrent): LiveDownload => {
 };
 
 type XmlValue =
-  | string
-  | number
-  | boolean
-  | XmlValue[]
-  | { [name: string]: XmlValue }
-  | null;
+  string | number | boolean | XmlValue[] | { [name: string]: XmlValue } | null;
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

@@ -78,8 +78,7 @@ export const arrIndexer = (
 
 /** One of Sonarr's interactive searches for a series. */
 export type SeriesSearch =
-  | { season: number }
-  | { season: number; episode: number; episodeId: number };
+  { season: number } | { season: number; episode: number; episodeId: number };
 
 /** Seasons missing this many episodes or fewer are searched episode by episode. */
 export const EPISODES_ONE_BY_ONE = 2;

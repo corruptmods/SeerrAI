@@ -1,14 +1,17 @@
-FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35 AS base
+FROM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
 ARG SOURCE_DATE_EPOCH
 ARG TARGETPLATFORM
 ENV TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
 
 COPY . ./app
 WORKDIR /app
+
+# Node.js 25 and newer come without corepack: pnpm is installed with npm, at
+# the version package.json names.
+RUN npm install -g --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
 
 FROM base AS prod-deps
 
@@ -81,7 +84,7 @@ RUN pnpm build
 
 RUN rm -rf .next/cache && find .next -name '*.map' -type f -delete
 
-FROM node:24.23.0-alpine3.23@sha256:5628fc5dfc8988bba1d56977ef27a39c4d42e3f33f6cf59c207e19e1379c8b35
+FROM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ARG SOURCE_DATE_EPOCH
 ARG COMMIT_TAG
 ENV NODE_ENV=production

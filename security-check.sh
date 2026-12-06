@@ -3,7 +3,7 @@
 #  - every package that goes in the image, against npm's advisories (pnpm
 #    audit of the lockfile). An advisory with no fixed release, for a
 #    package patched in patches/ or one the server never loads, is listed in
-#    package.json under pnpm.auditConfig.ignoreGhsas, and still shown here;
+#    pnpm-workspace.yaml under auditConfig.ignoreGhsas, and still shown here;
 #  - a release of the image's Node.js line (its major version) with security
 #    fixes newer than the image's.
 # It runs in the image's own Node.js, so the host needs only Docker. It
@@ -28,8 +28,8 @@ if ! pnpm audit --prod; then
   failed=1
 fi
 node -e "
-const ignored = require(\"./package.json\").pnpm?.auditConfig?.ignoreGhsas ?? [];
-if (ignored.length) console.log(\"Not counted, as package.json says (no fixed release yet: patched in patches/, or never loaded by the server): \" + ignored.join(\", \"));
+const ignored = require(\"node:fs\").readFileSync(\"pnpm-workspace.yaml\", \"utf8\").match(/GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/g) ?? [];
+if (ignored.length) console.log(\"Not counted, as pnpm-workspace.yaml says (no fixed release yet: patched in patches/, or never loaded by the server): \" + ignored.join(\", \"));
 "
 
 echo
@@ -73,12 +73,14 @@ if [ "${SECURITY_CHECK_HERE:-}" = 1 ]; then
   # Without Docker, with this machine's own Node.js and pnpm.
   IMAGE_NODE="$IMAGE_NODE" bash -c "$CHECK"
 else
+  # Node.js 26 comes without corepack: pnpm comes from npm, at the version
+  # package.json names.
   docker run --rm \
-    -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -e IMAGE_NODE="$IMAGE_NODE" \
     -v "$PWD/package.json:/check/package.json:ro" \
     -v "$PWD/pnpm-lock.yaml:/check/pnpm-lock.yaml:ro" \
+    -v "$PWD/pnpm-workspace.yaml:/check/pnpm-workspace.yaml:ro" \
     -w /check \
     --entrypoint sh \
-    "$BASE" -c "corepack enable && $CHECK"
+    "$BASE" -c "npm install -g --no-fund --no-audit --loglevel=error \"\$(node -p \"require('./package.json').packageManager\")\" >/dev/null && $CHECK"
 fi

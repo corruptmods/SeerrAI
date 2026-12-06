@@ -27,8 +27,7 @@ function hostnameOf(args: unknown[]): string {
       : undefined;
 
   const options = (fromUrl !== undefined ? second : first) as
-    | { hostname?: string; host?: string }
-    | undefined;
+    { hostname?: string; host?: string } | undefined;
   const fromOptions =
     typeof options === 'object' && options !== null
       ? (options.hostname ??

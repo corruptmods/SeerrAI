@@ -116,8 +116,6 @@ export const editedRequestFolder = ({
   }
   const server = (chosenServerFor({ type, serverId, is4k }) ??
     defaultServerFor({ type, is4k })) as
-    | RadarrSettings
-    | SonarrSettings
-    | undefined;
+    RadarrSettings | SonarrSettings | undefined;
   return mappedFolder(server, profileId) ?? rootFolder;
 };

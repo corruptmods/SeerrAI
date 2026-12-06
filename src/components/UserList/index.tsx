@@ -109,12 +109,7 @@ const messages = defineMessages('components.UserList', {
 });
 
 type Sort =
-  | 'created'
-  | 'updated'
-  | 'requests'
-  | 'displayname'
-  | 'usertype'
-  | 'role';
+  'created' | 'updated' | 'requests' | 'displayname' | 'usertype' | 'role';
 type SortDirection = 'asc' | 'desc';
 
 const UserList = () => {

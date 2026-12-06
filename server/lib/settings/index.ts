@@ -17,6 +17,7 @@ import {
   cleanThemeDefaults,
 } from '@server/constants/theme';
 import { cssVersion } from '@server/lib/customCss';
+import webpush from '@server/lib/notifications/pushService';
 import { Permission } from '@server/lib/permissions';
 import type { QualitySettings } from '@server/lib/quality/types';
 import {
@@ -44,7 +45,6 @@ import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
 import { mergeWith } from 'lodash';
 import path from 'path';
-import webpush from 'web-push';
 
 // Replace arrays wholesale so shorter incoming arrays leave no stale entries.
 const mergeSettings = <T>(current: T, incoming: Partial<T>): T =>
@@ -756,11 +756,7 @@ type SonarrLibraryFields = AnimeLibraryFields & {
  * that names TMDB's anime keyword or sets the anime series type.
  */
 export type AnimeOnReason =
-  | 'folder'
-  | 'profile'
-  | 'languageProfile'
-  | 'tags'
-  | 'rule';
+  'folder' | 'profile' | 'languageProfile' | 'tags' | 'rule';
 
 const sameTags = (a?: readonly number[], b?: readonly number[]): boolean =>
   [...new Set(a ?? [])].sort().join() === [...new Set(b ?? [])].sort().join();
@@ -1429,11 +1425,7 @@ export interface AllSettings {
 
 /** Server/client lists whose ids are referenced elsewhere. */
 export type ServerList =
-  | 'radarr'
-  | 'sonarr'
-  | 'lidarr'
-  | 'maintainerr'
-  | 'downloadClients';
+  'radarr' | 'sonarr' | 'lidarr' | 'maintainerr' | 'downloadClients';
 
 /** Where settings.json is: in CONFIG_DIRECTORY when set, else ./config. */
 export const SETTINGS_PATH = process.env.CONFIG_DIRECTORY

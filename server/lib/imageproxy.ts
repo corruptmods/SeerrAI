@@ -1023,7 +1023,7 @@ class ImageProxy {
     if (variant.width) {
       image = image.resize({ width: variant.width, withoutEnlargement: true });
     }
-    let buffer =
+    let buffer: Buffer =
       variant.format === 'avif'
         ? await image.avif(AVIF_OPTIONS).toBuffer()
         : await image.webp(WEBP_OPTIONS).toBuffer();

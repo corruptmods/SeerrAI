@@ -627,8 +627,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         ) {
           // requestServerIssue guarantees a server of the right 4K kind.
           radarrSettings = chosenServerFor(entity, settings) as
-            | typeof radarrSettings
-            | undefined;
+            typeof radarrSettings | undefined;
           logger.info(
             `Request has an override server: ${radarrSettings?.name}`,
             {
@@ -928,8 +927,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         ) {
           // requestServerIssue guarantees a server of the right 4K kind.
           sonarrSettings = chosenServerFor(entity, settings) as
-            | typeof sonarrSettings
-            | undefined;
+            typeof sonarrSettings | undefined;
           logger.info(
             `Request has an override server: ${sonarrSettings?.name}`,
             {
@@ -2207,8 +2205,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
   public async beforeRemove(event: RemoveEvent<MediaRequest>): Promise<void> {
     const entity = (event.databaseEntity ?? event.entity) as
-      | MediaRequest
-      | undefined;
+      MediaRequest | undefined;
 
     if (!entity?.id || entity.type !== MediaType.TV) {
       return;

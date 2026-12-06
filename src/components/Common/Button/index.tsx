@@ -3,12 +3,7 @@ import React from 'react';
 import { twMerge } from 'tailwind-merge';
 
 export type ButtonType =
-  | 'default'
-  | 'primary'
-  | 'danger'
-  | 'warning'
-  | 'success'
-  | 'ghost';
+  'default' | 'primary' | 'danger' | 'warning' | 'success' | 'ghost';
 
 // P's props replace the element's own (such as onClick).
 type MergeElementProps<

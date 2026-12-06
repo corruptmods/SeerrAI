@@ -409,8 +409,25 @@ through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix. The Node.js version is pinned by digest in the Dockerfiles;
 2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
-now Node.js 24 LTS (24.23.0), with `engines` at `^24.11.0`, so CI runs on 24
-too.
+then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.14.0, Alpine
+3.25), with `engines` at `^26.14.0`, so CI runs on 26 too. Node.js 26 comes
+without corepack, so the Dockerfile installs pnpm with npm at the version
+`packageManager` names.
+
+pnpm is 12. From pnpm 11, its settings (`overrides`, `patchedDependencies`,
+`auditConfig`, and `allowBuilds`, which replaced `onlyBuiltDependencies`) are
+read from `pnpm-workspace.yaml`, not from `package.json`. `allowBuilds` also
+lists the two packages whose install scripts stay blocked (`@scarf/scarf`,
+install telemetry, and `unrs-resolver`, a fallback for a prebuilt binary).
+
+TypeScript is 6.0, the newest that typescript-eslint, ts-node and Next.js can
+use: TypeScript 7 has no JavaScript API yet. The configs drop `baseUrl` and
+`downlevelIteration`, which 7 removes; the server compiles to CommonJS with
+`moduleResolution: bundler`, which TypeScript 6 allows, so packages that are
+ES modules only (the proxy agents, web-push 4) resolve, and Node.js 26 loads
+them with `require()`. web-push goes through
+`server/lib/notifications/pushService.ts`, as an ES module's exports can't be
+stubbed in tests.
 
 ## Layout of the fork's own code
 

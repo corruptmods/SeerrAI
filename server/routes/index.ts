@@ -361,8 +361,7 @@ router.get('/backdrops', async (req, res, next) => {
         timeWindow: 'week',
       })
     ).results.filter((result) => !isPerson(result)) as (
-      | TmdbMovieResult
-      | TmdbTvResult
+      TmdbMovieResult | TmdbTvResult
     )[];
 
     return res

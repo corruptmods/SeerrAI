@@ -73,7 +73,6 @@ export const formatLabel = (intl: IntlShape, key: string, name: string) => {
 /** A Seerr AI profile's name, as an admin reads it. */
 export const profileLabel = (intl: IntlShape, key: string, name: string) => {
   const preset = Object.keys(PRESET_MESSAGE).find((p) => p === key) as
-    | PresetKey
-    | undefined;
+    PresetKey | undefined;
   return preset ? `Seerr AI · ${presetLabel(intl, preset)}` : name;
 };

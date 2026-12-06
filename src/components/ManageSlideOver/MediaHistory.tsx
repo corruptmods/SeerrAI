@@ -107,8 +107,7 @@ const SHOWN_AT_FIRST = 10;
 
 /** TMDB id for films and series, MusicBrainz id for artists. */
 type MediaHistoryProps =
-  | { tmdbId: number; mediaType: 'movie' | 'tv' }
-  | { artistId: string };
+  { tmdbId: number; mediaType: 'movie' | 'tv' } | { artistId: string };
 
 /**
  * A title's event history, newest first, with who did each. Keyed by the

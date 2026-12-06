@@ -33,11 +33,7 @@ export const messages = defineMessages('components.MediaLists.PlexLists', {
 });
 
 export type PlexListPrivacy =
-  | 'ANYONE'
-  | 'PLEX'
-  | 'FRIENDS_OF_FRIENDS'
-  | 'FRIENDS'
-  | 'PRIVATE';
+  'ANYONE' | 'PLEX' | 'FRIENDS_OF_FRIENDS' | 'FRIENDS' | 'PRIVATE';
 
 export interface PlexListSummary {
   id: string;

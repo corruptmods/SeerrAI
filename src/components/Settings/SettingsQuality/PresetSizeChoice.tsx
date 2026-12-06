@@ -85,13 +85,13 @@ const PresetSizeChoice = ({
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       <label
         htmlFor={`${id}-size`}
-        className="!mb-0 basis-full text-xs text-gray-400 sm:basis-auto"
+        className="mb-0! basis-full text-xs text-gray-400 sm:basis-auto"
       >
         {intl.formatMessage(messages.fileSize)}
       </label>
       <select
         id={`${id}-size`}
-        className="min-w-0 flex-1 !py-1 text-sm sm:!w-80 sm:flex-none"
+        className="min-w-0 flex-1 py-1! text-sm sm:w-80! sm:flex-none"
         value={typeof size === 'number' ? 'own' : size}
         onChange={(e) => choose(e.target.value)}
       >
@@ -119,7 +119,7 @@ const PresetSizeChoice = ({
             aria-label={intl.formatMessage(
               kind === 'radarr' ? messages.unitGbFilm : messages.unitMbMinute
             )}
-            className="!w-24 !py-1 text-sm"
+            className="w-24! py-1! text-sm"
             value={typed}
             onChange={(e) => type(e.target.value)}
             onBlur={() => setTyped(String(size))}

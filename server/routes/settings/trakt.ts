@@ -98,6 +98,7 @@ traktSettingsRoutes.post('/', async (req, res) => {
 traktSettingsRoutes.delete('/', async (_req, res) => {
   const settings = getSettings();
   settings.trakt = {};
+  settings.forgetUnreadable('trakt');
   await settings.save();
   forgetWatched();
   return res.status(200).json(shown());

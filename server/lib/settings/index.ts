@@ -17,6 +17,7 @@ import {
   cleanThemeDefaults,
 } from '@server/constants/theme';
 import { cssVersion } from '@server/lib/customCss';
+import webpush from '@server/lib/notifications/pushService';
 import { Permission } from '@server/lib/permissions';
 import type { QualitySettings } from '@server/lib/quality/types';
 import {
@@ -27,15 +28,23 @@ import type { RemovedTitleRequests } from '@server/lib/removedTitles';
 import type { SeasonCalendar, SeasonsSettings } from '@server/lib/seasons';
 import { seasonCalendar, seasonSettings } from '@server/lib/seasons';
 import {
+  noteSecretsStatus,
+  openSecret,
+  sealSecret,
+  secretKeys,
+  secretsStatus,
+} from '@server/lib/secrets';
+import {
   runMigrations,
   writeSettingsFile,
 } from '@server/lib/settings/migrator';
+import type { SecretSlot } from '@server/lib/settings/secretFields';
+import { secretSlots, settingsAad } from '@server/lib/settings/secretFields';
 import type { AvailableLocale } from '@server/types/languages';
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
 import { mergeWith } from 'lodash';
 import path from 'path';
-import webpush from 'web-push';
 
 // Replace arrays wholesale so shorter incoming arrays leave no stale entries.
 const mergeSettings = <T>(current: T, incoming: Partial<T>): T =>
@@ -403,6 +412,17 @@ export interface BackfillSettings {
     enabled: boolean;
     days: number;
   };
+  /**
+   * The Internet Archive as a fallback source (lib/backfill/archive): when
+   * nothing usable is found for a title, archive.org is searched and what
+   * it has is offered for approval, never taken on its own. Off by default.
+   */
+  archiveOrg: {
+    enabled: boolean;
+    movies: boolean;
+    series: boolean;
+    music: boolean;
+  };
 }
 
 export const BACKFILL_DEFAULTS: BackfillSettings = {
@@ -450,6 +470,7 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
     keepDays: 30,
   },
   stepDown: { enabled: false, days: 30 },
+  archiveOrg: { enabled: false, movies: true, series: true, music: true },
 };
 
 /**
@@ -735,11 +756,7 @@ type SonarrLibraryFields = AnimeLibraryFields & {
  * that names TMDB's anime keyword or sets the anime series type.
  */
 export type AnimeOnReason =
-  | 'folder'
-  | 'profile'
-  | 'languageProfile'
-  | 'tags'
-  | 'rule';
+  'folder' | 'profile' | 'languageProfile' | 'tags' | 'rule';
 
 const sameTags = (a?: readonly number[], b?: readonly number[]): boolean =>
   [...new Set(a ?? [])].sort().join() === [...new Set(b ?? [])].sort().join();
@@ -1408,20 +1425,54 @@ export interface AllSettings {
 
 /** Server/client lists whose ids are referenced elsewhere. */
 export type ServerList =
-  | 'radarr'
-  | 'sonarr'
-  | 'lidarr'
-  | 'maintainerr'
-  | 'downloadClients';
+  'radarr' | 'sonarr' | 'lidarr' | 'maintainerr' | 'downloadClients';
 
 /** Where settings.json is: in CONFIG_DIRECTORY when set, else ./config. */
 export const SETTINGS_PATH = process.env.CONFIG_DIRECTORY
   ? `${process.env.CONFIG_DIRECTORY}/settings.json`
   : path.join(__dirname, '../../../config/settings.json');
 
+/** What opening settings.json's secrets found. */
+export interface OpenedSettingsSecrets {
+  /** Stored as plain text (and not empty). */
+  plain: number;
+  /** Encrypted, with the current key. */
+  encrypted: number;
+  /** Encrypted, but to be written again: the previous key, or another field. */
+  stale: number;
+  /** Encrypted with a key that isn't given. */
+  unreadable: number;
+}
+
 class Settings {
   private data: AllSettings;
   private saveLock: Promise<void> = Promise.resolve();
+  /**
+   * Encrypted values in settings.json that no key given opens, by path. They
+   * act as unset, and are written back as they were until a new value is
+   * entered, so a key that is missing for a while loses nothing.
+   */
+  private unreadable = new Map<string, string>();
+  /**
+   * Where each unreadable secret was going when settings were loaded (see
+   * SECRET_TARGETS). Once that changes the secret is dropped, so it is never
+   * sent to another server when its key returns.
+   */
+  private unreadableTargets = new Map<string, string>();
+  /**
+   * Values made up for this run only in place of an unreadable one (the
+   * session secret, the API key, the push keys): never saved over it.
+   */
+  private temporary = new Map<string, string>();
+  /** Key ids settings.json says its secrets were encrypted with. */
+  private storedKeyIds: string[] = [];
+  /** What the last load found, for startup's log. */
+  public openedSecrets: OpenedSettingsSecrets = {
+    plain: 0,
+    encrypted: 0,
+    stale: 0,
+    unreadable: 0,
+  };
 
   constructor(initialSettings?: AllSettings) {
     this.data = {
@@ -2247,8 +2298,176 @@ class Settings {
 
   public async regenerateApiKey(): Promise<MainSettings> {
     this.main.apiKey = this.generateApiKey();
+    this.temporary.delete('main.apiKey');
     await this.save();
     return this.main;
+  }
+
+  /** Paths of secrets that couldn't be read and have no new value yet. */
+  public unreadableSecrets(): string[] {
+    const slots = new Map(
+      secretSlots(this.data).map((slot) => [slot.path, slot])
+    );
+    return [...this.unreadable.keys()].filter((path) => {
+      const slot = slots.get(path);
+      return !!slot && this.keepsUnreadable(slot);
+    });
+  }
+
+  /**
+   * Forgets secrets that couldn't be read, at `paths` or below them (such as
+   * `tautulli`, or `downloadClients[id=2]`): for a service an admin removed
+   * or reset, so its old secret doesn't come back with the key.
+   */
+  public forgetUnreadable(...paths: string[]): void {
+    for (const stored of [...this.unreadable.keys()]) {
+      if (
+        paths.some(
+          (path) =>
+            stored === path ||
+            stored.startsWith(`${path}.`) ||
+            stored.startsWith(`${path}[`)
+        )
+      ) {
+        this.unreadable.delete(stored);
+        this.unreadableTargets.delete(stored);
+        this.temporary.delete(stored);
+      }
+    }
+  }
+
+  /**
+   * Whether an unreadable secret is still to be written back as it was: its
+   * field is there and empty (as the page showed it), or holds the value
+   * made up for this run, and it still goes where it went.
+   */
+  private keepsUnreadable(slot: SecretSlot): boolean {
+    const value = slot.get();
+    const unchanged =
+      value === '' ||
+      (this.temporary.has(slot.path) &&
+        this.temporary.get(slot.path) === value);
+    const target = this.unreadableTargets.get(slot.path);
+    return unchanged && (target === undefined || target === slot.target());
+  }
+
+  /** Notes where each unreadable secret goes, once settings are complete. */
+  private noteUnreadableTargets(): void {
+    this.unreadableTargets.clear();
+    for (const slot of secretSlots(this.data)) {
+      if (this.unreadable.has(slot.path)) {
+        this.unreadableTargets.set(slot.path, slot.target());
+      }
+    }
+  }
+
+  /**
+   * Opens settings.json's secrets in place: plain values for readable ones,
+   * empty for unreadable ones (kept aside to write back).
+   */
+  private openSecrets(parsed: Record<string, unknown>): void {
+    const meta = parsed.secrets as { keyIds?: unknown } | undefined;
+    delete parsed.secrets;
+    this.storedKeyIds = Array.isArray(meta?.keyIds)
+      ? meta.keyIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    this.unreadable.clear();
+    this.unreadableTargets.clear();
+    this.temporary.clear();
+    const found = { plain: 0, encrypted: 0, stale: 0, unreadable: 0 };
+    for (const slot of secretSlots(parsed)) {
+      const value = slot.get();
+      if (typeof value !== 'string' || !value) {
+        continue;
+      }
+      const opened = openSecret(value, settingsAad(slot.path));
+      if (!opened.readable) {
+        this.unreadable.set(slot.path, value);
+        slot.set('');
+        found.unreadable++;
+        continue;
+      }
+      slot.set(opened.value);
+      if (opened.stored === 'plain') {
+        found.plain++;
+      } else if (opened.current) {
+        found.encrypted++;
+      } else {
+        found.stale++;
+      }
+    }
+    this.openedSecrets = found;
+    noteSecretsStatus({
+      settingsUnreadable: found.unreadable,
+      storedKeyIds: this.storedKeyIds,
+    });
+  }
+
+  /**
+   * settings.json's text: secrets encrypted when a key is given, unreadable
+   * ones as they were read.
+   */
+  private serialize(data: AllSettings): string {
+    const out = JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
+    const { current } = secretKeys();
+    const slots = secretSlots(out);
+    // Kept while the field is still there and empty, for the same server.
+    // A new value, a field removed (a service taken out) or another server
+    // drops it for good, so a value blanked later doesn't bring it back.
+    // Decided before anything is sealed: a target can be another secret.
+    const keep = new Set(
+      slots
+        .filter(
+          (slot) => this.unreadable.has(slot.path) && this.keepsUnreadable(slot)
+        )
+        .map((slot) => slot.path)
+    );
+    for (const slot of slots) {
+      const value = slot.get();
+      const unreadable = this.unreadable.get(slot.path);
+      if (unreadable && keep.has(slot.path)) {
+        slot.set(unreadable);
+        if (slot.path === 'vapidPrivate' && this.temporary.has('vapidPublic')) {
+          // The made-up private key's public half goes with it.
+          out.vapidPublic = this.temporary.get('vapidPublic');
+        }
+        continue;
+      }
+      if (typeof value === 'string' && value) {
+        slot.set(sealSecret(value, settingsAad(slot.path)));
+      }
+    }
+    for (const path of [...this.unreadable.keys()]) {
+      if (!keep.has(path)) {
+        this.forgetUnreadable(path);
+      }
+    }
+    const kept = keep.size > 0;
+    const keyIds = [
+      ...new Set([
+        ...(current ? [current.id] : []),
+        ...(kept || secretsStatus().databaseUnreadable > 0
+          ? this.storedKeyIds
+          : []),
+      ]),
+    ];
+    if (keyIds.length) {
+      out.secrets = { keyIds };
+    }
+    return JSON.stringify(out, undefined, ' ');
+  }
+
+  /** Whether settings.json should be written again to store secrets as asked. */
+  private get secretsNeedWriting(): boolean {
+    const { current } = secretKeys();
+    const found = this.openedSecrets;
+    return (
+      found.stale > 0 ||
+      (!!current && found.plain > 0) ||
+      (!current && found.encrypted > 0) ||
+      (!!current && !this.storedKeyIds.includes(current.id)) ||
+      (!current && this.storedKeyIds.length > 0 && found.unreadable === 0)
+    );
   }
 
   private generateApiKey(): string {
@@ -2281,23 +2500,44 @@ class Settings {
     }
 
     let change = false;
-    if (data && !raw) {
+    if (data) {
       const parsedJson = JSON.parse(data);
-      const migratedData = await runMigrations(parsedJson, SETTINGS_PATH);
-      const merged = mergeSettings(this.data, migratedData);
+      // Secrets are opened first, so migrations see plain values.
+      this.openSecrets(parsedJson);
+      change = this.secretsNeedWriting;
+      if (!raw) {
+        const migratedData = await runMigrations(
+          parsedJson,
+          SETTINGS_PATH,
+          (settings) => this.serialize(settings),
+          data,
+          new Set(this.unreadable.keys())
+        );
+        const merged = mergeSettings(this.data, migratedData);
 
-      if (JSON.stringify(merged) !== JSON.stringify(migratedData)) {
-        change = true;
+        if (JSON.stringify(merged) !== JSON.stringify(migratedData)) {
+          change = true;
+        }
+
+        this.data = merged;
+      } else {
+        this.data = parsedJson;
       }
-
-      this.data = merged;
-    } else if (data) {
-      this.data = JSON.parse(data);
+      this.noteUnreadableTargets();
     }
 
+    // A secret that can't be read is made up for this run only, and the one
+    // in settings.json is kept.
+    const fillIn = (path: string, value: string) => {
+      if (this.unreadable.has(path)) {
+        this.temporary.set(path, value);
+      } else {
+        change = true;
+      }
+      return value;
+    };
     if (!this.data.main.apiKey) {
-      this.data.main.apiKey = this.generateApiKey();
-      change = true;
+      this.data.main.apiKey = fillIn('main.apiKey', this.generateApiKey());
     } else if (process.env.API_KEY) {
       if (this.main.apiKey != process.env.API_KEY) {
         this.main.apiKey = process.env.API_KEY;
@@ -2308,14 +2548,18 @@ class Settings {
       change = true;
     }
     if (!this.data.sessionSecret) {
-      this.data.sessionSecret = randomBytes(32).toString('hex');
-      change = true;
+      this.data.sessionSecret = fillIn(
+        'sessionSecret',
+        randomBytes(32).toString('hex')
+      );
     }
     if (!this.data.vapidPublic || !this.data.vapidPrivate) {
       const vapidKeys = webpush.generateVAPIDKeys();
-      this.data.vapidPrivate = vapidKeys.privateKey;
+      if (this.unreadable.has('vapidPrivate')) {
+        this.temporary.set('vapidPublic', this.data.vapidPublic);
+      }
+      this.data.vapidPrivate = fillIn('vapidPrivate', vapidKeys.privateKey);
       this.data.vapidPublic = vapidKeys.publicKey;
-      change = true;
     }
     if (change) {
       await this.save();
@@ -2324,10 +2568,34 @@ class Settings {
     return this;
   }
 
+  /**
+   * Saves only if settings.json names other keys than it should: at startup,
+   * once the database pass has said what it still needs. Otherwise the file
+   * is left as it is, not rewritten with fresh encryption every start.
+   */
+  public async saveIfKeyIdsChanged(): Promise<boolean> {
+    const keyIdsIn = (text: string): string => {
+      const meta = (JSON.parse(text) as { secrets?: { keyIds?: unknown } })
+        .secrets;
+      return JSON.stringify(meta?.keyIds ?? []);
+    };
+    let onDisk: string | undefined;
+    try {
+      onDisk = keyIdsIn(await fs.readFile(SETTINGS_PATH, 'utf-8'));
+    } catch {
+      onDisk = undefined;
+    }
+    if (onDisk === keyIdsIn(this.serialize(this.data))) {
+      return false;
+    }
+    await this.save();
+    return true;
+  }
+
   public async save(): Promise<void> {
     const savePromise = this.saveLock.then(async () => {
       const tmp = SETTINGS_PATH + '.tmp';
-      await writeSettingsFile(tmp, JSON.stringify(this.data, undefined, ' '));
+      await writeSettingsFile(tmp, this.serialize(this.data));
       await fs.rename(tmp, SETTINGS_PATH);
     });
 

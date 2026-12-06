@@ -1755,6 +1755,7 @@ describe('requests, titles and users', () => {
         'collectionGaps:ok',
         'plexMatches:ok',
         'plexSignIn:ok',
+        'storedSecrets:ok',
       ]
     );
   });
@@ -1803,7 +1804,7 @@ describe('fixing a wrong Plex match', () => {
             res.on('data', (c) => (raw += c));
             res.on('end', () => {
               // This app answers errors as HTML; only the status matters.
-              let parsed: Record<string, unknown> = {};
+              let parsed: Record<string, unknown>;
               try {
                 parsed = JSON.parse(raw);
               } catch {

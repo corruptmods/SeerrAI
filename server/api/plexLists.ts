@@ -155,11 +155,7 @@ const metadataReply = z
 
 /** Who may see a Plex list, in Plex's terms. */
 export type PlexListPrivacy =
-  | 'ANYONE'
-  | 'PLEX'
-  | 'FRIENDS_OF_FRIENDS'
-  | 'FRIENDS'
-  | 'PRIVATE';
+  'ANYONE' | 'PLEX' | 'FRIENDS_OF_FRIENDS' | 'FRIENDS' | 'PRIVATE';
 
 const PRIVACIES: PlexListPrivacy[] = [
   'ANYONE',

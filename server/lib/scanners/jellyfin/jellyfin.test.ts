@@ -455,7 +455,7 @@ describe('Jellyfin Scanner', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 5000 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -533,7 +533,7 @@ describe('Jellyfin Scanner', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 5001 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -610,7 +610,7 @@ describe('Jellyfin Scanner', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 5002 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -735,7 +735,7 @@ describe('Jellyfin Scanner', () => {
 
       const media = await getRepository(Media).findOneOrFail({
         where: { tmdbId: 6303 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       const season = media.seasons.find((s) => s.seasonNumber === 1);
       assert.strictEqual(season?.status, MediaStatus.PARTIALLY_AVAILABLE);

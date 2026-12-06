@@ -553,7 +553,7 @@ const CollectionDetails = ({ collection }: CollectionDetailsProps) => {
             />
           ))}
       />
-      <div className="extra-bottom-space relative" />
+      <div className="relative extra-bottom-space" />
     </div>
   );
 };

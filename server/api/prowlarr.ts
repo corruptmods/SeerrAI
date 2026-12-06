@@ -284,8 +284,7 @@ class ProwlarrAPI {
       }
       const data = Buffer.from(response.data);
       return { kind: detectKind(data, release.protocol), data } as
-        | { kind: 'torrent'; data: Buffer }
-        | { kind: 'nzb'; data: Buffer };
+        { kind: 'torrent'; data: Buffer } | { kind: 'nzb'; data: Buffer };
     }
     throw new Error('The indexer redirected too many times.');
   }

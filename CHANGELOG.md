@@ -2,6 +2,29 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## 2026.12.6 (6 December 2026)
+
+### New
+
+- **Encrypted passwords and keys** (optional, off until you give a key): the API keys, passwords and tokens Seerr AI stores, in `settings.json` and in the database, can be kept encrypted with a key you keep elsewhere, so a copied `config` folder or database backup doesn't give them away. **Settings → Health** says whether they are. See [Encrypting stored secrets](./docs/seerr-ai/install.md#encrypting-stored-secrets) for Docker, Kubernetes, Unraid, TrueNAS and installs from source.
+- **The Internet Archive in Backfill** (off by default; Settings → Backfill → Internet Archive, with a switch for movies, TV episodes and music): when Backfill finds nothing usable, it can look on archive.org, match strictly, and offer what it finds for your approval, showing the item's licence, collections and why it's the title. Nothing downloads until you approve it; the admin agent can search there too. See [The Internet Archive](./docs/seerr-ai/backfill-and-agent.md#the-internet-archive).
+- **Cancel a download** (for anyone who manages requests): a download that's stuck, such as one with no one to download from or still getting a torrent's details, can be cancelled from its download box, on a title's page, its Manage panel or the pop-up on a request. It's removed from the download client with its files; one from Radarr, Sonarr or Lidarr is blocklisted there, and you choose whether they look for another release. A Backfill download ends its job.
+
+### Changed
+
+- Seerr AI now runs on Node.js 26 LTS (26.14.0; [release notes](https://nodejs.org/en/blog/release/v26.14.0)), supported until April 2029, on Alpine 3.25. Building it yourself outside Docker now needs Node.js 26 and pnpm 12 (`npm install -g pnpm@12`, as Node.js 26 no longer comes with corepack).
+- Its packages are on their latest releases, among them Next.js 16.5, React 19.3, TypeScript 6, Tailwind CSS 4, ESLint 10 and react-intl 12. Pages look as they did.
+- SQLite databases are now read and written with better-sqlite3 (with TypeORM 1) in place of sqlite3. Existing databases keep working as they are, in the same file, with nothing to do.
+- New in the guide: [post-quantum HTTPS](./docs/seerr-ai/install.md#post-quantum-https). Seerr AI's own connections already use it where the other end supports it; for connections to Seerr AI, it says which reverse proxies do and how to check.
+
+### Fixed
+
+- The admin agent's send button shows its arrow centred on phones.
+- Notification emails stay readable in Gmail's dark mode, which used to turn their text dark on the dark background.
+- A title is no longer counted as gone from Plex when Plex answers a check with nothing (as it can mid-scan); the availability sync keeps it, as when Plex doesn't answer.
+- Building it yourself with `build.sh` no longer stops at the security check: glob, minimatch and cross-spawn are on fixed releases, and tar, which only unpacks files while the SQLite driver is built and is left out of the image, is listed as not counted until node-gyp can use a fixed tar.
+- Titles whose item in Plex, Jellyfin, Emby or Silo changed (after a rescan, a re-match or files that were briefly missing) are no longer shown as "Removed from the library" for a few hours until the next scan: the availability sync now looks a missing title up by its own TMDB, TVDB and IMDb ids and links the item it finds. A title is marked removed at once only when every server and Radarr or Sonarr agree it is gone; otherwise, and when a library looks unavailable or many titles go missing at once, a later sync has to confirm it first; a removed season goes by the same rules. The log says why each title was marked removed. Sonarr or Radarr still listing a removed title also keeps its link there, so its page no longer says "Not in Sonarr yet".
+
 ## 2026.11.28 (28 November 2026)
 
 ### New

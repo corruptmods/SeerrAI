@@ -46,6 +46,7 @@ import calendarRoutes from './calendar';
 import collectionRoutes from './collection';
 import discoverRoutes, { createTmdbWithRegionLanguage } from './discover';
 import discoverMusicRoutes from './discoverMusic';
+import downloadRoutes from './downloads';
 import issueRoutes from './issue';
 import issueCommentRoutes from './issueComment';
 import maintainerrRoutes from './maintainerr';
@@ -196,6 +197,7 @@ router.use('/movie', isAuthenticated(), movieRoutes);
 router.use('/tv', isAuthenticated(), tvRoutes);
 router.use('/music', isAuthenticated(), musicRoutes);
 router.use('/media', isAuthenticated(), mediaRoutes);
+router.use('/downloads', isAuthenticated(), downloadRoutes);
 router.use('/calendar', isAuthenticated(), calendarRoutes);
 router.use('/person', isAuthenticated(), personRoutes);
 router.use('/collection', isAuthenticated(), collectionRoutes);
@@ -359,8 +361,7 @@ router.get('/backdrops', async (req, res, next) => {
         timeWindow: 'week',
       })
     ).results.filter((result) => !isPerson(result)) as (
-      | TmdbMovieResult
-      | TmdbTvResult
+      TmdbMovieResult | TmdbTvResult
     )[];
 
     return res

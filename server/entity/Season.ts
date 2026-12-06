@@ -37,6 +37,18 @@ class Season {
   })
   public episodes?: Episode[];
 
+  /**
+   * When the availability sync first found this season of each version
+   * missing everywhere while the show is still there, until a later sync
+   * confirms it (lib/availabilitySync). Null otherwise. Apart from the
+   * show's own mark, so a season's wait never counts for the whole show.
+   */
+  @DbAwareColumn({ type: 'datetime', nullable: true })
+  public missingSince?: Date | null;
+
+  @DbAwareColumn({ type: 'datetime', nullable: true })
+  public missingSince4k?: Date | null;
+
   @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
 

@@ -8,12 +8,12 @@ import globalMessages from '@server/i18n/globalMessages';
 import { declineReasonOf } from '@server/lib/notifications/declineReason';
 import { NOTIFICATION_TIMEOUT_MS } from '@server/lib/notifications/http';
 import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import webpush from '@server/lib/notifications/pushService';
 import { isPushServiceEndpoint } from '@server/lib/pushEndpoint';
 import type { NotificationAgentConfig } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import type { AvailableLocale } from '@server/types/languages';
-import webpush from 'web-push';
 import {
   Notification,
   WEB_PUSH_STARTING_TYPES,

@@ -78,6 +78,17 @@ export class SiloAvailability {
     return remaining;
   }
 
+  /** Whether a film's files hold this version. */
+  public versionsHave(
+    versions: SiloCatalogItem['versions'],
+    is4k: boolean
+  ): boolean {
+    return is4k
+      ? versions.some(isSilo4k)
+      : versions.some((version) => !isSilo4k(version)) ||
+          (!this.enable4kMovie && versions.length > 0);
+  }
+
   /**
    * One version of a title. Throws when Silo couldn't answer; the caller
    * then keeps the title as it is.
@@ -97,21 +108,40 @@ export class SiloAvailability {
     }
 
     if (media.mediaType !== 'tv') {
-      const versions = item.versions ?? [];
-      const exists = is4k
-        ? versions.some(isSilo4k)
-        : versions.some((version) => !isSilo4k(version)) ||
-          (!this.enable4kMovie && versions.length > 0);
-      return { exists, gone: false };
+      return {
+        exists: this.versionsHave(item.versions ?? [], is4k),
+        gone: false,
+      };
     }
 
+    return {
+      exists: true,
+      gone: false,
+      seasons: this.seasonsIn(await this.remainingEpisodes(id), is4k),
+    };
+  }
+
+  /**
+   * The seasons of a series with an episode of this version, from the
+   * episodes the scans recorded for it. Undefined when none are recorded
+   * (a series Silo just listed): its version can't be told yet.
+   */
+  public async seriesSeasons(
+    seriesId: string,
+    is4k: boolean
+  ): Promise<Set<number> | undefined> {
+    const rows = await this.remainingEpisodes(seriesId);
+    return rows.length ? this.seasonsIn(rows, is4k) : undefined;
+  }
+
+  private seasonsIn(rows: SiloEpisode[], is4k: boolean): Set<number> {
     const seasons = new Set<number>();
-    for (const row of await this.remainingEpisodes(id)) {
+    for (const row of rows) {
       const onSide = is4k
         ? row.uhd
         : row.standard || (!this.enable4kShow && row.uhd);
       if (onSide) seasons.add(row.season);
     }
-    return { exists: true, gone: false, seasons };
+    return seasons;
   }
 }

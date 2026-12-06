@@ -846,7 +846,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                 onClick={() => setShowManager(true)}
                 className="media-action-icon relative"
               >
-                <CogIcon className="!mr-0" />
+                <CogIcon className="mr-0!" />
                 {hasPermission(
                   [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
                   {
@@ -859,8 +859,8 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                     ) ?? []
                   ).length > 0 && (
                     <>
-                      <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-red-600" />
-                      <div className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-red-600" />
+                      <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-600" />
+                      <div className="absolute -top-1 -right-1 h-3 w-3 animate-ping rounded-full bg-red-600" />
                     </>
                   )}
               </Button>
@@ -882,13 +882,11 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
               <ul className="media-crew">
                 {(data.createdBy.length > 0
                   ? [
-                      ...data.createdBy.map(
-                        (person): Partial<Crew> => ({
-                          id: person.id,
-                          job: 'Creator',
-                          name: person.name,
-                        })
-                      ),
+                      ...data.createdBy.map((person): Partial<Crew> => ({
+                        id: person.id,
+                        job: 'Creator',
+                        name: person.name,
+                      })),
                       ...sortedCrew,
                     ]
                   : sortedCrew
@@ -920,7 +918,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                 <Link
                   href={`/discover/tv?keywords=${keyword.id}`}
                   key={`keyword-id-${keyword.id}`}
-                  className="mb-2 mr-2 inline-flex last:mr-0"
+                  className="mr-2 mb-2 inline-flex last:mr-0"
                 >
                   <Tag>{keyword.name}</Tag>
                 </Link>
@@ -930,7 +928,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
           <h2 id="seasons" className="scroll-mt-20 py-4">
             {intl.formatMessage(messages.seasonstitle)}
           </h2>
-          <div className="flex w-full flex-col space-y-2">
+          <div className="space-y-2 flex w-full flex-col">
             {data.seasons
               .slice()
               .reverse()
@@ -996,13 +994,13 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                     {({ open }) => (
                       <>
                         <DisclosureButton
-                          className={`mt-2 flex w-full items-center justify-between space-x-2 border-subtle bg-surface px-4 py-2 text-gray-200 ${
+                          className={`mt-2 space-x-2 flex w-full items-center justify-between border-subtle bg-surface px-4 py-2 text-gray-200 ${
                             open
-                              ? 'rounded-t-md border-l border-r border-t'
+                              ? 'rounded-t-md border-t border-r border-l'
                               : 'rounded-md border'
                           }`}
                         >
-                          <div className="flex flex-1 items-center space-x-2 text-lg">
+                          <div className="space-x-2 flex flex-1 items-center text-lg">
                             <span>
                               {season.seasonNumber === 0
                                 ? intl.formatMessage(globalMessages.specials)
@@ -1226,7 +1224,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                           // The transition adds a margin otherwise.
                           style={{ margin: '0px' }}
                         >
-                          <DisclosurePanel className="w-full rounded-b-md border-b border-l border-r border-subtle px-4 pb-2">
+                          <DisclosurePanel className="w-full rounded-b-md border-r border-b border-l border-subtle px-4 pb-2">
                             <Season
                               tvId={data.id}
                               seasonNumber={season.seasonNumber}
@@ -1595,7 +1593,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
         linkUrl={`/tv/${data.id}/similar`}
         hideWhenEmpty
       />
-      <div className="extra-bottom-space relative" />
+      <div className="relative extra-bottom-space" />
     </div>
   );
 };

@@ -256,15 +256,13 @@ discordBotRoutes.get('/guilds', async (_req, res) => {
       { id: string; name: string; icon?: string | null }[]
     >(token, 'GET', '/users/@me/guilds');
     return res.status(200).json(
-      guilds.map(
-        (guild): DiscordBotGuild => ({
-          id: guild.id,
-          name: guild.name,
-          iconUrl: guild.icon
-            ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=64`
-            : null,
-        })
-      )
+      guilds.map((guild): DiscordBotGuild => ({
+        id: guild.id,
+        name: guild.name,
+        iconUrl: guild.icon
+          ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=64`
+          : null,
+      }))
     );
   } catch (e) {
     return failed(res, e, 'could not list servers');
@@ -413,19 +411,17 @@ discordBotRoutes.get<{ guildId: string }>(
           const [bc, bp] = placeOf(b);
           return ac - bc || ap - bp;
         })
-        .map(
-          (channel): DiscordBotChannel => ({
-            id: channel.id,
-            name: channel.name,
-            category:
-              (channel.parent_id && categories.get(channel.parent_id)?.name) ||
-              null,
-            canPost: permissionsIn
-              ? (permissionsIn(channel) & NEEDED_PERMISSIONS) ===
-                NEEDED_PERMISSIONS
-              : null,
-          })
-        )
+        .map((channel): DiscordBotChannel => ({
+          id: channel.id,
+          name: channel.name,
+          category:
+            (channel.parent_id && categories.get(channel.parent_id)?.name) ||
+            null,
+          canPost: permissionsIn
+            ? (permissionsIn(channel) & NEEDED_PERMISSIONS) ===
+              NEEDED_PERMISSIONS
+            : null,
+        }))
     );
   }
 );

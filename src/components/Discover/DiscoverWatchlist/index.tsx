@@ -77,7 +77,7 @@ const DiscoverWatchlist = () => {
       <PageTitle
         title={[title, router.query.userId ? user?.displayName : '']}
       />
-      <div className="mb-5 mt-1 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mt-1 mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <Header
           subtext={
             router.query.userId ? (

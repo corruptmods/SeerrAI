@@ -97,7 +97,7 @@ const MusicSearchResults = ({
       );
     }
     return (
-      <div className="mt-8 space-y-6">
+      <div className="space-y-6 mt-8">
         <MusicSlider
           sliderKey="search-artists"
           title={intl.formatMessage(messages.artists)}

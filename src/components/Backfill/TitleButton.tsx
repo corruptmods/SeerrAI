@@ -58,9 +58,9 @@ const BackfillTitleButton = ({
             className="media-action-icon relative"
             aria-label={label}
           >
-            <DocumentMagnifyingGlassIcon className="!mr-0" />
+            <DocumentMagnifyingGlassIcon className="mr-0!" />
             {(tracked.readyCount > 0 || tracked.job) && (
-              <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-indigo-500" />
+              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-indigo-500" />
             )}
           </Button>
         </Link>
@@ -76,7 +76,7 @@ const BackfillTitleButton = ({
           className="media-action-icon"
           onClick={() => setOpen(true)}
         >
-          <DocumentMagnifyingGlassIcon className="!mr-0" />
+          <DocumentMagnifyingGlassIcon className="mr-0!" />
         </Button>
       </Tooltip>
       {Start && (

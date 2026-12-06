@@ -148,7 +148,7 @@ const BackfillForTitle = ({
           </div>
         )}
         {jobs.length > 0 && (
-          <ul className="-mx-2 max-h-96 space-y-1 overflow-y-auto overscroll-contain">
+          <ul className="-mx-2 space-y-1 max-h-96 overflow-y-auto overscroll-contain">
             {jobs.map((job) => (
               <li key={job.id}>
                 <Link
@@ -157,10 +157,10 @@ const BackfillForTitle = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     {/* Two lines so the episode shows when narrow. */}
-                    <div className="min-w-0 text-sm text-strong [overflow-wrap:anywhere] sm:line-clamp-2">
+                    <div className="min-w-0 text-sm [overflow-wrap:anywhere] text-strong sm:line-clamp-2">
                       {job.title}
                     </div>
-                    <span className="flex-shrink-0">
+                    <span className="shrink-0">
                       <JobStatusBadge
                         status={job.status}
                         progress={job.progress}
@@ -180,7 +180,7 @@ const BackfillForTitle = ({
                           })
                         : jobStage(intl, job)}
                     </span>
-                    <span className="flex-shrink-0 tabular-nums">
+                    <span className="shrink-0 tabular-nums">
                       {job.secondsLeft
                         ? intl.formatMessage(messages.eta, {
                             time: formatDuration(intl, job.secondsLeft),

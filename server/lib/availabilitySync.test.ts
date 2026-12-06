@@ -41,6 +41,7 @@ import { MetadataProviderType, getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import { ApiError } from '@server/types/error';
 import schedule from 'node-schedule';
+import { IsNull, Not } from 'typeorm';
 
 let getSystemInfoImpl: (
   kind: JellyfinAPI['kind']
@@ -87,6 +88,23 @@ Object.defineProperty(JellyfinAPI.prototype, 'getEpisodes', {
   get() {
     return async (seriesID: string, seasonID: string) =>
       getEpisodesImpl(seriesID, seasonID);
+  },
+  set() {},
+  configurable: true,
+});
+
+// Looking a title up by its ids reads the libraries: none holds it.
+Object.defineProperty(JellyfinAPI.prototype, 'getLibraryPage', {
+  get() {
+    return async () => ({ Items: [], TotalRecordCount: 0 });
+  },
+  set() {},
+  configurable: true,
+});
+
+Object.defineProperty(PlexAPI.prototype, 'getLibraryContents', {
+  get() {
+    return async () => ({ items: [], totalSize: 0 });
   },
   set() {},
   configurable: true,
@@ -326,6 +344,13 @@ function connectServers(...kinds: MediaServerKind[]): void {
   }
   settings.jellyfin = { ...settings.jellyfin, apiKey: 'test-api-key' };
   settings.emby = { ...settings.emby, apiKey: 'test-emby-key' };
+  // A library of each type to look titles up in by their ids.
+  for (const kind of ['plex', 'jellyfin', 'emby'] as const) {
+    settings[kind].libraries = [
+      { id: `${kind}-tv`, name: 'TV', enabled: true, type: 'show' },
+      { id: `${kind}-films`, name: 'Films', enabled: true, type: 'movie' },
+    ];
+  }
 }
 
 function configureJellyfin(): void {
@@ -597,7 +622,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1408 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const s6 = updated.seasons.find((s) => s.seasonNumber === 6);
@@ -679,7 +704,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1409 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const s6 = updated.seasons.find((s) => s.seasonNumber === 6);
@@ -784,7 +809,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1410 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const s6 = updated.seasons.find((s) => s.seasonNumber === 6);
@@ -877,7 +902,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1411 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -982,7 +1007,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1412 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -1067,7 +1092,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 2000 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const s6 = updated.seasons.find((s) => s.seasonNumber === 6);
@@ -1156,7 +1181,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 3000 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       for (const season of updated.seasons) {
@@ -1226,7 +1251,7 @@ describe('AvailabilitySync', () => {
       const reload = (tmdbId: number) =>
         getRepository(Media).findOneOrFail({
           where: { tmdbId },
-          relations: ['seasons'],
+          relations: { seasons: true },
         });
       const requestFor = (media: Media) =>
         getRepository(MediaRequest).findOneOrFail({
@@ -1360,7 +1385,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 2001 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -1429,7 +1454,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 2002 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const s2 = updated.seasons.find((s) => s.seasonNumber === 2);
@@ -1790,6 +1815,17 @@ describe('AvailabilitySync', () => {
         .callListeners(false)
         .execute();
 
+      // Radarr still lists it: the first sync only marks it missing; one
+      // past the grace period marks it removed.
+      await availabilitySync.run();
+      const waiting = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 687167 },
+      });
+      assert.strictEqual(waiting.status4k, MediaStatus.AVAILABLE);
+      assert.ok(waiting.missingSince4k);
+      await mediaRepository.update(media.id, {
+        missingSince4k: new Date(Date.now() - 13 * 60 * 60 * 1000),
+      });
       await availabilitySync.run();
 
       const updated = await mediaRepository.findOneOrFail({
@@ -1797,6 +1833,7 @@ describe('AvailabilitySync', () => {
       });
 
       assert.strictEqual(updated.status4k, MediaStatus.DELETED);
+      assert.strictEqual(updated.missingSince4k, null);
       assert.strictEqual(
         updated.externalServiceId4k,
         512,
@@ -2043,7 +2080,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 687171 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       const s1 = updated.seasons.find((s) => s.seasonNumber === 1);
       const s2 = updated.seasons.find((s) => s.seasonNumber === 2);
@@ -2126,7 +2163,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 687172 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       const s1 = updated.seasons.find((s) => s.seasonNumber === 1);
       const s2 = updated.seasons.find((s) => s.seasonNumber === 2);
@@ -2194,7 +2231,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 687173 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       const s1 = updated.seasons.find((s) => s.seasonNumber === 1);
 
@@ -2249,7 +2286,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 687174 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       const s1 = updated.seasons.find((s) => s.seasonNumber === 1);
 
@@ -2356,7 +2393,7 @@ describe('AvailabilitySync', () => {
 
         const updated = await mediaRepository.findOneOrFail({
           where: { tmdbId: 4100 },
-          relations: ['seasons'],
+          relations: { seasons: true },
         });
         assert.strictEqual(updated.status, MediaStatus.AVAILABLE);
       } finally {
@@ -2461,7 +2498,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 13862 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -2543,7 +2580,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 13863 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       assert.strictEqual(
@@ -2629,7 +2666,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await mediaRepository.findOneOrFail({
         where: { tmdbId: 13864 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
 
       const specials = updated.seasons.find((s) => s.seasonNumber === 0);
@@ -2729,6 +2766,19 @@ describe('AvailabilitySync', () => {
         })
       );
 
+      // So many at once are held by the first sync, every one of them
+      // marked missing; a sync past the grace period removes them.
+      await availabilitySync.run();
+      assert.equal(
+        await mediaRepository.count({
+          where: { status: MediaStatus.AVAILABLE, missingSince: Not(IsNull()) },
+        }),
+        60
+      );
+      await mediaRepository.update(
+        { missingSince: Not(IsNull()) },
+        { missingSince: new Date(Date.now() - 13 * 60 * 60 * 1000) }
+      );
       await availabilitySync.run();
 
       assert.equal(
@@ -2784,7 +2834,7 @@ describe('AvailabilitySync', () => {
     const seasonsOf = async () => {
       const media = await getRepository(Media).findOneOrFail({
         where: { tmdbId: 4700 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       return {
         status: media.status,
@@ -2806,6 +2856,19 @@ describe('AvailabilitySync', () => {
       getMetadataImpl = async () => {
         throw new Error('Request failed with status code 503');
       };
+
+      await availabilitySync.run();
+
+      assert.deepStrictEqual(await seasonsOf(), untouched);
+    });
+
+    it('keeps the seasons when Plex answers with nothing for a show', async () => {
+      configurePlex();
+      configureSonarr([{ syncEnabled: true }]);
+      await saveShow({ ratingKey: 'plex-empty-rk' });
+      // A successful answer with no item in it, as mid-scan.
+      getMetadataImpl = async () =>
+        undefined as unknown as Awaited<ReturnType<typeof getMetadataImpl>>;
 
       await availabilitySync.run();
 
@@ -3010,7 +3073,7 @@ describe('AvailabilitySync', () => {
 
       const updated = await getRepository(Media).findOneOrFail({
         where: { tmdbId: 4910 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       assert.equal(updated.status, MediaStatus.PARTIALLY_AVAILABLE);
       assert.deepEqual(
@@ -3150,7 +3213,7 @@ describe('AvailabilitySync', () => {
       );
       const updated = await getRepository(Media).findOneOrFail({
         where: { tmdbId: 4941 },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       assert.equal(updated.status, MediaStatus.PARTIALLY_AVAILABLE);
       assert.equal(updated.ratingKey, 'plex-show-rk');
@@ -3269,7 +3332,7 @@ describe('AvailabilitySync', () => {
     const statuses = async (tmdbId: number, is4k = false) => {
       const media = await getRepository(Media).findOneOrFail({
         where: { tmdbId },
-        relations: ['seasons'],
+        relations: { seasons: true },
       });
       return {
         media,

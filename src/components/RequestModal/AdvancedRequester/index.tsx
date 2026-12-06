@@ -584,14 +584,14 @@ const AdvancedRequester = ({
 
   return (
     <>
-      <div className="mb-2 mt-4 flex items-center text-lg font-semibold">
+      <div className="mt-4 mb-2 flex items-center text-lg font-semibold">
         {intl.formatMessage(messages.advancedoptions)}
       </div>
       <div className="rounded-md">
         {!!data && selectedServer !== null && (
           <div className="flex flex-col md:flex-row">
             {data.filter((server) => server.is4k === is4k).length > 1 && (
-              <div className="mb-3 w-full flex-shrink-0 flex-grow last:pr-0 md:w-1/4 md:pr-4">
+              <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                 <label htmlFor="server">
                   {intl.formatMessage(messages.destinationserver)}
                 </label>
@@ -623,7 +623,7 @@ const AdvancedRequester = ({
             {(isValidating ||
               !serverData ||
               serverData.profiles.length > 1) && (
-              <div className="mb-3 w-full flex-shrink-0 flex-grow last:pr-0 md:w-1/4 md:pr-4">
+              <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                 <label htmlFor="profile">
                   {intl.formatMessage(messages.qualityprofile)}
                 </label>
@@ -674,7 +674,7 @@ const AdvancedRequester = ({
             {(isValidating ||
               !serverData ||
               serverData.rootFolders.length > 1) && (
-              <div className="mb-3 w-full flex-shrink-0 flex-grow last:pr-0 md:w-1/4 md:pr-4">
+              <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                 <label htmlFor="folder">
                   {intl.formatMessage(messages.rootfolder)}
                 </label>
@@ -739,7 +739,7 @@ const AdvancedRequester = ({
               (isValidating ||
                 !serverData ||
                 (serverData.languageProfiles ?? []).length > 1) && (
-                <div className="mb-3 w-full flex-shrink-0 flex-grow last:pr-0 md:w-1/4 md:pr-4">
+                <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                   <label htmlFor="language">
                     {intl.formatMessage(messages.languageprofile)}
                   </label>
@@ -870,14 +870,14 @@ const AdvancedRequester = ({
                 <>
                   <Label>{intl.formatMessage(messages.requestas)}</Label>
                   <div className="relative">
-                    <span className="inline-block w-full rounded-md shadow-sm">
-                      <ListboxButton className="focus:shadow-outline-blue relative w-full cursor-default rounded-md border border-gray-700 bg-gray-800 py-2 pl-3 pr-10 text-left text-strong transition duration-150 ease-in-out focus:border-blue-300 focus:outline-none sm:text-sm sm:leading-5">
+                    <span className="inline-block w-full rounded-md shadow-xs">
+                      <ListboxButton className="focus:shadow-outline-blue relative w-full cursor-default rounded-md border border-gray-700 bg-gray-800 py-2 pr-10 pl-3 text-left text-strong transition duration-150 ease-in-out focus:border-blue-300 focus:outline-hidden sm:text-sm sm:leading-5">
                         <span className="flex items-center">
                           <CachedImage
                             type="avatar"
                             src={selectedUser.avatar}
                             alt=""
-                            className="h-6 w-6 flex-shrink-0 rounded-full object-cover"
+                            className="h-6 w-6 shrink-0 rounded-full object-cover"
                             width={24}
                             height={24}
                           />
@@ -912,7 +912,7 @@ const AdvancedRequester = ({
                     >
                       <ListboxOptions
                         static
-                        className="shadow-xs max-h-60 overflow-auto rounded-md py-1 text-base leading-6 focus:outline-none sm:text-sm sm:leading-5"
+                        className="max-h-60 overflow-auto rounded-md py-1 text-base leading-6 focus:outline-hidden sm:text-sm sm:leading-5"
                       >
                         {filteredUserData?.map((user) => (
                           <ListboxOption key={user.id} value={user}>
@@ -922,7 +922,7 @@ const AdvancedRequester = ({
                                   active
                                     ? 'bg-accent text-on-accent'
                                     : 'text-gray-300'
-                                } relative cursor-default select-none py-2 pl-8 pr-4`}
+                                } relative cursor-default py-2 pr-4 pl-8 select-none`}
                               >
                                 <span
                                   className={`${
@@ -933,15 +933,15 @@ const AdvancedRequester = ({
                                     type="avatar"
                                     src={user.avatar}
                                     alt=""
-                                    className="h-6 w-6 flex-shrink-0 rounded-full object-cover"
+                                    className="h-6 w-6 shrink-0 rounded-full object-cover"
                                     width={24}
                                     height={24}
                                   />
-                                  <span className="ml-3 block flex-shrink-0">
+                                  <span className="ml-3 block shrink-0">
                                     {user.displayName}
                                   </span>
                                   {shownEmail(user.displayName, user.email) && (
-                                    <span className="ml-1 min-w-0 text-gray-400 [overflow-wrap:anywhere]">
+                                    <span className="ml-1 min-w-0 [overflow-wrap:anywhere] text-gray-400">
                                       ({user.email})
                                     </span>
                                   )}

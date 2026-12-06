@@ -206,7 +206,7 @@ const NetworkSliderEditor = ({
   };
 
   return (
-    <div className="mb-6 mt-6" data-testid="discover-network-editor">
+    <div className="mt-6 mb-6" data-testid="discover-network-editor">
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-sm font-semibold text-default">
           {intl.formatMessage(messages.editNetworks)}
@@ -221,13 +221,15 @@ const NetworkSliderEditor = ({
           {intl.formatMessage(messages.resetToDefaultNetworks)}
         </Button>
       </div>
-      <ul className="mb-4 max-h-80 space-y-2 overflow-y-auto">
+      <ul className="space-y-2 mb-4 max-h-80 overflow-y-auto">
         {networks.map((network, index) => (
           <li
             key={network.id}
             className="flex items-center gap-2 rounded-md bg-page px-3 py-2 text-sm text-gray-200"
           >
-            <span className="min-w-0 flex-1 break-words">{network.name}</span>
+            <span className="min-w-0 flex-1 wrap-break-word">
+              {network.name}
+            </span>
             <button
               type="button"
               className="text-muted hover:text-strong disabled:text-gray-700"

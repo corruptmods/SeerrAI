@@ -3,8 +3,9 @@
 #  - every package that goes in the image, against npm's advisories (pnpm
 #    audit of the lockfile). An advisory with no fixed release, for a
 #    package patched in patches/ or one the server never loads, is listed in
-#    package.json under pnpm.auditConfig.ignoreGhsas, and still shown here;
-#  - a Node.js 22 release with security fixes newer than the image's.
+#    pnpm-workspace.yaml under auditConfig.ignoreGhsas, and still shown here;
+#  - a release of the image's Node.js line (its major version) with security
+#    fixes newer than the image's.
 # It runs in the image's own Node.js, so the host needs only Docker. It
 # stops the build when it finds anything, or can't check.
 # Not checked here: Alpine's packages (the Dockerfile's apk upgrade and
@@ -27,8 +28,8 @@ if ! pnpm audit --prod; then
   failed=1
 fi
 node -e "
-const ignored = require(\"./package.json\").pnpm?.auditConfig?.ignoreGhsas ?? [];
-if (ignored.length) console.log(\"Not counted, as package.json says (no fixed release yet: patched in patches/, or never loaded by the server): \" + ignored.join(\", \"));
+const ignored = require(\"node:fs\").readFileSync(\"pnpm-workspace.yaml\", \"utf8\").match(/GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/g) ?? [];
+if (ignored.length) console.log(\"Not counted, as pnpm-workspace.yaml says (no fixed release yet: patched in patches/, or never loaded by the server): \" + ignored.join(\", \"));
 "
 
 echo
@@ -49,15 +50,15 @@ const newer = (v) => {
 fetch(\"https://nodejs.org/dist/index.json\")
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(\"HTTP \" + r.status))))
   .then((releases) => {
-    const later = releases.filter((r) => r.version.startsWith(\"v22.\") && newer(r.version));
+    const later = releases.filter((r) => r.version.startsWith(\"v\" + have[0] + \".\") && newer(r.version));
     const fixes = later.filter((r) => r.security);
     if (fixes.length) {
-      console.log(\"Node.js \" + fixes[0].version + \" has security fixes; the image has v\" + process.env.IMAGE_NODE + \". Move both FROM lines in the Dockerfile to \" + later[0].version + \", the newest 22.\");
+      console.log(\"Node.js \" + fixes[0].version + \" has security fixes; the image has v\" + process.env.IMAGE_NODE + \". Move both FROM lines in the Dockerfile to \" + later[0].version + \", the newest \" + have[0] + \".\");
       process.exit(1);
     }
     console.log(later.length
       ? \"Node.js \" + later[0].version + \" is out, with no security fixes; the image has v\" + process.env.IMAGE_NODE + \".\"
-      : \"v\" + process.env.IMAGE_NODE + \" is the newest Node.js 22.\");
+      : \"v\" + process.env.IMAGE_NODE + \" is the newest Node.js \" + have[0] + \".\");
   })
   .catch((e) => {
     console.log(\"Could not check Node.js releases: \" + e.message);
@@ -72,12 +73,14 @@ if [ "${SECURITY_CHECK_HERE:-}" = 1 ]; then
   # Without Docker, with this machine's own Node.js and pnpm.
   IMAGE_NODE="$IMAGE_NODE" bash -c "$CHECK"
 else
+  # Node.js 26 comes without corepack: pnpm comes from npm, at the version
+  # package.json names.
   docker run --rm \
-    -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     -e IMAGE_NODE="$IMAGE_NODE" \
     -v "$PWD/package.json:/check/package.json:ro" \
     -v "$PWD/pnpm-lock.yaml:/check/pnpm-lock.yaml:ro" \
+    -v "$PWD/pnpm-workspace.yaml:/check/pnpm-workspace.yaml:ro" \
     -w /check \
     --entrypoint sh \
-    "$BASE" -c "corepack enable && $CHECK"
+    "$BASE" -c "npm install -g --no-fund --no-audit --loglevel=error \"\$(node -p \"require('./package.json').packageManager\")\" >/dev/null && $CHECK"
 fi

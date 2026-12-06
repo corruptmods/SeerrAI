@@ -172,8 +172,7 @@ const detailOf = (e: unknown): string => {
     return '';
   }
   const data = e.response?.data as
-    | { error?: { message?: string } | string; message?: string }
-    | undefined;
+    { error?: { message?: string } | string; message?: string } | undefined;
   return (
     (typeof data?.error === 'object' ? data.error?.message : data?.error) ??
     data?.message ??
@@ -475,7 +474,7 @@ const withOpenAiEffort = async <T>(
   { json = false, refusals }: { json?: boolean; refusals: string[] }
 ): Promise<T> => {
   let lastError: unknown;
-  for (let i = 0; i < efforts.length; ) {
+  for (let i = 0; i < efforts.length;) {
     try {
       const data = await send(efforts[i], json);
       if (key) {

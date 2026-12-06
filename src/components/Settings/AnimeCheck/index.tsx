@@ -106,14 +106,14 @@ const AnimeCheck = () => {
                       )}`}
                   </span>
                 </div>
-                <div className="break-all text-xs text-gray-500">
+                <div className="text-xs break-all text-gray-500">
                   {item.path}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-2 text-xs">
                   {item.badges.map((badge) => (
                     <span
                       key={badge.key}
-                      className={`rounded px-2 py-0.5 ${badge.className}`}
+                      className={`rounded-sm px-2 py-0.5 ${badge.className}`}
                     >
                       {badge.text}
                     </span>
@@ -170,13 +170,13 @@ const AnimeCheck = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.animeCheck)}</h3>
         <p className="description">
           {intl.formatMessage(messages.description)}
         </p>
       </div>
-      <div className="section max-w-6xl space-y-4">
+      <div className="section space-y-4 max-w-6xl">
         {problem && <Alert title={problem} type="error" />}
         {report?.enabled === false && (
           <p className="text-sm text-gray-400">

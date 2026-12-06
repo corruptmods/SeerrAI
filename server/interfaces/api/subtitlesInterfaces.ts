@@ -10,10 +10,7 @@ export type SubtitleKind = 'file' | 'embedded';
  * has no record, as for a file that came with the video.
  */
 export type SubtitleOrigin =
-  | 'transcribed'
-  | 'downloaded'
-  | 'uploaded'
-  | 'translated';
+  'transcribed' | 'downloaded' | 'uploaded' | 'translated';
 
 export interface SubtitleTrack {
   /** Bazarr's id; what Replace and Delete use. */
@@ -96,10 +93,7 @@ export interface SubtitleSearchResult {
  * - unavailable: Bazarr has no Whisper to transcribe with.
  */
 export type NoneFoundOutcome =
-  | 'started'
-  | 'alreadyQueued'
-  | 'notMissing'
-  | 'unavailable';
+  'started' | 'alreadyQueued' | 'notMissing' | 'unavailable';
 
 export interface SubtitleSearchResponse {
   results: SubtitleSearchResult[];
@@ -192,10 +186,7 @@ export interface SubtitleError {
 
 /** Which episodes of a series to transcribe. */
 export type TranscribeScope =
-  | 'missing'
-  | 'season'
-  | 'notTranscribed'
-  | 'episode';
+  'missing' | 'season' | 'notTranscribed' | 'episode';
 
 /** A movie subtitle choice in the viewer's Plex player. */
 export interface PlexSubtitleOption {

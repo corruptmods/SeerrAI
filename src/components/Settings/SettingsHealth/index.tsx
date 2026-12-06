@@ -20,6 +20,7 @@ import {
   TrashIcon,
   WrenchIcon,
 } from '@heroicons/react/24/outline';
+import { PROJECT_BRANCH, PROJECT_URL } from '@server/constants/project';
 import type { HealthCheck, HealthItem, HealthStatus } from '@server/lib/health';
 import type { HealthActivity } from '@server/lib/healthActivity';
 import type { FixOutcome, MatchFix } from '@server/lib/plexFixMatch';
@@ -113,6 +114,19 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   undoDone: 'Put back as Plex had it.',
   undoFailed: 'Could not undo it.',
   plexSignIn: 'Expired Plex sign-ins',
+  security: 'Security',
+  storedSecrets: 'Stored passwords and keys',
+  secretsEncrypted: 'Encrypted',
+  secretsPlain: 'Not encrypted',
+  secretsUnreadable: 'Unreadable',
+  secretsEncryptedTip:
+    'Passwords, API keys and tokens are stored encrypted, with key {keyId}.',
+  secretsPlainTip:
+    'Passwords, API keys and tokens are stored as plain text. Encrypting them is optional.',
+  secretsUnreadableTip:
+    'Some are encrypted with a key Seerr AI wasn’t given, so they act as unset. Nothing is deleted: give the key and restart.',
+  secretsGuide: 'How to encrypt them',
+  secretsFix: 'What to do',
   qualityProfiles: 'Quality profiles',
   backfill: 'Backfill',
   backfillSearchErrors: 'Titles Backfill could not search',
@@ -135,6 +149,55 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   statusWarning: 'Needs attention',
   statusError: 'Problem',
 });
+
+const SECRETS_GUIDE_URL = `${PROJECT_URL}/blob/${PROJECT_BRANCH}/docs/seerr-ai/install.md#encrypting-stored-secrets`;
+
+const SECRETS_SUMMARY = {
+  encrypted: messages.secretsEncrypted,
+  plain: messages.secretsPlain,
+  unreadable: messages.secretsUnreadable,
+} as const;
+
+const SECRETS_TIP = {
+  encrypted: messages.secretsEncryptedTip,
+  plain: messages.secretsPlainTip,
+  unreadable: messages.secretsUnreadableTip,
+} as const;
+
+/** How stored secrets are kept, and a link to the guide. */
+const SecretsNote = ({
+  secrets,
+  detail,
+}: {
+  secrets: NonNullable<HealthCheck['secrets']>;
+  detail?: string;
+}) => {
+  const intl = useIntl();
+  return (
+    <div className="space-y-1 py-1 text-sm text-gray-400">
+      <p>
+        {intl.formatMessage(SECRETS_TIP[secrets.state], {
+          keyId: secrets.keyId ?? '',
+        })}
+      </p>
+      {detail && <p>{detail}</p>}
+      <p>
+        <a
+          href={SECRETS_GUIDE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-indigo-400 hover:underline light:text-accent-text"
+        >
+          {intl.formatMessage(
+            secrets.state === 'unreadable'
+              ? messages.secretsFix
+              : messages.secretsGuide
+          )}
+        </a>
+      </p>
+    </div>
+  );
+};
 
 interface HealthResponse {
   checkedAt: string;
@@ -541,14 +604,14 @@ const FixedLately = ({ onChanged }: { onChanged: () => void }) => {
 
   return (
     <div className="border-b border-gray-700 py-2">
-      <h5 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+      <h5 className="text-xs font-semibold tracking-wider text-gray-400 uppercase">
         {intl.formatMessage(messages.fixedLately)}
       </h5>
       <ul>
         {data.fixes.map((fix) => (
           <li key={fix.id} className="py-1.5 text-sm">
-            <span className="break-words text-gray-100">{fix.folder}</span>
-            <span className="mt-0.5 block break-words text-xs text-gray-400">
+            <span className="wrap-break-word text-gray-100">{fix.folder}</span>
+            <span className="mt-0.5 block text-xs wrap-break-word text-gray-400">
               {intl.formatMessage(messages.fixedFromTo, {
                 from: titled(fix.from),
                 to: titled(fix.to),
@@ -614,15 +677,15 @@ const ItemText = ({ item }: { item: HealthItem }) => (
     {item.href ? (
       <Link
         href={item.href}
-        className="break-words text-gray-100 hover:text-strong hover:underline sm:line-clamp-2"
+        className="wrap-break-word text-gray-100 hover:text-strong hover:underline sm:line-clamp-2"
       >
         {item.title}
       </Link>
     ) : (
-      <span className="break-words text-gray-100">{item.title}</span>
+      <span className="wrap-break-word text-gray-100">{item.title}</span>
     )}
     {item.detail && (
-      <span className="mt-0.5 block break-words text-xs text-gray-400">
+      <span className="mt-0.5 block text-xs wrap-break-word text-gray-400">
         {item.detail}
       </span>
     )}
@@ -685,8 +748,9 @@ const CheckRow = ({
     intl.formatMessage(
       messages[check.id as keyof typeof messages] ?? messages.none
     );
-  const summary =
-    check.group === 'services'
+  const summary = check.secrets
+    ? intl.formatMessage(SECRETS_SUMMARY[check.secrets.state])
+    : check.group === 'services'
       ? check.status === 'ok'
         ? check.detail
         : check.reachable
@@ -700,13 +764,14 @@ const CheckRow = ({
   // Match Check always opens: its setting is inside.
   const expandable =
     matchCheck ||
+    !!check.secrets ||
     check.items.length > 0 ||
     (check.status !== 'ok' && !!check.detail);
 
   const row = (open?: boolean) => (
-    <div className="flex w-full items-center space-x-3 px-4 py-3 text-left">
+    <div className="space-x-3 flex w-full items-center px-4 py-3 text-left">
       <StatusDot status={check.status} />
-      <span className="min-w-0 flex-1 break-words text-sm font-medium text-gray-100">
+      <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word text-gray-100">
         {name}
       </span>
       <span
@@ -737,15 +802,18 @@ const CheckRow = ({
       <Disclosure>
         {({ open }) => (
           <>
-            <DisclosureButton className="w-full hover:bg-gray-700/40 focus:outline-none focus-visible:bg-gray-700/40">
+            <DisclosureButton className="w-full hover:bg-gray-700/40 focus:outline-hidden focus-visible:bg-gray-700/40">
               {row(open)}
             </DisclosureButton>
             <DisclosurePanel className="border-t border-gray-700 bg-gray-900/40 px-4 py-2">
+              {check.secrets && (
+                <SecretsNote secrets={check.secrets} detail={check.detail} />
+              )}
               {matchCheck && <MatchSettings onChanged={onChanged} />}
               {matchCheck && <FixedLately onChanged={onChanged} />}
               {recent.length > 0 && (
                 <div className="border-b border-gray-700 py-2">
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                  <h5 className="text-xs font-semibold tracking-wider text-gray-400 uppercase">
                     {intl.formatMessage(messages.recentRequests)}
                   </h5>
                   <ul>
@@ -776,7 +844,7 @@ const CheckRow = ({
                 </div>
               )}
               {matchCheck && recent.length > 0 && (
-                <h5 className="pt-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                <h5 className="pt-2 text-xs font-semibold tracking-wider text-gray-400 uppercase">
                   {intl.formatMessage(messages.nightlyCheck)}
                 </h5>
               )}
@@ -923,7 +991,7 @@ const WeekActivity = ({ activity }: { activity: HealthActivity }) => {
   }
   if (!lines.length) return null;
   return (
-    <div className="mt-3 rounded-md border border-gray-700 bg-gray-800 px-4 py-3 text-sm shadow">
+    <div className="mt-3 rounded-md border border-gray-700 bg-gray-800 px-4 py-3 text-sm shadow-sm">
       <div className="mb-1 font-medium text-strong">
         {intl.formatMessage(messages.thisWeek)}
       </div>
@@ -942,6 +1010,7 @@ const GROUPS: { id: HealthCheck['group']; label: keyof typeof messages }[] = [
   { id: 'requests', label: 'requests' },
   { id: 'media', label: 'media' },
   { id: 'users', label: 'users' },
+  { id: 'security', label: 'security' },
 ];
 
 /**
@@ -998,7 +1067,7 @@ const SettingsHealth = () => {
       )}
 
       {data && (
-        <div className="section max-w-3xl space-y-8 xl:max-w-none">
+        <div className="section space-y-8 max-w-3xl xl:max-w-none">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <StatusDot
               status={
@@ -1025,7 +1094,7 @@ const SettingsHealth = () => {
           </div>
 
           {/* One column on a phone; groups side by side on wide screens. */}
-          <div className="space-y-8 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-6 xl:gap-y-8 xl:space-y-0">
+          <div className="space-y-8 xl:space-y-0 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-6 xl:gap-y-8">
             {GROUPS.map((group) => {
               const checks = data.checks.filter((c) => c.group === group.id);
               // Backfill's group only shows while Backfill is on.
@@ -1035,7 +1104,7 @@ const SettingsHealth = () => {
 
               return (
                 <div key={group.id}>
-                  <h4 className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-400">
+                  <h4 className="mb-2 text-sm font-semibold tracking-wider text-gray-400 uppercase">
                     {intl.formatMessage(messages[group.label])}
                   </h4>
                   {checks.length === 0 ? (
@@ -1045,7 +1114,7 @@ const SettingsHealth = () => {
                       </p>
                     )
                   ) : (
-                    <ul className="overflow-hidden rounded-md border border-gray-700 bg-gray-800 shadow">
+                    <ul className="overflow-hidden rounded-md border border-gray-700 bg-gray-800 shadow-sm">
                       {checks.map((check) => (
                         <CheckRow
                           key={check.id}

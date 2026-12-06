@@ -112,7 +112,7 @@ const PickForRoom = () => {
         </div>
       </fieldset>
       <div className="space-y-3">
-        <label className="block space-y-1">
+        <label className="space-y-1 block">
           <span className="block text-gray-400">
             {intl.formatMessage(messages.kind)}
           </span>
@@ -135,7 +135,7 @@ const PickForRoom = () => {
           <span>{intl.formatMessage(messages.availableOnly)}</span>
         </label>
       </div>
-      <label className="block space-y-1">
+      <label className="space-y-1 block">
         <span className="block text-gray-400">
           {intl.formatMessage(messages.mood)}
         </span>

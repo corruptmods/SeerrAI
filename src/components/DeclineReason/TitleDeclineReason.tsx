@@ -29,7 +29,7 @@ const TitleDeclineReason = ({ requests }: { requests?: MediaRequest[] }) => {
           className="mt-2 flex items-start justify-center gap-1.5 text-sm text-default 2xl:justify-start"
         >
           <XCircleIcon className="mt-0.5 h-4 w-4 flex-none text-red-400 light:text-danger-text" />
-          <span className="min-w-0 whitespace-pre-line break-words">
+          <span className="min-w-0 wrap-break-word whitespace-pre-line">
             {intl.formatMessage(
               is4k ? messages.declined4k : messages.declined,
               {

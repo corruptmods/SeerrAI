@@ -176,6 +176,8 @@ export interface JellyfinUserItem extends JellyfinLibraryItem {
   Path?: string;
   /** In 100 ns ticks. */
   RunTimeTicks?: number;
+  /** When the server added it, if asked for. */
+  DateCreated?: string;
 }
 
 /** A movie, series, episode or album as the match check reads it. */
@@ -780,7 +782,7 @@ class JellyfinAPI extends ExternalAPI {
         ParentId: libraryId,
         Recursive: true,
         IncludeItemTypes: type,
-        Fields: 'Path,ProviderIds,ProductionYear',
+        Fields: 'Path,ProviderIds,ProductionYear,DateCreated',
         SortBy: 'SortName',
         StartIndex: start,
         Limit: limit,

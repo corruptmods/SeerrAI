@@ -101,7 +101,7 @@ const MusicLibraries = ({ endpoint, isSetup }: MusicLibrariesProps) => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.musicLibraries)}
         </h3>

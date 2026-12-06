@@ -407,8 +407,7 @@ export class ReleaseResolver {
     maybeGroup: boolean
   ): Promise<Resolved> {
     const keptRelease = this.kept.get(`release-rg:${id}`) as
-      | { releaseGroupId: string | null }
-      | undefined;
+      { releaseGroupId: string | null } | undefined;
     if (keptRelease?.releaseGroupId) {
       return {
         albumMbid: keptRelease.releaseGroupId,

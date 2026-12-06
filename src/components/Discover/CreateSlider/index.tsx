@@ -487,7 +487,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
 
         return (
           <Form data-testid="create-discover-option-form">
-            <div className="flex flex-col space-y-2 text-gray-100">
+            <div className="space-y-2 flex flex-col text-gray-100">
               <Field as="select" id="sliderType" name="sliderType">
                 {options.map((option) => (
                   <option value={option.type} key={`type-${option.type}`}>

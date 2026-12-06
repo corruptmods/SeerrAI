@@ -168,14 +168,12 @@ discoverMusicRoutes.get('/popular-albums', async (req, res, next) => {
     const statuses = await albumStatuses(albums.map((album) => album.id));
     return res.status(200).json(
       paged(
-        albums.map(
-          (album): MusicAlbumResult => ({
-            mediaType: 'album',
-            ...album,
-            coverUrl: albumCoverUrl(album.id),
-            status: statuses.get(album.id),
-          })
-        ),
+        albums.map((album): MusicAlbumResult => ({
+          mediaType: 'album',
+          ...album,
+          coverUrl: albumCoverUrl(album.id),
+          status: statuses.get(album.id),
+        })),
         page
       ) satisfies MusicPage<MusicAlbumResult>
     );
@@ -194,14 +192,12 @@ discoverMusicRoutes.get('/popular-artists', async (req, res, next) => {
     const statuses = await artistStatuses(artists.map((a) => a.id));
     return res.status(200).json(
       paged(
-        artists.map(
-          (artist): MusicArtistResult => ({
-            mediaType: 'artist',
-            id: artist.id,
-            name: artist.name,
-            status: statuses.get(artist.id),
-          })
-        ),
+        artists.map((artist): MusicArtistResult => ({
+          mediaType: 'artist',
+          id: artist.id,
+          name: artist.name,
+          status: statuses.get(artist.id),
+        })),
         page
       ) satisfies MusicPage<MusicArtistResult>
     );

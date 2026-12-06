@@ -155,8 +155,7 @@ const chooseEdition = async (
   }
   if (monitored && !likely.includes(monitored)) likely.push(monitored);
   let best:
-    | { releaseId: number; tracks: AlbumTrack[]; placed: number }
-    | undefined;
+    { releaseId: number; tracks: AlbumTrack[]; placed: number } | undefined;
   for (const release of likely) {
     const tracks =
       release.id === monitored?.id

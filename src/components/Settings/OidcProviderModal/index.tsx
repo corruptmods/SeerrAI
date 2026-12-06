@@ -235,8 +235,7 @@ const OidcProviderModal = ({
   const reasonOf = (e: unknown) => {
     const data = isAxiosError(e)
       ? (e.response?.data as
-          | (Partial<OidcProblem> & { message?: string })
-          | undefined)
+          (Partial<OidcProblem> & { message?: string }) | undefined)
       : undefined;
     const problem = data?.problem;
     const params = data?.params ?? {};

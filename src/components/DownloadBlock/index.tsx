@@ -1,4 +1,6 @@
 import Badge from '@app/components/Common/Badge';
+import Button from '@app/components/Common/Button';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { secondsLeft } from '@app/utils/downloadSummary';
@@ -8,8 +10,11 @@ import type {
   DownloadStep,
   DownloadingItem,
 } from '@server/lib/downloadtracker';
+import axios from 'axios';
+import { useState } from 'react';
 import type { IntlShape } from 'react-intl';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
+import { useSWRConfig } from 'swr';
 
 const messages = defineMessages('components.DownloadBlock', {
   estimatedtime: 'Estimated {time}',
@@ -48,7 +53,18 @@ const messages = defineMessages('components.DownloadBlock', {
   formattedTitle: '{title}: Season {seasonNumber} Episode {episodeNumber}',
   formattedSeason: '{title}: Season {seasonNumber}',
   formattedAlbum: '{album} — {title}',
+  cancel: 'Cancel download',
+  cancelQuestion: 'Remove it and its files from the download client?',
+  cancelSearch: 'Remove and find another',
+  cancelOnly: 'Remove',
+  cancelKeep: 'Keep',
+  cancelled: 'Download cancelled',
+  cancelFailed: 'Couldn’t cancel the download: {error}',
 });
+
+/** Pages whose data shows downloads, refreshed after a cancel. */
+const SHOWS_DOWNLOADS =
+  /^\/api\/v1\/(movie|tv|music|media|request|collection|backfill|downloads)/;
 
 /** Progress 0–100, clamped whatever the server reports. */
 const downloadedPercent = ({ size, sizeLeft }: DownloadingItem) => {
@@ -146,7 +162,55 @@ const DownloadBlock = ({
 }: DownloadBlockProps) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
+  const { addToast } = useToasts();
+  const { mutate } = useSWRConfig();
+  const [confirming, setConfirming] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const percent = downloadedPercent(downloadItem);
+  // Imported ones and those only awaiting a media server's match are done.
+  const cancellable =
+    hasPermission([Permission.MANAGE_REQUESTS, Permission.ADMIN], {
+      type: 'or',
+    }) &&
+    !!downloadItem.downloadId &&
+    !downloadItem.downloadId.startsWith('match:') &&
+    !downloadItem.matching &&
+    !['imported', 'importing'].includes(downloadItem.stage);
+
+  /** Clicks here stay here (after the button's own handler). */
+  const keepClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+
+  const cancel = async (search: boolean) => {
+    setCancelling(true);
+    try {
+      await axios.post('/api/v1/downloads/cancel', {
+        downloadId: downloadItem.downloadId,
+        search,
+      });
+      addToast(intl.formatMessage(messages.cancelled), {
+        appearance: 'success',
+        autoDismiss: true,
+      });
+      setConfirming(false);
+      void mutate(
+        (key) => typeof key === 'string' && SHOWS_DOWNLOADS.test(key)
+      );
+    } catch (e) {
+      addToast(
+        intl.formatMessage(messages.cancelFailed, {
+          error:
+            (axios.isAxiosError(e) && e.response?.data?.message) ||
+            (e as Error).message,
+        }),
+        { appearance: 'error', autoDismiss: true }
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
   // A missing stage (older cached data) counts as downloading.
   const stage = STAGES[downloadItem.stage] ?? STAGES.downloading;
   // Imported, but the media server matched another title; admins are notified.
@@ -245,6 +309,52 @@ const DownloadBlock = ({
                 : ''}
         </span>
       </div>
+      {cancellable &&
+        (confirming ? (
+          // The pop-up's React parent may be a card's link: keep clicks here.
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+          <div className="mt-3 text-xs" onClick={keepClick}>
+            <p className="mb-2 text-gray-300">
+              {intl.formatMessage(messages.cancelQuestion)}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                buttonType="primary"
+                buttonSize="sm"
+                disabled={cancelling}
+                onClick={() => cancel(true)}
+              >
+                {intl.formatMessage(messages.cancelSearch)}
+              </Button>
+              <Button
+                buttonType="danger"
+                buttonSize="sm"
+                disabled={cancelling}
+                onClick={() => cancel(false)}
+              >
+                {intl.formatMessage(messages.cancelOnly)}
+              </Button>
+              <Button
+                buttonSize="sm"
+                disabled={cancelling}
+                onClick={() => setConfirming(false)}
+              >
+                {intl.formatMessage(messages.cancelKeep)}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+          <div className="mt-2 text-right text-xs" onClick={keepClick}>
+            <button
+              type="button"
+              className="text-gray-400 underline-offset-2 hover:text-red-400 hover:underline"
+              onClick={() => setConfirming(true)}
+            >
+              {intl.formatMessage(messages.cancel)}
+            </button>
+          </div>
+        ))}
     </div>
   );
 };

@@ -352,6 +352,17 @@ export const leftImported = (item: DownloadingItem): boolean =>
     item.size > 0 &&
     !['failed', 'needsAttention', 'imported'].includes(item.stage));
 
+/** How long a cancelled download stays hidden while queues catch up. */
+const CANCELLED_HIDE_MS = 10 * 60_000;
+
+/** Where a download is, for cancelling it. */
+export interface DownloadLocation {
+  /** Backfill jobs downloading it. */
+  backfillJobs: number[];
+  /** Radarr, Sonarr and Lidarr servers whose queues list it. */
+  servers: { kind: 'radarr' | 'sonarr' | 'lidarr'; serverId: number }[];
+}
+
 class DownloadTracker {
   private radarrServers: Record<number, DownloadingItem[]> = {};
   private sonarrServers: Record<number, DownloadingItem[]> = {};
@@ -464,14 +475,15 @@ class DownloadTracker {
     for (const item of before) {
       if (still.has(itemKey(item))) continue;
       if (
-        !leftImported(item) &&
-        !(
-          this.isDone(item) &&
-          item.stage !== 'failed' &&
-          item.stage !== 'needsAttention'
-        )
+        this.isCancelled(item, now) ||
+        (!leftImported(item) &&
+          !(
+            this.isDone(item) &&
+            item.stage !== 'failed' &&
+            item.stage !== 'needsAttention'
+          ))
       ) {
-        // Left without being imported (removed, failed, blocked): a re-grab of
+        // Left without being imported (removed, failed, blocked, cancelled): a re-grab of
         // the same release starts afresh.
         const id = item.downloadId?.toLowerCase();
         if (id && !after.some((a) => a.downloadId?.toLowerCase() === id)) {
@@ -746,6 +758,60 @@ class DownloadTracker {
   /** Backfill's own downloads, as last reported. */
   private backfill: BackfillDownload[] = [];
 
+  /** Downloads an admin cancelled, by lowercased id, with when. */
+  private cancelled = new Map<string, number>();
+
+  /** Whether an admin cancelled this download in the last few minutes. */
+  private isCancelled(item: DownloadingItem, now = Date.now()): boolean {
+    const id = item.downloadId?.toLowerCase();
+    if (!id) return false;
+    const at = this.cancelled.get(id);
+    if (at === undefined) return false;
+    if (now - at > CANCELLED_HIDE_MS) {
+      this.cancelled.delete(id);
+      return false;
+    }
+    return true;
+  }
+
+  private notCancelled = (item: DownloadingItem) => !this.isCancelled(item);
+
+  /** Which Backfill jobs and queues have a download, by its client id. */
+  public locate(downloadId: string): DownloadLocation {
+    const id = downloadId.toLowerCase();
+    const has = (item: DownloadingItem) =>
+      item.downloadId?.toLowerCase() === id;
+    const servers: DownloadLocation['servers'] = [];
+    for (const [kind, queues] of [
+      ['radarr', this.radarrServers],
+      ['sonarr', this.sonarrServers],
+      ['lidarr', this.lidarrServers],
+    ] as const) {
+      for (const [serverId, items] of Object.entries(queues)) {
+        if (items.some(has)) servers.push({ kind, serverId: Number(serverId) });
+      }
+    }
+    return {
+      backfillJobs: [
+        ...new Set(
+          this.backfill.filter((d) => has(d.item)).map((d) => d.jobId)
+        ),
+      ],
+      servers,
+    };
+  }
+
+  /**
+   * Hides a cancelled download at once, before the queues next show it gone,
+   * and keeps it from counting as imported when it leaves them.
+   */
+  public markCancelled(downloadId: string, now = Date.now()) {
+    const id = downloadId.toLowerCase();
+    this.cancelled.set(id, now);
+    this.live.delete(id);
+    this.done.delete(id);
+  }
+
   /** Song Fetch's downloads, each for a Lidarr artist, as last reported. */
   private songs: { serverId: number; item: DownloadingItem }[] = [];
 
@@ -819,6 +885,7 @@ class DownloadTracker {
       ),
       ...this.backfillFor('movie', serverId, externalServiceId),
     ]
+      .filter(this.notCancelled)
       .map(this.withLive)
       .concat(this.importedOrWaiting('movie', serverId, externalServiceId));
   }
@@ -833,6 +900,7 @@ class DownloadTracker {
       ),
       ...this.backfillFor('series', serverId, externalServiceId),
     ]
+      .filter(this.notCancelled)
       .map(this.withLive)
       .concat(this.importedOrWaiting('series', serverId, externalServiceId));
   }
@@ -849,7 +917,12 @@ class DownloadTracker {
     const forAlbum = (item: DownloadingItem) =>
       albumId === undefined || item.album?.id === albumId;
     return (this.lidarrServers[serverId] ?? [])
-      .filter((item) => item.externalId === artistId && forAlbum(item))
+      .filter(
+        (item) =>
+          item.externalId === artistId &&
+          forAlbum(item) &&
+          this.notCancelled(item)
+      )
       .map(this.withLive)
       .concat(
         this.songs
@@ -861,7 +934,7 @@ class DownloadTracker {
           )
           .map((d) => d.item),
         this.backfillFor('album', serverId, artistId)
-          .filter(forAlbum)
+          .filter((item) => forAlbum(item) && this.notCancelled(item))
           .map(this.withLive),
         this.importedOrWaiting('music', serverId, artistId).filter(forAlbum)
       );
@@ -873,7 +946,7 @@ class DownloadTracker {
    */
   public getAlbumDownload(foreignAlbumId: string): DownloadingItem | undefined {
     const forIt = (item: DownloadingItem) =>
-      item.album?.foreignAlbumId === foreignAlbumId;
+      item.album?.foreignAlbumId === foreignAlbumId && this.notCancelled(item);
     const item =
       Object.values(this.lidarrServers).flat().find(forIt) ??
       this.songs.map((d) => d.item).find(forIt) ??
@@ -891,6 +964,7 @@ class DownloadTracker {
     this.live = new Map();
     this.done = new Map();
     this.backfill = [];
+    this.cancelled = new Map();
     this.songs = [];
     this.imported = new Map();
     this.importMarks = new Map();

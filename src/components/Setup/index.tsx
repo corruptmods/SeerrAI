@@ -138,7 +138,7 @@ const Setup = () => {
           ) ?? []
         }
       />
-      <div className="absolute right-4 top-4 z-50">
+      <div className="absolute top-4 right-4 z-50">
         <LanguagePicker />
       </div>
       <div className="relative z-40 px-4 sm:mx-auto sm:w-full sm:max-w-4xl">
@@ -148,7 +148,7 @@ const Setup = () => {
         <AppDataWarning />
         <nav className="relative z-50">
           <ul
-            className="divide-y divide-gray-600 rounded-md border border-gray-600 bg-gray-800/50 light:bg-surface/90 md:flex md:divide-y-0"
+            className="divide-y divide-gray-600 rounded-md border border-gray-600 bg-gray-800/50 md:flex md:divide-y-0 light:bg-surface/90"
             style={{ backdropFilter: 'blur(5px)' }}
           >
             <SetupSteps
@@ -187,7 +187,7 @@ const Setup = () => {
                 {intl.formatMessage(messages.subtitle)}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4">
-                <div className="flex flex-col divide-y divide-gray-600 rounded-tl border border-gray-600 py-2 sm:rounded-l">
+                <div className="flex flex-col divide-y divide-gray-600 rounded-tl-sm border border-gray-600 py-2 sm:rounded-l-sm">
                   <div className="mb-2 flex flex-1 items-center justify-center px-2 py-2">
                     <JellyfinLogo className="service-logo h-10" />
                   </div>
@@ -197,13 +197,13 @@ const Setup = () => {
                         setMediaServerType(MediaServerType.JELLYFIN);
                         setCurrentStep(2);
                       }}
-                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm font-medium leading-5 text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-none active:border-gray-100"
+                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm leading-5 font-medium text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-hidden active:border-gray-100"
                     >
                       {intl.formatMessage(messages.configjellyfin)}
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-col divide-y divide-gray-600 rounded-tr border-y border-r border-gray-600 py-2 sm:rounded-none sm:border-r-0">
+                <div className="flex flex-col divide-y divide-gray-600 rounded-tr-sm border-y border-r border-gray-600 py-2 sm:rounded-none sm:border-r-0">
                   <div className="mb-2 flex flex-1 items-center justify-center px-2 py-2">
                     <PlexLogo className="service-logo h-8" />
                   </div>
@@ -213,13 +213,13 @@ const Setup = () => {
                         setMediaServerType(MediaServerType.PLEX);
                         setCurrentStep(2);
                       }}
-                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm font-medium leading-5 text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-none active:border-gray-100"
+                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm leading-5 font-medium text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-hidden active:border-gray-100"
                     >
                       {intl.formatMessage(messages.configplex)}
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-col divide-y divide-gray-600 rounded-bl border-x border-b border-gray-600 py-2 sm:rounded-none sm:border-y sm:border-l sm:border-r-0">
+                <div className="flex flex-col divide-y divide-gray-600 rounded-bl-sm border-x border-b border-gray-600 py-2 sm:rounded-none sm:border-y sm:border-r-0 sm:border-l">
                   <div className="mb-2 flex flex-1 items-center justify-center px-2 py-2">
                     <EmbyLogo className="service-logo h-9" />
                   </div>
@@ -229,13 +229,13 @@ const Setup = () => {
                         setMediaServerType(MediaServerType.EMBY);
                         setCurrentStep(2);
                       }}
-                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm font-medium leading-5 text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-none active:border-gray-100"
+                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm leading-5 font-medium text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-hidden active:border-gray-100"
                     >
                       {intl.formatMessage(messages.configemby)}
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-col divide-y divide-gray-600 rounded-br border-b border-r border-gray-600 py-2 sm:rounded-r sm:border">
+                <div className="flex flex-col divide-y divide-gray-600 rounded-br-sm border-r border-b border-gray-600 py-2 sm:rounded-r-sm sm:border">
                   <div className="mb-2 flex flex-1 items-center justify-center gap-2 px-2 py-2">
                     <SiloLogo className="h-9 w-9" />
                     <span className="text-xl font-bold">Silo</span>
@@ -246,7 +246,7 @@ const Setup = () => {
                         setMediaServerType(MediaServerType.SILO);
                         setCurrentStep(2);
                       }}
-                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm font-medium leading-5 text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-none active:border-gray-100"
+                      className="button-md relative z-10 inline-flex h-full w-full items-center justify-center rounded-md border border-gray-600 bg-transparent px-4 py-2 text-sm leading-5 font-medium text-strong transition duration-150 ease-in-out hover:z-20 hover:border-gray-200 focus:z-20 focus:border-gray-100 focus:outline-hidden active:border-gray-100"
                     >
                       {intl.formatMessage(messages.configsilo)}
                     </button>
@@ -289,7 +289,7 @@ const Setup = () => {
               )}
               <div className="actions">
                 <div className="flex justify-end">
-                  <span className="ml-3 inline-flex rounded-md shadow-sm">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
                     <Button
                       buttonType="primary"
                       disabled={!mediaServerSettingsComplete}
@@ -307,7 +307,7 @@ const Setup = () => {
               <SettingsServices />
               <div className="actions">
                 <div className="flex justify-end">
-                  <span className="ml-3 inline-flex rounded-md shadow-sm">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
                     <Button
                       buttonType="primary"
                       onClick={() => finishSetup()}

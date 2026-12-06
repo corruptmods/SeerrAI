@@ -146,7 +146,7 @@ const TrackList = ({
         <>
           <button
             type="button"
-            className="mt-2 flex items-center gap-1 text-sm text-accent-soft hover:text-indigo-300 light:text-accent-text light:hover:text-accent-text sm:hidden"
+            className="mt-2 flex items-center gap-1 text-sm text-accent-soft hover:text-indigo-300 sm:hidden light:text-accent-text light:hover:text-accent-text"
             aria-expanded={open}
             onClick={() => setChosen(!open)}
           >
@@ -176,13 +176,13 @@ const TrackList = ({
                         key={`${disc}-${track.position}`}
                         className="flex items-center gap-3 px-4 py-2 text-sm"
                       >
-                        <span className="w-8 shrink-0 text-right tabular-nums text-gray-500">
+                        <span className="w-8 shrink-0 text-right text-gray-500 tabular-nums">
                           {track.number ?? track.position}
                         </span>
-                        <span className="min-w-0 flex-1 break-words text-gray-200">
+                        <span className="min-w-0 flex-1 wrap-break-word text-gray-200">
                           {track.title}
                         </span>
-                        <span className="shrink-0 tabular-nums text-muted">
+                        <span className="shrink-0 text-muted tabular-nums">
                           {trackLength(track.length)}
                         </span>
                         {/* Fixed width, so lengths line up in every row. */}

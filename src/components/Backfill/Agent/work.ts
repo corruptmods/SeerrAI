@@ -22,6 +22,8 @@ export const TOOL_WORDS = [
   'propose_change',
   'replace_season',
   'fix_subtitles',
+  'search_archive',
+  'archive_grab',
 ] as const;
 
 export type ToolWords = (typeof TOOL_WORDS)[number] | 'other';
@@ -73,6 +75,7 @@ export const changeIcon = (action: ActionKind): ChangeIcon => {
     case 'replace':
       return 'replace';
     case 'oversizeGrab':
+    case 'archiveGrab':
       return 'download';
     default:
       return 'done';

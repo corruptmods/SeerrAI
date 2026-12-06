@@ -15,7 +15,7 @@ const BrandLogo = ({ eager = false }: { eager?: boolean }) => (
           loading={eager ? 'eager' : undefined}
         />
       </span>
-      <span className="bg-gradient-to-br from-[#C395FC] to-[#4F65F5] bg-clip-text text-3xl font-extrabold leading-none tracking-tight text-transparent">
+      <span className="bg-linear-to-br/srgb from-[#C395FC] to-[#4F65F5] bg-clip-text text-3xl leading-none font-extrabold tracking-tight text-transparent">
         AI
       </span>
     </span>

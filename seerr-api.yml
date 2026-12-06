@@ -336,6 +336,18 @@ components:
               type: integer
               minimum: 7
               maximum: 365
+        archiveOrg:
+          type: object
+          description: The Internet Archive (archive.org) as a fallback source. When nothing usable is found for a title, archive.org is searched and what it has is offered for an admin to approve, with its licence and collection; it is never downloaded on its own. Needs a torrent client other than rTorrent. Off by default; kept as it is when left out.
+          properties:
+            enabled:
+              type: boolean
+            movies:
+              type: boolean
+            series:
+              type: boolean
+            music:
+              type: boolean
     BackfillAnswer:
       type: object
       additionalProperties: true
@@ -409,6 +421,42 @@ components:
         overridable:
           type: number
           description: Files only the quality profile turned down, which an admin can approve anyway. Absent when none, and for a turned-down pack that can't be approved anyway (turned down for anything else too, its size included).
+        archive:
+          type: object
+          description: Present for a find from archive.org (Backfill's fallback), which always waits for an admin's approval.
+          properties:
+            identifier:
+              type: string
+            url:
+              type: string
+              description: The item's page on archive.org.
+            title:
+              type: string
+            year:
+              type: number
+            mediatype:
+              type: string
+            collections:
+              type: array
+              items:
+                type: string
+            licence:
+              type: string
+              description: The item's licence link (licenseurl), if it gives one.
+            rights:
+              type: string
+            confidence:
+              type: string
+              enum: [high, medium]
+            reasons:
+              type: array
+              description: Why it is taken to be this title.
+              items:
+                type: string
+            resolution:
+              type: string
+            format:
+              type: string
     BackfillCandidate:
       type: object
       description: A pack found for a title, without its Prowlarr links.
@@ -9096,7 +9144,13 @@ paths:
                           type: string
                         group:
                           type: string
-                          enum: [services, backfill, requests, media, users]
+                          enum:
+                            - services
+                            - backfill
+                            - requests
+                            - media
+                            - users
+                            - security
                         name:
                           type: string
                         status:
@@ -9135,6 +9189,16 @@ paths:
                         recentCount:
                           type: number
                           description: Match Check only. How many of `recent` the nightly list does not have too.
+                        secrets:
+                          type: object
+                          description: Stored secrets only. Whether passwords, API keys and tokens are stored encrypted, as plain text, or encrypted with a key that isn't given (each listed by where it is, never its value).
+                          properties:
+                            state:
+                              type: string
+                              enum: [encrypted, plain, unreadable]
+                            keyId:
+                              type: string
+                              description: The key's fingerprint, not the key
                   activity:
                     type: object
                     description: What Download Check and the admin agent did in the last week, while Backfill is on. Each part is left out while it is off.
@@ -19161,6 +19225,41 @@ paths:
                     type: string
                   kind:
                     type: string
+  /downloads/cancel:
+    post:
+      summary: Cancel a download
+      description: Removes a download from the download client with its files. Radarr's, Sonarr's and Lidarr's grabs are removed from their queues and blocklisted; with `search` they look for another release. A Backfill download ends its job. Requires MANAGE_REQUESTS or ADMIN.
+      tags:
+        - media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - downloadId
+              properties:
+                downloadId:
+                  type: string
+                search:
+                  type: boolean
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removedFrom:
+                    type: array
+                    items:
+                      type: string
+        '404':
+          description: Not in any queue
+        '502':
+          description: Radarr, Sonarr, Lidarr or the download client refused
   /media/{mediaId}/search-missing:
     post:
       summary: Ask Radarr, Sonarr or Lidarr to search for what a title is missing

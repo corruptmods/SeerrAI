@@ -394,8 +394,7 @@ export const openCorrelation = (
   }
   try {
     const c = JSON.parse(Buffer.from(payload, 'base64url').toString()) as
-      | Partial<Correlation>
-      | undefined;
+      Partial<Correlation> | undefined;
     if (
       !c ||
       typeof c.provider !== 'string' ||
@@ -714,8 +713,7 @@ export const accountForSignIn = async (
 };
 
 export type LinkResult =
-  | { linked: true }
-  | { refused: 'taken' | 'already-linked' };
+  { linked: true } | { refused: 'taken' | 'already-linked' };
 
 /**
  * Links a provider account to a local account; refuses one linked to someone

@@ -94,7 +94,7 @@ const MusicAdvancedRequester = ({
 
   return (
     <>
-      <div className="mb-2 mt-4 flex items-center text-lg font-semibold">
+      <div className="mt-4 mb-2 flex items-center text-lg font-semibold">
         {intl.formatMessage(messages.advancedoptions)}
       </div>
       {artist && (

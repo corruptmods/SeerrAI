@@ -301,8 +301,7 @@ export interface NamedTitle {
 const POSTERS_WARMED = 12;
 
 type MappedResult =
-  | ReturnType<typeof mapMovieResult>
-  | ReturnType<typeof mapTvResult>;
+  ReturnType<typeof mapMovieResult> | ReturnType<typeof mapTvResult>;
 
 /**
  * The TMDB entry for each title the model named, with this user's status,

@@ -93,7 +93,7 @@ const SeasonalNote = () => {
       enterTo="translate-y-0 opacity-100"
       // On phones a sheet above the bottom bar (over Discover's customize
       // button) and above safe mode's note; inline from tablets up.
-      className="absolute-bottom-shift fixed inset-x-3 z-[51] sm:static sm:z-auto sm:mb-4 [[data-safe=on]_&]:bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-3 absolute-bottom-shift z-[51] sm:static sm:z-auto sm:mb-4 [[data-safe=on]_&]:bottom-[calc(9.5rem+env(safe-area-inset-bottom))]"
     >
       <div className="flex flex-col gap-3 rounded-xl border border-accent bg-surface p-4 shadow-xl sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:rounded-lg sm:bg-accent/10 sm:shadow-none">
         <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">

@@ -360,9 +360,11 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
           <span className="media-attributes">
             {attributes
               .map((value, k) => <span key={k}>{value}</span>)
-              .reduce<
-                React.ReactNode[]
-              >((all, item, k) => (k ? [...all, <span key={`sep-${k}`}>|</span>, item] : [item]), [])}
+              .reduce<React.ReactNode[]>(
+                (all, item, k) =>
+                  k ? [...all, <span key={`sep-${k}`}>|</span>, item] : [item],
+                []
+              )}
           </span>
         </div>
         <div className="media-actions">
@@ -397,7 +399,7 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
                 className="media-action-icon"
                 aria-label={intl.formatMessage(messages.manageArtist)}
               >
-                <CogIcon className="!mr-0" />
+                <CogIcon className="mr-0!" />
               </Button>
             </Tooltip>
           )}

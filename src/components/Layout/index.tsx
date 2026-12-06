@@ -156,9 +156,9 @@ const Layout = ({ children }: LayoutProps) => {
     // Shares the menu being arranged between Discover and the menus.
     <NavLayoutProvider>
       <div className="flex h-full min-h-full min-w-0 bg-page">
-        <div className="pwa-only fixed inset-0 z-20 h-1 w-full border-subtle md:border-t" />
-        <div className="absolute top-0 h-64 w-full bg-gradient-to-bl from-surface to-page">
-          <div className="relative inset-0 h-full w-full bg-gradient-to-t from-page to-transparent" />
+        <div className="fixed inset-0 z-20 pwa-only h-1 w-full border-subtle md:border-t" />
+        <div className="absolute top-0 h-64 w-full bg-linear-to-bl/srgb from-surface to-page">
+          <div className="relative inset-0 h-full w-full bg-linear-to-t/srgb from-page to-transparent" />
         </div>
         <Sidebar
           open={isSidebarOpen}
@@ -176,18 +176,18 @@ const Layout = ({ children }: LayoutProps) => {
         <div className="relative mb-16 flex w-0 min-w-0 flex-1 flex-col lg:ml-64">
           <PullToRefresh />
           <div
-            className={`searchbar fixed left-0 right-0 top-0 z-10 flex flex-shrink-0 transition duration-300 ${
+            className={`searchbar fixed top-0 right-0 left-0 z-10 flex shrink-0 transition duration-300 ${
               isScrolled
                 ? 'top-bar-blur bg-surface-raised/panel'
                 : 'bg-transparent'
             } lg:left-64`}
             data-seerr="top-bar"
           >
-            <div className="flex flex-1 items-center justify-between px-4 md:pl-4 md:pr-4">
+            <div className="flex flex-1 items-center justify-between px-4 md:pr-4 md:pl-4">
               <button
                 className={`mr-2 hidden text-strong sm:block ${
                   isScrolled ? 'opacity-90' : 'opacity-70'
-                } transition duration-300 focus:outline-none lg:hidden`}
+                } transition duration-300 focus:outline-hidden lg:hidden`}
                 aria-label={intl.formatMessage(messages.openSidebar)}
                 onClick={() => setSidebarOpen(true)}
                 data-testid="sidebar-toggle"
@@ -198,7 +198,7 @@ const Layout = ({ children }: LayoutProps) => {
                 aria-label={intl.formatMessage(messages.goBack)}
                 className={`mr-2 text-strong ${
                   isScrolled ? 'opacity-90' : 'opacity-70'
-                } transition duration-300 hover:text-strong focus:text-strong focus:outline-none`}
+                } transition duration-300 hover:text-strong focus:text-strong focus:outline-hidden`}
                 onClick={goBack}
               >
                 <ArrowLeftIcon className="w-7" />
@@ -213,7 +213,7 @@ const Layout = ({ children }: LayoutProps) => {
 
           <main
             ref={mainRef}
-            className="relative top-16 z-0 focus:outline-none"
+            className="relative top-16 z-0 focus:outline-hidden"
             tabIndex={0}
             data-seerr="page"
           >

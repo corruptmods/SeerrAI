@@ -165,7 +165,7 @@ export const judgeMovieFile = async (
 };
 
 /** The movie and its file as episode shapes, for the plan. */
-const asEpisodes = (ctx: MovieContext) => {
+export const movieAsEpisodes = (ctx: MovieContext) => {
   const { movie, file } = ctx;
   const episode: SonarrEpisode = {
     id: movie.id,
@@ -219,7 +219,7 @@ export const judgeMoviePack = async (
   for (const file of videos) {
     judged.push(await judgeMovieFile(file, packTitle, ctx, alone));
   }
-  const { episodes, files: onDisk } = asEpisodes(ctx);
+  const { episodes, files: onDisk } = movieAsEpisodes(ctx);
   const plan = dedupe(
     judged.map(({ problem, ...entry }) =>
       problem

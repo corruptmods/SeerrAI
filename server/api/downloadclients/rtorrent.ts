@@ -122,12 +122,7 @@ export const rtorrentDownload = (torrent: RtorrentTorrent): LiveDownload => {
 };
 
 type XmlValue =
-  | string
-  | number
-  | boolean
-  | XmlValue[]
-  | { [name: string]: XmlValue }
-  | null;
+  string | number | boolean | XmlValue[] | { [name: string]: XmlValue } | null;
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -441,7 +436,9 @@ class RtorrentAPI implements TorrentClient {
       return await xmlRpcResult(String(data));
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 401) {
-        throw new Error('rTorrent did not accept the username or password.');
+        throw new Error('rTorrent did not accept the username or password.', {
+          cause: e,
+        });
       }
       throw e;
     }

@@ -29,7 +29,7 @@ const DeclineReason = ({
     return (
       <div className={`flex min-w-0 items-start text-sm ${className ?? ''}`}>
         <span className="card-field-name">{label}</span>
-        <span className="min-w-0 whitespace-pre-line break-words">
+        <span className="min-w-0 wrap-break-word whitespace-pre-line">
           {reason}
         </span>
       </div>
@@ -39,7 +39,7 @@ const DeclineReason = ({
   return (
     <Tooltip
       content={
-        <span className="whitespace-pre-line break-words">{reason}</span>
+        <span className="wrap-break-word whitespace-pre-line">{reason}</span>
       }
       className="max-w-xs"
     >
@@ -51,7 +51,7 @@ const DeclineReason = ({
       ) : (
         <div className={`flex min-w-0 items-start text-sm ${className ?? ''}`}>
           <span className="card-field-name">{label}</span>
-          <span className="min-w-0 whitespace-pre-line break-words text-gray-300 sm:line-clamp-2">
+          <span className="min-w-0 wrap-break-word whitespace-pre-line text-gray-300 sm:line-clamp-2">
             {reason}
           </span>
         </div>

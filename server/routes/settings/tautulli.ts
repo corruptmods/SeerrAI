@@ -133,6 +133,7 @@ tautulliSettingsRoutes.post('/', async (req, res, next) => {
 tautulliSettingsRoutes.delete('/', async (_req, res) => {
   const settings = getSettings();
   settings.tautulli = { ...EMPTY };
+  settings.forgetUnreadable('tautulli');
   await settings.save();
   return res.status(200).json(shown(settings.tautulli));
 });

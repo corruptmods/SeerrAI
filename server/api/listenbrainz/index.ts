@@ -48,10 +48,7 @@ class ListenBrainzAPI extends ExternalAPI {
   }: {
     days?: number;
     sort?:
-      | 'release_date'
-      | 'artist_credit_name'
-      | 'release_name'
-      | 'confidence';
+      'release_date' | 'artist_credit_name' | 'release_name' | 'confidence';
   } = {}): Promise<LbFreshReleasesResponse> {
     return this.get<LbFreshReleasesResponse>(
       '/explore/fresh-releases',

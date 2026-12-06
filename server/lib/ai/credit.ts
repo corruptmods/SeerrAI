@@ -427,7 +427,7 @@ export const providerSpend = async (
     reports.set(key, { until: Date.now() + REPORT_TTL_MS, spent });
     return spent;
   } catch (e) {
-    throw new Error(explainReport(e, provider, adminKey));
+    throw new Error(explainReport(e, provider, adminKey), { cause: e });
   }
 };
 

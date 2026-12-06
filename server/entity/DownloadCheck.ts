@@ -75,12 +75,7 @@ export type CheckAction = 'reject' | 'drop' | 'clear' | 'import' | 'review';
  * - gone: left the queue before anything was done
  */
 export type CheckStatus =
-  | 'would'
-  | 'waiting'
-  | 'done'
-  | 'failed'
-  | 'dismissed'
-  | 'gone';
+  'would' | 'waiting' | 'done' | 'failed' | 'dismissed' | 'gone';
 
 /**
  * A download Download Check flagged, and what it did. One row per download and

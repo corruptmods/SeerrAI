@@ -56,7 +56,7 @@ const ModelPicker = ({
   }
 
   return (
-    <div className="w-full space-y-2">
+    <div className="space-y-2 w-full">
       <select
         id={id}
         value={other ? OTHER : value}

@@ -105,7 +105,7 @@ const ContainerResources = () => {
   return (
     <div className="mb-8 max-w-3xl xl:max-w-none">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
+        <h4 className="text-sm font-semibold tracking-wider text-gray-400 uppercase">
           {intl.formatMessage(messages.title)}
         </h4>
         {current.inContainer && (
@@ -140,7 +140,7 @@ const ContainerResources = () => {
         </p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow">
+          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow-sm">
             <div className="text-sm text-gray-400">
               {intl.formatMessage(messages.cpu)}
             </div>
@@ -165,7 +165,7 @@ const ContainerResources = () => {
             />
           </div>
 
-          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow">
+          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow-sm">
             <div className="text-sm text-gray-400">
               {intl.formatMessage(messages.memory)}
             </div>

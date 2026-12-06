@@ -41,6 +41,7 @@ import {
   prowlarrUnavailable,
   readTitleRef,
   runTool,
+  startApprovedArchiveGrab,
   startApprovedGrab,
   titleRef,
 } from '@server/lib/agent/tools';
@@ -1315,6 +1316,15 @@ class Agent {
     const lines: string[] = [];
     for (const change of decision.changes) {
       try {
+        if (change.kind === 'archiveGrab') {
+          const said = await startApprovedArchiveGrab(
+            state,
+            change,
+            `AI agent, approved by ${decision.by}`
+          );
+          lines.push(`Done: ${change.headline}. ${said}`);
+          continue;
+        }
         if (change.kind === 'replace' || change.kind === 'oversizeGrab') {
           // The grab records itself, like any download it starts.
           const said = await startApprovedGrab(
@@ -1583,7 +1593,7 @@ class Agent {
     let asked: string | null = null;
     const proposed: ProposedChange[] = [];
     let messages: ConverseMessage[] | null = null;
-    let answerIssue = false;
+    let answerIssue: boolean;
     try {
       const problem = this.problem(user);
       if (problem || !user) {
@@ -1642,7 +1652,7 @@ class Agent {
           string,
           { title: TitleRef; notes: AgentNote[] }
         >();
-        for (let i = 0; i < unfiled.length; ) {
+        for (let i = 0; i < unfiled.length;) {
           const title = unfiled[i].title ?? bound;
           if (!title) {
             i++;
@@ -1741,7 +1751,7 @@ class Agent {
         (run.trigger === 'report' && !reportOf(run).replace) ||
         BROAD_ASK.test(run.ask ?? '');
 
-      for (; !direct; ) {
+      for (; !direct;) {
         // An admin may stop it or say something mid-run: checked before every
         // step.
         const live = this.live.get(run.id);

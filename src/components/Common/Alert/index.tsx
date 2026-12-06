@@ -11,10 +11,10 @@ interface AlertProps {
 }
 
 const Alert = ({ title, children, type }: AlertProps) => {
-  // Theme colours (tailwind.config.js). Light mode has its own text: dark
+  // Theme colours (@theme in globals.css). Light mode has its own text: dark
   // mode's pale text is lost on a light page.
   let design = {
-    bgColor: 'border border-warning backdrop-blur bg-warning-soft/20',
+    bgColor: 'border border-warning backdrop-blur-sm bg-warning-soft/20',
     titleColor: 'text-yellow-100 light:text-warning-text',
     textColor: 'text-yellow-300 light:text-warning-text',
     svg: <ExclamationTriangleIcon className="h-5 w-5" />,
@@ -23,7 +23,7 @@ const Alert = ({ title, children, type }: AlertProps) => {
   switch (type) {
     case 'info':
       design = {
-        bgColor: 'border border-info backdrop-blur bg-info-soft/20',
+        bgColor: 'border border-info backdrop-blur-sm bg-info-soft/20',
         titleColor: 'text-gray-100',
         textColor: 'text-default',
         svg: <InformationCircleIcon className="h-5 w-5" />,
@@ -42,7 +42,7 @@ const Alert = ({ title, children, type }: AlertProps) => {
   return (
     <div className={`mb-4 rounded-md p-4 ${design.bgColor}`} data-seerr="alert">
       <div className="flex">
-        <div className={`flex-shrink-0 ${design.titleColor}`}>{design.svg}</div>
+        <div className={`shrink-0 ${design.titleColor}`}>{design.svg}</div>
         <div className="ml-3">
           {title && (
             <div className={`text-sm font-medium ${design.titleColor}`}>

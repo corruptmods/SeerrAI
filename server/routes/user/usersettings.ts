@@ -92,6 +92,7 @@ import {
 import { forgetWatched } from '@server/lib/watched';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { refuseSealedValues } from '@server/middleware/refuseSealed';
 import { quickConnectSecret } from '@server/routes/auth';
 import { checkAvatarChanged } from '@server/routes/avatarproxy';
 import { ApiError } from '@server/types/error';
@@ -115,6 +116,8 @@ import personalCssRoutes from './customCss';
 const TRAKT_USERNAME = /^(?=.*[\w-])[\w.-]{1,64}$/;
 
 const userSettingsRoutes = Router({ mergeParams: true });
+
+userSettingsRoutes.use(refuseSealedValues);
 
 userSettingsRoutes.use('/css', personalCssRoutes);
 
@@ -350,7 +353,7 @@ userSettingsRoutes.get<{ id: string }, { hasPassword: boolean }>(
     try {
       const user = await userRepository.findOne({
         where: { id: Number(req.params.id) },
-        select: ['id', 'password'],
+        select: { id: true, password: true },
       });
 
       if (!user) {
@@ -377,7 +380,7 @@ userSettingsRoutes.post<
     });
 
     const userWithPassword = await userRepository.findOne({
-      select: ['id', 'password'],
+      select: { id: true, password: true },
       where: { id: Number(req.params.id) },
     });
 
@@ -509,7 +512,7 @@ const linkJellyfinAccount = async (
   const userRepository = getRepository(User);
 
   if (
-    await userRepository.exist({
+    await userRepository.exists({
       where: { [USER_ID[kind]]: account.User.Id },
     })
   ) {
@@ -690,7 +693,7 @@ userSettingsRoutes.post<{ id: string }>(
       const account = await new PlexTvAPI(req.body.authToken).getUser();
 
       // Refuse an account that is already linked.
-      if (await userRepository.exist({ where: { plexId: account.id } })) {
+      if (await userRepository.exists({ where: { plexId: account.id } })) {
         return res.status(422).json({
           message: 'This Plex account is already linked to a Seerr user',
         });
@@ -791,7 +794,7 @@ const linkWithPassword =
 
     // Refuse an account that is already linked.
     if (
-      await userRepository.exist({
+      await userRepository.exists({
         where: { [USERNAME[kind]]: req.body.username },
       })
     ) {
@@ -906,7 +909,7 @@ const linkSiloAccount = async (
   // The account is the Silo's that answered: refused if a reset was marked
   // since, before anything here is read or written for it.
   assertSiloSignInEpoch(epoch);
-  if (await userRepository.exist({ where: { siloUserId: account.id } })) {
+  if (await userRepository.exists({ where: { siloUserId: account.id } })) {
     return {
       status: 422,
       body: {

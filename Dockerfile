@@ -1,31 +1,38 @@
-FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS base
+FROM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
 ARG SOURCE_DATE_EPOCH
 ARG TARGETPLATFORM
 ENV TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
 
 COPY . ./app
 WORKDIR /app
 
+# Node.js 25 and newer come without corepack: pnpm is installed with npm, at
+# the version package.json names.
+RUN npm install -g --no-fund --no-audit "$(node -p "require('./package.json').packageManager")"
+
 FROM base AS prod-deps
 
-# sqlite3's binding is compiled here from the source in its locked package,
-# against this image's own Node.js headers, rather than taken as a
-# downloaded binary. Only node_modules leaves this stage.
+# better-sqlite3's binding is compiled here from the SQLite source bundled in
+# its locked package, against this image's own Node.js headers, rather than
+# taken from the prebuilt binaries the package ships. It has no install
+# script, so nothing runs at install; the prebuilt binaries are deleted with
+# the build leftovers, leaving only the one compiled here. Only node_modules
+# leaves this stage.
 RUN apk add --no-cache python3 make g++
 
 RUN --mount=type=cache,id=seerr-ai-pnpm,target=/pnpm/store CI=true pnpm install --prod --frozen-lockfile
 
-RUN cd node_modules/sqlite3 && \
+RUN cd node_modules/better-sqlite3 && \
   rm -rf build && \
-  /app/node_modules/.bin/node-gyp rebuild --release --nodedir=/usr/local && \
-  mv build/Release/node_sqlite3.node /tmp/node_sqlite3.node && \
-  rm -rf build && \
+  /app/node_modules/.bin/node-gyp rebuild --release --nodedir=/usr/local --force_build=1 && \
+  mv build/Release/better_sqlite3.node /tmp/better_sqlite3.node && \
+  rm -rf build prebuilds deps src && \
   mkdir -p build/Release && \
-  mv /tmp/node_sqlite3.node build/Release/node_sqlite3.node
+  mv /tmp/better_sqlite3.node build/Release/better_sqlite3.node && \
+  node -e "new (require('better-sqlite3'))(':memory:').close()"
 
 # Remove large native modules for linux-x64-gnu platform (we use alpine which is musl-based)
 # not supported in pnpm for now due to this bug: https://github.com/pnpm/pnpm/issues/9654
@@ -44,19 +51,17 @@ RUN if [ -d node_modules/.pnpm ]; then \
   fi
 # Build tools that other packages bring along but the running server never
 # loads: Next's compiler (next.config is plain JavaScript), and @swc/core,
-# ts-node and typescript (the server runs compiled from dist/); node-gyp
-# and the file matching it uses, which only build sqlite3 at install (its
-# undici stays: cheerio uses it at runtime). Source maps go too: nothing
-# reads them.
+# ts-node and typescript (the server runs compiled from dist/); node-gyp and
+# tar, which only build better-sqlite3 above (node-gyp's undici stays: cheerio
+# uses it at runtime, and its file matching stays: TypeORM finds migrations
+# with it). Source maps go too: nothing reads them.
 RUN rm -rf \
   node_modules/.pnpm/@next+swc-* \
   node_modules/.pnpm/@swc+core* \
   node_modules/.pnpm/ts-node@* \
   node_modules/.pnpm/typescript@* \
   node_modules/.pnpm/node-gyp@* \
-  node_modules/.pnpm/tinyglobby@* \
-  node_modules/.pnpm/fdir@* \
-  node_modules/.pnpm/picomatch@* \
+  node_modules/.pnpm/tar@* \
   node_modules/node-gyp && \
   find node_modules/.pnpm -name '*.map' -type f -delete
 
@@ -80,7 +85,7 @@ RUN pnpm build
 
 RUN rm -rf .next/cache && find .next -name '*.map' -type f -delete
 
-FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475
+FROM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ARG SOURCE_DATE_EPOCH
 ARG COMMIT_TAG
 ENV NODE_ENV=production

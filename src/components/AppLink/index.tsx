@@ -118,7 +118,7 @@ const AppLink = () => {
           />
         </div>
       ) : done ? (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4 mt-6">
           <Alert
             type="info"
             title={intl.formatMessage(
@@ -136,7 +136,7 @@ const AppLink = () => {
           )}
         </div>
       ) : asking ? (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4 mt-6">
           <p className="text-lg font-semibold text-white">
             {intl.formatMessage(messages.asks, {
               app: asking.app,
@@ -162,7 +162,7 @@ const AppLink = () => {
         </div>
       ) : (
         <form
-          className="mt-6 space-y-4"
+          className="space-y-4 mt-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (code.trim()) {
@@ -178,7 +178,7 @@ const AppLink = () => {
             <input
               id={codeId}
               type="text"
-              className="mt-1 w-full font-mono text-lg uppercase tracking-widest"
+              className="mt-1 w-full font-mono text-lg tracking-widest uppercase"
               value={code}
               maxLength={12}
               placeholder="K7M-Q2X"

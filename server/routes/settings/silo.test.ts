@@ -587,7 +587,7 @@ describe('a connected Silo', () => {
       getSettings().silo.libraries.find((l) => l.id === '1')?.enabled,
       true
     );
-    res = await post('/silo/library/sync');
+    await post('/silo/library/sync');
     assert.equal(
       getSettings().silo.libraries.find((l) => l.id === '1')?.enabled,
       true,

@@ -213,7 +213,8 @@ class QBittorrentAPI implements TorrentClient {
       }
       if (isAxiosError(e) && e.response?.status === 403) {
         throw new Error(
-          'qBittorrent has turned this address away after too many failed sign-ins. It lets it in again after a while, or when restarted.'
+          'qBittorrent has turned this address away after too many failed sign-ins. It lets it in again after a while, or when restarted.',
+          { cause: e }
         );
       }
       throw e;
@@ -345,7 +346,9 @@ class QBittorrentAPI implements TorrentClient {
       ({ data } = await this.post<typeof data>('/torrents/add', form));
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 409) {
-        throw new Error('qBittorrent would not add the torrent.');
+        throw new Error('qBittorrent would not add the torrent.', {
+          cause: e,
+        });
       }
       throw e;
     }

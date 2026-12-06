@@ -107,7 +107,7 @@ const SingleSignOn = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.title)}</h3>
         <p className="description">
           {intl.formatMessage(messages.description)}
@@ -169,12 +169,12 @@ const SingleSignOn = () => {
             {data.providers.map((provider) => (
               <li
                 key={provider.id}
-                className="col-span-1 rounded-lg bg-gray-800 shadow ring-1 ring-gray-500"
+                className="col-span-1 rounded-lg bg-gray-800 shadow-sm ring-1 ring-gray-500"
               >
-                <div className="flex w-full items-center justify-between space-x-6 p-6">
+                <div className="space-x-6 flex w-full items-center justify-between p-6">
                   <div className="min-w-0 flex-1">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h4 className="min-w-0 break-words font-medium leading-5 text-strong">
+                      <h4 className="min-w-0 leading-5 font-medium wrap-break-word text-strong">
                         {provider.name}
                       </h4>
                       {provider.enabled ? (
@@ -190,13 +190,13 @@ const SingleSignOn = () => {
                         </Badge>
                       )}
                     </div>
-                    <p className="mt-1 break-words text-sm leading-5 text-gray-300">
+                    <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
                       <span className="mr-2 font-bold">
                         {intl.formatMessage(messages.id)}
                       </span>
                       {provider.id}
                     </p>
-                    <p className="mt-1 break-words text-sm leading-5 text-gray-300">
+                    <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
                       <span className="mr-2 font-bold">
                         {intl.formatMessage(messages.issuer)}
                       </span>
@@ -227,7 +227,7 @@ const SingleSignOn = () => {
                       </div>
                     )}
                   </div>
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center opacity-50">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center opacity-50">
                     {provider.logoUrl ? (
                       // A picture the admin chose, from wherever it is kept.
                       // eslint-disable-next-line @next/next/no-img-element
@@ -258,11 +258,11 @@ const SingleSignOn = () => {
                 />
               </li>
             ))}
-            <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
+            <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
               <div className="flex h-full w-full items-center justify-center">
                 <Button
                   buttonType="ghost"
-                  className="mb-3 mt-3"
+                  className="mt-3 mb-3"
                   onClick={() => setEditing({ provider: null })}
                 >
                   <PlusIcon />

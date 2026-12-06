@@ -343,7 +343,7 @@ const AiBulkSheet = ({
       >
         <div className="space-y-4 text-sm" data-testid="ai-bulk-sheet">
           {error && (
-            <p className="rounded bg-red-900/40 px-3 py-2 text-red-200 light:bg-danger-soft/15 light:text-danger-text">
+            <p className="rounded-sm bg-red-900/40 px-3 py-2 text-red-200 light:bg-danger-soft/15 light:text-danger-text">
               {error}
             </p>
           )}
@@ -465,7 +465,7 @@ const AiBulkSheet = ({
             </button>
           )}
 
-          <ul className="max-h-[45vh] space-y-1 overflow-y-auto">
+          <ul className="space-y-1 max-h-[45vh] overflow-y-auto">
             {titles.map((title) => {
               const status = statusOf(title);
               const locked =
@@ -487,16 +487,16 @@ const AiBulkSheet = ({
                       onChange={() => toggle(title)}
                     />
                     <PosterBackground
-                      className="h-12 w-8 flex-none rounded bg-gray-700 bg-cover bg-center"
+                      className="h-12 w-8 flex-none rounded-sm bg-gray-700 bg-cover bg-center"
                       posterPath={title.posterPath}
                       size="w92"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-gray-100">
+                      <span className="block wrap-break-word text-gray-100">
                         {resultLabel(title)}
                       </span>
                       <span
-                        className={`block break-words text-xs ${
+                        className={`block text-xs wrap-break-word ${
                           failed ? 'text-red-300' : 'text-gray-400'
                         }`}
                       >

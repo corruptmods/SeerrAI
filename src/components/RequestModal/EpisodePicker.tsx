@@ -69,7 +69,7 @@ const EpisodePicker = ({
 
   return (
     <div className="space-y-1 px-4 py-3">
-      <div className="mb-2 flex space-x-3 text-xs">
+      <div className="space-x-3 mb-2 flex text-xs">
         <button
           className="text-indigo-400 hover:text-indigo-300 light:text-accent-text light:hover:text-accent-text"
           onClick={() => onChange(allNumbers, allNumbers.length)}
@@ -87,16 +87,16 @@ const EpisodePicker = ({
       </div>
       {data.episodes.map((episode) => (
         <label
-          className="flex items-center space-x-3 py-1 text-sm text-gray-200"
+          className="space-x-3 flex items-center py-1 text-sm text-gray-200"
           key={`episode-${seasonNumber}-${episode.episodeNumber}`}
         >
           <input
             checked={checked.includes(episode.episodeNumber)}
-            className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+            className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
             onChange={() => toggle(episode.episodeNumber)}
             type="checkbox"
           />
-          <span className="min-w-0 flex-1 break-words">
+          <span className="min-w-0 flex-1 wrap-break-word">
             {episode.episodeNumber}. {episode.name}
           </span>
           {episode.available && (

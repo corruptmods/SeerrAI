@@ -32,6 +32,8 @@ export type ChangeKind =
   | 'replace'
   /** A grab outside Sonarr's or Radarr's size limits, also via grab. */
   | 'oversizeGrab'
+  /** An archive.org item, via archive_grab. */
+  | 'archiveGrab'
   | 'blockGroup'
   | 'unblockGroup'
   | 'markFailed'
@@ -92,7 +94,10 @@ const whereDeletedGo = async (api: FixRadarr | FixSonarr, app: string) => {
 // ---- describing ------------------------------------------------------------
 
 export interface ChangeInput {
-  kind: Exclude<ChangeKind, 'replace' | 'oversizeGrab' | 'replaceSeason'>;
+  kind: Exclude<
+    ChangeKind,
+    'replace' | 'oversizeGrab' | 'archiveGrab' | 'replaceSeason'
+  >;
   title?: TitleRef;
   name?: string;
   group?: string;
@@ -525,6 +530,7 @@ export const applyChange = async (change: ProposedChange): Promise<string> => {
     }
     case 'replace':
     case 'oversizeGrab':
+    case 'archiveGrab':
       throw new ChangeError('Downloading is done by the agent’s grab.');
     case 'replaceSeason': {
       const outcome = await applySeasonChange(change);

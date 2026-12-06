@@ -184,7 +184,7 @@ const UserPasskeySettings = () => {
           {passkeys.map((passkey) => (
             <li
               key={passkey.id}
-              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 sm:p-6"
+              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
             >
               <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gray-700 sm:h-12 sm:w-12">
                 <FingerPrintIcon className="h-7 w-7 text-indigo-300 light:text-accent-text" />
@@ -211,7 +211,7 @@ const UserPasskeySettings = () => {
                   />
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="min-w-0 break-words text-lg font-semibold text-strong">
+                    <span className="min-w-0 text-lg font-semibold wrap-break-word text-strong">
                       {passkey.name}
                     </span>
                     {passkey.backedUp && (

@@ -168,11 +168,7 @@ interface Done {
 }
 
 export type ApplyStep =
-  | 'formats'
-  | 'profiles'
-  | 'delay'
-  | 'requests'
-  | 'titles';
+  'formats' | 'profiles' | 'delay' | 'requests' | 'titles';
 
 /** An apply under way, for the page's progress bar. */
 export interface ApplyProgress {

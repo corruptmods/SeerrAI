@@ -71,7 +71,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
   return (
     // Matches a title card's height (2:3 poster).
     <div
-      className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
+      className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
       data-testid="request-card"
       ref={ref}
     >
@@ -102,7 +102,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
         </div>
         <Link
           href={href}
-          className="line-clamp-2 whitespace-normal break-words text-base font-bold leading-tight text-strong hover:underline sm:text-lg sm:leading-snug"
+          className="line-clamp-2 text-base leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline sm:text-lg sm:leading-snug"
         >
           {intl.formatMessage(messages.playlistImport)}
         </Link>
@@ -132,7 +132,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
         )}
         {/* Like music requests: status only on phones, to match card heights. */}
         {progress && (
-          <div className="my-0.5 hidden whitespace-normal text-sm sm:my-1 sm:block">
+          <div className="my-0.5 hidden text-sm whitespace-normal sm:my-1 sm:block">
             {progress}
           </div>
         )}
@@ -151,7 +151,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
       </div>
       <Link
         href={href}
-        className="relative z-10 w-20 flex-shrink-0 scale-100 transform-gpu self-center overflow-hidden rounded-md shadow-sm transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
+        className="relative z-10 w-20 shrink-0 scale-100 transform-gpu self-center overflow-hidden rounded-md shadow-xs transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
         // The title on the card is the same link.
         tabIndex={-1}
         aria-hidden

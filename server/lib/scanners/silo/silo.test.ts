@@ -431,6 +431,66 @@ describe('Silo availability', () => {
     );
   });
 
+  /** Static Garden scanned under one series id, then listed under another. */
+  const recreated = async (episodes: { standard: boolean; uhd: boolean }[]) => {
+    getSettings().sonarr = [sonarr4k];
+    shows.set(9411, fakeShow(9411, 'Static Garden', [season(1, 1)]));
+    silo.items = [
+      siloSeries('series-a', { tmdbId: 9411 }),
+      siloEpisode('series-a', 1, 1),
+    ];
+    await scanner().run();
+    assert.equal((await media(9411, MediaType.TV)).siloMediaId, 'series-a');
+
+    silo.items = [
+      siloSeries('series-b', { tmdbId: 9411 }),
+      siloEpisode('series-b', 1, 1),
+    ];
+    // As a recently added scan records the new series' episodes.
+    await getRepository(SiloEpisode).save(
+      episodes.map(
+        (versions, i) =>
+          new SiloEpisode({
+            contentId: `series-b-1-${i + 1}`,
+            seriesId: 'series-b',
+            libraryIds: ['2'],
+            season: 1,
+            episode: i + 1,
+            ...versions,
+          })
+      )
+    );
+    silo.items.push(
+      ...episodes.slice(1).map((_, i) => siloEpisode('series-b', 1, i + 2))
+    );
+    Object.defineProperty(availabilitySync.tmdb, 'getTvShowForScan', {
+      value: async ({ tvId }: { tvId: number }) => shows.get(tvId),
+      configurable: true,
+    });
+    await availabilitySync.run();
+    return media(9411, MediaType.TV);
+  };
+
+  it('relinks a series Silo lists under a new id, by its recorded episodes, while a 4K Sonarr exists', async () => {
+    const show = await recreated([{ standard: true, uhd: false }]);
+    assert.equal(show.status, MediaStatus.AVAILABLE);
+    assert.equal(show.siloMediaId, 'series-b');
+    assert.equal(show.siloMediaId4k, null);
+    assert.equal(show.missingSince, null);
+  });
+
+  it('waits on a series under a new id whose episodes are not recorded yet', async () => {
+    const show = await recreated([]);
+    assert.equal(show.status, MediaStatus.AVAILABLE);
+    assert.ok(show.missingSince);
+  });
+
+  it('does not take a 4K series for the standard one', async () => {
+    const show = await recreated([{ standard: false, uhd: true }]);
+    assert.equal(show.status, MediaStatus.DELETED);
+    assert.equal(show.siloMediaId4k, null);
+  });
+
   it('changes nothing while Silo is down', async () => {
     silo.items = [siloMovie('movie-tmdb-9403', { tmdbId: 9403 })];
     await scanner().run();

@@ -433,7 +433,7 @@ const MusicRequestModal = ({
             <label className="flex items-center gap-2 text-sm text-gray-300">
               <input
                 type="checkbox"
-                className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+                className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                 checked={allOn}
                 onChange={() => toggle(tickable, !allOn)}
               />
@@ -443,7 +443,7 @@ const MusicRequestModal = ({
             </label>
           )}
         </div>
-        <ul className="mt-2 divide-y divide-gray-700 overflow-hidden rounded-lg border border-gray-700 backdrop-blur">
+        <ul className="mt-2 divide-y divide-gray-700 overflow-hidden rounded-lg border border-gray-700 backdrop-blur-sm">
           {list.map((album) => {
             const tickableAlbum = canTick(album);
             return (
@@ -457,18 +457,18 @@ const MusicRequestModal = ({
                 >
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600 disabled:opacity-50"
+                    className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600 disabled:opacity-50"
                     checked={tickableAlbum ? chosen.includes(album.id) : true}
                     disabled={!tickableAlbum}
                     onChange={() =>
                       toggle([album.id], !chosen.includes(album.id))
                     }
                   />
-                  <span className="min-w-0 flex-1 break-words">
+                  <span className="min-w-0 flex-1 wrap-break-word">
                     {album.title}
                   </span>
                   {!tickableAlbum && <MusicStatusBadge status={album.status} />}
-                  <span className="w-10 shrink-0 text-right tabular-nums text-gray-400">
+                  <span className="w-10 shrink-0 text-right text-gray-400 tabular-nums">
                     {yearOf(album.releaseDate) ?? ''}
                   </span>
                 </label>
@@ -615,9 +615,9 @@ const MusicRequestModal = ({
                 count: editRequest.songs.length,
               })}
             </p>
-            <ul className="mt-1 space-y-1 text-sm text-gray-300">
+            <ul className="space-y-1 mt-1 text-sm text-gray-300">
               {editRequest.songs.map((song) => (
-                <li key={song.id} className="break-words">
+                <li key={song.id} className="wrap-break-word">
                   {songName(song.title, song.version)}
                 </li>
               ))}

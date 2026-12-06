@@ -1,3 +1,4 @@
+import { ArchiveUnavailable, archiveOrg } from '@server/api/archiveorg';
 import type { TorrentClient } from '@server/api/downloadclients';
 import {
   downloadClientFor,
@@ -32,6 +33,25 @@ import {
 } from '@server/lib/agent/numbering';
 import type { AlbumContext } from '@server/lib/backfill/albums';
 import { judgeAlbumPack } from '@server/lib/backfill/albums';
+import type { ArchiveCheck } from '@server/lib/backfill/archive';
+import {
+  ARCHIVE_INDEXER,
+  ARCHIVE_INDEXER_ID,
+  albumQuery,
+  archiveGuid,
+  archiveIdOf,
+  archiveSearches,
+  checkAlbum,
+  checkMovie,
+  checkSeries,
+  isArchiveFind,
+  movieQuery,
+  planAlbum,
+  planMovie,
+  planSeries,
+  screenDocs,
+  seriesQuery,
+} from '@server/lib/backfill/archive';
 import type { OwnArrSearch } from '@server/lib/backfill/arrSearch';
 import {
   arrIndexer,
@@ -141,7 +161,7 @@ import type {
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAxiosError } from 'axios';
-import { In, IsNull, MoreThan, Not } from 'typeorm';
+import { In, IsNull, Like, MoreThan, Not } from 'typeorm';
 
 /*
  * Backfill's engine.
@@ -300,6 +320,11 @@ interface Target {
   ): Promise<{ plan: PlanEntry[]; summary: PlanSummary }>;
   /** Files to take that are outside the app's size limits. */
   sizeCheck?(plan: PlanEntry[]): SizeProblem[];
+  /** What the title is, for archive.org's matching. */
+  source:
+    | { kind: 'movie'; ctx: MovieContext }
+    | { kind: 'series'; ctx: SeriesContext; missing: SonarrEpisode[] }
+    | { kind: 'album'; ctx: AlbumContext };
   /** The title's own *arr, and its interactive searches for the title. */
   arr: {
     app: 'Sonarr' | 'Radarr' | 'Lidarr';
@@ -502,6 +527,11 @@ interface SearchAllEnd {
 /** Minimum time between early ticks for finished downloads. */
 const KICK_EVERY_MS = 30_000;
 
+/** archive.org search results read, items opened, torrents fetched. */
+const ARCHIVE_ROWS = 50;
+const ARCHIVE_ITEMS = 6;
+const ARCHIVE_TORRENTS = 3;
+
 class Backfill {
   private scanning = false;
   /** When requested titles were last checked for Search Right After. */
@@ -518,6 +548,8 @@ class Backfill {
    */
   private ticking = false;
   private searching = new Set<number>();
+  /** Why archive.org could not be searched for a title just now. */
+  private archiveTrouble = new Map<number, string>();
   private failures = new Map<number, number>();
   private starting = new Set<number>();
   /** Hashes of magnet links being read for their file lists. */
@@ -840,8 +872,7 @@ class Backfill {
    * the agent can look for another. Set by the agent.
    */
   public onAgentDownloadFailed:
-    | ((job: BackfillJob) => Promise<AgentHandBack>)
-    | null = null;
+    ((job: BackfillJob) => Promise<AgentHandBack>) | null = null;
 
   private nothingFound(row: BackfillSeries) {
     try {
@@ -1795,6 +1826,7 @@ class Backfill {
           };
         },
         judge: (files, packTitle) => judgeAlbumPack(files, packTitle, ctx),
+        source: { kind: 'album', ctx },
         arr: {
           app: 'Lidarr',
           server: this.arrServer(row),
@@ -1825,6 +1857,7 @@ class Backfill {
           };
         },
         judge: (files, packTitle) => judgeMoviePack(files, packTitle, ctx),
+        source: { kind: 'movie', ctx },
         sizeCheck: await this.sizeChecker(
           ctx.radarr,
           ctx.profile,
@@ -1925,6 +1958,7 @@ class Backfill {
       },
       judge: (files, packTitle, secondOpinion) =>
         judgePack(files, packTitle, { ...ctx, secondOpinion }),
+      source: { kind: 'series', ctx, missing },
       sizeCheck: await this.sizeChecker(
         ctx.sonarr,
         ctx.profile,
@@ -2336,6 +2370,19 @@ class Backfill {
         }
       );
       const results = opened.filter((c): c is BackfillCandidate => c !== null);
+      // Nothing usable from the usual sources: archive.org, if it is on.
+      if (
+        archiveSearches(settings, row.kind) &&
+        !results.some((c) => c.status === 'ready') &&
+        !options.cancelled?.() &&
+        !(await getRepository(BackfillJob).count({
+          where: { seriesId: id, status: In([...ACTIVE, 'paused']) },
+        }))
+      ) {
+        results.push(
+          ...(await this.searchArchive(row, target, passedOver, options))
+        );
+      }
       // Cancelled midway: results are partial, so keep the last search's
       // findings and restore the title's status.
       if (options.cancelled?.()) {
@@ -2483,6 +2530,262 @@ class Backfill {
   }
 
   /**
+   * Searches archive.org for a title nothing usable was found for, and
+   * returns what it has as candidates: one per item that could be the
+   * title, ready for an admin (never taken on its own), or turned down with
+   * why. Items plainly about something else are left out. Polite: one item
+   * at a time, a few torrents at most, answers cached by the client.
+   */
+  public async searchArchive(
+    row: BackfillSeries,
+    target: Target,
+    passedOver: Set<string> = new Set(),
+    options: Pick<SearchOptions, 'cancelled'> = {}
+  ): Promise<BackfillCandidate[]> {
+    const settings = getSettings().backfill;
+    if (!archiveSearches(settings, row.kind)) return [];
+    const client = this.clientFor('torrent');
+    if (!client) {
+      logger.info('archive.org not searched: no torrent client is chosen', {
+        label: LABEL,
+        seriesId: row.id,
+      });
+      return [];
+    }
+    if (client.type === 'rtorrent') {
+      // rTorrent can't use web seeds, and archive.org's torrents rely on
+      // them: nobody else may be seeding.
+      logger.info(
+        'archive.org not searched: rTorrent cannot download from web seeds',
+        { label: LABEL, seriesId: row.id }
+      );
+      return [];
+    }
+    const api = archiveOrg();
+    const source = target.source;
+    const query =
+      source.kind === 'movie'
+        ? movieQuery(
+            source.ctx.names,
+            source.ctx.movie.imdbId,
+            source.ctx.movie.tmdbId
+          )
+        : source.kind === 'album'
+          ? albumQuery(source.ctx.artist.artistName, source.ctx.album.title)
+          : seriesQuery(source.ctx.names);
+    let docs;
+    try {
+      docs = await api.search(query, ARCHIVE_ROWS);
+      this.archiveTrouble.delete(row.id);
+    } catch (e) {
+      const resting = e instanceof ArchiveUnavailable ? e.until : undefined;
+      this.archiveTrouble.set(
+        row.id,
+        resting
+          ? `archive.org is resting after being busy, until ${resting.toLocaleString()}; nothing was searched`
+          : `archive.org could not be searched: ${message(e)}`
+      );
+      logger[resting ? 'info' : 'warn']('archive.org could not be searched', {
+        label: LABEL,
+        seriesId: row.id,
+        title: target.title,
+        errorMessage: message(e),
+      });
+      return [];
+    }
+    // Only results that could be the title, best first, are opened.
+    const screened = screenDocs(docs, source);
+    logger.info(
+      `archive.org has ${docs.length} items for ${target.title}; ${screened.length} could be it`,
+      {
+        label: LABEL,
+        seriesId: row.id,
+        items: screened.slice(0, 10).map((doc) => doc.identifier),
+      }
+    );
+    const fresh = screened.filter(
+      (doc) => !passedOver.has(archiveGuid(doc.identifier))
+    );
+    const found: BackfillCandidate[] = [];
+    let torrents = 0;
+    for (const doc of fresh.slice(0, ARCHIVE_ITEMS)) {
+      if (options.cancelled?.() || torrents >= ARCHIVE_TORRENTS) break;
+      const id = doc.identifier;
+      const candidate = new BackfillCandidate({
+        seriesId: row.id,
+        guid: archiveGuid(id),
+        title: `${doc.title ?? id} (archive.org: ${id})`.slice(0, 500),
+        indexer: ARCHIVE_INDEXER,
+        indexerId: ARCHIVE_INDEXER_ID,
+        protocol: 'torrent',
+        size: 0,
+        seeders: null,
+        publishDate: doc.date ?? null,
+        downloadUrl: api.torrentUrl(id),
+        magnetUrl: null,
+        infoHash: null,
+        plan: [],
+        summary: null,
+        notifiedAt: null,
+      });
+      try {
+        const item = await api.metadata(id);
+        const url = api.itemUrl(id);
+        const check: ArchiveCheck =
+          source.kind === 'movie'
+            ? checkMovie(id, doc, item, source.ctx, url)
+            : source.kind === 'album'
+              ? checkAlbum(id, doc, item, source.ctx, url)
+              : checkSeries(id, doc, item, source.ctx, source.missing, url);
+        if (!check.ok) {
+          logger.debug('archive.org item passed over', {
+            label: LABEL,
+            seriesId: row.id,
+            item: id,
+            reason: check.problem,
+          });
+          if (check.unrelated) continue;
+          candidate.status = 'rejected';
+          candidate.reason = check.problem.slice(0, 250);
+          found.push(candidate);
+          continue;
+        }
+        torrents += 1;
+        const torrent = parseTorrent(await api.torrent(id));
+        candidate.infoHash = torrent.infoHash;
+        if (passedOver.has(torrent.infoHash)) continue;
+        const judged =
+          source.kind === 'movie'
+            ? await planMovie(check.picks, torrent.files, source.ctx)
+            : source.kind === 'album'
+              ? await planAlbum(
+                  check.picks,
+                  torrent.files,
+                  source.ctx,
+                  check.find.format ?? '',
+                  check.find
+                )
+              : await planSeries(check.picks, torrent.files, source.ctx);
+        const { plan, summary } = judged;
+        const reasons: string[] =
+          'reasons' in judged ? (judged.reasons as string[]) : [];
+        candidate.plan = plan;
+        candidate.size = summary.bytes || plan.reduce((n, e) => n + e.size, 0);
+        const outside = target.sizeCheck?.(plan) ?? [];
+        candidate.summary = {
+          ...summary,
+          archive: {
+            ...check.find,
+            reasons: [...check.find.reasons, ...reasons],
+          },
+          ...(outside.length
+            ? { outsideSize: outside.length, sizeNote: sizeNote(outside) }
+            : {}),
+        };
+        const useful =
+          summary.fill > 0 ||
+          (summary.upgrade > 0 &&
+            (settings.includeCutoffUnmet || !target.missing));
+        candidate.status = useful ? 'ready' : 'rejected';
+        candidate.reason = useful
+          ? null
+          : (mainReason(plan) ?? 'Nothing in it the title needs');
+        if (useful) {
+          logger.info('archive.org has something for a title', {
+            label: LABEL,
+            seriesId: row.id,
+            title: target.title,
+            item: id,
+            confidence: check.find.confidence,
+            files: summary.fill + summary.upgrade,
+            licence: check.find.licence ?? 'none given',
+          });
+        }
+      } catch (e) {
+        logger.warn('archive.org item could not be read', {
+          label: LABEL,
+          seriesId: row.id,
+          item: id,
+          errorMessage: message(e),
+        });
+        // Left alone now: the rest of the items would fail the same.
+        if (e instanceof ArchiveUnavailable && api.restingUntil()) {
+          this.archiveTrouble.set(
+            row.id,
+            `archive.org is resting after being busy, until ${api
+              .restingUntil()!
+              .toLocaleString()}; not every item was checked`
+          );
+          break;
+        }
+        candidate.status = 'failed';
+        candidate.reason = plainProblem(e, ARCHIVE_INDEXER).slice(0, 250);
+      }
+      found.push(candidate);
+    }
+    if (!found.some((c) => c.status === 'ready')) {
+      logger.info(`archive.org has nothing usable for ${target.title}`, {
+        label: LABEL,
+        seriesId: row.id,
+      });
+    }
+    return found;
+  }
+
+  /**
+   * Searches archive.org for one title on request (the admin agent), and
+   * keeps what it finds with the title's other candidates, for approval.
+   * Earlier archive.org finds no one acted on are replaced.
+   */
+  public async searchArchiveFor(
+    row: BackfillSeries
+  ): Promise<BackfillCandidate[]> {
+    // A search running for the title replaces its finds when it ends.
+    if (this.searching.has(row.id)) {
+      throw new Error(
+        'Backfill is searching for this title now; try again when it is done.'
+      );
+    }
+    this.searching.add(row.id);
+    try {
+      const candidates = getRepository(BackfillCandidate);
+      const target = await this.target(row);
+      const earlier = await candidates.find({
+        where: {
+          seriesId: row.id,
+          status: In(['skipped', 'approved', 'dead']),
+        },
+      });
+      const passedOver = new Set(
+        earlier.flatMap((c) => [c.guid, c.infoHash ?? ''].filter(Boolean))
+      );
+      this.archiveTrouble.delete(row.id);
+      const found = await this.searchArchive(row, target, passedOver);
+      // Nothing because archive.org could not be asked is not "nothing".
+      const trouble = this.archiveTrouble.get(row.id);
+      if (!found.some((c) => c.status === 'ready') && trouble) {
+        throw new Error(trouble);
+      }
+      await candidates.delete({
+        seriesId: row.id,
+        guid: Like(`${archiveGuid('')}%`),
+        indexerId: ARCHIVE_INDEXER_ID,
+        status: In(['ready', 'rejected', 'failed']),
+      });
+      const saved = await candidates.save(found);
+      if (saved.some((c) => c.status === 'ready')) {
+        await getRepository(BackfillSeries).update(
+          { id: row.id, status: In(['stuck', 'none']) },
+          { status: 'found' }
+        );
+      }
+      return saved;
+    } finally {
+      this.searching.delete(row.id);
+    }
+  }
+
+  /**
    * A release's files (from Prowlarr or an arr's search), as a search reads
    * them, with the torrent hash once known.
    */
@@ -2546,6 +2849,13 @@ class Backfill {
    * indexer waits out its download limit.
    */
   private fetch(candidate: BackfillCandidate): Promise<FetchedRelease> {
+    const item = archiveIdOf(candidate);
+    if (item) {
+      // Approved: fetched even while archive.org rests from searches.
+      return archiveOrg()
+        .torrent(item, { duringRest: true })
+        .then((data): FetchedRelease => ({ kind: 'torrent', data }));
+    }
     return indexerLimits.guard(
       { id: candidate.indexerId, name: candidate.indexer },
       'download',
@@ -2813,6 +3123,12 @@ class Backfill {
     if (!client) {
       throw new Error(
         `No ${candidate.protocol === 'torrent' ? 'torrent' : 'Usenet'} client is chosen in Settings → Backfill.`
+      );
+    }
+    // The client may have changed since the search.
+    if (isArchiveFind(candidate) && client.type === 'rtorrent') {
+      throw new Error(
+        'archive.org items download from its web seeds, which rTorrent can’t use. Choose qBittorrent, Transmission or Deluge for Backfill to download this.'
       );
     }
     const includeAi = options.includeAi ?? true;
@@ -3209,6 +3525,25 @@ class Backfill {
     } catch (e) {
       if (e instanceof IndexerLimitReached) {
         await this.waitOutLimit(job, e, candidate.indexerId);
+        return;
+      }
+      // archive.org busy or out of reach: waited out like an unreachable
+      // app, not counted as the download failing.
+      if (e instanceof ArchiveUnavailable) {
+        const until = e.until ?? archiveOrg().restingUntil();
+        const waiting = until
+          ? `Waiting for archive.org (${e.message}); trying again after ${until.toLocaleString()}`
+          : `Waiting for archive.org (${e.message}); trying again each minute`;
+        job.stage = 'Waiting for archive.org';
+        if (job.log?.at(-1)?.message !== waiting) {
+          this.note(job, 'warn', waiting);
+        }
+        logger.info('Backfill is waiting for archive.org to fetch a torrent', {
+          label: LABEL,
+          jobId: job.id,
+          errorMessage: e.message,
+        });
+        await jobs.save(job);
         return;
       }
       logger.warn('Backfill could not fetch a release from its indexer', {
@@ -3943,6 +4278,9 @@ class Backfill {
       summary: PlanSummary;
       protocol?: string;
       seeders?: number | null;
+      guid?: string | null;
+      indexer?: string | null;
+      indexerId?: number | null;
     },
     wanted?: Set<number>
   ): boolean {
@@ -3950,6 +4288,9 @@ class Backfill {
     const fills = pack.plan.filter((e) => e.action === 'fill');
     return (
       pack.summary.fill > 0 &&
+      // archive.org finds always wait for an admin.
+      !pack.summary.archive &&
+      !isArchiveFind(pack) &&
       !unseeded(pack) &&
       !pack.summary.outsideSize &&
       pack.summary.replaces === 0 &&

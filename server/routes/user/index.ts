@@ -409,7 +409,7 @@ router.post<
 
     if (
       code === '23505' ||
-      code === 'SQLITE_CONSTRAINT' ||
+      code === 'SQLITE_CONSTRAINT_UNIQUE' ||
       /UNIQUE constraint failed|duplicate key value/i.test(message)
     ) {
       logger.debug(
@@ -1272,7 +1272,7 @@ router.get<{ id: string }, WatchlistResponse>(
 
     const user = await getRepository(User).findOneOrFail({
       where: { id: Number(req.params.id) },
-      select: ['id', 'plexToken'],
+      select: { id: true, plexToken: true },
     });
 
     if (user) {

@@ -3,19 +3,31 @@ import { MediaServerType } from '@server/constants/server';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import type { AllSettings } from '@server/lib/settings';
+import type { MigrationContext } from '@server/lib/settings/migrator';
 import { getHostname } from '@server/utils/getHostname';
 
-const migrateApiTokens = async (settings: any): Promise<AllSettings> => {
+const migrateApiTokens = async (
+  settings: any,
+  context?: MigrationContext
+): Promise<AllSettings> => {
   const mediaServerType = settings.main.mediaServerType;
   if (
     !settings.jellyfin?.apiKey &&
+    // A key that couldn't be read is still set: making a new one would
+    // replace it (and the admin's token may be unreadable too).
+    !context?.unreadable.has('jellyfin.apiKey') &&
     (mediaServerType === MediaServerType.JELLYFIN ||
       mediaServerType === MediaServerType.EMBY)
   ) {
     const userRepository = getRepository(User);
     const admin = await userRepository.findOne({
       where: { id: 1 },
-      select: ['id', 'jellyfinAuthToken', 'jellyfinUserId', 'jellyfinDeviceId'],
+      select: {
+        id: true,
+        jellyfinAuthToken: true,
+        jellyfinUserId: true,
+        jellyfinDeviceId: true,
+      },
       order: { id: 'ASC' },
     });
     if (!admin) {

@@ -87,7 +87,7 @@ const LIFETIME_VALUE = (lifetime: ApiKeyLifetime) =>
 
 /** A key's visible prefix. */
 const Prefix = ({ prefix }: { prefix: string }) => (
-  <code className="rounded bg-gray-700/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">
+  <code className="rounded-sm bg-gray-700/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">
     {prefix}…
   </code>
 );
@@ -117,7 +117,7 @@ export const NewKey = ({ secret, hint }: { secret: string; hint?: string }) => {
             value={secret}
             spellCheck={false}
             autoComplete="off"
-            className="min-w-0 flex-1 resize-none break-all font-mono text-sm sm:py-2"
+            className="min-w-0 flex-1 resize-none font-mono text-sm break-all sm:py-2"
             onFocus={(e) => e.target.select()}
           />
           <Button
@@ -298,7 +298,7 @@ const UserApiKeySettings = () => {
           {data.keys.map((key) => (
             <li
               key={key.id}
-              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 sm:p-6"
+              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
             >
               <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gray-700 sm:h-12 sm:w-12">
                 <KeyIcon
@@ -312,7 +312,7 @@ const UserApiKeySettings = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 break-words text-lg font-semibold text-strong">
+                  <span className="min-w-0 text-lg font-semibold wrap-break-word text-strong">
                     {key.name}
                   </span>
                   <Prefix prefix={key.prefix} />

@@ -396,7 +396,7 @@ const SettingsJobs = () => {
                 <label className="text-label">
                   {intl.formatMessage(messages.editJobScheduleCurrent)}
                 </label>
-                <div className="form-input-area mb-1 mt-2">
+                <div className="form-input-area mt-2 mb-1">
                   <div>
                     {jobModalState.job &&
                       cronstrue.toString(jobModalState.job.cronSchedule, {
@@ -624,20 +624,20 @@ const SettingsJobs = () => {
                 key={`job-card-${job.id}`}
                 className="rounded-lg border border-gray-700 bg-gray-800 p-4"
               >
-                <div className="flex items-start justify-between space-x-2">
-                  <div className="flex min-w-0 items-center text-sm font-medium leading-5 text-strong">
-                    <span className="min-w-0 break-words">
+                <div className="space-x-2 flex items-start justify-between">
+                  <div className="flex min-w-0 items-center text-sm leading-5 font-medium text-strong">
+                    <span className="min-w-0 wrap-break-word">
                       {intl.formatMessage(
                         messages[job.id] ?? messages.unknownJob
                       )}
                     </span>
                     {job.running && (
-                      <Spinner className="ml-2 h-4 w-4 flex-shrink-0" />
+                      <Spinner className="ml-2 h-4 w-4 shrink-0" />
                     )}
                   </div>
                   <Badge
                     badgeType={job.type === 'process' ? 'primary' : 'warning'}
-                    className="flex-shrink-0 uppercase"
+                    className="shrink-0 uppercase"
                   >
                     {job.type === 'process'
                       ? intl.formatMessage(messages.process)
@@ -663,7 +663,7 @@ const SettingsJobs = () => {
                     </>
                   )}
                 </div>
-                <div className="mt-3 flex space-x-2">
+                <div className="mt-3 space-x-2 flex">
                   {job.interval !== 'fixed' && (
                     <Button
                       className="flex-1 justify-center"
@@ -873,7 +873,7 @@ const SettingsJobs = () => {
           </div>
         </>
       )}
-      <div className="break-words">
+      <div className="wrap-break-word">
         <h3 className="heading">{intl.formatMessage(messages.imagecache)}</h3>
         <p className="description">
           {intl.formatMessage(messages.imagecacheDescription, {

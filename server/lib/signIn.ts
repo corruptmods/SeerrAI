@@ -240,8 +240,7 @@ type SharedUsers = Awaited<
   ReturnType<PlexTvAPI['getUsers']>
 >['MediaContainer']['User'];
 let plexUsersCache:
-  | { token: string; at: number; users: Promise<SharedUsers> }
-  | undefined;
+  { token: string; at: number; users: Promise<SharedUsers> } | undefined;
 
 /**
  * The owner's Plex share list. Background checks of people already signed in

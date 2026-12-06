@@ -166,13 +166,7 @@ export interface LidarrArtistOptions {
 export interface LidarrAddArtistOptions extends LidarrArtistOptions {
   addOptions: {
     monitor:
-      | 'all'
-      | 'future'
-      | 'missing'
-      | 'existing'
-      | 'latest'
-      | 'first'
-      | 'none';
+      'all' | 'future' | 'missing' | 'existing' | 'latest' | 'first' | 'none';
     /**
      * Release-group ids to monitor; Lidarr unmonitors the artist's other
      * albums. Only for an artist being added.

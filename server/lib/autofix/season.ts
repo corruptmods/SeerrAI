@@ -75,8 +75,7 @@ interface ReleaseId {
 
 /** The releases an admin approved: a pack, or one per episode. */
 export type ApprovedReleases =
-  | { pack: ReleaseId }
-  | { singles: (ReleaseId & { episodeId: number })[] };
+  { pack: ReleaseId } | { singles: (ReleaseId & { episodeId: number })[] };
 
 const idOf = (release: ArrRelease): ReleaseId => ({
   guid: release.guid,

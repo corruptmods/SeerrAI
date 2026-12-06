@@ -380,7 +380,7 @@ const DownloadCheckPanel = () => {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <div className="min-w-0 font-semibold text-strong">
-                    <span className="break-words">{row.itemTitle}</span>
+                    <span className="wrap-break-word">{row.itemTitle}</span>
                     {row.episodes && (
                       <span className="ml-1.5 text-sm font-normal text-gray-400">
                         {row.episodes}
@@ -403,7 +403,7 @@ const DownloadCheckPanel = () => {
                 {why && (
                   <div className="mt-0.5 text-sm text-gray-400">{why}</div>
                 )}
-                <div className="mt-0.5 break-all text-xs text-gray-500">
+                <div className="mt-0.5 text-xs break-all text-gray-500">
                   {row.title}
                 </div>
                 <div className="mt-0.5 text-xs text-gray-500">
@@ -429,7 +429,7 @@ const DownloadCheckPanel = () => {
                         app: appName(row.app),
                       })}
                     </summary>
-                    <p className="mt-1 whitespace-pre-line break-words">
+                    <p className="mt-1 wrap-break-word whitespace-pre-line">
                       {row.detail}
                     </p>
                   </details>

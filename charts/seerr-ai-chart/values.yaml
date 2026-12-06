@@ -39,6 +39,19 @@ extraEnv: []
 # -- Environment variables from secrets or configmaps to add to the Seerr AI pods
 extraEnvFrom: []
 
+# Encrypting stored secrets (passwords, API keys, tokens), off unless a Secret is named.
+# Create one with: kubectl create secret generic seerr-ai-secrets-key --from-file=seerr-secrets.key
+# See https://github.com/corruptmods/SeerrAI/blob/main/docs/seerr-ai/install.md#encrypting-stored-secrets
+secretsKey:
+  # -- An existing Secret holding the key (32 random bytes as base64). It is mounted read-only and SEERR_SECRETS_KEY_FILE is set to it. Empty stores secrets as plain text.
+  existingSecret: ''
+  # -- The item in that Secret holding the key
+  secretKey: seerr-secrets.key
+  # -- An existing Secret holding the previous key, only while changing keys or turning encryption off (SEERR_SECRETS_PREVIOUS_KEY_FILE)
+  previousExistingSecret: ''
+  # -- The item in that Secret holding the previous key
+  previousSecretKey: seerr-secrets.key
+
 serviceAccount:
   # -- Specifies whether a service account should be created
   create: true

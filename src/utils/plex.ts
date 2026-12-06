@@ -42,12 +42,7 @@ const PLEX_TIMEOUT_MS = 15000;
  * - failed: anything else.
  */
 export type PlexSignInProblem =
-  | 'popup'
-  | 'closed'
-  | 'unreachable'
-  | 'expired'
-  | 'notSignedIn'
-  | 'failed';
+  'popup' | 'closed' | 'unreachable' | 'expired' | 'notSignedIn' | 'failed';
 
 export class PlexSignInError extends Error {
   public problem: PlexSignInProblem;

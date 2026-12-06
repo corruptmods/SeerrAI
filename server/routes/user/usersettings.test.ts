@@ -1447,7 +1447,12 @@ describe('a key linking an account or setting a password', () => {
         email: 'friend@seerr.dev',
       });
       const beforeAccount = await getRepository(User).findOneOrFail({
-        select: ['id', 'password', 'plexId', 'jellyfinUserId'],
+        select: {
+          id: true,
+          password: true,
+          plexId: true,
+          jellyfinUserId: true,
+        },
         where: { id: friend.id },
       });
       const { key, publicId, secretHash } = makeKey();
@@ -1477,7 +1482,12 @@ describe('a key linking an account or setting a password', () => {
         }
       }
       const after = await getRepository(User).findOneOrFail({
-        select: ['id', 'password', 'plexId', 'jellyfinUserId'],
+        select: {
+          id: true,
+          password: true,
+          plexId: true,
+          jellyfinUserId: true,
+        },
         where: { id: friend.id },
       });
       assert.deepStrictEqual(after, beforeAccount);

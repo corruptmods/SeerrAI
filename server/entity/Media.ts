@@ -311,6 +311,17 @@ class Media {
   @Column({ type: 'simple-json', nullable: true })
   public quality?: StoredQuality | null;
 
+  /**
+   * When the availability sync first found this version missing from every
+   * media server on evidence too weak to mark it removed at once; a later
+   * sync confirms it (lib/availabilitySync). Null otherwise.
+   */
+  @DbAwareColumn({ type: 'datetime', nullable: true })
+  public missingSince?: Date | null;
+
+  @DbAwareColumn({ type: 'datetime', nullable: true })
+  public missingSince4k?: Date | null;
+
   /** What the title is here in, standard and 4K, when it's available. */
   public availableQuality?: AvailableQuality;
   public availableQuality4k?: AvailableQuality;
@@ -354,6 +365,7 @@ class Media {
       this.jellyfinMediaId = null;
       this.embyMediaId = null;
       this.siloMediaId = null;
+      this.missingSince = null;
     }
     if (is4k === undefined || is4k) {
       this.serviceId4k = null;
@@ -363,6 +375,7 @@ class Media {
       this.jellyfinMediaId4k = null;
       this.embyMediaId4k = null;
       this.siloMediaId4k = null;
+      this.missingSince4k = null;
     }
   }
 

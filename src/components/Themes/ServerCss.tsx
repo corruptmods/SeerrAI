@@ -42,7 +42,7 @@ interface ServerCssSettings {
 }
 
 const code = (text: React.ReactNode) => (
-  <code className="rounded bg-surface-raised px-1 py-0.5 font-mono text-xs text-strong">
+  <code className="rounded-sm bg-surface-raised px-1 py-0.5 font-mono text-xs text-strong">
     {text}
   </code>
 );

@@ -54,7 +54,7 @@ const NotificationType = ({
                 {option.description}
               </span>
               {off && turnedOffNote && (
-                <span className="font-normal italic text-gray-400">
+                <span className="font-normal text-gray-400 italic">
                   {turnedOffNote}
                 </span>
               )}

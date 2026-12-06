@@ -1,6 +1,6 @@
 # seerr-ai-chart
 
-![Version: 1.3.0](https://img.shields.io/badge/Version-1.3.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026.11.28](https://img.shields.io/badge/AppVersion-2026.11.28-informational?style=flat-square)
+![Version: 1.4.0](https://img.shields.io/badge/Version-1.4.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026.12.6](https://img.shields.io/badge/AppVersion-2026.12.6-informational?style=flat-square)
 
 Seerr AI helm chart for Kubernetes
 
@@ -8,7 +8,7 @@ Seerr AI helm chart for Kubernetes
 
 ## Maintainers
 
-| Name | Email | Url |
+| Name | Email | URL |
 | ---- | ------ | --- |
 | corruptmods |  | <https://github.com/corruptmods> |
 
@@ -29,6 +29,8 @@ helm install seerr-ai oci://ghcr.io/corruptmods/seerr-ai-chart
 Then reach it through its service (port 80, `service.port`), an `ingress` or a `route` (below), and follow the setup. Settings, the database and the image cache live in the `config` volume (5 Gi to start; raise `config.persistence.size` for a big library). More in the [install guide](https://github.com/corruptmods/SeerrAI/blob/main/docs/seerr-ai/install.md#kubernetes).
 
 Seerr AI keeps its database in that volume, so it runs as one pod: a StatefulSet. `replicaCount` is 1, or 0 to stop it while keeping the volume (to move or restore it, say); anything else is refused.
+
+Stored passwords, API keys and tokens can be kept encrypted: put a key in a Secret (`kubectl create secret generic seerr-ai-secrets-key --from-file=seerr-secrets.key`) and set `secretsKey.existingSecret` to its name. See [Encrypting stored secrets](https://github.com/corruptmods/SeerrAI/blob/main/docs/seerr-ai/install.md#encrypting-stored-secrets).
 
 ## Values
 
@@ -87,6 +89,10 @@ Seerr AI keeps its database in that volume, so it runs as one pod: a StatefulSet
 | route.main.matches[0].path.type | string | `"PathPrefix"` |  |
 | route.main.matches[0].path.value | string | `"/"` |  |
 | route.main.parentRefs | list | `[]` |  |
+| secretsKey.existingSecret | string | `""` | An existing Secret holding the key (32 random bytes as base64). It is mounted read-only and SEERR_SECRETS_KEY_FILE is set to it. Empty stores secrets as plain text. |
+| secretsKey.previousExistingSecret | string | `""` | An existing Secret holding the previous key, only while changing keys or turning encryption off (SEERR_SECRETS_PREVIOUS_KEY_FILE) |
+| secretsKey.previousSecretKey | string | `"seerr-secrets.key"` | The item in that Secret holding the previous key |
+| secretsKey.secretKey | string | `"seerr-secrets.key"` | The item in that Secret holding the key |
 | securityContext.allowPrivilegeEscalation | bool | `false` |  |
 | securityContext.capabilities.drop[0] | string | `"ALL"` |  |
 | securityContext.privileged | bool | `false` |  |

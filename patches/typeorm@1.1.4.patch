@@ -1,0 +1,48 @@
+diff --git a/driver/postgres/PostgresQueryRunner.js b/driver/postgres/PostgresQueryRunner.js
+index b991ae0a18be8fbb29146b4bb43e220c72556e0a..836be5d248ed274d7e30be93664374d5853d7c22 100644
+--- a/driver/postgres/PostgresQueryRunner.js
++++ b/driver/postgres/PostgresQueryRunner.js
+@@ -39,6 +39,17 @@ class PostgresQueryRunner extends BaseQueryRunner_1.BaseQueryRunner {
+         this.dataSource = driver.dataSource;
+         this.mode = mode;
+         this.broadcaster = new Broadcaster_1.Broadcaster(this);
++        this.clientIdle = Promise.resolve();
++    }
++    /**
++     * Runs a query on the client once the one before it has finished. pg
++     * 8.19 deprecates queueing queries on a busy client (pg 9 refuses it),
++     * and TypeORM can still run a query runner's queries side by side.
++     */
++    whenClientIdle(run) {
++        const result = this.clientIdle.then(run, run);
++        this.clientIdle = result.then(() => undefined, () => undefined);
++        return result;
+     }
+     // -------------------------------------------------------------------------
+     // Public Methods
+@@ -194,7 +205,7 @@ class PostgresQueryRunner extends BaseQueryRunner_1.BaseQueryRunner {
+         const broadcasterResult = new BroadcasterResult_1.BroadcasterResult();
+         try {
+             const queryStartTime = DateUtils_1.DateUtils.performanceNow();
+-            const raw = await databaseConnection.query(query, parameters);
++            const raw = await this.whenClientIdle(() => databaseConnection.query(query, parameters));
+             // log slow queries if maxQueryExecution time is set
+             const maxQueryExecutionTime = this.driver.options.maxQueryExecutionTime;
+             const queryEndTime = DateUtils_1.DateUtils.performanceNow();
+@@ -249,7 +260,15 @@ class PostgresQueryRunner extends BaseQueryRunner_1.BaseQueryRunner {
+             throw new QueryRunnerAlreadyReleasedError_1.QueryRunnerAlreadyReleasedError();
+         const databaseConnection = await this.connect();
+         this.driver.dataSource.logger.logQuery(query, parameters, this);
+-        const stream = databaseConnection.query(new QueryStream(query, parameters));
++        // A stream holds the client until it ends, so it waits its turn and
++        // the next query waits for it.
++        const started = this.clientIdle.then(() => databaseConnection.query(new QueryStream(query, parameters)));
++        this.clientIdle = started.then((stream) => new Promise((resolve) => {
++            stream.once("end", resolve);
++            stream.once("error", resolve);
++            stream.once("close", resolve);
++        }), () => undefined);
++        const stream = await started;
+         if (onEnd)
+             stream.on("end", onEnd);
+         if (onError)

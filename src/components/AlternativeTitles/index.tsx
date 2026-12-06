@@ -49,7 +49,7 @@ const AlternativeTitles = ({ titles }: { titles?: AlternativeTitle[] }) => {
                 className="flex items-center justify-end gap-1.5"
                 title={where || undefined}
               >
-                <span className="break-words">{title}</span>
+                <span className="wrap-break-word">{title}</span>
                 {countries.slice(0, 3).map((code) => (
                   <Flag key={code} code={code} />
                 ))}

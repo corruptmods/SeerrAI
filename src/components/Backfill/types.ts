@@ -8,13 +8,7 @@ import type { PlanSummary } from '@server/lib/backfill/plan';
 export type TitleKind = 'series' | 'movie' | 'album';
 
 export type SeriesStatus =
-  | 'stuck'
-  | 'searching'
-  | 'found'
-  | 'none'
-  | 'downloading'
-  | 'ignored'
-  | 'done';
+  'stuck' | 'searching' | 'found' | 'none' | 'downloading' | 'ignored' | 'done';
 
 export type JobStatus =
   | 'queued'

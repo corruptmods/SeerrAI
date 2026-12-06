@@ -71,10 +71,10 @@ const Version = ({
   return (
     <li className="flex items-center gap-3 py-2">
       <div className="min-w-0 flex-1">
-        <div className="break-words text-sm text-gray-200">
+        <div className="text-sm wrap-break-word text-gray-200">
           {version.version ?? from ?? song.title}
         </div>
-        <div className="break-words text-xs text-muted">
+        <div className="text-xs wrap-break-word text-muted">
           {details.map((detail, i) => (
             <Fragment key={i}>
               {i > 0 && ' · '}
@@ -135,16 +135,16 @@ const Song = ({
   return (
     <li className="rounded-lg border border-subtle bg-page p-3">
       <div className="flex items-center gap-3">
-        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded">
+        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-sm">
           <MusicImage src={cover?.coverUrl} fallback="album" sizes="3rem" />
         </div>
         <div className="min-w-0">
-          <div className="break-words font-semibold text-default">
+          <div className="font-semibold wrap-break-word text-default">
             {song.title}
           </div>
           <Link
             href={`/music/artist/${song.artistId}`}
-            className="block break-words text-sm text-muted hover:underline"
+            className="block text-sm wrap-break-word text-muted hover:underline"
           >
             {song.artistName}
           </Link>

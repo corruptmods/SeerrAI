@@ -28,9 +28,9 @@ const DropdownItem = ({
     <MenuItem>
       <a
         className={[
-          'button-md menu-item flex cursor-pointer items-center rounded px-4 py-2 text-sm leading-5 focus:outline-none',
+          'button-md menu-item flex cursor-pointer items-center rounded-sm px-4 py-2 text-sm leading-5 focus:outline-hidden',
           buttonType === 'ghost'
-            ? 'bg-transparent from-indigo-600 to-purple-600 text-strong hover:bg-gradient-to-br hover:text-on-accent focus:border-gray-500'
+            ? 'bg-transparent from-indigo-600 to-purple-600 text-strong hover:bg-linear-to-br/srgb hover:text-on-accent focus:border-gray-500'
             : 'bg-accent text-on-accent hover:bg-accent-hover focus:border-indigo-700',
         ].join(' ')}
         {...props}
@@ -63,9 +63,9 @@ const DropdownItems = ({
     >
       <MenuItems
         className={[
-          'absolute right-0 z-40 -mr-1 mt-2 w-56 origin-top-right rounded-md p-1 shadow-lg',
+          'absolute right-0 z-40 mt-2 -mr-1 w-56 origin-top-right rounded-md p-1 shadow-lg',
           dropdownType === 'ghost'
-            ? 'border border-gray-700 bg-gray-800/80 backdrop-blur'
+            ? 'border border-gray-700 bg-gray-800/80 backdrop-blur-sm'
             : 'bg-accent',
           className,
         ].join(' ')}
@@ -98,7 +98,7 @@ const Dropdown = ({
       <MenuButton
         type="button"
         className={[
-          'button-md inline-flex h-full items-center space-x-2 rounded-md border px-4 py-2 text-sm font-medium leading-5 transition duration-150 ease-in-out hover:z-20 focus:z-20 focus:outline-none',
+          'button-md space-x-2 inline-flex h-full items-center rounded-md border px-4 py-2 text-sm leading-5 font-medium transition duration-150 ease-in-out hover:z-20 focus:z-20 focus:outline-hidden',
           buttonType === 'ghost'
             ? 'border-strong bg-transparent text-strong hover:border-gray-200 focus:border-gray-100 active:border-gray-100'
             : `focus:ring-blue border-accent-hover bg-accent/accent-fill text-on-accent hover:border-accent-hover hover:bg-accent active:border-indigo-700 active:bg-indigo-700`,

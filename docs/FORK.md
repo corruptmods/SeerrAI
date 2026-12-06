@@ -10,10 +10,27 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `3f3fee54` (23 November 2026).
+Upstream `develop` has been read through `a60e1da6` (5 December 2026).
 Start the next read from that commit.
 
-From `e59ffce7` to `3f3fee54`:
+From `3f3fee5e` to `a60e1da6`:
+- Taken: #3766 (notification emails stay readable in Gmail's dark mode:
+  `color-scheme` metas set to light only, `bgcolor` on the wrappers, and a
+  solid card behind the request email's text instead of the poster
+  gradient), applied to the fork's Backfill and confirmation emails too.
+  From #3026, its rule that a successful but empty answer from Plex is no
+  answer: the availability sync keeps the title, as for any Plex error.
+- Already here: #3764 (deleting files from a server with id 0 uses that
+  server), #3026 (shows split across 1080p and 4K Plex libraries: the
+  fork's `MediaLibraryItem` rows do this, with a lookup by the title's own
+  ids too), #3754's first half (`images.unoptimized`).
+- Not taken: #3754's second half (removing sharp; the image proxy and AI
+  photos use it), #3026's `plexRatingKeys` column (redundant), #3744
+  (hardened base images need a Docker Hub login in CI and are on Node 22),
+  #3746 (upstream's issue labeller), docs and blog (#3773, #3758), and
+  translations for languages the fork doesn't ship.
+
+From `e59ffce7` to `3f3fee5e`:
 - Already here: #3461 (requests whose server was deleted are failed, with
   the reason; the fork also fails ones with no default server, and Lidarr's,
   and the reconciler sends the notification), #3659 (pending requests
@@ -271,6 +288,51 @@ Three things the harness does that are easy to trip over:
   (`idleTimeoutMillis: 0`); with it on, a connection checked out under a
   faked clock was closed ten seconds later mid-test, about one run in three.
 
+## Tailwind CSS
+
+The web client is on Tailwind CSS 4 (`tailwindcss`, built by
+`@tailwindcss/postcss` in `postcss.config.js`), set up to draw exactly as
+it did on Tailwind 3. There is no `tailwind.config.js`: the theme, plugins,
+variants and the app's own utilities are in `src/styles/globals.css`, and
+the Tailwind 3 colour palette in `src/styles/palette.css`.
+
+- **Layers.** Only the theme and the base styles (Preflight, the forms
+  plugin, the app's base rules) are in cascade layers. The component rules
+  and the utilities are not, as in Tailwind 3's single stylesheet, so
+  specificity decides between them, and both outweigh the inline styles of
+  libraries such as react-select. The forms plugin's focused and ticked
+  states are repeated outside the layers, or a tick box's own `bg-*` class
+  would hide its tick.
+- **Theme colours** read the variables `src/utils/theme` writes, through
+  `@theme inline`, so a variable set further down the page (the date
+  picker's greys) still counts. Named opacities (`bg-surface/fill`,
+  `/panel`, `/bar`, `/accent-fill`) are `--opacity-*` percentages built
+  from those variables. Every other colour (`red-600`, `yellow-200`, …) is
+  Tailwind 3's hex value, not Tailwind 4's OKLCH one.
+- **Tailwind 3 behaviour kept:** borders without a colour class are
+  `gray-200`, placeholders `gray-400`, buttons show a pointer, table cells
+  keep their 1px padding, a ring without a colour class is blue at 50%,
+  and `text-xs` … `text-4xl` keep fixed line heights. `space-*` and `divide-*`
+  are redefined as `@utility` to put the gap before every child but the
+  first, skipping `[hidden]` ones, as Tailwind 3 did; Tailwind 4's own rules
+  for them are undone with `revert-layer` right after `@tailwind utilities`.
+  Component rules write line heights out (`line-height: 1.25rem`), since a
+  `leading-*` there would also set the line height of a `text-*` class on
+  the same element.
+- **Class names are Tailwind 4's:** `rounded-sm` is the old `rounded`,
+  `rounded-xs` the old `rounded-sm`, and likewise `shadow-xs`/`shadow-sm`,
+  `blur-sm`, `drop-shadow-sm`, `backdrop-blur-sm`; `outline-hidden` is the
+  old `outline-none`; `ring-3` the old `ring`; an important modifier goes
+  at the end (`flex-col!`). Gradients are `bg-linear-to-*/srgb`: Tailwind 4
+  mixes in OKLab by default, which shifts the middle of the accent
+  gradients. `wrap-break-word` replaces `break-words`.
+- **`opacity-1`**, which the date picker adds to its open calendar, is kept
+  out of the build (`@source not inline`): it was no class in Tailwind 3
+  and would be 1% opacity in Tailwind 4.
+- **tailwind-merge 3** merges the Tailwind 4 names (Button, LabeledCheckbox).
+  **prettier-plugin-tailwindcss** reads the theme from `globals.css`
+  (`tailwindStylesheet` in `.prettierrc.js`) to sort classes.
+
 ## Rules learned the hard way
 
 Each of these came from a bug that reached a running server.
@@ -281,8 +343,10 @@ Each of these came from a bug that reached a running server.
    `server/routes/apiSpec.test.ts` now fails for any route the app serves
    that the spec does not declare.
 2. **Never build a Tailwind class name at runtime.** `list-cycle-${n}` was
-   stripped from the production CSS and every list card rendered blank. Set
-   the value inline, or keep the rule outside `@layer`.
+   stripped from the production CSS and every list card rendered blank.
+   Tailwind generates a utility (its own or an `@utility`) only for class
+   names it finds whole in the source. Set the value inline, or write a
+   plain CSS rule in `globals.css`, which is always kept.
 3. **Check the compiled CSS, not just the component.** jsdom renders without
    the stylesheet, so a purged rule is invisible to component tests.
 4. **`datetime` is SQLite-only.** Use `DbAwareColumn` for date columns or
@@ -321,6 +385,21 @@ Each of these came from a bug that reached a running server.
 13. **A feature switch is enforced on the server.** Hiding a button is not
     turning a feature off: every route a switch covers checks
     `featureEnabled()` too.
+14. **A new stored secret is marked as one.** A password, API key or token
+    kept in settings goes in `SECRET_SETTINGS`
+    (`server/lib/settings/secretFields.ts`); one kept in a database column
+    gets `transformer: secretColumn('table.column')`. Both are then stored
+    encrypted when the admin gives a key, and Health and the startup pass
+    pick them up. A secret sent to a server also gets its entry in
+    `SECRET_TARGETS`, so one that couldn't be read is dropped, not sent,
+    once its server changes. Never look a row up by such a column: its
+    stored text changes every time it's written. A database value is bound
+    to its column, not its row (the associated data is `db:table.column`),
+    so copying a value to another row of the same column still opens; a
+    settings value is bound to its full path. A settings migration that
+    reads a secret checks `context.unreadable` (its second argument): an
+    unreadable secret reads as empty but is set, and the migration must not
+    replace it or decide from it that the service isn't set up.
 
 ## What's new
 
@@ -358,22 +437,29 @@ below it on its own (`pnpm why <package>`).
 |---|---|---|
 | `handlebars >=4.7.10` | [CVE-2026-106446](https://github.com/advisories/GHSA-8r5x-fm3f-whwj), [CVE-2026-106445](https://github.com/advisories/GHSA-p8wg-vrv2-v86f), [CVE-2026-106444](https://github.com/advisories/GHSA-xw65-4hp5-5hc7), and the 4.7.8 advisories ([GHSA-2w6w-674q-4c4q](https://github.com/advisories/GHSA-2w6w-674q-4c4q) and others) | Only through eslint-plugin-formatjs (ts-jest), a development tool; nothing in the image uses it |
 | `follow-redirects >=1.16.2` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p), and before it [CVE-2026-111756](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8), [CVE-2026-111755](https://github.com/advisories/GHSA-8r9p-f939-6h3c) | Through axios: credential headers sent on after a cross-origin redirect |
-| `typeorm>glob` `>=14.0.2 <15` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), and through glob 14 its minimatch 11 past [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | typeorm finds entity and migration files with it (`glob.sync`, still in 14) |
-| `glob@>=9.0.0 <14.0.2` → `>=14.0.2 <15`, `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Development tools only: jest, which eslint-plugin-formatjs brings and never runs, and the TypeScript ESLint parser. Lint, typecheck and i18n extraction run the same on them |
+| `glob@>=9.0.0 <14.0.2` → `>=14.0.6 <15`, `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Development tools only: jest, which eslint-plugin-formatjs brings and never runs, and the TypeScript ESLint parser. Lint, typecheck and i18n extraction run the same on them |
 | `source-map-js >=1.2.2` | [CVE-2026-93749](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) | Through Next's PostCSS; build only |
-| `tar >=7.5.21` | [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m) | Through sqlite3's build; denial of service on unpacking |
+| `tar >=7.5.24 <8` | [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp), and before it [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m) | Through node-gyp, which builds better-sqlite3; held below 8 (see below) |
+| `execa>cross-spawn` `>=7.1.0 <8` | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) | Through email-templates' preview-email, which only opens email previews in development |
 | `nodemailer 10.1.4` | [GHSA-8c8m-p3m8-cjg8](https://github.com/advisories/GHSA-8c8m-p3m8-cjg8), [GHSA-m943-m63m-w62w](https://github.com/advisories/GHSA-m943-m63m-w62w), [GHSA-85x2-q946-cp5h](https://github.com/advisories/GHSA-85x2-q946-cp5h), and before them [GHSA-v53p-9fqp-m79j](https://github.com/advisories/GHSA-v53p-9fqp-m79j), [GHSA-6vj9-mwq6-2f5v](https://github.com/advisories/GHSA-6vj9-mwq6-2f5v), [GHSA-8vvx-rff5-p5rq](https://github.com/advisories/GHSA-8vvx-rff5-p5rq) and the 9.x advisories | Sends every email |
 | `body-parser >=2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) | Through Express: reads every request body |
 | `multer >=2.5.0` | [GHSA-q7qp-rjg7-q26m](https://github.com/advisories/GHSA-q7qp-rjg7-q26m) | Through express-openapi-validator, for uploads |
 | `fast-uri >=3.1.9 <4` | [GHSA-w74x-v6f9-j3xg](https://github.com/advisories/GHSA-w74x-v6f9-j3xg), [GHSA-wjr9-j795-jxcr](https://github.com/advisories/GHSA-wjr9-j795-jxcr), [GHSA-xhq7-xmqj-769h](https://github.com/advisories/GHSA-xhq7-xmqj-769h), [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) | Through express-openapi-validator's ajv, which checks addresses in API requests; ajv wants 3.x |
-| `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while sqlite3 is built; Seerr AI's own undici is a direct dependency, at 8.12.3 |
+| `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
 `compression` is a direct dependency, held at 1.8.2 for
-[CVE-2026-87776](https://github.com/advisories/GHSA-vc2v-76pw-4v95). Two advisories are knowingly
-left. [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
-(picomatch, no fixed version): only node-gyp's tinyglobby brings it, with
-node-gyp's own patterns, and the image deletes all three with node-gyp.
+[CVE-2026-87776](https://github.com/advisories/GHSA-vc2v-76pw-4v95). Some advisories are knowingly
+left. tar's advisories fixed only in 8 (the 20 tar entries in `auditConfig`):
+tar 8 breaks node-gyp (even 13.1.0 asks for tar 7; its header download
+fails with "extract needs input or file"). tar only unpacks Node.js headers
+from nodejs.org when better-sqlite3 is built outside Docker (the image builds
+against its own headers); the server never loads it, and the image deletes it
+with node-gyp. Drop those entries once node-gyp moves to tar 8. [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+(picomatch, no fixed version): it comes through tinyglobby, which node-gyp
+and TypeORM use. The server loads it, as TypeORM finds its migration files
+with it, but only with the fixed patterns in `server/datasource.ts`, never
+anything a request sends.
 And [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
 (minimatch, fixed only in 11) is left in minimatch 3 under
 email-templates' @ladjs/i18n: its multimatch is only called by that
@@ -386,8 +472,52 @@ merged sets the result's prototype). Seerr AI patches it instead
 (`patches/`, applied by pnpm on install): 4.3.1, which email templates use
 through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
-handled. Drop the patch and that line once deepmerge releases a fix. The Node.js version is pinned by digest in the Dockerfiles;
-2.0.1 moved it to 22.23.4 for the October 2026 security release.
+handled. Drop the patch and that line once deepmerge releases a fix.
+
+TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
+query runner runs one query at a time on its connection
+(`whenClientIdle`, streams included). pg 8.19 deprecates queueing a query on
+a busy connection (pg 9 refuses it). TypeORM 1 runs most of a query runner's
+queries one after another (typeorm#12421), but its query runner still sends
+each straight to the connection, so the patch keeps any left from queueing.
+Port the patch when TypeORM is updated. TypeORM 1 has no `sqlite` driver:
+SQLite goes through better-sqlite3 (`type: 'better-sqlite3'`), on the same
+`config/db/db.sqlite3` file, with WAL as before; its unique-violation error
+code is `SQLITE_CONSTRAINT_UNIQUE` (`server/utils/isUniqueViolation.ts`).
+TypeORM 1 also throws on a `null` or `undefined` value in find and write
+criteria; `server/datasource.ts` sets `invalidWhereValuesBehavior` to
+`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL. connect-typeorm
+2.0.0 asks for TypeORM 0.3 as a peer, but only uses repository calls that 1.x
+keeps.
+
+better-sqlite3 has no install script: its package carries prebuilt binaries
+for x64 and arm64, which local installs use. The Dockerfile instead compiles
+it from the SQLite source in the package (`node-gyp rebuild --force_build=1`
+against the image's Node.js headers) and deletes the prebuilt binaries, so the
+image only holds what it built. Other platforms build it the same way
+(docs/getting-started/buildfromsource.mdx).
+
+The Node.js version is pinned by digest in the Dockerfiles;
+2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
+then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.14.0, Alpine
+3.25), with `engines` at `^26.14.0`, so CI runs on 26 too. Node.js 26 comes
+without corepack, so the Dockerfile installs pnpm with npm at the version
+`packageManager` names.
+
+pnpm is 12. From pnpm 11, its settings (`overrides`, `patchedDependencies`,
+`auditConfig`, and `allowBuilds`, which replaced `onlyBuiltDependencies`) are
+read from `pnpm-workspace.yaml`, not from `package.json`. `allowBuilds` also
+lists the two packages whose install scripts stay blocked (`@scarf/scarf`,
+install telemetry, and `unrs-resolver`, a fallback for a prebuilt binary).
+
+TypeScript is 6.0, the newest that typescript-eslint, ts-node and Next.js can
+use: TypeScript 7 has no JavaScript API yet. The configs drop `baseUrl` and
+`downlevelIteration`, which 7 removes; the server compiles to CommonJS with
+`moduleResolution: bundler`, which TypeScript 6 allows, so packages that are
+ES modules only (the proxy agents, web-push 4) resolve, and Node.js 26 loads
+them with `require()`. web-push goes through
+`server/lib/notifications/pushService.ts`, as an ES module's exports can't be
+stubbed in tests.
 
 ## Layout of the fork's own code
 
@@ -418,6 +548,7 @@ handled. Drop the patch and that line once deepmerge releases a fix. The Node.js
 | `server/lib/siloHistory.ts`, `server/lib/watchHistory/silo.ts` | Seerr AI's copy of Silo's play history (`silo_play`) and the watch source that reads it |
 | `server/lib/scanners/silo/` | Silo's full and recently added scans, and its episode list (`silo_episode`) |
 | `server/lib/libraryAccess/silo.ts` | Silo library sharing (needs the `admin:users` scope) |
+| `server/lib/secrets.ts`, `server/lib/settings/secretFields.ts`, `server/lib/storedSecrets.ts` | encrypting stored secrets: keys and AES-256-GCM, which settings are secrets, and the startup pass over the database columns ([guide](./seerr-ai/install.md#encrypting-stored-secrets)) |
 | `server/test/fakeSilo.ts` | an in-process stand-in Silo for tests: scopes (403), cursor paging and its 200 limit, account tags (If-Match), sign-in and device codes |
 
 ## Deliberate decisions

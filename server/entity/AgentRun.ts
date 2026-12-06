@@ -29,12 +29,7 @@ export type AgentRunPurpose = 'work' | 'approval' | 'follow' | 'retry';
  * resumes once answered. A finished run also resumes when an admin replies.
  */
 export type AgentRunStatus =
-  | 'held'
-  | 'queued'
-  | 'running'
-  | 'waiting'
-  | 'done'
-  | 'failed';
+  'held' | 'queued' | 'running' | 'waiting' | 'done' | 'failed';
 
 /**
  * One step of the agent's log: what it said, each tool call and its result, and

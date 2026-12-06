@@ -191,23 +191,23 @@ const AddCollectionToList = ({
         and its end on wider screens (at the page edge).
       */}
       {isOpen && (
-        <div className="media-action-menu absolute start-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg sm:end-0 sm:start-auto">
+        <div className="media-action-menu absolute start-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg sm:start-auto sm:end-0">
           {lists?.length ? (
-            <ul className="max-h-56 space-y-1 overflow-y-auto">
+            <ul className="space-y-1 max-h-56 overflow-y-auto">
               {lists.map((list) => {
                 const count = has(list.id);
                 const all = count >= total;
                 return (
                   <li key={`list-${list.id}`}>
                     <button
-                      className="flex w-full items-center space-x-2 rounded px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-60 disabled:hover:bg-transparent"
+                      className="space-x-2 flex w-full items-center rounded-sm px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-60 disabled:hover:bg-transparent"
                       disabled={all || pending.includes(list.id)}
                       onClick={() => addTo(list.id, list.name)}
                       type="button"
                     >
                       <input
                         checked={all}
-                        className="h-4 w-4 flex-none rounded border-gray-600 bg-gray-700 text-indigo-600"
+                        className="h-4 w-4 flex-none rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                         readOnly
                         ref={(el) => {
                           if (el) el.indeterminate = count > 0 && !all;
@@ -215,7 +215,7 @@ const AddCollectionToList = ({
                         tabIndex={-1}
                         type="checkbox"
                       />
-                      <span className="min-w-0 flex-1 whitespace-normal break-words">
+                      <span className="min-w-0 flex-1 wrap-break-word whitespace-normal">
                         {list.name}
                         {count > 0 && (
                           <span className="block text-xs text-gray-400">
@@ -239,9 +239,9 @@ const AddCollectionToList = ({
             </p>
           )}
 
-          <div className="mt-2 flex items-center space-x-2 border-t border-gray-700 pt-2">
+          <div className="mt-2 space-x-2 flex items-center border-t border-gray-700 pt-2">
             <input
-              className="min-w-0 flex-1 rounded border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
+              className="min-w-0 flex-1 rounded-sm border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
               onChange={(e) => setNewName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -255,7 +255,7 @@ const AddCollectionToList = ({
             />
             <button
               aria-label={intl.formatMessage(listMessages.create)}
-              className="rounded bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
               disabled={!newName.trim()}
               onClick={createAndAdd}
               type="button"

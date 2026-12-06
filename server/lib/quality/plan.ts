@@ -315,11 +315,7 @@ export type ChangeDetail =
 
 /** What a format does to a matching release in one profile. */
 export type FormatEffect =
-  | 'never'
-  | 'last-resort'
-  | 'lower'
-  | 'prefer'
-  | 'none';
+  'never' | 'last-resort' | 'lower' | 'prefer' | 'none';
 
 export interface PreviewChange {
   itemKind: 'profile' | 'format' | 'delay' | 'requests';

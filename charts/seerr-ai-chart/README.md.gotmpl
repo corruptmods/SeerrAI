@@ -24,4 +24,6 @@ Then reach it through its service (port 80, `service.port`), an `ingress` or a `
 
 Seerr AI keeps its database in that volume, so it runs as one pod: a StatefulSet. `replicaCount` is 1, or 0 to stop it while keeping the volume (to move or restore it, say); anything else is refused.
 
+Stored passwords, API keys and tokens can be kept encrypted: put a key in a Secret (`kubectl create secret generic seerr-ai-secrets-key --from-file=seerr-secrets.key`) and set `secretsKey.existingSecret` to its name. See [Encrypting stored secrets](https://github.com/corruptmods/SeerrAI/blob/main/docs/seerr-ai/install.md#encrypting-stored-secrets).
+
 {{ template "chart.valuesSection" . }}

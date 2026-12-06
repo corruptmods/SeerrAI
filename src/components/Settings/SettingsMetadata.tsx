@@ -274,7 +274,7 @@ const SettingsMetadata = () => {
         <h4 className="mb-3 text-lg font-medium">
           {intl.formatMessage(messages.providerStatus)}
         </h4>
-        <div className="flex flex-col space-y-3">
+        <div className="space-y-3 flex flex-col">
           <div className="flex items-center">
             <span className="mr-2 w-24">TheMovieDB:</span>
             <span
@@ -382,7 +382,7 @@ const SettingsMetadata = () => {
 
                 <SaveBar>
                   <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-sm">
+                    <span className="ml-3 inline-flex rounded-md shadow-xs">
                       <Button
                         buttonType="warning"
                         type="button"
@@ -445,7 +445,7 @@ const SettingsMetadata = () => {
                       </Button>
                     </span>
 
-                    <span className="ml-3 inline-flex rounded-md shadow-sm">
+                    <span className="ml-3 inline-flex rounded-md shadow-xs">
                       <Button
                         data-testid="metadata-save-button"
                         buttonType="primary"

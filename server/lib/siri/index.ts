@@ -146,18 +146,16 @@ class SiriReports {
     kind?: MediaType.MOVIE | MediaType.TV
   ): Promise<{ playing: SiriPlaying[]; item?: string; say: string }> {
     const found = await nowPlaying.playingFor(user, kind);
-    const playing = found.map(
-      (p: NowPlaying): SiriPlaying => ({
-        item: itemOf(p),
-        mediaId: p.media.id,
-        tmdbId: p.media.tmdbId,
-        mediaType: p.media.mediaType === MediaType.MOVIE ? 'movie' : 'tv',
-        title: p.title,
-        season: p.season,
-        episode: p.episode,
-        seen: p.seen,
-      })
-    );
+    const playing = found.map((p: NowPlaying): SiriPlaying => ({
+      item: itemOf(p),
+      mediaId: p.media.id,
+      tmdbId: p.media.tmdbId,
+      mediaType: p.media.mediaType === MediaType.MOVIE ? 'movie' : 'tv',
+      title: p.title,
+      season: p.season,
+      episode: p.episode,
+      seen: p.seen,
+    }));
     this.forgetOld();
     this.offered.set(user.id, {
       until: Date.now() + ANSWER_WITHIN_MS,

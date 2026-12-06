@@ -523,7 +523,7 @@ export const WatchProviderSelector = ({
           onClick={() => choose(provider.id, nextServiceChoice(choice))}
         >
           <div
-            className={`relative m-2 aspect-1 transition ${
+            className={`relative m-2 aspect-square transition ${
               choice === 'notOn' ? 'opacity-40 grayscale' : ''
             }`}
           >
@@ -536,12 +536,12 @@ export const WatchProviderSelector = ({
             />
           </div>
           {choice === 'on' && (
-            <div className="pointer-events-none absolute -left-1 -top-1 flex items-center justify-center text-indigo-100 opacity-90 light:text-accent-text light:opacity-100">
+            <div className="pointer-events-none absolute -top-1 -left-1 flex items-center justify-center text-indigo-100 opacity-90 light:text-accent-text light:opacity-100">
               <CheckCircleIcon className="h-6 w-6" />
             </div>
           )}
           {choice === 'notOn' && (
-            <div className="pointer-events-none absolute -left-1 -top-1 flex items-center justify-center rounded-full bg-page text-danger-text">
+            <div className="pointer-events-none absolute -top-1 -left-1 flex items-center justify-center rounded-full bg-page text-danger-text">
               <NoSymbolIcon className="h-6 w-6" />
             </div>
           )}
@@ -575,7 +575,7 @@ export const WatchProviderSelector = ({
               { service: nameOf(id) }
             )}
             onClick={() => choose(id, undefined)}
-            className={`inline-flex min-h-[2rem] items-center gap-1 rounded-full px-3 py-1 text-sm ring-1 ring-inset transition ${
+            className={`inline-flex min-h-[2rem] items-center gap-1 rounded-full px-3 py-1 text-sm ring-1 transition ring-inset ${
               choice === 'on'
                 ? 'bg-accent-chip/accent-fill text-on-accent-chip ring-accent-chip hover:bg-accent-chip'
                 : 'bg-danger/20 text-red-200 ring-danger hover:bg-danger/30 light:text-danger-text'
@@ -668,7 +668,7 @@ export const WatchProviderSelector = ({
           )}
           {otherProviders.length > 0 && (
             <button
-              className="relative top-4 flex items-center justify-center space-x-2 text-sm text-gray-400 transition hover:text-gray-200"
+              className="relative top-4 space-x-2 flex items-center justify-center text-sm text-gray-400 transition hover:text-gray-200"
               type="button"
               onClick={() => setShowMore(!showMore)}
             >

@@ -35,7 +35,7 @@ const CONTENT_BESIDE: Record<CardFooterProps['room'], string> = {
 };
 
 const CardFooter = ({ actions, room }: CardFooterProps) => (
-  <div className="flex border-t border-gray-500 [container-type:inline-size]">
+  <div className="[container-type:inline-size] flex border-t border-gray-500">
     {actions.map((action, index) => {
       const corners =
         actions.length === 1
@@ -45,14 +45,14 @@ const CardFooter = ({ actions, room }: CardFooterProps) => (
             : index === actions.length - 1
               ? 'rounded-br-lg border-l-gray-500'
               : 'border-l-gray-500';
-      const className = `relative flex min-w-0 flex-1 basis-0 items-center justify-center border border-transparent font-medium leading-5 text-gray-200 transition duration-150 ease-in-out hover:text-strong focus:z-10 focus:border-gray-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_BESIDE[room]} ${corners}`;
+      const className = `relative flex min-w-0 flex-1 basis-0 items-center justify-center border border-transparent font-medium leading-5 text-gray-200 transition duration-150 ease-in-out hover:text-strong focus:z-10 focus:border-gray-500 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_BESIDE[room]} ${corners}`;
       const Icon = action.icon;
       const content = (
         <span
           className={`flex w-full min-w-0 items-center justify-center whitespace-normal ${CONTENT_BESIDE[room]}`}
         >
-          <Icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
-          <span className="min-w-0 max-w-full break-words text-center">
+          <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span className="max-w-full min-w-0 text-center wrap-break-word">
             {action.label}
           </span>
         </span>

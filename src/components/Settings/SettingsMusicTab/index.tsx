@@ -168,7 +168,7 @@ const MusicSettingsForm = () => {
             </div>
           </div>
 
-          <div className="mb-6 mt-10">
+          <div className="mt-10 mb-6">
             <h3 className="heading">{intl.formatMessage(messages.metadata)}</h3>
             <p className="description">
               {intl.formatMessage(sourceMessages.musicDescription)}
@@ -178,7 +178,7 @@ const MusicSettingsForm = () => {
             <MusicSources hasTheAudioDbApiKey={data.hasTheAudioDbApiKey} />
             <SaveBar>
               <div className="flex justify-end">
-                <span className="ml-3 inline-flex rounded-md shadow-sm">
+                <span className="ml-3 inline-flex rounded-md shadow-xs">
                   <Button
                     buttonType="primary"
                     type="submit"
@@ -255,7 +255,7 @@ const SettingsMusicTab = () => {
         />
       </div>
 
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.search)}</h3>
         <p className="description">
           {intl.formatMessage(
@@ -269,7 +269,7 @@ const SettingsMusicTab = () => {
 
       {on && currentSettings.musicReady && (
         <>
-          <div className="mb-6 mt-10">
+          <div className="mt-10 mb-6">
             <h3 className="heading">
               {intl.formatMessage(messages.whereItLives)}
             </h3>

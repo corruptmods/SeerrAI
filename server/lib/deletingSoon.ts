@@ -43,6 +43,8 @@ interface ServerEntry extends Hold {
 interface ServerSnapshot {
   fetchedAt: number;
   entries: Map<string, ServerEntry>;
+  /** The deleting collections the server had, by id. */
+  collections: Set<number>;
 }
 
 /** A title as shown to users: soonest date and allowed actions. */
@@ -65,6 +67,17 @@ const lastErrors = new Map<number, { at: Date; message: string }>();
 const attemptedAt = new Map<number, number>();
 let refreshedOnce = false;
 let inFlight: Promise<void> | null = null;
+/**
+ * Titles that left a schedule after their deletion was due while the rule
+ * that scheduled them still deletes, by when that was seen: Maintainerr
+ * deleted them. Per title, as Maintainerr schedules a title, not its 4K
+ * copy apart.
+ */
+const deletedAt = new Map<string, number>();
+/** Titles kept from Seerr AI, by when: leaving a schedule isn't deletion. */
+const keptAt = new Map<string, number>();
+/** How long a deletion Maintainerr made is remembered. */
+const DELETED_KEEP_MS = 7 * DAY_MS;
 
 const keyOf = (mediaType: MediaType, tmdbId: number) =>
   `${mediaType}:${tmdbId}`;
@@ -130,7 +143,11 @@ const fetchServer = async (
     }
   }
 
-  return { fetchedAt: Date.now(), entries };
+  return {
+    fetchedAt: Date.now(),
+    entries,
+    collections: new Set(collections.map((collection) => collection.id)),
+  };
 };
 
 /** Fetches every server afresh. Concurrent callers share one refresh. */
@@ -155,7 +172,23 @@ export const refreshDeletingSoon = async (): Promise<void> => {
       for (const server of servers) {
         attemptedAt.set(server.id, Date.now());
         try {
-          snapshots.set(server.id, await fetchServer(server));
+          const before = snapshots.get(server.id);
+          const now = await fetchServer(server);
+          // Gone from the schedule once due, from a rule that still deletes:
+          // deleted. A rule switched off or removed, or a title kept, isn't.
+          for (const [key, entry] of before?.entries ?? []) {
+            if (
+              !now.entries.has(key) &&
+              entry.deleteAt.getTime() <= Date.now() &&
+              !keptAt.has(key) &&
+              entry.collections.some((collection) =>
+                now.collections.has(collection.id)
+              )
+            ) {
+              deletedAt.set(key, Date.now());
+            }
+          }
+          snapshots.set(server.id, now);
           lastErrors.delete(server.id);
         } catch (e) {
           // Keep this server's last good answer instead of wiping its badges.
@@ -165,6 +198,12 @@ export const refreshDeletingSoon = async (): Promise<void> => {
             server: server.name,
             errorMessage: e.message,
           });
+        }
+      }
+
+      for (const map of [deletedAt, keptAt]) {
+        for (const [key, at] of map) {
+          if (Date.now() - at >= DELETED_KEEP_MS) map.delete(key);
         }
       }
 
@@ -289,7 +328,6 @@ export const keepTitle = async (
   if (!item.canKeep) {
     throw new KeepNotAllowedError('Keeping this title is turned off.');
   }
-
   const servers = new Map(configuredServers().map((s) => [s.id, s]));
   const keptOn: string[] = [];
 
@@ -322,6 +360,10 @@ export const keepTitle = async (
     keptOn.push(server.name);
   }
 
+  // Kept everywhere it was due: leaving the schedule now isn't deletion.
+  keptAt.set(key, Date.now());
+  deletedAt.delete(key);
+
   await recordMediaEvent({
     tmdbId,
     mediaType,
@@ -346,8 +388,32 @@ export const getMaintainerrStatus = () =>
     lastError: lastErrors.get(server.id) ?? null,
   }));
 
+/**
+ * Whether Maintainerr deleted a title lately: it left Maintainerr's schedule
+ * after its deletion was due. For the availability sync, in place of Radarr
+ * or Sonarr agreeing it is gone (Maintainerr may unmonitor rather than
+ * remove it there). From what was last read; never asks Maintainerr.
+ */
+export const deletedByMaintainerr = (
+  mediaType: MediaType,
+  tmdbId: number
+): boolean => {
+  const seen = deletedAt.get(keyOf(mediaType, tmdbId));
+  return !!seen && Date.now() - seen < DELETED_KEEP_MS;
+};
+
+/** A title found in the library again: Maintainerr's deletion is past. */
+export const forgetMaintainerrDeletion = (
+  mediaType: MediaType,
+  tmdbId: number
+): void => {
+  deletedAt.delete(keyOf(mediaType, tmdbId));
+};
+
 /** Tests only. */
 export const resetDeletingSoonForTests = () => {
+  deletedAt.clear();
+  keptAt.clear();
   snapshots.clear();
   lastErrors.clear();
   attemptedAt.clear();

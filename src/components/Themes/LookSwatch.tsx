@@ -23,7 +23,7 @@ const LookSwatch = ({
       style={{ backgroundColor: n.page, borderColor: n.borderSubtle }}
     >
       <span
-        className="flex h-full flex-1 flex-col justify-center gap-1 rounded-sm px-1.5"
+        className="flex h-full flex-1 flex-col justify-center gap-1 rounded-xs px-1.5"
         style={{ backgroundColor: n.surface }}
       >
         <span
@@ -36,7 +36,7 @@ const LookSwatch = ({
         />
       </span>
       <span
-        className="flex h-5 w-1/4 items-center justify-center rounded-sm"
+        className="flex h-5 w-1/4 items-center justify-center rounded-xs"
         style={{ backgroundColor: accent.fill }}
       >
         <span

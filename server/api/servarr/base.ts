@@ -270,6 +270,21 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     }
   };
 
+  /**
+   * Removes queue items and deletes them, with their files, from the download
+   * client. `blocklist` keeps the release from being grabbed again;
+   * `skipRedownload` stops a search for another.
+   */
+  public removeFromQueue = async (
+    ids: number[],
+    how: { blocklist: boolean; skipRedownload: boolean }
+  ): Promise<void> => {
+    await this.axios.delete('/queue/bulk', {
+      data: { ids },
+      params: { removeFromClient: true, changeCategory: false, ...how },
+    });
+  };
+
   /** Imports from downloads since a time; Sonarr has one record per episode. */
   public getImportsSince = async (since: Date): Promise<ImportRecord[]> => {
     const response = await this.axios.get<ImportRecord[]>('/history/since', {

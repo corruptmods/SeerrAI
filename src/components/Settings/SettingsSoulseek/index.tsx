@@ -73,7 +73,7 @@ const SettingsSoulseek = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.soulseek)}</h3>
         <p className="description">
           {intl.formatMessage(messages.description)}
@@ -118,9 +118,7 @@ const SettingsSoulseek = () => {
                 name="Soulseek"
                 {...addressOf(data.url)}
                 externalUrl={data.url}
-                logo={
-                  <SlskdLogo className="service-logo h-10 w-10 flex-shrink-0" />
-                }
+                logo={<SlskdLogo className="service-logo h-10 w-10 shrink-0" />}
                 detail={{
                   label: intl.formatMessage(messages.downloads),
                   value: data.downloadsPath,
@@ -129,11 +127,11 @@ const SettingsSoulseek = () => {
                 onDelete={() => setDeleting(true)}
               />
             ) : (
-              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
+              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
                 <div className="flex h-full w-full items-center justify-center">
                   <Button
                     buttonType="ghost"
-                    className="mb-3 mt-3"
+                    className="mt-3 mb-3"
                     onClick={() => setEditing(true)}
                   >
                     <PlusIcon />

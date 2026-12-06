@@ -34,11 +34,11 @@ const MiniQuotaDisplay = ({ userId }: MiniQuotaDisplayProps) => {
     <>
       {((data?.movie.limit ?? 0) !== 0 || (data?.tv.limit ?? 0) !== 0) && (
         <div className="flex">
-          <div className="flex basis-1/2 flex-col space-y-2">
+          <div className="space-y-2 flex basis-1/2 flex-col">
             <div className="text-sm text-gray-200">
               {intl.formatMessage(messages.movierequests)}
             </div>
-            <div className="flex h-full items-center space-x-2 text-gray-200">
+            <div className="space-x-2 flex h-full items-center text-gray-200">
               {(data?.movie.limit ?? 0) > 0 ? (
                 <>
                   <ProgressCircle
@@ -62,11 +62,11 @@ const MiniQuotaDisplay = ({ userId }: MiniQuotaDisplayProps) => {
               )}
             </div>
           </div>
-          <div className="flex basis-1/2 flex-col space-y-2">
+          <div className="space-y-2 flex basis-1/2 flex-col">
             <div className="text-sm text-gray-200">
               {intl.formatMessage(messages.seriesrequests)}
             </div>
-            <div className="flex h-full items-center space-x-2 text-gray-200">
+            <div className="space-x-2 flex h-full items-center text-gray-200">
               {(data?.tv.limit ?? 0) > 0 ? (
                 <>
                   <ProgressCircle

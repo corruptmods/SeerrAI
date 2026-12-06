@@ -9,6 +9,27 @@ import {
 import type { AgentRunDetail } from '@server/interfaces/api/agentInterfaces';
 import { useIntl } from 'react-intl';
 
+/** An archive.org item's page in a proposal, as a link. */
+const ARCHIVE_ITEM = /^(Item: )(https:\/\/archive\.org\/details\/[^\s]+)$/;
+
+const DetailLine = ({ kind, line }: { kind: string; line: string }) => {
+  const item = kind === 'archiveGrab' ? ARCHIVE_ITEM.exec(line) : null;
+  if (!item) return <>{line}</>;
+  return (
+    <>
+      {item[1]}
+      <a
+        href={item[2]}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="text-indigo-400 hover:underline light:text-accent-text"
+      >
+        {item[2]}
+      </a>
+    </>
+  );
+};
+
 const messages = defineMessages('components.Backfill.Agent.ProposalCard', {
   proposalTitle: 'Waiting for your approval',
   proposalIntro:
@@ -50,7 +71,7 @@ const ProposalCard = ({
       <p className="mt-1 text-xs text-yellow-100/80 light:text-warning-text">
         {intl.formatMessage(messages.proposalIntro)}
       </p>
-      <ol className="mt-3 space-y-3">
+      <ol className="space-y-3 mt-3">
         {proposal.changes.map((change, i) => (
           <li
             key={`${change.kind}-${i}`}
@@ -59,10 +80,10 @@ const ProposalCard = ({
             <div className="text-sm font-medium text-strong">
               {change.headline}
             </div>
-            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-300">
+            <ul className="space-y-0.5 mt-1 list-disc pl-5 text-xs text-gray-300">
               {change.details.map((line, j) => (
-                <li key={j} className="break-words">
-                  {line}
+                <li key={j} className="wrap-break-word">
+                  <DetailLine kind={change.kind} line={line} />
                 </li>
               ))}
             </ul>

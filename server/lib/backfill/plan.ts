@@ -1,3 +1,4 @@
+import type { ArchiveFind } from '@server/lib/backfill/archive';
 import type {
   SonarrEpisode,
   SonarrEpisodeFile,
@@ -271,6 +272,12 @@ export interface PlanSummary {
    * anyway. Absent when none.
    */
   overridable?: number;
+  /**
+   * Found on archive.org, Backfill's fallback: the item, its licence and
+   * collection, and why it is taken to be this title. Never taken without
+   * an admin.
+   */
+  archive?: ArchiveFind;
 }
 
 /** Index of the matching top-level quality, lowest first; groups count once. */

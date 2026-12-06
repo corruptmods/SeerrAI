@@ -91,11 +91,41 @@ Backfill adds a pack with only the chosen files picked, follows it, has Sonarr o
 
 Without a category or label, a magnet link Backfill was reading when Seerr AI stopped is not cleared away by it. The Health page says when a client is missing something Backfill uses.
 
+### The Internet Archive
+
+**Settings → Backfill → Internet Archive** (off by default). When Backfill's search finds nothing usable for a title, it can also look on the Internet Archive (archive.org), where people upload old films, TV episodes, concert recordings and albums. Each kind has its own switch: **Movies**, **TV episodes** and **Music** (music only while Backfill does music).
+
+**Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page for an admin's **Approve**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
+
+- **archive.org** as its source, linking to the item's page;
+- the item's **licence** (linked when it is on creativecommons.org, rightsstatements.org or archive.org, shown as text otherwise, "None given" when there is none) and any rights statement, so you can decide whether you may download it;
+- its **collections**;
+- how sure the match is (**High** or **Medium**) and **why it's this title**: for example "Year matches (1931)", "IMDb id matches (tt0000000)" or "Runs 72 min (Radarr: 72 min)";
+- the resolution and format of the files it would take.
+
+Matching is strict, and anything unsure is left out rather than offered:
+
+- **Films**: the title must match, the year be within one (a year in the title, "Glasswing (1931)", counts before the item's date, which is often when it was uploaded: a date that disagrees is not taken as its year), the IMDb or TMDB id agree when the item gives one, and the video's running time be within 5 minutes (or 8%) of Radarr's. An id the uploader gave can stand in for one of title, year or running time, never more, as trailers and clips carry the film's id too; a find whose running time wasn't checked is never **High**. With no year at all, the exact title and a running time within 3 minutes will do, at **Medium**. Trailers, clips, samples, reels, featurettes and other extras are never taken. A wrong year or running time is shown as turned down, with the reason; an item about something else isn't shown at all.
+- **TV episodes**: the item's title must be the series' name (what comes before its season or episode, so "Lost in Space" is not "Lost"), the name and only general words ("Lost: The Complete First Season", "Lost (TV Series 2004)"), or the name and one episode's exact title. Each file must name a missing episode (S01E02, 1x02, its air date or its exact title) and run within 5 minutes (or a quarter) of an episode's length; files numbered for another series are left out. An item holding a whole season offers only the episodes you're missing; a file holding two episodes is left out. A find is **High** only when every file is numbered and its length checked.
+- **Music**: the album and artist must match, and the item's tracks are matched to the album's by number, title and length; tracks the album doesn't have are left out. A find is **High** only when every track is matched and every length compared. FLAC is preferred, then the highest-bitrate MP3; live recordings in the etree collection are searched too. Only missing tracks are taken.
+
+Search results are screened by their title, year, ids and artist before any item is opened, so the right one is reached even when talk shows and clips come first; those that agree on most, then the most downloaded, are opened first.
+
+**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (400 to 576 lines) as the lowest standard-definition quality above SDTV (DVD in Radarr, WEBRip-480p in Sonarr), fewer lines as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and **Approve anyway** still works.
+
+Items that can't be downloaded freely are skipped: lending-library and print-disabled items, stream-only items, items with restricted access, and files the uploader marked private.
+
+**How it downloads**: through archive.org's own torrent for the item, which the Internet Archive seeds from its servers, so it needs Backfill's torrent client (qBittorrent, Transmission or Deluge; not rTorrent, which can't download from web seeds). Only the chosen files are downloaded, then imported by Radarr, Sonarr or Lidarr as usual, so no extra path mappings are needed beyond the ones Backfill already uses. Searches are spaced out and slow down when archive.org asks; if it stays busy or out of reach, it is left alone for 30 minutes and Backfill carries on without it. They send only a generic "Seerr AI" user agent, nothing about you or your server. The server log says what was searched, which items were checked and why each was taken or passed over.
+
+The admin agent can search archive.org too (below), only while this setting is on, and only with your approval.
+
 ## The admin agent
 
 An AI with tools that looks further when Backfill finds nothing usable for a requested title. It needs AI set up, with **Admin Agent** on.
 
 **It can:** read why Sonarr, Radarr and Lidarr turned releases down; find a title and see what it has; run Sonarr's, Radarr's or Lidarr's own search; search Prowlarr with any words (only when Backfill searches with Prowlarr and it is set up; otherwise it uses the *arrs' search alone); list a release's files and check its language; download what is missing; relink a file that holds two episodes; ask you a question; stop its own download; request a title that isn't in the library yet; fix, replace or transcribe the subtitles of a movie, an episode, a season or a whole series (through Auto-fix and Bazarr, with nothing to approve).
+
+**The Internet Archive**, while it's on for that kind of title ([above](#the-internet-archive)): the agent can search archive.org for a film, the missing episodes or an album, and propose a find. The proposal shows the item's page, licence, collections and why it's the title, and nothing downloads until you approve it on the conversation's page.
 
 **Albums**, while Backfill does music: it finds an album in Lidarr by its name or its artist, sees which tracks are missing, and searches Lidarr and Prowlarr's music. An album that isn't in Lidarr it finds on MusicBrainz, and requests when you ask it to. When it takes a release, Backfill matches the files to the album's tracks, as it does for its own finds, and only missing tracks are downloaded. To replace a track, or block a release group, it asks you first, as for films and series.
 

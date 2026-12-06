@@ -48,7 +48,7 @@ const ErrorPage: NextPage<ErrorProps> = ({ statusCode, detail }) => {
           : getErrorMessage(statusCode)}
       </div>
       {detail && (
-        <p className="mt-2 max-w-full break-words px-4 text-center text-sm text-gray-400">
+        <p className="mt-2 max-w-full px-4 text-center text-sm wrap-break-word text-gray-400">
           {detail}
         </p>
       )}

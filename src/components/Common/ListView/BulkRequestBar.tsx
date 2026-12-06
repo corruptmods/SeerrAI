@@ -41,7 +41,7 @@ const BulkRequestBar = ({
 
   return (
     // Clears the sidebar on wide screens and the tab bar on phones.
-    <div className="safe-shift-edit-menu fixed left-0 right-0 z-50 border-t border-gray-700 bg-gray-800/90 p-3 backdrop-blur sm:bottom-0 lg:left-64">
+    <div className="fixed right-0 safe-shift-edit-menu left-0 z-50 border-t border-gray-700 bg-gray-800/90 p-3 backdrop-blur-sm sm:bottom-0 lg:left-64">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
         {progress ? (
           <span className="w-full text-center text-sm text-gray-200">

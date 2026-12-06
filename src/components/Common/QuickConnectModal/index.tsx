@@ -101,10 +101,10 @@ const QuickConnectModal = ({
         )}
 
         {!isLoading && !hasError && !isExpired && (
-          <div className="flex flex-col items-center space-y-4">
+          <div className="space-y-4 flex flex-col items-center">
             <p className="text-center text-gray-300">{instructionsMessage}</p>
 
-            <div className="flex flex-col items-center space-y-2">
+            <div className="space-y-2 flex flex-col items-center">
               <div className="rounded-lg bg-gray-700 px-8 py-4">
                 <span className="text-4xl font-bold tracking-wider text-strong">
                   {code}
@@ -112,7 +112,7 @@ const QuickConnectModal = ({
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 text-sm text-gray-400">
+            <div className="space-x-2 flex items-center text-sm text-gray-400">
               <div className="h-4 w-4">
                 <LoadingSpinner />
               </div>
@@ -122,7 +122,7 @@ const QuickConnectModal = ({
         )}
 
         {hasError && (
-          <div className="flex flex-col items-center space-y-4 py-4">
+          <div className="space-y-4 flex flex-col items-center py-4">
             <div className="text-center">
               <h3 className="text-lg font-semibold text-danger-text">
                 {intl.formatMessage(messages.error)}
@@ -133,7 +133,7 @@ const QuickConnectModal = ({
         )}
 
         {isExpired && (
-          <div className="flex flex-col items-center space-y-4 py-4">
+          <div className="space-y-4 flex flex-col items-center py-4">
             <div className="text-center">
               <h3 className="text-lg font-semibold text-warning-text">
                 {intl.formatMessage(messages.expired)}

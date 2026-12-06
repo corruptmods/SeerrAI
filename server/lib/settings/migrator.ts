@@ -17,10 +17,36 @@ export const writeSettingsFile = async (
   await fs.chmod(file, 0o600).catch(() => undefined);
 };
 
+/**
+ * What a settings migration is told besides the settings: the paths of
+ * secrets that couldn't be read (see lib/settings/secretFields). They read
+ * as empty, but are set: a migration must not treat them as missing.
+ */
+export interface MigrationContext {
+  unreadable: ReadonlySet<string>;
+}
+
+/** settings.json's text for some settings. */
+export type SettingsSerializer = (settings: AllSettings) => string;
+
+const plainJson: SettingsSerializer = (settings) =>
+  JSON.stringify(settings, undefined, ' ');
+
+/**
+ * Runs the settings migrations on `settings` (secrets already opened, so
+ * migrations see plain values). `serialize` writes them back (sealing
+ * secrets again), and `original` is the file as read, kept as the backup
+ * so the backup never holds secrets in plain text that the file didn't.
+ * `unreadable` is passed on to each migration (see MigrationContext).
+ */
 export const runMigrations = async (
   settings: AllSettings,
-  SETTINGS_PATH: string
+  SETTINGS_PATH: string,
+  serialize: SettingsSerializer = plainJson,
+  original?: string,
+  unreadable: ReadonlySet<string> = new Set()
 ): Promise<AllSettings> => {
+  const context: MigrationContext = { unreadable };
   let migrated = settings;
 
   try {
@@ -32,10 +58,7 @@ export const runMigrations = async (
     } catch {
       /* empty */
     }
-    await writeSettingsFile(
-      BACKUP_PATH,
-      JSON.stringify(settings, undefined, ' ')
-    );
+    await writeSettingsFile(BACKUP_PATH, original ?? plainJson(settings));
 
     const migrations = (await fs.readdir(migrationsDir)).filter(
       (file) => file.endsWith('.js') || file.endsWith('.ts')
@@ -51,7 +74,10 @@ export const runMigrations = async (
         const { default: migrationFn } = await import(
           path.join(migrationsDir, migration)
         );
-        const newSettings = await migrationFn(structuredClone(migrated));
+        const newSettings = await migrationFn(
+          structuredClone(migrated),
+          context
+        );
         if (JSON.stringify(migrated) !== JSON.stringify(newSettings)) {
           logger.debug(`Migration '${migration}' has been applied.`, {
             label: 'Settings Migrator',
@@ -80,12 +106,10 @@ export const runMigrations = async (
 
     if (settingsBefore !== settingsAfter) {
       // Verify the migrated settings were written.
-      await writeSettingsFile(
-        SETTINGS_PATH,
-        JSON.stringify(migrated, undefined, ' ')
-      );
-      const fileSaved = JSON.parse(await fs.readFile(SETTINGS_PATH, 'utf-8'));
-      if (JSON.stringify(fileSaved) !== settingsAfter) {
+      const text = serialize(migrated);
+      await writeSettingsFile(SETTINGS_PATH, text);
+      const fileSaved = await fs.readFile(SETTINGS_PATH, 'utf-8');
+      if (fileSaved !== text) {
         throw new Error('Unable to save settings after migration.');
       }
     } else if (oldBackup) {

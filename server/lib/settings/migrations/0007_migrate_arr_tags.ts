@@ -3,8 +3,12 @@ import SonarrAPI from '@server/api/servarr/sonarr';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import type { AllSettings } from '@server/lib/settings';
+import type { MigrationContext } from '@server/lib/settings/migrator';
 
-const migrationArrTags = async (settings: any): Promise<AllSettings> => {
+const migrationArrTags = async (
+  settings: any,
+  context?: MigrationContext
+): Promise<AllSettings> => {
   if (
     Array.isArray(settings.migrations) &&
     settings.migrations.includes('0007_migrate_arr_tags')
@@ -19,6 +23,11 @@ const migrationArrTags = async (settings: any): Promise<AllSettings> => {
 
   for (const radarrSettings of settings.radarr || []) {
     if (!radarrSettings.tagRequests) {
+      continue;
+    }
+    if (context?.unreadable.has(`radarr[id=${radarrSettings.id}].apiKey`)) {
+      // Its key couldn't be read: try again on a later start.
+      errorOccurred = true;
       continue;
     }
     try {
@@ -61,6 +70,11 @@ const migrationArrTags = async (settings: any): Promise<AllSettings> => {
 
   for (const sonarrSettings of settings.sonarr || []) {
     if (!sonarrSettings.tagRequests) {
+      continue;
+    }
+    if (context?.unreadable.has(`sonarr[id=${sonarrSettings.id}].apiKey`)) {
+      // Its key couldn't be read: try again on a later start.
+      errorOccurred = true;
       continue;
     }
     try {

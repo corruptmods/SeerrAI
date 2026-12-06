@@ -554,7 +554,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               </div>
               <SaveBar>
                 <div className="flex justify-end">
-                  <span className="ml-3 inline-flex rounded-md shadow-sm">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
                     <Button
                       buttonType="primary"
                       type="submit"
@@ -574,7 +574,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
           );
         }}
       </Formik>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.plexlibraries)}
         </h3>
@@ -612,7 +612,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
         endpoint="/api/v1/settings/plex"
         isSetup={isSetupSettings}
       />
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.manualscan)}</h3>
         <p className="description">
           {intl.formatMessage(messages.manualscanDescription)}
@@ -643,7 +643,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
             {dataSync?.running && (
               <>
                 {dataSync.currentLibrary && (
-                  <div className="mb-2 mr-0 flex items-center sm:mb-0 sm:mr-2">
+                  <div className="mr-0 mb-2 flex items-center sm:mr-2 sm:mb-0">
                     <Badge>
                       {intl.formatMessage(messages.currentlibrary, {
                         name: dataSync.currentLibrary.name,

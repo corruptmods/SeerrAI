@@ -8,6 +8,7 @@ import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
 import PreparedEmail, { emailLogoUrl } from '@server/lib/email';
 import type { PermissionCheckOptions } from '@server/lib/permissions';
 import { Permission, hasPermission } from '@server/lib/permissions';
+import { secretColumn } from '@server/lib/secrets';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import {
@@ -161,7 +162,12 @@ export class User {
   @Column({ type: 'varchar', nullable: true, select: false })
   public jellyfinDeviceId?: string | null;
 
-  @Column({ type: 'varchar', nullable: true, select: false })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    select: false,
+    transformer: secretColumn('user.jellyfinAuthToken'),
+  })
   public jellyfinAuthToken?: string | null;
 
   @Column({ type: 'varchar', nullable: true })
@@ -170,7 +176,13 @@ export class User {
   @Column({ type: 'varchar', nullable: true, select: false })
   public embyDeviceId?: string | null;
 
-  @Column({ type: 'varchar', nullable: true, select: false })
+  /** Emby's were kept in the Jellyfin columns once (lib/embySplit). */
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    select: false,
+    transformer: secretColumn('user.embyAuthToken', ['user.jellyfinAuthToken']),
+  })
   public embyAuthToken?: string | null;
 
   /** The user's Silo account (Account.id). */
@@ -192,7 +204,12 @@ export class User {
   @DbAwareColumn({ type: 'datetime', nullable: true })
   public siloRelinkUntil?: Date | null;
 
-  @Column({ type: 'varchar', nullable: true, select: false })
+  @Column({
+    type: 'varchar',
+    nullable: true,
+    select: false,
+    transformer: secretColumn('user.plexToken'),
+  })
   public plexToken?: string | null;
 
   /**

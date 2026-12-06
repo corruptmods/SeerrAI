@@ -276,7 +276,7 @@ export const jellyfinAdmin = async (
 ): Promise<{ userId: string; deviceId?: string } | undefined> => {
   const owner = await getRepository(User).findOne({
     where: { id: 1 },
-    select: ['id', USER_ID[kind], DEVICE_ID[kind]],
+    select: { id: true, [USER_ID[kind]]: true, [DEVICE_ID[kind]]: true },
   });
   const userId = jellyfinFamily(kind).adminUserId || owner?.[USER_ID[kind]];
   if (!owner && !userId) {
@@ -304,7 +304,10 @@ export const rememberJellyfinAdmins = async (): Promise<void> => {
   }
   const owner = await getRepository(User).findOne({
     where: { id: 1 },
-    select: ['id', ...missing.map((kind) => USER_ID[kind])],
+    select: {
+      id: true,
+      ...Object.fromEntries(missing.map((kind) => [USER_ID[kind], true])),
+    },
   });
   let changed = false;
   for (const kind of missing) {

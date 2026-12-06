@@ -1,3 +1,9 @@
+{{- /* Nil-safe: values kept from a chart before 1.4.0 have no secretsKey. */}}
+{{- $sk := .Values.secretsKey | default dict }}
+{{- $keySecret := $sk.existingSecret | default "" }}
+{{- $keyName := $sk.secretKey | default "seerr-secrets.key" }}
+{{- $previousSecret := $sk.previousExistingSecret | default "" }}
+{{- $previousName := $sk.previousSecretKey | default "seerr-secrets.key" -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -105,9 +111,19 @@ spec:
           {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- with .Values.extraEnv }}
+          {{- if or .Values.extraEnv $keySecret $previousSecret }}
           env:
+            {{- if $keySecret }}
+            - name: SEERR_SECRETS_KEY_FILE
+              value: /run/secrets/seerr-ai/key
+            {{- end }}
+            {{- if $previousSecret }}
+            - name: SEERR_SECRETS_PREVIOUS_KEY_FILE
+              value: /run/secrets/seerr-ai-previous/key
+            {{- end }}
+            {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.extraEnvFrom }}
           envFrom:
@@ -117,6 +133,16 @@ spec:
             - name: config
               mountPath: /app/config
               subPath: {{ .Values.config.persistence.subPath }}
+            {{- if $keySecret }}
+            - name: secrets-key
+              mountPath: /run/secrets/seerr-ai
+              readOnly: true
+            {{- end }}
+            {{- if $previousSecret }}
+            - name: secrets-previous-key
+              mountPath: /run/secrets/seerr-ai-previous
+              readOnly: true
+            {{- end }}
           {{- with .Values.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -124,6 +150,25 @@ spec:
         - name: config
           persistentVolumeClaim:
             claimName: {{ if .Values.config.persistence.existingClaim }}{{ .Values.config.persistence.existingClaim }}{{- else }}{{ include "seerr.configPersistenceName" . }}{{- end }}
+        {{- if $keySecret }}
+        - name: secrets-key
+          secret:
+            secretName: {{ $keySecret | quote }}
+            # Readable by Seerr AI's group (fsGroup), no one else.
+            defaultMode: 0440
+            items:
+              - key: {{ $keyName | quote }}
+                path: key
+        {{- end }}
+        {{- if $previousSecret }}
+        - name: secrets-previous-key
+          secret:
+            secretName: {{ $previousSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: {{ $previousName | quote }}
+                path: key
+        {{- end }}
       {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
       {{- end }}

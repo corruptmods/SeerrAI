@@ -62,7 +62,7 @@ const ImageFader: ForwardRefRenderFunction<HTMLDivElement, ImageFaderProps> = (
         !mounted.has(i) ? null : (
           <div
             key={`banner-image-${i}`}
-            className={`absolute-top-shift absolute inset-0 bg-cover bg-center transition-opacity duration-300 ease-in ${
+            className={`absolute inset-0 absolute-top-shift bg-cover bg-center transition-opacity duration-300 ease-in ${
               i === activeIndex ? 'opacity-100' : 'opacity-0'
             }`}
             {...props}

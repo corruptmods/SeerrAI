@@ -145,7 +145,7 @@ const PlexListPicker = ({
 
   return (
     <div className="mt-2 border-t border-gray-700 pt-2">
-      <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
+      <p className="px-2 pb-1 text-xs font-semibold tracking-wide text-gray-400 uppercase">
         {intl.formatMessage(plexMessages.plexLists)}
       </p>
       {error ? (
@@ -153,22 +153,22 @@ const PlexListPicker = ({
           {intl.formatMessage(messages.unreadable, { detail: detailOf(error) })}
         </p>
       ) : !membership ? null : membership.length ? (
-        <ul className="max-h-40 space-y-1 overflow-y-auto">
+        <ul className="space-y-1 max-h-40 overflow-y-auto">
           {membership.map((list) => (
             <li key={`plex-${list.id}`}>
               <button
-                className="flex w-full items-center space-x-2 rounded px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-50"
+                className="space-x-2 flex w-full items-center rounded-sm px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-50"
                 disabled={pending.includes(list.id)}
                 onClick={() => toggle(list)}
                 type="button"
               >
                 <input
                   checked={list.contains}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+                  className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                   readOnly
                   type="checkbox"
                 />
-                <span className="min-w-0 flex-1 whitespace-normal break-words">
+                <span className="min-w-0 flex-1 wrap-break-word whitespace-normal">
                   {list.title}
                 </span>
               </button>
@@ -180,9 +180,9 @@ const PlexListPicker = ({
           {intl.formatMessage(messages.noplexlists)}
         </p>
       )}
-      <div className="mt-2 flex items-center space-x-2">
+      <div className="mt-2 space-x-2 flex items-center">
         <input
-          className="min-w-0 flex-1 rounded border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
+          className="min-w-0 flex-1 rounded-sm border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
           maxLength={MAX_PLEX_LIST_NAME}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -197,7 +197,7 @@ const PlexListPicker = ({
         />
         <button
           aria-label={intl.formatMessage(messages.start)}
-          className="rounded bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
           disabled={!name.trim() || isStarting}
           onClick={start}
           type="button"

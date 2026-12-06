@@ -101,7 +101,7 @@ const PushOptInBanner = () => {
   }
 
   return (
-    <div className="mb-4 flex w-full items-start space-x-3 rounded-md border border-gray-700 bg-gray-800 p-4">
+    <div className="space-x-3 mb-4 flex w-full items-start rounded-md border border-gray-700 bg-gray-800 p-4">
       <div className="min-w-0 flex-1">
         <PushOptInContent
           state={state}

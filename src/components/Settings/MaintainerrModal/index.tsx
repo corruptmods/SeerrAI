@@ -366,7 +366,7 @@ const MaintainerrModal = ({
                 </div>
               </div>
 
-              <h3 className="mb-2 mt-8 text-lg font-bold text-gray-200">
+              <h3 className="mt-8 mb-2 text-lg font-bold text-gray-200">
                 {intl.formatMessage(messages.features)}
               </h3>
 

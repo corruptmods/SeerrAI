@@ -8,12 +8,12 @@ interface LibraryItemProps {
 
 const LibraryItem = ({ isEnabled, name, onToggle }: LibraryItemProps) => {
   return (
-    <li className="col-span-1 flex rounded-md shadow-sm">
-      <div className="flex min-w-0 flex-1 items-center justify-between rounded-md border-b border-r border-t border-gray-700 bg-gray-600">
-        <div className="min-w-0 flex-1 cursor-default break-words px-4 py-6 text-sm leading-5">
+    <li className="col-span-1 flex rounded-md shadow-xs">
+      <div className="flex min-w-0 flex-1 items-center justify-between rounded-md border-t border-r border-b border-gray-700 bg-gray-600">
+        <div className="min-w-0 flex-1 cursor-default px-4 py-6 text-sm leading-5 wrap-break-word">
           {name}
         </div>
-        <div className="flex-shrink-0 pr-2">
+        <div className="shrink-0 pr-2">
           <span
             role="checkbox"
             tabIndex={0}
@@ -28,13 +28,13 @@ const LibraryItem = ({ isEnabled, name, onToggle }: LibraryItemProps) => {
             }}
             className={`${
               isEnabled ? 'bg-indigo-600' : 'bg-gray-700'
-            } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring`}
+            } relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:ring-3 focus:outline-hidden`}
           >
             <span
               aria-hidden="true"
               className={`${
                 isEnabled ? 'translate-x-5' : 'translate-x-0'
-              } relative inline-block h-5 w-5 rounded-full bg-white shadow transition duration-200 ease-in-out`}
+              } relative inline-block h-5 w-5 rounded-full bg-white shadow-sm transition duration-200 ease-in-out`}
             >
               <span
                 className={`${

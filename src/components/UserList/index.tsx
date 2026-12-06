@@ -459,11 +459,11 @@ const UserList = () => {
         >
           {intl.formatMessage(messages.deleteconfirm)}
           {canRemoveFromServer && deleteServer && (
-            <div className="mt-4 flex items-start space-x-3">
+            <div className="mt-4 space-x-3 flex items-start">
               <input
                 checked={fromMediaServer}
                 id="fromMediaServer"
-                className="mt-1 h-4 w-4 rounded border-strong bg-field text-indigo-600"
+                className="mt-1 h-4 w-4 rounded-sm border-strong bg-field text-indigo-600"
                 onChange={(e) => setFromMediaServer(e.target.checked)}
                 type="checkbox"
               />
@@ -731,10 +731,10 @@ const UserList = () => {
 
       <div className="flex flex-col justify-between lg:flex-row lg:items-end">
         <Header>{intl.formatMessage(messages.userlist)}</Header>
-        <div className="mt-2 flex flex-grow flex-col lg:flex-grow-0 lg:flex-row">
-          <div className="mb-2 flex flex-grow flex-col justify-between sm:flex-row lg:mb-0 lg:flex-grow-0">
+        <div className="mt-2 flex grow flex-col lg:grow-0 lg:flex-row">
+          <div className="mb-2 flex grow flex-col justify-between sm:flex-row lg:mb-0 lg:grow-0">
             <Button
-              className="mb-2 flex-grow sm:mb-0 sm:mr-2"
+              className="mb-2 grow sm:mr-2 sm:mb-0"
               buttonType="primary"
               onClick={() => setCreateModal({ isOpen: true })}
             >
@@ -743,7 +743,7 @@ const UserList = () => {
             </Button>
             {importServers.length === 1 ? (
               <Button
-                className="flex-grow lg:mr-2"
+                className="grow lg:mr-2"
                 buttonType="primary"
                 onClick={() => setImportFrom(importServers[0])}
               >
@@ -755,7 +755,7 @@ const UserList = () => {
                 </span>
               </Button>
             ) : importServers.length > 1 ? (
-              <div className="flex-grow lg:mr-2">
+              <div className="grow lg:mr-2">
                 <Dropdown
                   className="w-full justify-center"
                   text={
@@ -779,8 +779,8 @@ const UserList = () => {
               </div>
             ) : null}
           </div>
-          <div className="mb-2 flex flex-grow flex-col gap-2 sm:flex-row lg:mb-0 lg:flex-grow-0">
-            <div className="flex flex-grow lg:flex-grow-0">
+          <div className="mb-2 flex grow flex-col gap-2 sm:flex-row lg:mb-0 lg:grow-0">
+            <div className="flex grow lg:grow-0">
               <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
                 <MagnifyingGlassIcon className="h-6 w-6" />
               </span>
@@ -803,7 +803,7 @@ const UserList = () => {
                 aria-label={intl.formatMessage(messages.searchUsers)}
               />
             </div>
-            <div className="flex flex-grow lg:flex-grow-0">
+            <div className="flex grow lg:grow-0">
               <button
                 type="button"
                 className="inline-flex cursor-pointer items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100"
@@ -912,7 +912,7 @@ const UserList = () => {
               {intl.formatMessage(messages.created)}
             </SortableColumnHeader>
             <Table.TH>{intl.formatMessage(messages.devices)}</Table.TH>
-            <Table.TH className="w-1/12 min-w-[12rem] whitespace-nowrap text-right">
+            <Table.TH className="w-1/12 min-w-[12rem] text-right whitespace-nowrap">
               {(data.results ?? []).length > 1 && (
                 <div className="flex justify-end">
                   <Button
@@ -953,7 +953,7 @@ const UserList = () => {
                   {/* Hidden from keyboard and AT: duplicates the name link. */}
                   <Link
                     href={`/users/${user.id}`}
-                    className="h-10 w-10 flex-shrink-0"
+                    className="h-10 w-10 shrink-0"
                     tabIndex={-1}
                     aria-hidden
                   >
@@ -969,7 +969,7 @@ const UserList = () => {
                   <div className="ml-4">
                     <Link
                       href={`/users/${user.id}`}
-                      className="text-base font-bold leading-5 transition duration-300 hover:underline"
+                      className="text-base leading-5 font-bold transition duration-300 hover:underline"
                       data-testid="user-list-username-link"
                     >
                       {user.username ||
@@ -1079,7 +1079,7 @@ const UserList = () => {
           <tr className="bg-gray-700">
             <Table.TD colSpan={8} noPadding>
               <nav
-                className="flex w-screen flex-col items-center space-x-4 space-y-3 px-6 py-3 sm:flex-row sm:space-y-0 lg:w-full"
+                className="space-y-3 space-x-4 flex w-screen flex-col items-center px-6 py-3 sm:space-y-0 sm:flex-row lg:w-full"
                 aria-label={intl.formatMessage(messages.pagination)}
               >
                 <div className="hidden lg:flex lg:flex-1">
@@ -1099,7 +1099,7 @@ const UserList = () => {
                   </p>
                 </div>
                 <div className="flex justify-center sm:flex-1 sm:justify-start lg:justify-center">
-                  <span className="-mt-3 items-center text-sm sm:-ml-4 sm:mt-0 lg:ml-0">
+                  <span className="-mt-3 items-center text-sm sm:mt-0 sm:-ml-4 lg:ml-0">
                     {intl.formatMessage(globalMessages.resultsperpage, {
                       pageSize: (
                         <select
@@ -1127,7 +1127,7 @@ const UserList = () => {
                     })}
                   </span>
                 </div>
-                <div className="flex flex-auto justify-center space-x-2 sm:flex-1 sm:justify-end">
+                <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
                   <Button
                     disabled={!hasPrevPage}
                     onClick={() =>

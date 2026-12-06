@@ -451,12 +451,12 @@ const TitleCard = ({
       indicators={
         <>
           {onList && (
-            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-indigo-500 bg-indigo-600/90 shadow-md light:bg-indigo-600 sm:h-5 sm:w-5">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-indigo-500 bg-indigo-600/90 shadow-md sm:h-5 sm:w-5 light:bg-indigo-600">
               <BookmarkFilledIcon className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" />
             </span>
           )}
           {notified && (
-            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-amber-500 bg-amber-600/90 shadow-md light:bg-amber-600 sm:h-5 sm:w-5">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full border border-amber-500 bg-amber-600/90 shadow-md sm:h-5 sm:w-5 light:bg-amber-600">
               <BellAlertIcon className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" />
             </span>
           )}

@@ -268,7 +268,7 @@ const UserWebPushSettings = () => {
               />
               <SaveBar>
                 <div className="flex justify-end">
-                  <span className="ml-3 inline-flex rounded-md shadow-sm">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
                     <Button
                       buttonType="primary"
                       type="submit"
@@ -288,7 +288,7 @@ const UserWebPushSettings = () => {
           );
         }}
       </Formik>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">
           {intl.formatMessage(messages.managedevices)}
         </h3>

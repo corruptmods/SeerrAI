@@ -138,7 +138,7 @@ const MediaLists = () => {
       */}
       <div className="mb-6 grid max-w-2xl gap-2 sm:flex">
         <input
-          className="h-11 w-full min-w-0 rounded border-strong bg-field px-3 text-strong"
+          className="h-11 w-full min-w-0 rounded-sm border-strong bg-field px-3 text-strong"
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {

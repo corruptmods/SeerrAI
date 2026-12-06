@@ -325,7 +325,7 @@ const SettingsNetwork = () => {
                   </div>
                 </div>
                 {values.trustProxy && (
-                  <div className="ml-4 mr-2">
+                  <div className="mr-2 ml-4">
                     <div className="form-row">
                       <label
                         htmlFor="trustCloudflare"
@@ -441,7 +441,7 @@ const SettingsNetwork = () => {
                   </div>
                 </div>
                 {values.browserAppsEnabled && (
-                  <div className="ml-4 mr-2">
+                  <div className="mr-2 ml-4">
                     <div className="form-row">
                       <label htmlFor="browserAppsSites" className="text-label">
                         <span className="mr-2">
@@ -524,7 +524,7 @@ const SettingsNetwork = () => {
                 </div>
                 {values.dnsCacheEnabled && (
                   <>
-                    <div className="ml-4 mr-2">
+                    <div className="mr-2 ml-4">
                       <div className="form-row">
                         <label
                           htmlFor="dnsCacheForceMinTtl"
@@ -623,7 +623,7 @@ const SettingsNetwork = () => {
                 </div>
                 {values.proxyEnabled && (
                   <>
-                    <div className="ml-4 mr-2">
+                    <div className="mr-2 ml-4">
                       <div className="form-row">
                         <label
                           htmlFor="proxyHostname"
@@ -780,7 +780,7 @@ const SettingsNetwork = () => {
                 )}
                 <SaveBar>
                   <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-sm">
+                    <span className="ml-3 inline-flex rounded-md shadow-xs">
                       <Button
                         buttonType="primary"
                         type="submit"

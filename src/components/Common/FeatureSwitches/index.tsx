@@ -162,7 +162,7 @@ const FeatureSwitches = ({
       )}
       {showAi && (
         <>
-          <div className="mb-4 mt-10">
+          <div className="mt-10 mb-4">
             <h3 className="heading">{intl.formatMessage(messages.ai)}</h3>
             <p className="description">
               {intl.formatMessage(

@@ -121,9 +121,9 @@ const Season = ({
                 className="py-4"
                 key={`season-${seasonNumber}-episode-${episode.episodeNumber}`}
               >
-                <div className="flex flex-col space-y-4 xl:flex-row xl:space-x-4 xl:space-y-4">
+                <div className="space-y-4 flex flex-col xl:space-y-4 xl:space-x-4 xl:flex-row">
                   <div className="flex-1">
-                    <div className="flex flex-col space-y-2 xl:flex-row xl:items-center xl:space-x-2 xl:space-y-0">
+                    <div className="space-y-2 flex flex-col xl:space-y-0 xl:space-x-2 xl:flex-row xl:items-center">
                       <h3 className="text-lg">
                         {episode.episodeNumber} - {episode.name}
                       </h3>
@@ -131,7 +131,7 @@ const Season = ({
                         <AirDateBadge airDate={episode.airDate} />
                       )}
                       {(episode.available || episode.available4k) && (
-                        <div className="flex items-center space-x-2">
+                        <div className="space-x-2 flex items-center">
                           {episode.available && (
                             <StatusBadgeMini status={MediaStatus.AVAILABLE} />
                           )}

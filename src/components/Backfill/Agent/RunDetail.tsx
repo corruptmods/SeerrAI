@@ -211,7 +211,7 @@ const WorkStep = ({ step }: { step: AgentStep }) => {
           <p className="text-xs leading-5 text-gray-300">
             {words.charAt(0).toLocaleUpperCase(intl.locale) + words.slice(1)}
           </p>
-          <code className="block break-all text-[11px] leading-4 text-gray-500">
+          <code className="block text-[11px] leading-4 break-all text-gray-500">
             {step.text}
           </code>
         </div>
@@ -222,7 +222,7 @@ const WorkStep = ({ step }: { step: AgentStep }) => {
     return (
       <div className="flex gap-2 pl-6">
         <ExclamationTriangleIcon className="mt-0.5 h-4 w-4 flex-none text-yellow-400 light:text-warning-text" />
-        <p className="whitespace-pre-wrap text-xs leading-5 text-yellow-200 light:text-warning-text">
+        <p className="text-xs leading-5 whitespace-pre-wrap text-yellow-200 light:text-warning-text">
           {step.text}
         </p>
       </div>
@@ -241,7 +241,7 @@ const WorkStep = ({ step }: { step: AgentStep }) => {
         )}
       </summary>
       {more && (
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words border-t border-gray-700 px-3 py-2 font-mono text-[11px] leading-5 text-gray-300">
+        <pre className="max-h-96 overflow-auto border-t border-gray-700 px-3 py-2 font-mono text-[11px] leading-5 wrap-break-word whitespace-pre-wrap text-gray-300">
           {step.text}
         </pre>
       )}
@@ -261,7 +261,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
     return (
       <div className="flex justify-end">
         <div
-          className={`max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2.5 text-strong shadow ${
+          className={`max-w-[85%] rounded-2xl rounded-br-xs px-4 py-2.5 text-strong shadow-sm ${
             entry.backfill ? 'bg-gray-600' : 'bg-indigo-600'
           }`}
         >
@@ -277,7 +277,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
             </span>
             <Time at={entry.at} />
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm">
+          <p className="text-sm wrap-break-word whitespace-pre-wrap">
             {entry.text}
           </p>
         </div>
@@ -288,7 +288,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
     return (
       <div className="flex justify-start">
         <div
-          className={`max-w-[85%] rounded-2xl rounded-bl-sm px-4 py-2.5 shadow ring-1 ${
+          className={`max-w-[85%] rounded-2xl rounded-bl-xs px-4 py-2.5 shadow-sm ring-1 ${
             entry.question || entry.proposal
               ? 'bg-yellow-500/10 ring-yellow-500/60'
               : 'bg-gray-700 ring-gray-600'
@@ -313,7 +313,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
             </span>
             <Time at={entry.at} />
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm text-gray-100">
+          <p className="text-sm wrap-break-word whitespace-pre-wrap text-gray-100">
             {entry.text}
           </p>
         </div>
@@ -330,7 +330,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
         className={`flex items-start gap-2 px-1 text-sm font-medium ${changeColour(icon)}`}
       >
         <Icon className="mt-0.5 h-4 w-4 flex-none" />
-        <span className="min-w-0 break-words">
+        <span className="min-w-0 wrap-break-word">
           {entry.action
             ? intl.formatMessage(changeMessages[changeWords(entry.action)])
             : entry.text}
@@ -357,7 +357,7 @@ const EntryView = ({ entry }: { entry: Entry }) => {
           {intl.formatMessage(runMessages.worked, { count: calls, tools })}
         </span>
       </summary>
-      <div className="mt-2 space-y-1.5">
+      <div className="space-y-1.5 mt-2">
         {entry.steps.map((step, i) => (
           <WorkStep key={`${step.at}-${i}`} step={step} />
         ))}
@@ -541,8 +541,8 @@ const RunDetail = () => {
       <div className="mt-3 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0">
           <h1 className="flex items-start gap-2 text-2xl font-bold text-strong sm:text-3xl">
-            <SparklesIcon className="mt-1 h-6 w-6 flex-none text-indigo-300 light:text-accent-text sm:h-7 sm:w-7" />
-            <span className="min-w-0 break-words">
+            <SparklesIcon className="mt-1 h-6 w-6 flex-none text-indigo-300 sm:h-7 sm:w-7 light:text-accent-text" />
+            <span className="min-w-0 wrap-break-word">
               {data.title ?? intl.formatMessage(runMessages.untitled)}
             </span>
           </h1>
@@ -608,10 +608,10 @@ const RunDetail = () => {
 
       {data.actions.length > 0 && (
         <section className="mt-6 rounded-lg bg-gray-800 px-5 py-4 ring-1 ring-gray-700">
-          <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+          <div className="text-xs font-semibold tracking-wider text-gray-500 uppercase">
             {intl.formatMessage(runMessages.changes)}
           </div>
-          <ul className="mt-2 max-h-60 space-y-3 overflow-y-auto overscroll-contain pr-1 sm:max-h-40">
+          <ul className="space-y-3 mt-2 max-h-60 overflow-y-auto overscroll-contain pr-1 sm:max-h-40">
             {data.actions.map((action, i) => {
               const icon = changeIcon(action);
               const Icon = CHANGE_ICONS[icon];
@@ -624,7 +624,9 @@ const RunDetail = () => {
                     className={`flex min-w-0 flex-1 items-start gap-2 text-sm ${changeColour(icon)}`}
                   >
                     <Icon className="mt-0.5 h-4 w-4 flex-none" />
-                    <span className="min-w-0 break-words">{action.detail}</span>
+                    <span className="min-w-0 wrap-break-word">
+                      {action.detail}
+                    </span>
                   </span>
                   {action.jobId && action.type === 'grab' && (
                     <Link
@@ -670,7 +672,7 @@ const RunDetail = () => {
           <div
             ref={log}
             onScroll={onScroll}
-            className="max-h-[max(18rem,40vh)] space-y-2 overflow-y-auto overscroll-contain p-3 sm:p-4"
+            className="space-y-2 max-h-[max(18rem,40vh)] overflow-y-auto overscroll-contain p-3 sm:p-4"
           >
             {data.trigger === 'auto' && (
               <p className="text-center text-xs text-gray-500">
@@ -685,7 +687,7 @@ const RunDetail = () => {
             {unread.map((note, i) => (
               <div key={`pending-${i}`} className="flex justify-end">
                 <div className="max-w-[85%] rounded-2xl bg-accent/70 px-4 py-2 text-sm text-on-accent">
-                  <p className="whitespace-pre-wrap break-words">{note}</p>
+                  <p className="wrap-break-word whitespace-pre-wrap">{note}</p>
                   <p className="mt-1 text-[11px] opacity-80">
                     {intl.formatMessage(runMessages.waitingToRead)}
                   </p>

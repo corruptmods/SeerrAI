@@ -68,7 +68,7 @@ const PlexListCard = ({ list }: { list: PlexListSummary }) => {
 
   return (
     <Link
-      className="group relative block aspect-[16/10] overflow-hidden rounded-xl border border-subtle bg-surface shadow transition duration-200 hover:border-gray-500 hover:shadow-lg"
+      className="group relative block aspect-[16/10] overflow-hidden rounded-xl border border-subtle bg-surface shadow-sm transition duration-200 hover:border-gray-500 hover:shadow-lg"
       href={plexListHref(list)}
     >
       <div className="absolute inset-0 flex items-center justify-center">
@@ -76,7 +76,7 @@ const PlexListCard = ({ list }: { list: PlexListSummary }) => {
       </div>
       <div className="list-card-gradient absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 p-4">
-        <h3 className="break-words text-lg font-bold text-on-media drop-shadow">
+        <h3 className="text-lg font-bold wrap-break-word text-on-media drop-shadow-sm">
           {list.title}
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-300 light:text-on-media/80">
@@ -88,7 +88,7 @@ const PlexListCard = ({ list }: { list: PlexListSummary }) => {
               : intl.formatMessage(messages.empty)}
           </span>
           {list.privacy && (
-            <span className="flex items-center space-x-1">
+            <span className="space-x-1 flex items-center">
               <LockClosedIcon className="h-3.5 w-3.5" />
               <span>
                 {intl.formatMessage(messages[`privacy-${list.privacy}`])}
@@ -96,7 +96,7 @@ const PlexListCard = ({ list }: { list: PlexListSummary }) => {
             </span>
           )}
           {list.autoRequest && (
-            <span className="flex items-center space-x-1">
+            <span className="space-x-1 flex items-center">
               <ArrowPathIcon className="h-3.5 w-3.5" />
               <span>{intl.formatMessage(messages.autorequest)}</span>
             </span>
@@ -173,7 +173,7 @@ const PlexLists = () => {
         <>
           <div className="mb-4 grid max-w-2xl gap-2 sm:flex">
             <input
-              className="h-11 w-full min-w-0 rounded border-strong bg-field px-3 text-strong"
+              className="h-11 w-full min-w-0 rounded-sm border-strong bg-field px-3 text-strong"
               maxLength={MAX_PLEX_LIST_NAME}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
@@ -186,10 +186,10 @@ const PlexLists = () => {
               value={name}
             />
             <div className="flex gap-2">
-              <label className="flex h-11 flex-none items-center space-x-2 text-sm text-muted">
+              <label className="space-x-2 flex h-11 flex-none items-center text-sm text-muted">
                 <input
                   checked={ranked}
-                  className="h-4 w-4 rounded border-strong bg-field text-indigo-600"
+                  className="h-4 w-4 rounded-sm border-strong bg-field text-indigo-600"
                   onChange={(e) => setRanked(e.target.checked)}
                   type="checkbox"
                 />

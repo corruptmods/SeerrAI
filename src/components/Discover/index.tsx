@@ -296,7 +296,7 @@ const Discover = () => {
         <>
           {isAdmin && isEditing && CreateSlider && (
             <div className="my-6 rounded-lg bg-surface">
-              <div className="flex items-center space-x-2 rounded-t-lg border-l border-r border-t border-gray-800 bg-page p-4 text-lg font-semibold text-muted">
+              <div className="space-x-2 flex items-center rounded-t-lg border-t border-r border-l border-gray-800 bg-page p-4 text-lg font-semibold text-muted">
                 <PlusIcon className="w-6" />
                 <span data-testid="create-slider-header">
                   {intl.formatMessage(messages.createnewslider)}
@@ -316,7 +316,7 @@ const Discover = () => {
             leave="transition-opacity duration-300"
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
-            className="absolute-bottom-shift fixed right-6 z-50 flex items-center sm:bottom-8"
+            className="fixed right-6 absolute-bottom-shift z-50 flex items-center sm:bottom-8"
           >
             <button
               onClick={() => setIsEditing(true)}
@@ -327,7 +327,7 @@ const Discover = () => {
               title={intl.formatMessage(
                 isAdmin ? messages.customizediscover : messages.customizemine
               )}
-              className="h-12 w-12 rounded-full border-2 border-strong bg-gray-700/90 p-3 text-muted shadow transition-all hover:bg-gray-700"
+              className="h-12 w-12 rounded-full border-2 border-strong bg-gray-700/90 p-3 text-muted shadow-sm transition-all hover:bg-gray-700"
             >
               <PencilIcon className="h-full w-full" />
             </button>
@@ -341,7 +341,7 @@ const Discover = () => {
             leave="transition duration-300"
             leaveFrom="opacity-100 translate-y-0"
             leaveTo="opacity-0 translate-y-6"
-            className="safe-shift-edit-menu fixed left-0 right-0 z-50 flex flex-col items-center justify-end space-x-0 space-y-2 border-t border-subtle bg-surface/80 p-4 backdrop-blur sm:bottom-0 sm:flex-row sm:space-x-3 sm:space-y-0"
+            className="fixed right-0 safe-shift-edit-menu left-0 z-50 space-y-2 space-x-0 flex flex-col items-center justify-end border-t border-subtle bg-surface/80 p-4 backdrop-blur-sm sm:bottom-0 sm:space-y-0 sm:space-x-3 sm:flex-row"
           >
             <Button
               buttonType="default"

@@ -92,9 +92,9 @@ const BlocklistBlock = ({
             {data.user ? (
               <>
                 <Tooltip content={intl.formatMessage(messages.blocklistedby)}>
-                  <UserIcon className="mr-1.5 h-5 w-5 min-w-0 flex-shrink-0" />
+                  <UserIcon className="mr-1.5 h-5 w-5 min-w-0 shrink-0" />
                 </Tooltip>
-                <span className="min-w-0 break-words">
+                <span className="min-w-0 wrap-break-word">
                   <Link
                     href={
                       data.user.id === user?.id
@@ -110,7 +110,7 @@ const BlocklistBlock = ({
               </>
             ) : data.blocklistedTags ? (
               <>
-                <span className="min-w-0 break-words">
+                <span className="min-w-0 wrap-break-word">
                   {intl.formatMessage(messages.blocklistedby)}:&nbsp;
                 </span>
                 <BlocklistedTagsBadge data={data} />
@@ -118,7 +118,7 @@ const BlocklistBlock = ({
             ) : null}
           </div>
         </div>
-        <div className="ml-2 flex flex-shrink-0 flex-wrap">
+        <div className="ml-2 flex shrink-0 flex-wrap">
           <Tooltip
             content={intl.formatMessage(globalMessages.removefromBlocklist)}
           >
@@ -142,7 +142,7 @@ const BlocklistBlock = ({
         </div>
         <div className="mt-2 flex items-center text-sm leading-5 sm:mt-0">
           <Tooltip content={intl.formatMessage(messages.blocklistdate)}>
-            <CalendarIcon className="mr-1.5 h-5 w-5 flex-shrink-0" />
+            <CalendarIcon className="mr-1.5 h-5 w-5 shrink-0" />
           </Tooltip>
           <span>
             {intl.formatDate(data.createdAt, {
@@ -156,9 +156,9 @@ const BlocklistBlock = ({
       {data.reason && (
         <div className="mt-2 flex items-start text-sm leading-5">
           <Tooltip content={intl.formatMessage(messages.reason)}>
-            <ChatBubbleBottomCenterTextIcon className="mr-1.5 h-5 w-5 flex-shrink-0" />
+            <ChatBubbleBottomCenterTextIcon className="mr-1.5 h-5 w-5 shrink-0" />
           </Tooltip>
-          <span className="min-w-0 break-words">{data.reason}</span>
+          <span className="min-w-0 wrap-break-word">{data.reason}</span>
         </div>
       )}
     </div>

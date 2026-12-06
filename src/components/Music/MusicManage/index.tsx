@@ -117,7 +117,7 @@ const MusicManage = ({
             <h3 className="mb-2 text-xl font-bold">
               {intl.formatMessage(messages.downloads)}
             </h3>
-            <div className="overflow-hidden rounded-md border border-gray-700 shadow">
+            <div className="overflow-hidden rounded-md border border-gray-700 shadow-sm">
               <ul>
                 {downloads.map((item, index) => (
                   <li
@@ -136,7 +136,7 @@ const MusicManage = ({
             <h3 className="mb-2 text-xl font-bold">
               {intl.formatMessage(messages.requests)}
             </h3>
-            <div className="overflow-hidden rounded-md border border-gray-700 shadow">
+            <div className="overflow-hidden rounded-md border border-gray-700 shadow-sm">
               <ul>
                 {requests.map((request) => (
                   <li

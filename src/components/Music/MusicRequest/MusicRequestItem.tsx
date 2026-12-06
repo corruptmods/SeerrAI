@@ -74,7 +74,7 @@ const Person = ({
         height={20}
       />
     </span>
-    <span className="min-w-0 break-words text-sm font-semibold group-hover:text-strong group-hover:underline xl:truncate">
+    <span className="min-w-0 text-sm font-semibold wrap-break-word group-hover:text-strong group-hover:underline xl:truncate">
       {person.displayName}
     </span>
   </Link>
@@ -180,10 +180,10 @@ const MusicRequestItem = ({
           </div>
         )}
         <div className="relative flex w-full flex-col justify-between overflow-hidden sm:flex-row">
-          <div className="relative z-10 flex w-full items-center overflow-hidden pl-4 pr-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
+          <div className="relative z-10 flex w-full items-center overflow-hidden pr-4 pl-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
             <Link
               href={href}
-              className="relative w-12 flex-shrink-0 overflow-hidden rounded-md"
+              className="relative w-12 shrink-0 overflow-hidden rounded-md"
               tabIndex={-1}
               aria-hidden
             >
@@ -206,7 +206,7 @@ const MusicRequestItem = ({
               </div>
               <Link
                 href={href}
-                className="mr-2 min-w-0 break-words text-lg font-bold text-strong hover:underline xl:truncate xl:text-xl"
+                className="mr-2 min-w-0 text-lg font-bold wrap-break-word text-strong hover:underline xl:truncate xl:text-xl"
               >
                 {title}
               </Link>
@@ -214,7 +214,7 @@ const MusicRequestItem = ({
               <SongsField request={requestData} />
             </div>
           </div>
-          <div className="z-10 ml-4 mt-4 flex w-full flex-col justify-center gap-1 overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
+          <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center gap-1 overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
             <div className="card-field">
               <span className="card-field-name">
                 {intl.formatMessage(globalMessages.status)}
@@ -258,11 +258,11 @@ const MusicRequestItem = ({
             )}
           </div>
         </div>
-        <div className="z-10 mt-4 flex w-full flex-col justify-center space-y-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+        <div className="z-10 space-y-2 mt-4 flex w-full flex-col justify-center pr-4 pl-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
           {/* Retry, or edit (Lidarr, profile, folder) first; side by side
               like Approve and Decline. */}
           {requestData.status === MediaRequestStatus.FAILED && manages && (
-            <div className="flex w-full flex-row space-x-2">
+            <div className="space-x-2 flex w-full flex-row">
               <span className="w-full">
                 <Button
                   className="w-full"
@@ -310,7 +310,7 @@ const MusicRequestItem = ({
             </ConfirmButton>
           )}
           {pending && manages && (
-            <div className="flex w-full flex-row space-x-2">
+            <div className="space-x-2 flex w-full flex-row">
               <span className="w-full">
                 <Button
                   className="w-full"

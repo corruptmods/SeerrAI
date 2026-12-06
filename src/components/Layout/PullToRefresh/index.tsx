@@ -106,7 +106,7 @@ const PullToRefresh = () => {
   return (
     <div
       ref={refreshDiv}
-      className="absolute left-0 right-0 top-0 z-50 m-auto w-fit transition-all ease-out"
+      className="absolute top-0 right-0 left-0 z-50 m-auto w-fit transition-all ease-out"
       id="refreshIcon"
       style={{
         top:
@@ -120,7 +120,7 @@ const PullToRefresh = () => {
       <div
         className={`${
           refreshDiv.current?.classList.contains('loading') && 'animate-spin'
-        } relative -top-28 h-9 w-9 rounded-full border-4 border-surface bg-surface shadow-md shadow-black ring-1 ring-subtle`}
+        } relative -top-28 h-9 w-9 rounded-full border-4 border-surface bg-surface shadow-md ring-1 shadow-black ring-subtle`}
         style={{ animationDirection: 'reverse' }}
       >
         <ArrowPathIcon

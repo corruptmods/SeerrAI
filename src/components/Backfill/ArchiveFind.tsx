@@ -137,7 +137,7 @@ const ArchiveFind = ({ find }: { find: Find }) => {
     <div className="space-y-3 rounded-md border border-indigo-500/40 bg-indigo-600/10 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <ArchiveBadge find={find} />
-        <span className="break-all font-semibold text-strong">
+        <span className="font-semibold break-all text-strong">
           {find.title}
           {find.year ? ` (${find.year})` : ''}
         </span>
@@ -155,7 +155,7 @@ const ArchiveFind = ({ find }: { find: Find }) => {
       <p className="text-gray-300">
         {intl.formatMessage(messages.approvalNote)}
       </p>
-      <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-gray-400">{label}</dt>

@@ -93,7 +93,7 @@ const BlockedGroups = ({ initial }: { initial: string[] }) => {
             {groups.map((group) => (
               <li
                 key={group}
-                className="flex items-center gap-1 rounded-full bg-gray-700 py-1 pl-3 pr-1 text-sm text-gray-100 ring-1 ring-gray-600"
+                className="flex items-center gap-1 rounded-full bg-gray-700 py-1 pr-1 pl-3 text-sm text-gray-100 ring-1 ring-gray-600"
               >
                 <NoSymbolIcon className="h-4 w-4 flex-none text-red-400 light:text-danger-text" />
                 <span className="break-all">{group}</span>

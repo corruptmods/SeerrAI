@@ -19,7 +19,7 @@ const AdvancedSection = ({ children }: { children: React.ReactNode }) => {
     <Disclosure as="div" className="mt-8 rounded-md ring-1 ring-gray-700">
       {({ open }) => (
         <>
-          <DisclosureButton className="flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left hover:bg-gray-700/40 focus:outline-none focus-visible:bg-gray-700/40">
+          <DisclosureButton className="flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left hover:bg-gray-700/40 focus:outline-hidden focus-visible:bg-gray-700/40">
             {/* Wraps on phones instead of overflowing the page. */}
             <span className="min-w-0 whitespace-normal">
               <span className="block text-lg font-semibold text-gray-200">

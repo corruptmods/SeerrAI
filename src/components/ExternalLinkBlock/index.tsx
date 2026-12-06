@@ -47,7 +47,7 @@ const ExternalLinkBlock = ({
   const { locale } = useLocale();
 
   return (
-    <div className="flex w-full items-center justify-center space-x-2 sm:space-x-5">
+    <div className="space-x-2 flex w-full items-center justify-center sm:space-x-5">
       {playLinks.map((link) => {
         const url = link.url ?? link.url4k;
         if (!url) {

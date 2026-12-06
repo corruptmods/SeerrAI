@@ -194,18 +194,18 @@ const StartSearchModal = ({
                           : 'text-gray-200'
                       }`}
                     >
-                      <span className="min-w-0 whitespace-normal break-words">
+                      <span className="min-w-0 wrap-break-word whitespace-normal">
                         {o.title}{' '}
                         {o.year > 0 && (
                           <span className="text-gray-400">({o.year})</span>
                         )}
                         {o.artist && (
-                          <span className="block break-words text-xs text-gray-400">
+                          <span className="block text-xs wrap-break-word text-gray-400">
                             {o.artist}
                           </span>
                         )}
                       </span>
-                      <span className="flex-shrink-0 text-xs text-gray-500">
+                      <span className="shrink-0 text-xs text-gray-500">
                         {intl.formatMessage(
                           o.kind === 'movie'
                             ? messages.movie

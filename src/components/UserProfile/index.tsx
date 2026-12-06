@@ -145,7 +145,7 @@ const UserProfile = () => {
     <>
       <PageTitle title={user.displayName} />
       {Object.keys(availableTitles).length > 0 && (
-        <div className="absolute -top-16 left-0 right-0 z-0 h-96">
+        <div className="absolute -top-16 right-0 left-0 z-0 h-96">
           <ImageFader
             key={user.id}
             isDarker
@@ -172,8 +172,8 @@ const UserProfile = () => {
                 showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
               }`}
             >
-              <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 light:bg-surface/90 sm:p-6">
-                <dt className="break-words text-sm font-bold text-gray-300">
+              <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6 light:bg-surface/90">
+                <dt className="text-sm font-bold wrap-break-word text-gray-300">
                   {intl.formatMessage(messages.totalrequests)}
                 </dt>
                 <dd className="mt-1 text-3xl font-semibold text-strong">
@@ -192,14 +192,14 @@ const UserProfile = () => {
                 </dd>
               </div>
               <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 light:bg-surface/90 ${
+                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
                   quota.movie.restricted
-                    ? 'bg-gradient-to-t from-red-900 to-transparent ring-red-500'
+                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
                     : 'ring-gray-700'
                 } sm:p-6`}
               >
                 <dt
-                  className={`break-words text-sm font-bold ${
+                  className={`text-sm font-bold wrap-break-word ${
                     quota.movie.restricted ? 'text-red-500' : 'text-gray-300'
                   }`}
                 >
@@ -247,14 +247,14 @@ const UserProfile = () => {
                 </dd>
               </div>
               <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 light:bg-surface/90 ${
+                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
                   quota.tv.restricted
-                    ? 'bg-gradient-to-t from-red-900 to-transparent ring-red-500'
+                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
                     : 'ring-gray-700'
                 } sm:p-6`}
               >
                 <dt
-                  className={`break-words text-sm font-bold ${
+                  className={`text-sm font-bold wrap-break-word ${
                     quota.tv.restricted ? 'text-red-500' : 'text-gray-300'
                   }`}
                 >
@@ -303,14 +303,14 @@ const UserProfile = () => {
               </div>
               {showMusic && (
                 <div
-                  className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 light:bg-surface/90 ${
+                  className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
                     quota.music.restricted
-                      ? 'bg-gradient-to-t from-red-900 to-transparent ring-red-500'
+                      ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
                       : 'ring-gray-700'
                   } sm:p-6`}
                 >
                   <dt
-                    className={`break-words text-sm font-bold ${
+                    className={`text-sm font-bold wrap-break-word ${
                       quota.music.restricted ? 'text-red-500' : 'text-gray-300'
                     }`}
                   >

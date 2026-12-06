@@ -183,22 +183,22 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
       )}
 
       {lists?.length ? (
-        <ul className="max-h-56 space-y-1 overflow-y-auto">
+        <ul className="space-y-1 max-h-56 overflow-y-auto">
           {lists.map((list) => (
             <li key={`list-${list.id}`}>
               <button
-                className="flex w-full items-center space-x-2 rounded px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-50"
+                className="space-x-2 flex w-full items-center rounded-sm px-2 py-2 text-left text-sm text-gray-200 hover:bg-gray-700 disabled:opacity-50"
                 disabled={pending.includes(list.id)}
                 onClick={() => toggle(list.id)}
                 type="button"
               >
                 <input
                   checked={containing.has(list.id)}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-700 text-indigo-600"
+                  className="h-4 w-4 rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                   readOnly
                   type="checkbox"
                 />
-                <span className="min-w-0 flex-1 whitespace-normal break-words">
+                <span className="min-w-0 flex-1 wrap-break-word whitespace-normal">
                   {list.name}
                 </span>
               </button>
@@ -211,9 +211,9 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
         </p>
       )}
 
-      <div className="mt-2 flex items-center space-x-2 border-t border-gray-700 pt-2">
+      <div className="mt-2 space-x-2 flex items-center border-t border-gray-700 pt-2">
         <input
-          className="min-w-0 flex-1 rounded border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
+          className="min-w-0 flex-1 rounded-sm border-gray-600 bg-gray-700 px-2 py-1 text-sm text-white"
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -227,7 +227,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
         />
         <button
           aria-label={intl.formatMessage(messages.create)}
-          className="rounded bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
           disabled={!newName.trim()}
           onClick={createAndAdd}
           type="button"

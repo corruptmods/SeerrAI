@@ -98,11 +98,11 @@ const RegionSelector = ({
       <Listbox as="div" value={selectedRegion} onChange={handleRegionSelect}>
         {({ open }) => (
           <div className="relative">
-            <span className="inline-block w-full rounded-md shadow-sm">
+            <span className="inline-block w-full rounded-md shadow-xs">
               <ListboxButton
                 // Target for the setting's label.
                 id={name}
-                className="focus:shadow-outline-blue relative flex w-full cursor-default items-center rounded-md border border-field-border bg-field py-2 pl-3 pr-10 text-left text-strong transition duration-150 ease-in-out focus:border-blue-300 focus:outline-none sm:text-sm sm:leading-5"
+                className="focus:shadow-outline-blue relative flex w-full cursor-default items-center rounded-md border border-field-border bg-field py-2 pr-10 pl-3 text-left text-strong transition duration-150 ease-in-out focus:border-blue-300 focus:outline-hidden sm:text-sm sm:leading-5"
               >
                 {((selectedRegion && hasFlag(selectedRegion?.iso_3166_1)) ||
                   (isUserSetting &&
@@ -144,7 +144,7 @@ const RegionSelector = ({
             >
               <ListboxOptions
                 static
-                className="shadow-xs max-h-60 overflow-auto rounded-md py-1 text-base leading-6 focus:outline-none sm:text-sm sm:leading-5"
+                className="max-h-60 overflow-auto rounded-md py-1 text-base leading-6 focus:outline-hidden sm:text-sm sm:leading-5"
               >
                 {isUserSetting && (
                   <ListboxOption value={null}>
@@ -152,7 +152,7 @@ const RegionSelector = ({
                       <div
                         className={`${
                           active ? 'bg-accent text-on-accent' : 'text-gray-300'
-                        } relative flex cursor-default select-none items-center py-2 pl-8 pr-4`}
+                        } relative flex cursor-default items-center py-2 pr-4 pl-8 select-none`}
                       >
                         <span className="mr-2 text-base">
                           {hasFlag(regionValue) ? (
@@ -164,7 +164,7 @@ const RegionSelector = ({
                         <span
                           className={`${
                             selected ? 'font-semibold' : 'font-normal'
-                          } block break-words`}
+                          } block wrap-break-word`}
                         >
                           {intl.formatMessage(messages.regionServerDefault, {
                             region: regionValue
@@ -191,12 +191,12 @@ const RegionSelector = ({
                       <div
                         className={`${
                           active ? 'bg-accent text-on-accent' : 'text-gray-300'
-                        } relative cursor-default select-none py-2 pl-8 pr-4`}
+                        } relative cursor-default py-2 pr-4 pl-8 select-none`}
                       >
                         <span
                           className={`${
                             selected ? 'font-semibold' : 'font-normal'
-                          } block break-words pl-8`}
+                          } block pl-8 wrap-break-word`}
                         >
                           {intl.formatMessage(messages.regionDefault)}
                         </span>
@@ -219,7 +219,7 @@ const RegionSelector = ({
                       <div
                         className={`${
                           active ? 'bg-accent text-on-accent' : 'text-gray-300'
-                        } relative flex cursor-default select-none items-center py-2 pl-8 pr-4`}
+                        } relative flex cursor-default items-center py-2 pr-4 pl-8 select-none`}
                       >
                         <span className="mr-2 text-base">
                           {hasFlag(region.iso_3166_1) ? (
@@ -231,7 +231,7 @@ const RegionSelector = ({
                         <span
                           className={`${
                             selected ? 'font-semibold' : 'font-normal'
-                          } block break-words`}
+                          } block wrap-break-word`}
                         >
                           {regionName(region.iso_3166_1)}
                         </span>

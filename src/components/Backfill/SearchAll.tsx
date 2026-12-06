@@ -121,13 +121,13 @@ const SearchAllPanel = ({
           </p>
         )}
         {ready && (
-          <div className="mt-3 space-y-2">
+          <div className="space-y-2 mt-3">
             <ProgressBar
               value={(running.done / running.total) * 100}
               done={running.done === running.total}
             />
             {running.current && (
-              <p className="break-words text-xs text-gray-400">
+              <p className="text-xs wrap-break-word text-gray-400">
                 {intl.formatMessage(messages.now, { title: running.current })}
               </p>
             )}

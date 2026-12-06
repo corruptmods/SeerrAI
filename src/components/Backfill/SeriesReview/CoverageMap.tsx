@@ -65,19 +65,19 @@ const CoverageMap = ({
           ] as const
         ).map(([key, label]) => (
           <span key={key} className="inline-flex items-center gap-2">
-            <span className={`h-3 w-3 rounded-sm ${STATE_CLASS[key]}`} />
+            <span className={`h-3 w-3 rounded-xs ${STATE_CLASS[key]}`} />
             {intl.formatMessage(label)}
           </span>
         ))}
         <span className="inline-flex items-center gap-2">
-          <span className="h-3 w-3 rounded-sm ring-2 ring-indigo-200" />
+          <span className="h-3 w-3 rounded-xs ring-2 ring-indigo-200" />
           {intl.formatMessage(messages.covered)}
         </span>
       </div>
       <div className="space-y-2">
         {[...seasons.entries()].map(([season, eps]) => (
           <div key={season} className="flex items-start gap-3">
-            <div className="w-20 flex-shrink-0 pt-px text-xs font-semibold text-gray-400">
+            <div className="w-20 shrink-0 pt-px text-xs font-semibold text-gray-400">
               {intl.formatMessage(messages.season, { number: season })}
             </div>
             <div className="flex flex-1 flex-wrap gap-[3px]">
@@ -103,14 +103,14 @@ const CoverageMap = ({
                       ),
                       quality: ep.quality ? ` (${ep.quality})` : '',
                     })}
-                    className={`h-3.5 w-3.5 rounded-sm ${STATE_CLASS[state]} ${
+                    className={`h-3.5 w-3.5 rounded-xs ${STATE_CLASS[state]} ${
                       covered.has(ep.id) ? 'ring-2 ring-indigo-200' : ''
                     }`}
                   />
                 );
               })}
             </div>
-            <div className="w-16 flex-shrink-0 whitespace-nowrap text-right text-xs text-gray-500">
+            <div className="w-16 shrink-0 text-right text-xs whitespace-nowrap text-gray-500">
               {range(eps)}
             </div>
           </div>

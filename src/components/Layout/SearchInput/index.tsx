@@ -62,7 +62,7 @@ const SearchInput = () => {
                     ? '2.25rem'
                     : '',
             }}
-            className="block w-full rounded-full border border-strong bg-page/panel py-2 pl-10 text-strong placeholder-gray-300 hover:border-gray-500 focus:border-gray-500 focus:bg-page focus:placeholder-gray-400 focus:outline-none focus:ring-0 sm:text-base"
+            className="block w-full rounded-full border border-strong bg-page/panel py-2 pl-10 text-strong placeholder-gray-300 hover:border-gray-500 focus:border-gray-500 focus:bg-page focus:placeholder-gray-400 focus:ring-0 focus:outline-hidden sm:text-base"
             placeholder={
               wide
                 ? fullHint
@@ -88,7 +88,7 @@ const SearchInput = () => {
           <div className="absolute inset-y-0 right-2 flex items-center">
             {hasText && (
               <button
-                className="m-auto h-7 w-7 border-none p-1 text-muted outline-none transition hover:text-strong focus:border-none focus:outline-none"
+                className="m-auto h-7 w-7 border-none p-1 text-muted outline-hidden transition hover:text-strong focus:border-none focus:outline-hidden"
                 onClick={() => clear()}
                 aria-label={intl.formatMessage(messages.clearSearch)}
               >

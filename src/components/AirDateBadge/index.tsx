@@ -28,7 +28,7 @@ const AirDateBadge = ({ airDate }: AirDateBadgeProps) => {
   const diffInDays = diffMs / DAY_MS;
 
   return (
-    <div className="flex items-center space-x-2">
+    <div className="space-x-2 flex items-center">
       <Badge badgeType="light">
         {intl.formatDate(dAirDate, {
           year: 'numeric',

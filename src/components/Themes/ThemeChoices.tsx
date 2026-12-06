@@ -115,7 +115,7 @@ const ThemeChoices = ({ isOwn }: { isOwn: boolean }) => {
               onClick={() =>
                 setValues({ ...values, ...entry.look, theme: undefined })
               }
-              className={`flex flex-col gap-2 rounded-xl border-2 bg-surface p-2.5 text-left text-sm font-semibold text-strong transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              className={`flex flex-col gap-2 rounded-xl border-2 bg-surface p-2.5 text-left text-sm font-semibold text-strong transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 current?.id === entry.id
                   ? 'border-accent'
                   : 'border-subtle hover:border-strong'

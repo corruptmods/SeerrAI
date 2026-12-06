@@ -96,7 +96,7 @@ const AreaChart = ({
     <div>
       <div
         ref={frame}
-        className="relative touch-none outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        className="relative touch-none outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
         style={{ height }}
         // Arrow keys move the readout, as on a slider.
         role="slider"
@@ -183,7 +183,7 @@ const AreaChart = ({
         </svg>
 
         {/* Scale: the top value and the reference level. */}
-        <span className="pointer-events-none absolute left-1 top-0.5 text-[11px] text-gray-400">
+        <span className="pointer-events-none absolute top-0.5 left-1 text-[11px] text-gray-400">
           {formatValue(max)}
         </span>
         {reference && reference.value <= max && (
@@ -197,7 +197,7 @@ const AreaChart = ({
 
         {shown && (
           <div
-            className="pointer-events-none absolute bottom-0 top-0 w-px bg-gray-400"
+            className="pointer-events-none absolute top-0 bottom-0 w-px bg-gray-400"
             style={{ left: `${markerLeft}%` }}
           />
         )}
@@ -209,7 +209,7 @@ const AreaChart = ({
         )}
         {shown && (
           <div
-            className={`pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-gray-700 bg-gray-900/95 px-2 py-1 text-xs shadow-lg ${
+            className={`pointer-events-none absolute top-0 z-10 rounded-md border border-gray-700 bg-gray-900/95 px-2 py-1 text-xs whitespace-nowrap shadow-lg ${
               markerLeft > 60 ? '-ml-2 -translate-x-full' : 'ml-2'
             }`}
             style={{ left: `${markerLeft}%` }}

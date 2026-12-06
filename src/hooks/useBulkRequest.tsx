@@ -255,7 +255,7 @@ const useBulkRequest = ({ onDone }: { onDone?: () => void } = {}) => {
             choose();
           }
         }}
-        className={`relative cursor-pointer rounded-xl outline-none ring-offset-2 ring-offset-gray-900 transition ${
+        className={`relative cursor-pointer rounded-xl ring-offset-2 ring-offset-gray-900 outline-hidden transition ${
           isSelected
             ? 'ring-4 ring-indigo-500'
             : 'focus-visible:ring-2 focus-visible:ring-gray-300'

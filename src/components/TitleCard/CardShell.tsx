@@ -182,10 +182,10 @@ const CardShell = ({
   >
     {modals}
     <div
-      className={`relative transform-gpu cursor-default overflow-hidden rounded-xl bg-surface bg-cover outline-none ring-1 transition duration-300 ${
+      className={`relative transform-gpu cursor-default overflow-hidden rounded-xl bg-surface bg-cover ring-1 outline-hidden transition duration-300 ${
         detail.showDetail
           ? 'scale-105 shadow-lg ring-gray-500'
-          : 'scale-100 shadow ring-subtle'
+          : 'scale-100 shadow-sm ring-subtle'
       }`}
       style={{
         paddingBottom: '150%',
@@ -200,11 +200,11 @@ const CardShell = ({
         data-seerr="poster"
       >
         {image}
-        <div className="absolute left-0 right-0 flex items-start justify-between p-2">
+        <div className="absolute right-0 left-0 flex items-start justify-between p-2">
           <div
             className={`pointer-events-none z-40 self-start rounded-full border shadow-md ${badge.className}`}
           >
-            <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium uppercase tracking-wider text-on-media sm:h-5">
+            <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-on-media uppercase sm:h-5">
               {badge.label}
             </div>
           </div>
@@ -222,13 +222,13 @@ const CardShell = ({
         </div>
         {captioned && !showOverlay && (
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-2 pb-2 pt-8 text-on-media"
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-2 pt-8 pb-2 text-on-media"
             style={{
               background:
                 'linear-gradient(180deg, rgb(var(--card-scrim) / 0) 0%, rgb(var(--card-scrim) / 0.85) 70%)',
             }}
           >
-            <div className="truncate text-sm font-semibold leading-tight">
+            <div className="truncate text-sm leading-tight font-semibold">
               {title}
             </div>
             {summary && (
@@ -280,7 +280,7 @@ const CardShell = ({
                   )}
 
                   <h1
-                    className="whitespace-normal text-xl font-bold leading-tight"
+                    className="text-xl leading-tight font-bold whitespace-normal"
                     style={{
                       WebkitLineClamp: 3,
                       display: '-webkit-box',
@@ -293,7 +293,7 @@ const CardShell = ({
                     {title}
                   </h1>
                   <div
-                    className="whitespace-normal text-xs"
+                    className="text-xs whitespace-normal"
                     style={{
                       WebkitLineClamp: roomForActions ? 3 : 5,
                       display: '-webkit-box',
@@ -308,7 +308,7 @@ const CardShell = ({
               </div>
             </Link>
 
-            <div className="absolute bottom-0 left-0 right-0 flex items-center space-x-1 px-2 py-2">
+            <div className="absolute right-0 bottom-0 left-0 space-x-1 flex items-center px-2 py-2">
               {actions}
             </div>
           </div>

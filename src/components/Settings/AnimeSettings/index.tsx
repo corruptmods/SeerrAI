@@ -153,7 +153,7 @@ const AnimeSettings = () => {
 
   return (
     <>
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.anime)}</h3>
         <p className="description">
           {intl.formatMessage(messages.description)}

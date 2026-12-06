@@ -179,8 +179,8 @@ const Roulette = ({ items, onClose }: RouletteProps) => {
         >
           {/* Marker the reel lands under. */}
           <div className="pointer-events-none absolute inset-y-0 left-1/2 z-20 w-0.5 -translate-x-1/2 bg-indigo-500" />
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-page to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-page to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-linear-to-r/srgb from-page to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-linear-to-l/srgb from-page to-transparent" />
 
           <div
             className="flex"
@@ -219,10 +219,10 @@ const Roulette = ({ items, onClose }: RouletteProps) => {
         </div>
 
         <div className="mt-4 flex items-center justify-between">
-          <p className="min-w-0 break-words text-lg font-bold text-strong">
+          <p className="min-w-0 text-lg font-bold wrap-break-word text-strong">
             {isSpinning ? '\u00A0' : (winner.title ?? '')}
           </p>
-          <div className="ml-4 flex flex-none space-x-2">
+          <div className="space-x-2 ml-4 flex flex-none">
             <Button
               disabled={isSpinning}
               onClick={() => setSpinKey((k) => k + 1)}

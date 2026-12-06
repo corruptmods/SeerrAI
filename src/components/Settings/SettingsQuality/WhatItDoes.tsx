@@ -103,7 +103,7 @@ const SOURCE_TAG: Record<DescribedFormat['origin'], string> = {
 
 const SourceTag = ({ origin }: { origin: DescribedFormat['origin'] }) => (
   <span
-    className={`rounded px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide ${
+    className={`rounded-sm px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wide uppercase ${
       origin === 'you'
         ? 'bg-indigo-500/20 text-indigo-200 light:text-accent-text'
         : 'bg-gray-700/60 text-gray-300'
@@ -121,7 +121,7 @@ const Section = ({
   children: React.ReactNode;
 }) => (
   <div className="mt-6">
-    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400">
+    <h4 className="mb-2 text-xs font-semibold tracking-wider text-gray-400 uppercase">
       {title}
     </h4>
     {children}
@@ -361,7 +361,7 @@ const WhatItDoes = ({
                     </Badge>
                   )}
                   {q.maxMbMin !== undefined && q.maxMbMin < 1000 && (
-                    <span className="text-xs tabular-nums text-gray-400">
+                    <span className="text-xs text-gray-400 tabular-nums">
                       {intl.formatMessage(messages.mbMin, { mb: q.maxMbMin })}
                     </span>
                   )}
@@ -395,11 +395,11 @@ const WhatItDoes = ({
                         i === 0 ? messages.best : messages.better
                       )}
                     </span>
-                    <span className="text-xs tabular-nums text-gray-400">
+                    <span className="text-xs text-gray-400 tabular-nums">
                       {intl.formatNumber(b.score)}
                     </span>
                   </div>
-                  <ul className="mt-1 space-y-1">{b.formats.map(formatRow)}</ul>
+                  <ul className="space-y-1 mt-1">{b.formats.map(formatRow)}</ul>
                 </div>
               ))}
               {d.nothing.length > 0 && (
@@ -408,14 +408,14 @@ const WhatItDoes = ({
                     <span className="font-medium text-strong">
                       {intl.formatMessage(messages.nothing)}
                     </span>
-                    <span className="text-xs tabular-nums text-gray-400">
+                    <span className="text-xs text-gray-400 tabular-nums">
                       0
                     </span>
                   </div>
                   <p className="text-xs text-gray-400">
                     {intl.formatMessage(messages.nothingTip)}
                   </p>
-                  <ul className="mt-1 space-y-1">{d.nothing.map(formatRow)}</ul>
+                  <ul className="space-y-1 mt-1">{d.nothing.map(formatRow)}</ul>
                 </div>
               )}
               {d.lastResort.length > 0 && (
@@ -426,7 +426,7 @@ const WhatItDoes = ({
                   <p className="text-xs text-gray-400">
                     {intl.formatMessage(messages.lastResortTip)}
                   </p>
-                  <ul className="mt-1 space-y-1">
+                  <ul className="space-y-1 mt-1">
                     {d.lastResort.map(formatRow)}
                   </ul>
                 </div>
@@ -440,7 +440,7 @@ const WhatItDoes = ({
                 {d.never.map((f) => (
                   <li
                     key={f.key}
-                    className="flex items-center gap-1.5 rounded-full bg-gray-800 py-1 pl-3 pr-1.5 ring-1 ring-red-500/40"
+                    className="flex items-center gap-1.5 rounded-full bg-gray-800 py-1 pr-1.5 pl-3 ring-1 ring-red-500/40"
                   >
                     <span className="text-gray-200">{label(f)}</span>
                     <SourceTag origin={f.origin} />
@@ -451,7 +451,7 @@ const WhatItDoes = ({
           )}
 
           <Section title={intl.formatMessage(messages.tie)}>
-            <ol className="list-inside list-decimal space-y-0.5 text-gray-300">
+            <ol className="space-y-0.5 list-inside list-decimal text-gray-300">
               <li>{intl.formatMessage(messages.tie1)}</li>
               <li>{intl.formatMessage(messages.tie2)}</li>
               <li>
@@ -551,7 +551,7 @@ const WhatItDoes = ({
                     key={`${g.title}${g.date}`}
                     className="rounded-md bg-gray-800 p-3 ring-1 ring-gray-700"
                   >
-                    <div className="break-all text-xs text-strong">
+                    <div className="text-xs break-all text-strong">
                       {g.title}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -568,7 +568,7 @@ const WhatItDoes = ({
                           )}
                         </Badge>
                       )}
-                      <span className="text-xs tabular-nums text-gray-400">
+                      <span className="text-xs text-gray-400 tabular-nums">
                         {intl.formatMessage(messages.score, {
                           score: intl.formatNumber(g.score),
                         })}{' '}

@@ -74,7 +74,7 @@ const AgentList = () => {
       {!data ? (
         <LoadingSpinner />
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="space-y-6 mt-6">
           <section className="space-y-2 rounded-lg bg-gray-800 p-5 ring-1 ring-gray-700">
             <AskAgent problem={data.problem} />
             <p className="text-xs text-gray-500">

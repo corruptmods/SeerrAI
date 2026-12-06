@@ -41,14 +41,14 @@ const CustomCss = () => {
     <div
       role="status"
       data-seerr="safe-mode"
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-1/2 z-[55] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-strong bg-surface-raised py-1.5 pl-4 pr-1.5 text-sm text-strong shadow-lg lg:bottom-4"
+      className="fixed bottom-[calc(env(safe-area-inset-bottom)+5rem)] left-1/2 z-[55] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-strong bg-surface-raised py-1.5 pr-1.5 pl-4 text-sm text-strong shadow-lg lg:bottom-4"
     >
       <ShieldCheckIcon className="h-5 w-5 flex-none" aria-hidden="true" />
       <span>{intl.formatMessage(messages.safeMode)}</span>
       <button
         type="button"
         onClick={turnOffSafeMode}
-        className="flex-none rounded-full bg-accent px-3 py-1 font-semibold text-on-accent hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+        className="flex-none rounded-full bg-accent px-3 py-1 font-semibold text-on-accent hover:bg-accent-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-accent-text"
       >
         {intl.formatMessage(messages.turnOff)}
       </button>

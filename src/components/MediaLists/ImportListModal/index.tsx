@@ -352,7 +352,7 @@ const ImportListModal = ({
         title={intl.formatMessage(trakt ? messages.titleTrakt : messages.title)}
       >
         {error && (
-          <p className="mb-3 rounded bg-red-900/40 px-3 py-2 text-sm text-red-200">
+          <p className="mb-3 rounded-sm bg-red-900/40 px-3 py-2 text-sm text-red-200">
             {error}
           </p>
         )}
@@ -370,7 +370,7 @@ const ImportListModal = ({
               </p>
             )}
             <textarea
-              className="h-48 w-full rounded border-gray-600 bg-gray-700 p-3 font-mono text-sm text-white"
+              className="h-48 w-full rounded-sm border-gray-600 bg-gray-700 p-3 font-mono text-sm text-white"
               onChange={(e) => setText(e.target.value)}
               placeholder={intl.formatMessage(
                 trakt ? messages.placeholderTrakt : messages.placeholder
@@ -378,10 +378,10 @@ const ImportListModal = ({
               value={text}
             />
 
-            <label className="mt-3 flex items-center space-x-2 text-sm text-gray-300">
+            <label className="mt-3 space-x-2 flex items-center text-sm text-gray-300">
               <input
                 checked={alsoRequest}
-                className="h-4 w-4 flex-none rounded border-gray-600 bg-gray-700 text-indigo-600"
+                className="h-4 w-4 flex-none rounded-sm border-gray-600 bg-gray-700 text-indigo-600"
                 onChange={() => setAlsoRequest((v) => !v)}
                 type="checkbox"
               />
@@ -431,30 +431,30 @@ const ImportListModal = ({
                 {intl.formatMessage(messages.nothingfound)}
               </p>
             ) : (
-              <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
+              <ul className="space-y-2 max-h-[50vh] overflow-y-auto">
                 {results.map((line, index) => {
                   const pick = chosen[index] ?? -1;
 
                   return (
                     <li
-                      className="rounded border border-gray-700 bg-gray-900/40 p-2"
+                      className="rounded-sm border border-gray-700 bg-gray-900/40 p-2"
                       key={`line-${index}`}
                     >
-                      <p className="mb-1 text-xs text-gray-400 [overflow-wrap:anywhere]">
+                      <p className="mb-1 text-xs [overflow-wrap:anywhere] text-gray-400">
                         {line.raw}
                       </p>
 
                       {line.candidates.length ? (
-                        <div className="flex items-center space-x-2">
+                        <div className="space-x-2 flex items-center">
                           {pick >= 0 && line.candidates[pick]?.posterPath && (
                             <PosterBackground
-                              className="h-12 w-8 flex-none rounded bg-cover bg-center"
+                              className="h-12 w-8 flex-none rounded-sm bg-cover bg-center"
                               posterPath={line.candidates[pick].posterPath}
                               size="w92"
                             />
                           )}
                           <select
-                            className="min-w-0 flex-1 rounded border-gray-600 bg-gray-700 text-sm text-white"
+                            className="min-w-0 flex-1 rounded-sm border-gray-600 bg-gray-700 text-sm text-white"
                             onChange={(e) =>
                               setChosen((current) => ({
                                 ...current,
@@ -489,9 +489,9 @@ const ImportListModal = ({
                         </p>
                       )}
 
-                      <div className="mt-2 flex items-center space-x-2">
+                      <div className="mt-2 space-x-2 flex items-center">
                         <input
-                          className="min-w-0 flex-1 rounded border-gray-600 bg-gray-700 px-2 py-1 text-xs text-white"
+                          className="min-w-0 flex-1 rounded-sm border-gray-600 bg-gray-700 px-2 py-1 text-xs text-white"
                           onChange={(e) =>
                             setManual((current) => ({
                               ...current,
@@ -512,7 +512,7 @@ const ImportListModal = ({
                         />
                         <button
                           aria-label={intl.formatMessage(messages.searchagain)}
-                          className="flex-none rounded bg-gray-700 p-1.5 text-gray-200 hover:bg-gray-600 disabled:opacity-50"
+                          className="flex-none rounded-sm bg-gray-700 p-1.5 text-gray-200 hover:bg-gray-600 disabled:opacity-50"
                           disabled={!(manual[index] ?? '').trim() || isBusy}
                           onClick={() => searchOne(index)}
                           type="button"

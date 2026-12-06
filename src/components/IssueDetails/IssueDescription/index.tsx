@@ -52,7 +52,7 @@ const IssueDescription = ({
             {({ open }) => (
               <>
                 <div>
-                  <MenuButton className="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-100">
+                  <MenuButton className="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-100 focus:outline-hidden">
                     <span className="sr-only">
                       {intl.formatMessage(messages.options)}
                     </span>
@@ -75,7 +75,7 @@ const IssueDescription = ({
                 >
                   <MenuItems
                     static
-                    className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-gray-700 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
+                    className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-gray-700 shadow-lg ring-1 ring-black/5 focus:outline-hidden"
                   >
                     <div className="py-1">
                       {belongsToUser && (

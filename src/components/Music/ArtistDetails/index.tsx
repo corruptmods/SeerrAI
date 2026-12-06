@@ -399,7 +399,7 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
                 className="media-action-icon"
                 aria-label={intl.formatMessage(messages.manageArtist)}
               >
-                <CogIcon className="!mr-0" />
+                <CogIcon className="mr-0!" />
               </Button>
             </Tooltip>
           )}

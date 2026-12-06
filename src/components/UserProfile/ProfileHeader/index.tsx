@@ -39,9 +39,9 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
   }
 
   return (
-    <div className="relative z-40 mb-12 mt-6 lg:flex lg:items-end lg:justify-between lg:space-x-5">
-      <div className="flex items-end justify-items-end space-x-5">
-        <div className="flex-shrink-0">
+    <div className="relative z-40 mt-6 mb-12 lg:space-x-5 lg:flex lg:items-end lg:justify-between">
+      <div className="space-x-5 flex items-end justify-items-end">
+        <div className="shrink-0">
           <div className="relative">
             <CachedImage
               type="avatar"
@@ -82,7 +82,7 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
           </p>
         </div>
       </div>
-      <div className="mt-6 flex flex-col-reverse justify-stretch space-y-4 space-y-reverse lg:flex-row lg:justify-end lg:space-x-3 lg:space-y-0 lg:space-x-reverse">
+      <div className="space-y-4 mt-6 flex flex-col-reverse justify-stretch space-y-reverse lg:space-y-0 lg:space-x-3 lg:flex-row lg:justify-end lg:space-x-reverse">
         {(loggedInUser?.id === user.id ||
           (user.id !== 1 && hasPermission(Permission.MANAGE_USERS))) &&
         !isSettingsPage ? (

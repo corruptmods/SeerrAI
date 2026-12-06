@@ -239,7 +239,7 @@ const StatusBadge = ({
 
   const badgeDownloadProgress = (
     <div
-      className={`absolute left-0 top-0 z-10 flex h-full ${
+      className={`absolute top-0 left-0 z-10 flex h-full ${
         status === MediaStatus.DELETED
           ? 'bg-danger/fill'
           : status === MediaStatus.PROCESSING
@@ -296,8 +296,8 @@ const StatusBadge = ({
         // uses the page colour: a fill's ink (e.g. dark on orange) won't read on grey.
         className={`${
           inProgress &&
-          'relative !bg-gray-700/80 !px-0 !text-strong hover:!bg-gray-700'
-        } min-w-0 max-w-full overflow-hidden`}
+          'relative bg-gray-700/80! px-0! text-strong! hover:bg-gray-700!'
+        } max-w-full min-w-0 overflow-hidden`}
       >
         {inProgress && badgeDownloadProgress}
         <div

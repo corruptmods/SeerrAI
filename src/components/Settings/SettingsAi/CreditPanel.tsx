@@ -416,7 +416,7 @@ const CreditPanel = () => {
                   return (
                     <div key={m.model}>
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="break-all text-sm font-semibold text-gray-200">
+                        <span className="text-sm font-semibold break-all text-gray-200">
                           {m.model}
                         </span>
                         {m.cost !== null && m.requests > 0 && (
@@ -459,7 +459,7 @@ const CreditPanel = () => {
 
           <SaveBar>
             <div className="flex justify-end">
-              <span className="ml-3 inline-flex rounded-md shadow-sm">
+              <span className="ml-3 inline-flex rounded-md shadow-xs">
                 <Button buttonType="primary" type="submit" disabled={busy}>
                   <ArrowDownOnSquareIcon />
                   <span>

@@ -189,7 +189,7 @@ export const CustomAccentField = ({
           onChange={(e) => onChange(e.target.value)}
           spellCheck={false}
           autoComplete="off"
-          className="!w-32 !flex-none font-mono"
+          className="w-32! flex-none! font-mono"
         />
       </div>
       {error ? (
@@ -230,7 +230,7 @@ const Segmented = <T extends string>({
           type="button"
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
-          className={`rounded px-3.5 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+          className={`rounded-sm px-3.5 py-2 text-sm font-semibold transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
             value === option.id
               ? 'bg-accent text-on-accent'
               : 'text-strong hover:bg-surface-raised'
@@ -271,7 +271,7 @@ const Preview = ({ name }: { name: string }) => {
       aria-label={intl.formatMessage(messages.preview)}
       className="flex flex-col gap-4"
     >
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
+      <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">
         {intl.formatMessage(messages.preview)}
       </h2>
       <div
@@ -289,7 +289,7 @@ const Preview = ({ name }: { name: string }) => {
         <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 bg-media-scrim/80 p-4">
           <div className="h-24 w-16 flex-none rounded-md bg-[#5b6f99]" />
           <div className="min-w-0 flex-1">
-            <div className="break-words text-lg font-bold text-on-media">
+            <div className="text-lg font-bold wrap-break-word text-on-media">
               {intl.formatMessage(messages.previewTitle)}
             </div>
             <div className="mb-2 text-sm text-on-media/80">
@@ -407,7 +407,7 @@ const AppearanceFields = ({
                 type="button"
                 aria-pressed={values.mode === id}
                 onClick={() => set('mode', id)}
-                className={`flex flex-col items-center gap-2 rounded-xl border-2 px-2 py-4 text-sm font-semibold text-strong transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                className={`flex flex-col items-center gap-2 rounded-xl border-2 px-2 py-4 text-sm font-semibold text-strong transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   values.mode === id
                     ? 'border-accent bg-accent-soft/20'
                     : 'border-subtle bg-surface hover:border-strong'
@@ -452,7 +452,7 @@ const AppearanceFields = ({
                       set('customAccent', CUSTOM_ACCENT_START);
                     }
                   }}
-                  className="group flex w-20 flex-col items-center gap-1.5 rounded-md py-1.5 text-xs font-medium text-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                  className="group flex w-20 flex-col items-center gap-1.5 rounded-md py-1.5 text-xs font-medium text-strong focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
                 >
                   <span
                     aria-hidden="true"
@@ -505,7 +505,7 @@ const AppearanceFields = ({
                   type="button"
                   aria-pressed={values.background === background}
                   onClick={() => set('background', background)}
-                  className={`flex flex-col gap-2.5 rounded-xl border-2 bg-surface p-2.5 text-left text-sm font-semibold text-strong transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                  className={`flex flex-col gap-2.5 rounded-xl border-2 bg-surface p-2.5 text-left text-sm font-semibold text-strong transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     values.background === background
                       ? 'border-accent'
                       : 'border-subtle hover:border-strong'
@@ -517,16 +517,16 @@ const AppearanceFields = ({
                     style={{ backgroundColor: n.page }}
                   >
                     <span
-                      className="w-1/5 rounded-sm"
+                      className="w-1/5 rounded-xs"
                       style={{ backgroundColor: n.sidebar }}
                     />
                     <span className="flex flex-1 flex-col gap-1">
                       <span
-                        className="h-2.5 rounded-sm"
+                        className="h-2.5 rounded-xs"
                         style={{ backgroundColor: n.surfaceRaised }}
                       />
                       <span
-                        className="flex-1 rounded-sm"
+                        className="flex-1 rounded-xs"
                         style={{ backgroundColor: n.surface }}
                       />
                     </span>

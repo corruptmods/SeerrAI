@@ -25,22 +25,22 @@ const Badge = (
   ];
 
   if (href) {
-    badgeStyle.push('transition cursor-pointer !no-underline');
+    badgeStyle.push('transition cursor-pointer no-underline!');
   } else {
     badgeStyle.push('cursor-default');
   }
 
-  // Theme colours (tailwind.config.js); see Button.
+  // Theme colours (@theme in globals.css); see Button.
   switch (badgeType) {
     case 'danger':
-      badgeStyle.push('bg-danger/fill border-red-500 border !text-red-100');
+      badgeStyle.push('bg-danger/fill border-red-500 border text-red-100!');
       if (href) {
         badgeStyle.push('hover:bg-red-500');
       }
       break;
     case 'warning':
       badgeStyle.push(
-        'bg-warning/fill border-yellow-500 border !text-yellow-100'
+        'bg-warning/fill border-yellow-500 border text-yellow-100!'
       );
       if (href) {
         badgeStyle.push('hover:bg-yellow-500');
@@ -48,20 +48,20 @@ const Badge = (
       break;
     case 'success':
       badgeStyle.push(
-        'bg-success/fill border border-green-500 !text-green-100'
+        'bg-success/fill border border-green-500 text-green-100!'
       );
       if (href) {
         badgeStyle.push('hover:bg-green-500');
       }
       break;
     case 'dark':
-      badgeStyle.push('bg-page !text-muted');
+      badgeStyle.push('bg-page text-muted!');
       if (href) {
         badgeStyle.push('hover:bg-surface');
       }
       break;
     case 'light':
-      badgeStyle.push('bg-surface-raised !text-default');
+      badgeStyle.push('bg-surface-raised text-default!');
       if (href) {
         badgeStyle.push('hover:bg-gray-600');
       }
@@ -70,12 +70,12 @@ const Badge = (
       // The accent's deep shades, as the sidebar's current page. Text stays
       // pale, not the fill's own text, which is dark for a light accent.
       badgeStyle.push(
-        'bg-accent-chip/accent-fill border !border-accent bg-gradient-to-br from-indigo-700 to-accent-alt-700 !text-on-accent-deep'
+        'bg-accent-chip/accent-fill border border-accent! bg-linear-to-br/srgb from-indigo-700 to-accent-alt-700 text-on-accent-deep!'
       );
       break;
     default:
       badgeStyle.push(
-        'bg-accent-chip/accent-fill border border-accent-chip !text-on-accent-chip'
+        'bg-accent-chip/accent-fill border border-accent-chip text-on-accent-chip!'
       );
       if (href) {
         badgeStyle.push('hover:bg-accent-chip');

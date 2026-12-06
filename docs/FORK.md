@@ -288,6 +288,51 @@ Three things the harness does that are easy to trip over:
   (`idleTimeoutMillis: 0`); with it on, a connection checked out under a
   faked clock was closed ten seconds later mid-test, about one run in three.
 
+## Tailwind CSS
+
+The web client is on Tailwind CSS 4 (`tailwindcss`, built by
+`@tailwindcss/postcss` in `postcss.config.js`), set up to draw exactly as
+it did on Tailwind 3. There is no `tailwind.config.js`: the theme, plugins,
+variants and the app's own utilities are in `src/styles/globals.css`, and
+the Tailwind 3 colour palette in `src/styles/palette.css`.
+
+- **Layers.** Only the theme and the base styles (Preflight, the forms
+  plugin, the app's base rules) are in cascade layers. The component rules
+  and the utilities are not, as in Tailwind 3's single stylesheet, so
+  specificity decides between them, and both outweigh the inline styles of
+  libraries such as react-select. The forms plugin's focused and ticked
+  states are repeated outside the layers, or a tick box's own `bg-*` class
+  would hide its tick.
+- **Theme colours** read the variables `src/utils/theme` writes, through
+  `@theme inline`, so a variable set further down the page (the date
+  picker's greys) still counts. Named opacities (`bg-surface/fill`,
+  `/panel`, `/bar`, `/accent-fill`) are `--opacity-*` percentages built
+  from those variables. Every other colour (`red-600`, `yellow-200`, …) is
+  Tailwind 3's hex value, not Tailwind 4's OKLCH one.
+- **Tailwind 3 behaviour kept:** borders without a colour class are
+  `gray-200`, placeholders `gray-400`, buttons show a pointer, table cells
+  keep their 1px padding, a ring without a colour class is blue at 50%,
+  and `text-xs` … `text-4xl` keep fixed line heights. `space-*` and `divide-*`
+  are redefined as `@utility` to put the gap before every child but the
+  first, skipping `[hidden]` ones, as Tailwind 3 did; Tailwind 4's own rules
+  for them are undone with `revert-layer` right after `@tailwind utilities`.
+  Component rules write line heights out (`line-height: 1.25rem`), since a
+  `leading-*` there would also set the line height of a `text-*` class on
+  the same element.
+- **Class names are Tailwind 4's:** `rounded-sm` is the old `rounded`,
+  `rounded-xs` the old `rounded-sm`, and likewise `shadow-xs`/`shadow-sm`,
+  `blur-sm`, `drop-shadow-sm`, `backdrop-blur-sm`; `outline-hidden` is the
+  old `outline-none`; `ring-3` the old `ring`; an important modifier goes
+  at the end (`flex-col!`). Gradients are `bg-linear-to-*/srgb`: Tailwind 4
+  mixes in OKLab by default, which shifts the middle of the accent
+  gradients. `wrap-break-word` replaces `break-words`.
+- **`opacity-1`**, which the date picker adds to its open calendar, is kept
+  out of the build (`@source not inline`): it was no class in Tailwind 3
+  and would be 1% opacity in Tailwind 4.
+- **tailwind-merge 3** merges the Tailwind 4 names (Button, LabeledCheckbox).
+  **prettier-plugin-tailwindcss** reads the theme from `globals.css`
+  (`tailwindStylesheet` in `.prettierrc.js`) to sort classes.
+
 ## Rules learned the hard way
 
 Each of these came from a bug that reached a running server.
@@ -298,8 +343,10 @@ Each of these came from a bug that reached a running server.
    `server/routes/apiSpec.test.ts` now fails for any route the app serves
    that the spec does not declare.
 2. **Never build a Tailwind class name at runtime.** `list-cycle-${n}` was
-   stripped from the production CSS and every list card rendered blank. Set
-   the value inline, or keep the rule outside `@layer`.
+   stripped from the production CSS and every list card rendered blank.
+   Tailwind generates a utility (its own or an `@utility`) only for class
+   names it finds whole in the source. Set the value inline, or write a
+   plain CSS rule in `globals.css`, which is always kept.
 3. **Check the compiled CSS, not just the component.** jsdom renders without
    the stylesheet, so a purged rule is invisible to component tests.
 4. **`datetime` is SQLite-only.** Use `DbAwareColumn` for date columns or

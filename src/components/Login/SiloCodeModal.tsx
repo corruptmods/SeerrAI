@@ -175,7 +175,7 @@ const SiloCodeModal = ({
           </div>
         )}
         {(state === 'waiting' || state === 'opened') && code && (
-          <div className="flex flex-col items-center space-y-4">
+          <div className="space-y-4 flex flex-col items-center">
             <p className="text-center text-gray-300">
               {intl.formatMessage(messages.instructions)}
             </p>
@@ -196,7 +196,7 @@ const SiloCodeModal = ({
               {intl.formatMessage(messages.openSilo)}
               <ArrowTopRightOnSquareIcon className="h-4 w-4" />
             </a>
-            <div className="flex items-center space-x-2 text-sm text-gray-400">
+            <div className="space-x-2 flex items-center text-sm text-gray-400">
               <div className="h-4 w-4">
                 <LoadingSpinner />
               </div>

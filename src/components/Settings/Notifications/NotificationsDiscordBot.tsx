@@ -684,7 +684,7 @@ const NotificationsDiscordBot = () => {
                 onClick={() => setOpenStep(open ? 0 : number)}
               >
                 <span
-                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border-2 text-sm ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm ${
                     done[index]
                       ? 'border-indigo-600 bg-indigo-600 text-on-accent'
                       : open

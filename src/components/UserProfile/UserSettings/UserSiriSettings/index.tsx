@@ -74,7 +74,7 @@ const CopyRow = ({ label, value }: { label: string; value: string }) => {
       <span className="w-36 flex-none text-sm font-medium text-gray-400">
         {label}
       </span>
-      <code className="min-w-0 flex-1 break-all rounded bg-gray-700/60 px-2 py-1.5 font-mono text-sm text-gray-200">
+      <code className="min-w-0 flex-1 rounded-sm bg-gray-700/60 px-2 py-1.5 font-mono text-sm break-all text-gray-200">
         {value}
       </code>
       <Button
@@ -156,13 +156,13 @@ const UserSiriSettings = () => {
   const address = (data?.applicationUrl || origin).replace(/\/+$/, '');
 
   const keyRow = data?.key ? (
-    <div className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-4 shadow ring-1 ring-gray-700">
+    <div className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-4 shadow-sm ring-1 ring-gray-700">
       <KeyIcon
         className="h-6 w-6 flex-none text-indigo-300 light:text-accent-text"
         aria-hidden="true"
       />
       <div className="min-w-0 flex-1 text-sm text-gray-400">
-        <code className="mr-2 rounded bg-gray-700/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">
+        <code className="mr-2 rounded-sm bg-gray-700/60 px-1.5 py-0.5 font-mono text-xs text-gray-200">
           {data.key.prefix}…
         </code>
         {intl.formatMessage(messages.made, { date: date(data.key.createdAt) })}
@@ -223,7 +223,7 @@ const UserSiriSettings = () => {
         ))}
 
       {data && isOwn && (
-        <div className="max-w-3xl space-y-8">
+        <div className="space-y-8 max-w-3xl">
           <section>
             <h4 className="text-lg font-semibold text-strong">
               {intl.formatMessage(messages.step1)}
@@ -270,7 +270,7 @@ const UserSiriSettings = () => {
               <span className="w-36 flex-none pt-1.5 text-sm font-medium text-gray-400">
                 {intl.formatMessage(messages.key)}
               </span>
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="space-y-2 min-w-0 flex-1">
                 {keyRow ?? (
                   <Button
                     buttonType="primary"

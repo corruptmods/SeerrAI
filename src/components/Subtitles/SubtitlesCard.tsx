@@ -496,7 +496,7 @@ const SubtitlesCard = ({ kind, tmdbId, title }: SubtitlesCardProps) => {
   const searchButton = (
     <button
       type="button"
-      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:opacity-50"
+      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-accent px-3 text-sm font-semibold text-on-accent transition hover:bg-accent-hover focus:ring-2 focus:ring-indigo-300 focus:outline-hidden disabled:opacity-50"
       disabled={(kind === 'tv' && missingCount === 0) || searching}
       onClick={() =>
         kind === 'movie'
@@ -513,21 +513,21 @@ const SubtitlesCard = ({ kind, tmdbId, title }: SubtitlesCardProps) => {
   );
 
   return (
-    <section className="mt-4 overflow-hidden rounded-lg border border-subtle bg-page text-sm text-default shadow">
+    <section className="mt-4 overflow-hidden rounded-lg border border-subtle bg-page text-sm text-default shadow-sm">
       <h2 className="m-0">
         <button
           type="button"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}
-          className="flex min-h-[52px] w-full items-center gap-2.5 px-4 py-2.5 text-left text-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+          className="flex min-h-[52px] w-full items-center gap-2.5 px-4 py-2.5 text-left text-strong focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset"
         >
           <ChatBubbleBottomCenterTextIcon className="h-[18px] w-[18px] flex-none text-indigo-300 light:text-accent-text" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-[15px] font-bold">
               {intl.formatMessage(messages.subtitles)}
             </span>
-            <span className="whitespace-normal break-words text-xs font-normal text-muted">
+            <span className="text-xs font-normal wrap-break-word whitespace-normal text-muted">
               {summary}
             </span>
           </span>
@@ -794,7 +794,7 @@ const SubtitlesCard = ({ kind, tmdbId, title }: SubtitlesCardProps) => {
                         ? transcribeMovie()
                         : setTranscribing(true)
                     }
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-indigo-500 bg-indigo-500/10 px-3 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:opacity-50 light:text-accent-text"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-indigo-500 bg-indigo-500/10 px-3 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/20 focus:ring-2 focus:ring-indigo-300 focus:outline-hidden disabled:opacity-50 light:text-accent-text"
                   >
                     <SpeakerWaveIcon className="h-[18px] w-[18px]" />
                     {intl.formatMessage(messages.transcribe)}

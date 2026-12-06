@@ -301,7 +301,7 @@ const ApproveModal = ({
             >
               <label
                 htmlFor="backfill-confirm"
-                className="mb-1 mt-2 block text-sm text-red-100 light:text-danger-text"
+                className="mt-2 mb-1 block text-sm text-red-100 light:text-danger-text"
               >
                 {intl.formatMessage(messages.typeToConfirm, {
                   series: seriesTitle,

@@ -96,13 +96,13 @@ const UserWarnings: React.FC = () => {
           }
           className="service-error-banner mb-4 w-full cursor-pointer transition duration-300 hover:border-yellow-400 hover:bg-warning/30"
         >
-          <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" />
+          <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
           <span className="flex-1 text-left">
             <span className="font-bold">{warningTitle}</span>
             {': '}
             {warningText}
           </span>
-          <ChevronRightIcon className="h-5 w-5 flex-shrink-0" />
+          <ChevronRightIcon className="h-5 w-5 shrink-0" />
         </button>
       )}
     </>

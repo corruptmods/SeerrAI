@@ -344,7 +344,7 @@ export const SeriesPoster = ({
   size?: keyof typeof SIZES;
 }) => (
   <div
-    className={`relative flex-shrink-0 overflow-hidden rounded-md bg-gray-700 shadow ring-1 ring-gray-700 ${SIZES[size]}`}
+    className={`relative shrink-0 overflow-hidden rounded-md bg-gray-700 shadow-sm ring-1 ring-gray-700 ${SIZES[size]}`}
   >
     {src ? (
       <CachedImage
@@ -384,8 +384,8 @@ export const ProgressBar = ({
     <div
       className={`h-full rounded-full transition-[width] duration-700 ease-out ${
         done
-          ? 'bg-gradient-to-r from-green-600 to-green-400'
-          : 'bg-gradient-to-r from-indigo-500 to-purple-400'
+          ? 'bg-linear-to-r/srgb from-green-600 to-green-400'
+          : 'bg-linear-to-r/srgb from-indigo-500 to-purple-400'
       }`}
       style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
     />
@@ -394,6 +394,6 @@ export const ProgressBar = ({
 
 /** Equal-size header buttons regardless of label length. */
 export const HEADER_BUTTON =
-  'h-full w-full !whitespace-normal !px-1.5 text-center !text-[13px] !leading-tight sm:!px-4 sm:!text-sm lg:w-auto';
+  'h-full w-full whitespace-normal! px-1.5! text-center text-[13px]! leading-tight! sm:px-4! sm:text-sm! lg:w-auto';
 /** Header icons are hidden on phones so labels fit. */
 export const HEADER_ICON = 'hidden sm:block';

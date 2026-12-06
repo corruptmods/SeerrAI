@@ -176,7 +176,7 @@ const JobDetail = () => {
               <h1 className="text-3xl font-bold text-strong">
                 {data.series?.title}
               </h1>
-              <div className="mt-1 break-all text-sm text-gray-400">
+              <div className="mt-1 text-sm break-all text-gray-400">
                 {data.title}
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-400">
@@ -257,7 +257,7 @@ const JobDetail = () => {
         </Modal>
       </Transition>
 
-      <div className="mt-4 space-y-2">
+      <div className="space-y-2 mt-4">
         {problem && <Alert type="error" title={problem} />}
         {data.error && <Alert type="error" title={data.error} />}
       </div>
@@ -372,7 +372,7 @@ const JobDetail = () => {
                     key={file.index}
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs"
                   >
-                    <span className="w-28 whitespace-nowrap font-mono text-gray-300">
+                    <span className="w-28 font-mono whitespace-nowrap text-gray-300">
                       {episodeLabel(file) || '—'}
                     </span>
                     <span className="min-w-0 flex-1 break-all text-gray-400">
@@ -382,7 +382,7 @@ const JobDetail = () => {
                       {formatBytes(file.size)}
                     </span>
                     <span
-                      className={`rounded px-2 py-0.5 ${STATE_STYLE[file.state]}`}
+                      className={`rounded-sm px-2 py-0.5 ${STATE_STYLE[file.state]}`}
                     >
                       {intl.formatMessage(messages[`state_${file.state}`])}
                     </span>
@@ -403,7 +403,7 @@ const JobDetail = () => {
             {intl.formatMessage(messages.activity)}
           </h2>
           <div className="relative min-h-[16rem] flex-1">
-            <ol className="max-h-[36rem] space-y-1 overflow-y-auto p-5 font-mono text-xs leading-6 xl:absolute xl:inset-0 xl:max-h-none">
+            <ol className="space-y-1 max-h-[36rem] overflow-y-auto p-5 font-mono text-xs leading-6 xl:absolute xl:inset-0 xl:max-h-none">
               {[...(data.log ?? [])].reverse().map((line, i) => (
                 <li key={`${line.at}-${i}`} className="flex gap-3">
                   <span className="whitespace-nowrap text-gray-500">

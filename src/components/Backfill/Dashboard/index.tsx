@@ -121,7 +121,9 @@ const Stat = ({
       <div className={`rounded-lg p-2 ${tone}`}>{icon}</div>
     </div>
     <div className="mt-2 text-3xl font-bold text-strong">{value}</div>
-    <div className="mt-auto break-words pt-1 text-sm text-gray-500">{hint}</div>
+    <div className="mt-auto pt-1 text-sm wrap-break-word text-gray-500">
+      {hint}
+    </div>
   </div>
 );
 
@@ -295,7 +297,7 @@ const BackfillDashboard = () => {
       {!data ? (
         <LoadingSpinner />
       ) : (
-        <div className="mt-6 space-y-6">
+        <div className="space-y-6 mt-6">
           {!data.readiness.ready && (
             <Alert type="warning" title={data.readiness.problem}>
               <Link
@@ -377,7 +379,7 @@ const BackfillDashboard = () => {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 break-words font-semibold text-strong">
+                        <div className="min-w-0 font-semibold wrap-break-word text-strong">
                           {job.series?.title}
                         </div>
                         <JobStatusBadge
@@ -386,11 +388,11 @@ const BackfillDashboard = () => {
                           kind={job.series?.kind}
                         />
                       </div>
-                      <div className="mt-0.5 text-xs text-gray-400 [overflow-wrap:anywhere]">
+                      <div className="mt-0.5 text-xs [overflow-wrap:anywhere] text-gray-400">
                         {job.title}
                       </div>
                       {job.stage && (
-                        <div className="break-words text-xs text-gray-500">
+                        <div className="text-xs wrap-break-word text-gray-500">
                           {jobStage(intl, job)}
                         </div>
                       )}
@@ -438,10 +440,10 @@ const BackfillDashboard = () => {
                       title={c.series?.title ?? c.title}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="break-words font-semibold text-strong">
+                      <div className="font-semibold wrap-break-word text-strong">
                         {c.series?.title}
                       </div>
-                      <div className="break-words text-xs text-gray-400">
+                      <div className="text-xs wrap-break-word text-gray-400">
                         {[c.summary?.quality, line(c, c.series?.kind)]
                           .filter(Boolean)
                           .join(' · ')}
@@ -472,7 +474,7 @@ const BackfillDashboard = () => {
           <section className="rounded-lg bg-gray-800 ring-1 ring-gray-700">
             <div className="border-b border-gray-700 p-3">
               <div className="relative">
-                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-gray-400" />
                 <input
                   type="search"
                   value={query}
@@ -484,13 +486,13 @@ const BackfillDashboard = () => {
                   aria-label={intl.formatMessage(messages.searchTitles)}
                   autoComplete="off"
                   maxLength={100}
-                  className="block w-full rounded-md border border-gray-600 bg-gray-900/60 py-2 pl-10 pr-10 text-sm text-strong placeholder-gray-400 hover:border-gray-500 focus:border-indigo-500 focus:outline-none focus:ring-0"
+                  className="block w-full rounded-md border border-gray-600 bg-gray-900/60 py-2 pr-10 pl-10 text-sm text-strong placeholder-gray-400 hover:border-gray-500 focus:border-indigo-500 focus:ring-0 focus:outline-hidden"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-strong"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-gray-400 hover:text-strong"
                     aria-label={intl.formatMessage(messages.clearSearch)}
                   >
                     <XMarkIcon className="h-5 w-5" />
@@ -516,11 +518,11 @@ const BackfillDashboard = () => {
                       : 'border-transparent text-gray-400 hover:text-gray-200'
                   }`}
                 >
-                  <span className="whitespace-normal text-center">
+                  <span className="text-center whitespace-normal">
                     {tab.label}
                   </span>
                   {tab.count !== undefined && (
-                    <span className="rounded-full bg-gray-700 px-2 py-0.5 text-xs tabular-nums text-gray-200">
+                    <span className="rounded-full bg-gray-700 px-2 py-0.5 text-xs text-gray-200 tabular-nums">
                       {tab.count}
                     </span>
                   )}
@@ -557,11 +559,11 @@ const BackfillDashboard = () => {
                       <div className="min-w-0">
                         <Link
                           href={`/backfill/series/${row.id}`}
-                          className="block break-words font-semibold text-strong hover:underline"
+                          className="block font-semibold wrap-break-word text-strong hover:underline"
                         >
                           {row.title}
                         </Link>
-                        <div className="break-words text-xs text-gray-500">
+                        <div className="text-xs wrap-break-word text-gray-500">
                           {row.lastArrSearchAt
                             ? intl.formatMessage(messages.lastSearch, {
                                 app: appName(row.kind),
@@ -625,7 +627,7 @@ const BackfillDashboard = () => {
                           />
                         )}
                       </span>
-                      <span className="flex-shrink-0">
+                      <span className="shrink-0">
                         {row.job ? (
                           <Link
                             href={`/backfill/jobs/${row.job.id}`}

@@ -274,7 +274,7 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
         </ul>
       </div>
 
-      <div className="mb-6 mt-10">
+      <div className="mt-10 mb-6">
         <h3 className="heading">{intl.formatMessage(messages.scan)}</h3>
         <p className="description">
           {intl.formatMessage(messages.scanDescription)}
@@ -329,7 +329,7 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
 
       {!isSetupSettings && (
         <>
-          <div className="mb-6 mt-10">
+          <div className="mt-10 mb-6">
             <h3 className="heading">{intl.formatMessage(messages.settings)}</h3>
             <p className="description">
               {intl.formatMessage(messages.settingsDescription)}
@@ -524,7 +524,7 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
                 </div>
                 <SaveBar>
                   <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-sm">
+                    <span className="ml-3 inline-flex rounded-md shadow-xs">
                       <Button
                         buttonType="primary"
                         type="submit"

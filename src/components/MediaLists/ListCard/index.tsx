@@ -186,7 +186,7 @@ const ListCard = ({
 
   return (
     <Link
-      className="group relative block aspect-[16/10] overflow-hidden rounded-xl border border-subtle bg-surface shadow transition duration-200 hover:border-gray-500 hover:shadow-lg"
+      className="group relative block aspect-[16/10] overflow-hidden rounded-xl border border-subtle bg-surface shadow-sm transition duration-200 hover:border-gray-500 hover:shadow-lg"
       href={`/lists/${id}`}
     >
       {playlist && coverTiles.length > 0 ? (
@@ -249,10 +249,10 @@ const ListCard = ({
       <div className="list-card-gradient absolute inset-0" />
 
       <div className="absolute inset-x-0 bottom-0 p-4">
-        <h3 className="break-words text-lg font-bold text-on-media drop-shadow">
+        <h3 className="text-lg font-bold wrap-break-word text-on-media drop-shadow-sm">
           {name}
         </h3>
-        <div className="mt-1 flex items-center space-x-3 text-xs text-gray-300 light:text-on-media/80">
+        <div className="mt-1 space-x-3 flex items-center text-xs text-gray-300 light:text-on-media/80">
           <span>
             {!itemCount
               ? intl.formatMessage(messages.emptylist)
@@ -267,7 +267,7 @@ const ListCard = ({
                       count: itemCount,
                     })}
           </span>
-          <span className="flex items-center space-x-1">
+          <span className="space-x-1 flex items-center">
             <UsersIcon className="h-3.5 w-3.5" />
             <span>
               {isOwner

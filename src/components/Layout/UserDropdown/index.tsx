@@ -53,7 +53,7 @@ const UserDropdown = () => {
       <div>
         {/* Matches the AI button beside it. */}
         <MenuButton
-          className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-full border border-strong text-sm transition hover:border-gray-500 focus:border-gray-500 focus:outline-none"
+          className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-full border border-strong text-sm transition hover:border-gray-500 focus:border-gray-500 focus:outline-hidden"
           data-testid="user-menu"
           aria-label={intl.formatMessage(messages.accountMenu)}
         >
@@ -81,9 +81,9 @@ const UserDropdown = () => {
           className="absolute right-0 mt-2 w-72 origin-top-right rounded-md shadow-lg"
           data-seerr="user-menu"
         >
-          <div className="divide-y divide-subtle rounded-md bg-surface/panel ring-1 ring-subtle backdrop-blur">
-            <div className="flex flex-col space-y-4 px-4 py-4">
-              <div className="flex items-center space-x-2">
+          <div className="divide-y divide-subtle rounded-md bg-surface/panel ring-1 ring-subtle backdrop-blur-sm">
+            <div className="space-y-4 flex flex-col px-4 py-4">
+              <div className="space-x-2 flex items-center">
                 <CachedImage
                   type="avatar"
                   className="h-8 w-8 rounded-full object-cover sm:h-10 sm:w-10"
@@ -93,11 +93,11 @@ const UserDropdown = () => {
                   height={40}
                 />
                 <div className="flex min-w-0 flex-col">
-                  <span className="break-words text-xl font-semibold text-gray-200">
+                  <span className="text-xl font-semibold wrap-break-word text-gray-200">
                     {user?.displayName}
                   </span>
                   {shownEmail(user?.displayName, user?.email) && (
-                    <span className="text-sm text-muted [overflow-wrap:anywhere]">
+                    <span className="text-sm [overflow-wrap:anywhere] text-muted">
                       {user?.email}
                     </span>
                   )}
@@ -110,9 +110,9 @@ const UserDropdown = () => {
                 {({ active }) => (
                   <ForwardedLink
                     href={`/profile`}
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
+                    className={`flex items-center rounded-sm px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
                       active
-                        ? 'bg-gradient-to-br from-accent to-accent-alt text-on-accent'
+                        ? 'bg-linear-to-br/srgb from-accent to-accent-alt text-on-accent'
                         : ''
                     }`}
                     data-testid="user-menu-profile"
@@ -133,9 +133,9 @@ const UserDropdown = () => {
                         ? `/users/${user?.id}/requests?filter=all`
                         : '/requests'
                     }
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
+                    className={`flex items-center rounded-sm px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
                       active
-                        ? 'bg-gradient-to-br from-accent to-accent-alt text-on-accent'
+                        ? 'bg-linear-to-br/srgb from-accent to-accent-alt text-on-accent'
                         : ''
                     }`}
                     data-testid="user-menu-settings"
@@ -149,9 +149,9 @@ const UserDropdown = () => {
                 {({ active }) => (
                   <ForwardedLink
                     href={`/profile/settings`}
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
+                    className={`flex items-center rounded-sm px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
                       active
-                        ? 'bg-gradient-to-br from-accent to-accent-alt text-on-accent'
+                        ? 'bg-linear-to-br/srgb from-accent to-accent-alt text-on-accent'
                         : ''
                     }`}
                     data-testid="user-menu-settings"
@@ -165,9 +165,9 @@ const UserDropdown = () => {
                 {({ active }) => (
                   <a
                     href="#"
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
+                    className={`flex items-center rounded-sm px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
                       active
-                        ? 'bg-gradient-to-br from-accent to-accent-alt text-on-accent'
+                        ? 'bg-linear-to-br/srgb from-accent to-accent-alt text-on-accent'
                         : ''
                     }`}
                     onClick={() => logout()}

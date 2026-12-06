@@ -603,7 +603,7 @@ const SettingsQuality = () => {
           {intl.formatMessage(messages.trashFailed, { error: trash.error })}
         </p>
       )}
-      <div className="section !mb-0 !mt-2">
+      <div className="section mt-2! mb-0!">
         <Row
           id="autoApply"
           label={intl.formatMessage(messages.autoApply)}
@@ -678,13 +678,12 @@ const SettingsQuality = () => {
                   : 'bg-gray-800 text-gray-300 ring-gray-700'
               }`}
             >
-              <Logo
-                kind={s.kind}
-                className="service-logo h-5 w-5 flex-shrink-0"
-              />
-              <span className="min-w-0 break-words font-medium">{s.name}</span>
+              <Logo kind={s.kind} className="service-logo h-5 w-5 shrink-0" />
+              <span className="min-w-0 font-medium wrap-break-word">
+                {s.name}
+              </span>
               <span
-                className={`h-2 w-2 flex-shrink-0 rounded-full ${DOT[s.status]}`}
+                className={`h-2 w-2 shrink-0 rounded-full ${DOT[s.status]}`}
               />
             </button>
           );
@@ -693,11 +692,11 @@ const SettingsQuality = () => {
 
       {server && draft && (
         <>
-          <div className="mt-4 max-w-6xl rounded-lg bg-gray-800 p-5 shadow ring-1 ring-gray-500">
+          <div className="mt-4 max-w-6xl rounded-lg bg-gray-800 p-5 shadow-sm ring-1 ring-gray-500">
             <div className="flex items-start gap-4">
               <Logo
                 kind={server.kind}
-                className="service-logo h-10 w-10 flex-shrink-0"
+                className="service-logo h-10 w-10 shrink-0"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -829,7 +828,7 @@ const SettingsQuality = () => {
                           )}
                       </div>
                       <select
-                        className="!w-44 flex-none sm:!w-48"
+                        className="w-44! flex-none sm:w-48!"
                         aria-label={presetLabel(intl, preset)}
                         value={source}
                         onChange={(e) =>
@@ -963,7 +962,7 @@ const SettingsQuality = () => {
                 </div>
                 {otherManaged.length > 0 && (
                   <select
-                    className="!w-full flex-none sm:!w-72"
+                    className="w-full! flex-none sm:w-72!"
                     aria-label={intl.formatMessage(messages.copyFrom)}
                     value=""
                     onChange={(e) => {
@@ -997,7 +996,7 @@ const SettingsQuality = () => {
                   </select>
                 )}
               </div>
-              <div className="section !mt-2">
+              <div className="section mt-2!">
                 <div className="form-row">
                   <label htmlFor="preferUsenet" className="text-label">
                     {intl.formatMessage(messages.preferUsenet)}
@@ -1150,7 +1149,7 @@ const SettingsQuality = () => {
                     </div>
                   </div>
                   <ChevronDownIcon
-                    className={`h-5 w-5 flex-shrink-0 text-gray-400 transition ${advanced ? 'rotate-180' : ''}`}
+                    className={`h-5 w-5 shrink-0 text-gray-400 transition ${advanced ? 'rotate-180' : ''}`}
                   />
                 </button>
                 {advanced && (
@@ -1169,7 +1168,7 @@ const SettingsQuality = () => {
                       </div>
                       <select
                         id="bandStep"
-                        className="!w-28 flex-none"
+                        className="w-28! flex-none"
                         value={draft.bandStep}
                         onChange={(e) =>
                           edit((d) => ({
@@ -1214,7 +1213,7 @@ const SettingsQuality = () => {
                             </div>
                           </div>
                           <select
-                            className="!w-40 flex-none"
+                            className="w-40! flex-none"
                             aria-label={formatLabel(
                               intl,
                               format.key,

@@ -209,7 +209,7 @@ const AnimeSetting = ({
             </span>
           </p>
 
-          <div className="overflow-hidden rounded-md border border-gray-700 shadow">
+          <div className="overflow-hidden rounded-md border border-gray-700 shadow-sm">
             {data.servers.length === 0 ? (
               <p className="px-4 py-3 text-sm text-gray-400">
                 {intl.formatMessage(messages.notInArr, { arr })}
@@ -238,7 +238,7 @@ const AnimeSetting = ({
                         </p>
                       ) : (
                         <>
-                          <p className="break-all text-xs text-gray-400">
+                          <p className="text-xs break-all text-gray-400">
                             {[
                               server.path,
                               server.qualityProfile,
@@ -255,7 +255,7 @@ const AnimeSetting = ({
                               {badges.map((badge) => (
                                 <span
                                   key={badge}
-                                  className="rounded bg-yellow-500/20 px-2 py-0.5 text-yellow-200 light:text-warning-text"
+                                  className="rounded-sm bg-yellow-500/20 px-2 py-0.5 text-yellow-200 light:text-warning-text"
                                 >
                                   {badge}
                                 </span>

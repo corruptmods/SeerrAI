@@ -19,6 +19,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- The admin agent's send button shows its arrow centred on phones.
 - Notification emails stay readable in Gmail's dark mode, which used to turn their text dark on the dark background.
 - A title is no longer counted as gone from Plex when Plex answers a check with nothing (as it can mid-scan); the availability sync keeps it, as when Plex doesn't answer.
 - Building it yourself with `build.sh` no longer stops at the security check: glob, minimatch and cross-spawn are on fixed releases, and tar, which only unpacks files while the SQLite driver is built and is left out of the image, is listed as not counted until node-gyp can use a fixed tar.

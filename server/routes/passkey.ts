@@ -129,7 +129,7 @@ passkeyRoutes.post('/register', isAuthenticated(), async (req, res, next) => {
     const repository = getRepository(UserPasskey);
 
     if (
-      await repository.exist({ where: { credentialId: info.credential.id } })
+      await repository.exists({ where: { credentialId: info.credential.id } })
     ) {
       return next({ status: 409, message: 'This passkey is already added.' });
     }

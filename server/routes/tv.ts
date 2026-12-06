@@ -69,7 +69,7 @@ tvRoutes.get('/:id', async (req, res, next) => {
     const media = await Media.getMedia(tv.id, MediaType.TV);
     await limitToLibraries([media], req.user);
 
-    const onUserWatchlist = await getRepository(Watchlist).exist({
+    const onUserWatchlist = await getRepository(Watchlist).exists({
       where: {
         tmdbId: Number(req.params.id),
         mediaType: MediaType.TV,

@@ -22,7 +22,12 @@ const migrateApiTokens = async (
     const userRepository = getRepository(User);
     const admin = await userRepository.findOne({
       where: { id: 1 },
-      select: ['id', 'jellyfinAuthToken', 'jellyfinUserId', 'jellyfinDeviceId'],
+      select: {
+        id: true,
+        jellyfinAuthToken: true,
+        jellyfinUserId: true,
+        jellyfinDeviceId: true,
+      },
       order: { id: 'ASC' },
     });
     if (!admin) {

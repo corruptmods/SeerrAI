@@ -174,6 +174,7 @@ export const createFakeLidarr = (): FakeLidarr => {
       ),
     stop: () => {
       server.close();
+      server.closeAllConnections();
     },
     waitFor: async (match) => {
       for (let i = 0; i < 100; i++) {
@@ -394,6 +395,11 @@ export const createFakeLidarr = (): FakeLidarr => {
       res.end(JSON.stringify(data ?? {}));
     });
   });
+  // Idle connections are left for the client to close. Both sides otherwise
+  // drop them after five idle seconds, and a request sent on one just as the
+  // server drops it fails with ECONNRESET, whenever a test file's earlier
+  // tests leave Lidarr idle for about that long.
+  server.keepAliveTimeout = 0;
 
   return fake;
 };

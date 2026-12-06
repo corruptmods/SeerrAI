@@ -70,7 +70,12 @@ const summaries = async (): Promise<MediaServerSummary[]> => {
   const primary = primaryServer();
   const owner = await getRepository(User).findOne({
     where: { id: 1 },
-    select: ['id', ...MEDIA_SERVER_KINDS.map((kind) => USERNAME[kind])],
+    select: {
+      id: true,
+      ...Object.fromEntries(
+        MEDIA_SERVER_KINDS.map((kind) => [USERNAME[kind], true])
+      ),
+    },
   });
 
   return MEDIA_SERVER_KINDS.map((kind) => {
@@ -211,7 +216,7 @@ mediaServerRoutes.post('/plex/account', async (req, res, next) => {
   const userRepository = getRepository(User);
   const holder = await userRepository.findOne({
     where: { plexId: account.id },
-    select: ['id'],
+    select: { id: true },
   });
   if (holder && holder.id !== 1) {
     return next({
@@ -222,7 +227,7 @@ mediaServerRoutes.post('/plex/account', async (req, res, next) => {
 
   const owner = await userRepository.findOneOrFail({
     where: { id: 1 },
-    select: ['id', 'userType'],
+    select: { id: true, userType: true },
   });
   await userRepository.update(1, {
     plexId: account.id,
@@ -272,7 +277,7 @@ const connectPlex = async (
   }
   const owner = await getRepository(User).findOneOrFail({
     where: { id: 1 },
-    select: ['id', 'plexToken'],
+    select: { id: true, plexToken: true },
   });
   if (!owner.plexToken) {
     next({ status: 400, message: 'Sign in with Plex first.' });
@@ -491,7 +496,7 @@ const connectJellyfinFamily = async (
     const userRepository = getRepository(User);
     const owner = await userRepository.findOneOrFail({
       where: { id: 1 },
-      select: ['id', 'userType'],
+      select: { id: true, userType: true },
     });
     await userRepository.update(1, {
       ...jellyfinAccountColumns(kind, {

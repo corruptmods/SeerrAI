@@ -686,7 +686,9 @@ const call = <T = Record<string, unknown>>(
   });
 
 const waitFor = async (check: () => boolean) => {
-  for (let i = 0; i < 100 && !check(); i++) {
+  // Up to 10 s: a busy CI runner can take longer than a laptop.
+  const until = Date.now() + 10_000;
+  while (!check() && Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   assert.ok(check(), 'it happened');
@@ -1004,6 +1006,8 @@ describe('searching, downloading and deleting', () => {
     finish();
     await waitFor(() => !transcriber.status('tv:318472').searching);
     assert.equal(transcriber.status('tv:318472').searchJob, undefined);
+    // What it transcribes after the search must not reach the next test.
+    await waitFor(() => !transcriber.status('tv:318472').running);
   });
 
   it('transcribes nothing after a search Bazarr did not finish', async () => {

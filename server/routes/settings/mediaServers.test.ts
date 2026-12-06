@@ -405,14 +405,14 @@ describe('connecting Jellyfin or Emby', () => {
     // Linked to the owner, who stays a Plex account with their own email.
     const owner = await getRepository(User).findOneOrFail({
       where: { id: 1 },
-      select: [
-        'id',
-        'email',
-        'userType',
-        'jellyfinUserId',
-        'jellyfinUsername',
-        'jellyfinDeviceId',
-      ],
+      select: {
+        id: true,
+        email: true,
+        userType: true,
+        jellyfinUserId: true,
+        jellyfinUsername: true,
+        jellyfinDeviceId: true,
+      },
     });
     assert.equal(owner.jellyfinUserId, ADMIN_ID);
     assert.equal(owner.jellyfinUsername, 'den-admin');
@@ -524,7 +524,7 @@ describe('connecting Jellyfin or Emby', () => {
     assert.equal(signInAllowed('emby'), false);
     const owner = await getRepository(User).findOneOrFail({
       where: { id: 1 },
-      select: ['id', 'embyUserId'],
+      select: { id: true, embyUserId: true },
     });
     assert.equal(owner.embyUserId, null, 'not linked unless asked');
     assert.ok(scheduledJobs.some((job) => job.id === 'emby-full-scan'));
@@ -576,7 +576,13 @@ describe('connecting Plex', () => {
     assert.equal((await linked.json()).plexUsername, 'den-owner');
     const owner = await getRepository(User).findOneOrFail({
       where: { id: 1 },
-      select: ['id', 'email', 'userType', 'plexId', 'plexToken'],
+      select: {
+        id: true,
+        email: true,
+        userType: true,
+        plexId: true,
+        plexToken: true,
+      },
     });
     assert.equal(owner.plexId, 777);
     assert.equal(owner.plexToken, 'owner-plex-token');
@@ -792,7 +798,7 @@ describe('removing a server', () => {
     // Users' accounts on it are kept, unused.
     const friend = await getRepository(User).findOneOrFail({
       where: { id: 2 },
-      select: ['id', 'jellyfinUserId'],
+      select: { id: true, jellyfinUserId: true },
     });
     assert.equal(friend.jellyfinUserId, VIEWER_ID);
     assert.equal(signInAllowed('jellyfin'), false);

@@ -70,7 +70,7 @@ export const withNestedTransaction = <T>(
   manager: EntityManager,
   run: (manager: EntityManager) => Promise<T>
 ): Promise<T> => {
-  const sqlite = manager.connection.options.type === 'sqlite';
+  const sqlite = manager.connection.options.type === 'better-sqlite3';
   const runner = manager.queryRunner;
 
   // Not bound to a connection: on Postgres this is its own transaction on its

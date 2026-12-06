@@ -1,7 +1,7 @@
 /**
  * Whether a database error is a unique-constraint violation, on either engine.
  * Postgres and SQLite report it differently, and checking only one (e.g.
- * SQLite's errno 19) silently misclassifies the other.
+ * SQLite's error code) silently misclassifies the other.
  */
 export const isUniqueViolation = (e: unknown): boolean => {
   if (!e || typeof e !== 'object') {
@@ -10,9 +10,8 @@ export const isUniqueViolation = (e: unknown): boolean => {
 
   const error = e as {
     code?: string;
-    errno?: number;
     message?: string;
-    driverError?: { code?: string; errno?: number; message?: string };
+    driverError?: { code?: string; message?: string };
   };
 
   const driver = error.driverError ?? error;
@@ -22,8 +21,12 @@ export const isUniqueViolation = (e: unknown): boolean => {
     return true;
   }
 
-  // SQLite: SQLITE_CONSTRAINT (19), reported via message or errno
-  if (driver.errno === 19 || driver.code === 'SQLITE_CONSTRAINT') {
+  // SQLite (better-sqlite3): the extended result code of a unique or primary
+  // key violation
+  if (
+    driver.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+    driver.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+  ) {
     return true;
   }
 

@@ -11,7 +11,9 @@ allowBuilds:
   'bcrypt': true
   'cypress': true
   'sharp': true
-  'sqlite3': true
+  # No install script today; should one appear, it stays off: the Dockerfile
+  # compiles the binding from source itself.
+  'better-sqlite3': false
 
 overrides:
   '@types/express-session': '1.19.0'
@@ -32,16 +34,14 @@ overrides:
   'cheerio>undici': '>=6.29.1 <7'
   'node-gyp>undici': '>=6.29.1 <7'
   'postcss-selector-parser': '>=6.1.5 <7'
-  'typeorm>glob': '>=14.0.6 <15'
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1 <12'
   'glob@>=9.0.0 <14.0.2': '>=14.0.6 <15'
-  'glob@14>minimatch': '>=11.0.8 <12'
   'execa>cross-spawn': '>=7.1.0 <8'
 
 patchedDependencies:
   'deepmerge@4.3.1': 'patches/deepmerge@4.3.1.patch'
   'deepmerge@2.2.1': 'patches/deepmerge@2.2.1.patch'
-  'typeorm@0.3.31': 'patches/typeorm@0.3.31.patch'
+  'typeorm@1.1.4': 'patches/typeorm@1.1.4.patch'
 
 auditConfig:
   ignoreGhsas:

@@ -14,13 +14,14 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - Seerr AI now runs on Node.js 26 LTS (26.14.0; [release notes](https://nodejs.org/en/blog/release/v26.14.0)), supported until April 2029, on Alpine 3.25. Building it yourself outside Docker now needs Node.js 26 and pnpm 12 (`npm install -g pnpm@12`, as Node.js 26 no longer comes with corepack).
 - Its packages are on their latest releases, among them Next.js 16.5, React 19.3 and TypeScript 6.
+- SQLite databases are now read and written with better-sqlite3 (with TypeORM 1) in place of sqlite3. Existing databases keep working as they are, in the same file, with nothing to do.
 - New in the guide: [post-quantum HTTPS](./docs/seerr-ai/install.md#post-quantum-https). Seerr AI's own connections already use it where the other end supports it; for connections to Seerr AI, it says which reverse proxies do and how to check.
 
 ### Fixed
 
 - Notification emails stay readable in Gmail's dark mode, which used to turn their text dark on the dark background.
 - A title is no longer counted as gone from Plex when Plex answers a check with nothing (as it can mid-scan); the availability sync keeps it, as when Plex doesn't answer.
-- Building it yourself with `build.sh` no longer stops at the security check: glob, minimatch and cross-spawn are on fixed releases, and tar, which only unpacks files while sqlite3 is built and is left out of the image, is listed as not counted until node-gyp can use a fixed tar.
+- Building it yourself with `build.sh` no longer stops at the security check: glob, minimatch and cross-spawn are on fixed releases, and tar, which only unpacks files while the SQLite driver is built and is left out of the image, is listed as not counted until node-gyp can use a fixed tar.
 - Titles whose item in Plex, Jellyfin, Emby or Silo changed (after a rescan, a re-match or files that were briefly missing) are no longer shown as "Removed from the library" for a few hours until the next scan: the availability sync now looks a missing title up by its own TMDB, TVDB and IMDb ids and links the item it finds. A title is marked removed at once only when every server and Radarr or Sonarr agree it is gone; otherwise, and when a library looks unavailable or many titles go missing at once, a later sync has to confirm it first; a removed season goes by the same rules. The log says why each title was marked removed. Sonarr or Radarr still listing a removed title also keeps its link there, so its page no longer says "Not in Sonarr yet".
 
 ## 2026.11.28 (28 November 2026)

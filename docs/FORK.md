@@ -390,28 +390,29 @@ below it on its own (`pnpm why <package>`).
 |---|---|---|
 | `handlebars >=4.7.10` | [CVE-2026-106446](https://github.com/advisories/GHSA-8r5x-fm3f-whwj), [CVE-2026-106445](https://github.com/advisories/GHSA-p8wg-vrv2-v86f), [CVE-2026-106444](https://github.com/advisories/GHSA-xw65-4hp5-5hc7), and the 4.7.8 advisories ([GHSA-2w6w-674q-4c4q](https://github.com/advisories/GHSA-2w6w-674q-4c4q) and others) | Only through eslint-plugin-formatjs (ts-jest), a development tool; nothing in the image uses it |
 | `follow-redirects >=1.16.2` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p), and before it [CVE-2026-111756](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8), [CVE-2026-111755](https://github.com/advisories/GHSA-8r9p-f939-6h3c) | Through axios: credential headers sent on after a cross-origin redirect |
-| `typeorm>glob` `>=14.0.6 <15`, `glob@14>minimatch` `>=11.0.8 <12` | [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4), [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75), and before them [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) and [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) in minimatch 11 | typeorm finds entity and migration files with it (`glob.sync`, still in 14) |
 | `glob@>=9.0.0 <14.0.2` → `>=14.0.6 <15`, `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Development tools only: jest, which eslint-plugin-formatjs brings and never runs, and the TypeScript ESLint parser. Lint, typecheck and i18n extraction run the same on them |
 | `source-map-js >=1.2.2` | [CVE-2026-93749](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) | Through Next's PostCSS; build only |
-| `tar >=7.5.24 <8` | [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp), and before it [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m) | Through sqlite3's build; held below 8 (see below) |
+| `tar >=7.5.24 <8` | [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp), and before it [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m) | Through node-gyp, which builds better-sqlite3; held below 8 (see below) |
 | `execa>cross-spawn` `>=7.1.0 <8` | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) | Through email-templates' preview-email, which only opens email previews in development |
 | `nodemailer 10.1.4` | [GHSA-8c8m-p3m8-cjg8](https://github.com/advisories/GHSA-8c8m-p3m8-cjg8), [GHSA-m943-m63m-w62w](https://github.com/advisories/GHSA-m943-m63m-w62w), [GHSA-85x2-q946-cp5h](https://github.com/advisories/GHSA-85x2-q946-cp5h), and before them [GHSA-v53p-9fqp-m79j](https://github.com/advisories/GHSA-v53p-9fqp-m79j), [GHSA-6vj9-mwq6-2f5v](https://github.com/advisories/GHSA-6vj9-mwq6-2f5v), [GHSA-8vvx-rff5-p5rq](https://github.com/advisories/GHSA-8vvx-rff5-p5rq) and the 9.x advisories | Sends every email |
 | `body-parser >=2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) | Through Express: reads every request body |
 | `multer >=2.5.0` | [GHSA-q7qp-rjg7-q26m](https://github.com/advisories/GHSA-q7qp-rjg7-q26m) | Through express-openapi-validator, for uploads |
 | `fast-uri >=3.1.9 <4` | [GHSA-w74x-v6f9-j3xg](https://github.com/advisories/GHSA-w74x-v6f9-j3xg), [GHSA-wjr9-j795-jxcr](https://github.com/advisories/GHSA-wjr9-j795-jxcr), [GHSA-xhq7-xmqj-769h](https://github.com/advisories/GHSA-xhq7-xmqj-769h), [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) | Through express-openapi-validator's ajv, which checks addresses in API requests; ajv wants 3.x |
-| `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while sqlite3 is built; Seerr AI's own undici is a direct dependency, at 8.12.3 |
+| `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
 `compression` is a direct dependency, held at 1.8.2 for
 [CVE-2026-87776](https://github.com/advisories/GHSA-vc2v-76pw-4v95). Some advisories are knowingly
 left. tar's advisories fixed only in 8 (the 20 tar entries in `auditConfig`):
 tar 8 breaks node-gyp (even 13.1.0 asks for tar 7; its header download
-fails with "extract needs input or file"). tar only unpacks sqlite3's own
-bundled source and, outside Docker, Node.js headers from nodejs.org while
-sqlite3 is built; the server never loads it, and the image deletes it with
-node-gyp. Drop those entries once node-gyp moves to tar 8. [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
-(picomatch, no fixed version): only node-gyp's tinyglobby brings it, with
-node-gyp's own patterns, and the image deletes all three with node-gyp.
+fails with "extract needs input or file"). tar only unpacks Node.js headers
+from nodejs.org when better-sqlite3 is built outside Docker (the image builds
+against its own headers); the server never loads it, and the image deletes it
+with node-gyp. Drop those entries once node-gyp moves to tar 8. [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+(picomatch, no fixed version): it comes through tinyglobby, which node-gyp
+and TypeORM use. The server loads it, as TypeORM finds its migration files
+with it, but only with the fixed patterns in `server/datasource.ts`, never
+anything a request sends.
 And [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
 (minimatch, fixed only in 11) is left in minimatch 3 under
 email-templates' @ladjs/i18n: its multimatch is only called by that
@@ -424,7 +425,32 @@ merged sets the result's prototype). Seerr AI patches it instead
 (`patches/`, applied by pnpm on install): 4.3.1, which email templates use
 through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
-handled. Drop the patch and that line once deepmerge releases a fix. The Node.js version is pinned by digest in the Dockerfiles;
+handled. Drop the patch and that line once deepmerge releases a fix.
+
+TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
+query runner runs one query at a time on its connection
+(`whenClientIdle`, streams included). pg 8.19 deprecates queueing a query on
+a busy connection (pg 9 refuses it). TypeORM 1 runs most of a query runner's
+queries one after another (typeorm#12421), but its query runner still sends
+each straight to the connection, so the patch keeps any left from queueing.
+Port the patch when TypeORM is updated. TypeORM 1 has no `sqlite` driver:
+SQLite goes through better-sqlite3 (`type: 'better-sqlite3'`), on the same
+`config/db/db.sqlite3` file, with WAL as before; its unique-violation error
+code is `SQLITE_CONSTRAINT_UNIQUE` (`server/utils/isUniqueViolation.ts`).
+TypeORM 1 also throws on a `null` or `undefined` value in find and write
+criteria; `server/datasource.ts` sets `invalidWhereValuesBehavior` to
+`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL. connect-typeorm
+2.0.0 asks for TypeORM 0.3 as a peer, but only uses repository calls that 1.x
+keeps.
+
+better-sqlite3 has no install script: its package carries prebuilt binaries
+for x64 and arm64, which local installs use. The Dockerfile instead compiles
+it from the SQLite source in the package (`node-gyp rebuild --force_build=1`
+against the image's Node.js headers) and deletes the prebuilt binaries, so the
+image only holds what it built. Other platforms build it the same way
+(docs/getting-started/buildfromsource.mdx).
+
+The Node.js version is pinned by digest in the Dockerfiles;
 2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
 then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.14.0, Alpine
 3.25), with `engines` at `^26.14.0`, so CI runs on 26 too. Node.js 26 comes

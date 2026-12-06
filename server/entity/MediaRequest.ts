@@ -811,7 +811,7 @@ export class MediaRequest {
         tmdbId: requestBody.mediaId,
         mediaType: requestBody.mediaType,
       },
-      relations: ['requests'],
+      relations: { requests: true },
     });
 
     if (!media) {

@@ -82,7 +82,7 @@ const serverToken = async (userId: number): Promise<string | undefined> => {
   // Plex sign-in leaves nothing kept from before.
   const user = await getRepository(User).findOne({
     where: { id: userId },
-    select: ['id', 'plexToken'],
+    select: { id: true, plexToken: true },
   });
   if (!user?.plexToken) {
     tokens.delete(userId);

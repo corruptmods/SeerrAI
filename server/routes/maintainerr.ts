@@ -49,7 +49,7 @@ maintainerrRoutes.get('/deleting', async (req, res, next) => {
       for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
         rows.push(
           ...(await getRepository(Media).find({
-            select: ['id', 'tmdbId', 'mediaType'],
+            select: { id: true, tmdbId: true, mediaType: true },
             where: { mediaType, tmdbId: In(ids.slice(i, i + LOOKUP_CHUNK)) },
           }))
         );

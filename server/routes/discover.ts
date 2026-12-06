@@ -1133,7 +1133,7 @@ discoverRoutes.get<Record<string, unknown>, WatchlistResponse>(
 
     const activeUser = await userRepository.findOne({
       where: { id: req.user?.id },
-      select: ['id', 'plexToken'],
+      select: { id: true, plexToken: true },
     });
 
     if (activeUser && !activeUser?.plexToken) {

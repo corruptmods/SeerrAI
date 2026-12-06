@@ -184,7 +184,7 @@ function buildSslConfig(): TlsOptions | undefined {
 }
 
 const testConfig: DataSourceOptions = {
-  type: 'sqlite',
+  type: 'better-sqlite3',
   database: ':memory:',
   synchronize: true,
   dropSchema: true,
@@ -195,7 +195,7 @@ const testConfig: DataSourceOptions = {
 };
 
 const devConfig: DataSourceOptions = {
-  type: 'sqlite',
+  type: 'better-sqlite3',
   database: process.env.CONFIG_DIRECTORY
     ? `${process.env.CONFIG_DIRECTORY}/db/db.sqlite3`
     : 'config/db/db.sqlite3',
@@ -209,7 +209,7 @@ const devConfig: DataSourceOptions = {
 };
 
 const prodConfig: DataSourceOptions = {
-  type: 'sqlite',
+  type: 'better-sqlite3',
   database: process.env.CONFIG_DIRECTORY
     ? `${process.env.CONFIG_DIRECTORY}/db/db.sqlite3`
     : 'config/db/db.sqlite3',
@@ -291,6 +291,14 @@ const postgresTestConfig: DataSourceOptions = {
   subscribers,
 };
 
+// TypeORM 1 throws on a null or undefined value in find and write criteria;
+// 0.3 skipped such a condition, which callers rely on (e.g. an optional filter
+// left undefined). Kept as it was.
+const invalidWhereValuesBehavior = {
+  null: 'ignore',
+  undefined: 'ignore',
+} as const;
+
 function getDataSource(): DataSourceOptions {
   if (process.env.NODE_ENV === 'test') {
     return isPgsql ? postgresTestConfig : testConfig;
@@ -301,7 +309,10 @@ function getDataSource(): DataSourceOptions {
   }
 }
 
-const dataSource = new DataSource(getDataSource());
+const dataSource = new DataSource({
+  ...getDataSource(),
+  invalidWhereValuesBehavior,
+});
 
 export const getRepository = <Entity extends object>(
   target: EntityTarget<Entity>

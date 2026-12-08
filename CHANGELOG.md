@@ -8,6 +8,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - Clearer, simpler wording across the app: shorter explanations, plain button labels and friendlier messages in Settings, Backfill, sign-in and elsewhere.
 - Buttons, progress messages and search boxes no longer end in “…”.
+
+### Fixed
+
+- Building it yourself with `build.sh` no longer stops at the security check: tar, which only helps build the SQLite driver, is on 8.1.5, which fixes its advisories, and nothing is left listed as “not counted” except the deepmerge advisory Seerr AI patches. Compiling the SQLite driver yourself, on platforms without a ready-built one, now uses your Node.js’s own headers (the command in [Building from source](./docs/getting-started/buildfromsource.mdx) has changed).
 - Backfill's **Approve anyway** is now clearer: the main button says how many files it downloads, and a separate **Add … of lower quality** button adds the files below the quality profile. The buttons stack neatly on phones.
 
 ## 2026.12.6 (6 December 2026)

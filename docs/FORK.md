@@ -437,9 +437,9 @@ below it on its own (`pnpm why <package>`).
 |---|---|---|
 | `handlebars >=4.7.10` | [CVE-2026-106446](https://github.com/advisories/GHSA-8r5x-fm3f-whwj), [CVE-2026-106445](https://github.com/advisories/GHSA-p8wg-vrv2-v86f), [CVE-2026-106444](https://github.com/advisories/GHSA-xw65-4hp5-5hc7), and the 4.7.8 advisories ([GHSA-2w6w-674q-4c4q](https://github.com/advisories/GHSA-2w6w-674q-4c4q) and others) | Only through eslint-plugin-formatjs (ts-jest), a development tool; nothing in the image uses it |
 | `follow-redirects >=1.16.2` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p), and before it [CVE-2026-111756](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8), [CVE-2026-111755](https://github.com/advisories/GHSA-8r9p-f939-6h3c) | Through axios: credential headers sent on after a cross-origin redirect |
-| `glob@>=9.0.0 <14.0.2` → `>=14.0.6 <15`, `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12` | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Development tools only: jest, which eslint-plugin-formatjs brings and never runs, and the TypeScript ESLint parser. Lint, typecheck and i18n extraction run the same on them |
+| `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12`, `nodemon>minimatch >=11.0.8 <12` | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | Development tools only: the TypeScript ESLint parser and nodemon (`pnpm dev`). copyfiles and commitizen, which brought glob 7, are gone: `bin/copy-server-assets.mjs` copies the server's templates and translations |
 | `source-map-js >=1.2.2` | [CVE-2026-93749](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) | Through Next's PostCSS; build only |
-| `tar >=7.5.24 <8` | [GHSA-ph3c-p786-j4rp](https://github.com/advisories/GHSA-ph3c-p786-j4rp), and before it [GHSA-23hp-3jrh-7fpw](https://github.com/advisories/GHSA-23hp-3jrh-7fpw), [GHSA-r292-9mhp-454m](https://github.com/advisories/GHSA-r292-9mhp-454m) | Through node-gyp, which builds better-sqlite3; held below 8 (see below) |
+| `tar >=8.1.5 <9` | [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) and the earlier tar advisories fixed only in 8 | Through node-gyp, which builds better-sqlite3. node-gyp 13.1.0 asks for tar 7, and with tar 8 its download of Node.js headers fails ("extract needs input or file"), so better-sqlite3 is always built with `--nodedir` against the headers that come with Node.js and tar is never used: the Dockerfile and the build-from-source guide both do. The image deletes node-gyp and tar |
 | `execa>cross-spawn` `>=7.1.0 <8` | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) | Through email-templates' preview-email, which only opens email previews in development |
 | `nodemailer 10.1.4` | [GHSA-8c8m-p3m8-cjg8](https://github.com/advisories/GHSA-8c8m-p3m8-cjg8), [GHSA-m943-m63m-w62w](https://github.com/advisories/GHSA-m943-m63m-w62w), [GHSA-85x2-q946-cp5h](https://github.com/advisories/GHSA-85x2-q946-cp5h), and before them [GHSA-v53p-9fqp-m79j](https://github.com/advisories/GHSA-v53p-9fqp-m79j), [GHSA-6vj9-mwq6-2f5v](https://github.com/advisories/GHSA-6vj9-mwq6-2f5v), [GHSA-8vvx-rff5-p5rq](https://github.com/advisories/GHSA-8vvx-rff5-p5rq) and the 9.x advisories | Sends every email |
 | `body-parser >=2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) | Through Express: reads every request body |
@@ -450,21 +450,7 @@ below it on its own (`pnpm why <package>`).
 
 `compression` is a direct dependency, held at 1.8.2 for
 [CVE-2026-87776](https://github.com/advisories/GHSA-vc2v-76pw-4v95). Some advisories are knowingly
-left. tar's advisories fixed only in 8 (the 20 tar entries in `auditConfig`):
-tar 8 breaks node-gyp (even 13.1.0 asks for tar 7; its header download
-fails with "extract needs input or file"). tar only unpacks Node.js headers
-from nodejs.org when better-sqlite3 is built outside Docker (the image builds
-against its own headers); the server never loads it, and the image deletes it
-with node-gyp. Drop those entries once node-gyp moves to tar 8. [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
-(picomatch, no fixed version): it comes through tinyglobby, which node-gyp
-and TypeORM use. The server loads it, as TypeORM finds its migration files
-with it, but only with the fixed patterns in `server/datasource.ts`, never
-anything a request sends.
-And [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)
-(minimatch, fixed only in 11) is left in minimatch 3 under
-email-templates' @ladjs/i18n: its multimatch is only called by that
-package's Koa redirect middleware, which nothing here uses, and minimatch
-11 can't stand in for 3 (no default export).
+left: only deepmerge's, below.
 
 deepmerge has no fixed release for
 [CVE-2026-93753](https://github.com/advisories/GHSA-gcqx-w48m-w2h4) (a `__proto__` key in what is

@@ -7,7 +7,7 @@
     "preinstall": "node -e \"if (!(process.env.npm_config_user_agent ?? '').startsWith('pnpm/')) { console.error('Use pnpm to install dependencies: pnpm install'); process.exit(1); }\"",
     "postinstall": "next telemetry disable",
     "dev": "nodemon -e ts,json,yml --watch server --watch seerr-api.yml --exec 'ts-node -r tsconfig-paths/register --files --project server/tsconfig.json server/index.ts'",
-    "build:server": "tsc --project server/tsconfig.build.json && copyfiles -u 2 server/templates/**/*.{html,pug} dist/templates && copyfiles -u 2 \"server/i18n/locale/*.json\" dist/i18n && tsc-alias -p server/tsconfig.build.json",
+    "build:server": "tsc --project server/tsconfig.build.json && node bin/copy-server-assets.mjs && tsc-alias -p server/tsconfig.build.json",
     "build:next": "next build",
     "build": "pnpm build:next && pnpm build:server",
     "lint": "eslint \"./server/**/*.{ts,tsx}\" \"./src/**/*.{ts,tsx}\" --cache",
@@ -150,11 +150,8 @@
     "@types/xml2js": "0.4.14",
     "baseline-browser-mapping": "^2.11.42",
     "commander": "^15.1.0",
-    "commitizen": "5.0.2",
-    "copyfiles": "2.4.1",
     "cy-mobile-commands": "0.3.0",
     "cypress": "16.5.0",
-    "cz-conventional-changelog": "5.0.0",
     "eslint": "10.16.0",
     "eslint-config-next": "16.5.0",
     "eslint-config-prettier": "10.1.9",
@@ -184,11 +181,6 @@
   "engines": {
     "node": "^26.14.0",
     "pnpm": "^12.0.0"
-  },
-  "config": {
-    "commitizen": {
-      "path": "./node_modules/cz-conventional-changelog"
-    }
   },
   "lint-staged": {
     "**/*.{ts,tsx,js}": [

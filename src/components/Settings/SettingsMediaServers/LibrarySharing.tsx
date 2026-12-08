@@ -58,7 +58,7 @@ const messages = defineMessages(
       '{count, plural, one {Remove from # person} other {Remove from # people}}',
     shareCount:
       '{count, plural, one {Share with # person} other {Share with # people}}',
-    working: 'Changing…',
+    working: 'Changing',
     removed:
       '{library} was removed from {count, plural, one {# person} other {# people}}.',
     shared:

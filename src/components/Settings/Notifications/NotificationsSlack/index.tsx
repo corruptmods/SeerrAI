@@ -24,7 +24,7 @@ const messages = defineMessages(
       'Create an <WebhookLink>Incoming Webhook</WebhookLink> integration',
     slacksettingssaved: 'Slack notification settings saved successfully!',
     slacksettingsfailed: 'Slack notification settings failed to save.',
-    toastSlackTestSending: 'Sending Slack test notification…',
+    toastSlackTestSending: 'Sending Slack test notification',
     toastSlackTestSuccess: 'Slack test notification sent!',
     toastSlackTestFailed: 'Slack test notification failed to send.',
     validationWebhookUrl: 'You must provide a valid URL',

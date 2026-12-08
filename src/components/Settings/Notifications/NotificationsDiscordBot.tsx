@@ -33,7 +33,7 @@ const messages = defineMessages(
     intro:
       'Seerr AI can run its own Discord bot. It posts each request waiting for approval to a channel, with Approve and Decline buttons. It connects out to Discord, so you don’t need to open a port. Your Discord notifications are separate and keep working.',
     statusOff: 'The Discord bot is off.',
-    statusConnecting: 'Connecting to Discord…',
+    statusConnecting: 'Connecting to Discord',
     statusConnected: 'Connected to Discord as {name}.',
     statusRetrying:
       'Lost the connection to Discord; trying again. Discord said: {detail}',
@@ -52,7 +52,7 @@ const messages = defineMessages(
     botToken: 'Bot Token',
     tokenSaved: 'Saved; leave blank to keep it',
     checkToken: 'Check and Save Token',
-    checking: 'Checking…',
+    checking: 'Checking',
     botIs: 'The token works: this is {name}.',
     codeGrant:
       'Turn off <strong>Requires OAuth2 Code Grant</strong> on the Bot page, or Discord won’t let you invite it.',
@@ -74,7 +74,7 @@ const messages = defineMessages(
       'Requests waiting for approval are posted here. Everyone who can see the channel sees them, but only the approvers in the next step can use the buttons.',
     server: 'Server',
     channel: 'Channel',
-    choose: 'Choose…',
+    choose: 'Choose',
     cantPost: '{channel} (the bot lacks permission here)',
     saveChannel: 'Save Channel',
     channelSaved: 'Channel saved.',

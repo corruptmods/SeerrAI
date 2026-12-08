@@ -10,7 +10,7 @@ const messages = defineMessages('components.Backfill.RequestChip', {
   downloading: 'Downloading {progress}%',
   waiting: 'Pack waiting for approval',
   stuck: 'Stuck',
-  searching: 'Searching…',
+  searching: 'Searching',
   none: 'Nothing found yet',
   ignored: 'Ignored',
   lookingLabel: 'Also',

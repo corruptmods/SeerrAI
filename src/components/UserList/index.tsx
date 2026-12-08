@@ -78,7 +78,7 @@ const messages = defineMessages('components.UserList', {
     'They can no longer sign in to {mediaServerName}; their account and watch history stay there',
   notdeleted: 'The user was not deleted: {detail}',
   createlocaluser: 'Create Local User',
-  creating: 'Creating…',
+  creating: 'Creating',
   create: 'Create',
   validationpasswordminchars: 'Use at least 8 characters',
   usercreatedfailed: 'Something went wrong while creating the user.',
@@ -103,7 +103,7 @@ const messages = defineMessages('components.UserList', {
   toggleSortDirectionAria: 'Toggle sort direction',
   ascending: 'ascending',
   descending: 'descending',
-  searchUsers: 'Search…',
+  searchUsers: 'Search',
   localLoginDisabled: '<strong>Enable Local Sign-In</strong> is turned off.',
 });
 

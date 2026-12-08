@@ -25,7 +25,7 @@ const messages = defineMessages(
     password: 'Password',
     usernameRequired: 'You must provide a username',
     passwordRequired: 'You must provide a password',
-    saving: 'Adding…',
+    saving: 'Adding',
     save: 'Link',
     errorUnauthorized:
       'Couldn’t sign in to {mediaServerName} with those details.',

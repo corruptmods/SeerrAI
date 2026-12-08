@@ -31,7 +31,7 @@ const messages = defineMessages('components.Settings', {
     'Seerr AI scans your {mediaServerName} libraries to see what’s available.',
   timeout: 'Timeout',
   save: 'Save Changes',
-  saving: 'Saving…',
+  saving: 'Saving',
   jellyfinlibraries: '{mediaServerName} Libraries',
   jellyfinlibrariesDescription:
     'The {mediaServerName} libraries Seerr AI scans. None listed? Use the button below.',

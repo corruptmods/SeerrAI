@@ -51,7 +51,7 @@ const messages = defineMessages('components.Subtitles.EpisodeSubtitles', {
   missingWanted: 'Your profile wants it · nothing for this episode yet',
   search: 'Search',
   transcribe: 'Transcribe',
-  transcribing: 'Transcribing this episode…',
+  transcribing: 'Transcribing this episode',
   queued: 'Queued to transcribe',
   episodeName: 'S{season} E{episode} · {title}',
   replaceHeading: 'Replace the {language} Subtitle',

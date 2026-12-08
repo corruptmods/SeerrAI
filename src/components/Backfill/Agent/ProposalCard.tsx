@@ -38,7 +38,7 @@ const messages = defineMessages('components.Backfill.Agent.ProposalCard', {
   approveDelete: 'Approve and delete',
   confirmApprove: 'Delete for good?',
   decline: 'Decline',
-  deciding: 'Working…',
+  deciding: 'Working',
 });
 
 /**

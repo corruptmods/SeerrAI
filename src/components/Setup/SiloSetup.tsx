@@ -38,7 +38,7 @@ const messages = defineMessages('components.Login', {
   adminerror: 'You must use an admin account to sign in.',
   credentialerror: 'The username or password is incorrect.',
   invalidurlerror: 'Couldn’t connect to the {mediaServerName} server.',
-  signingin: 'Signing In…',
+  signingin: 'Signing In',
   signin: 'Sign In',
   back: 'Go back',
   siloPasswordChange:

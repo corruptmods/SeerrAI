@@ -42,7 +42,7 @@ const messages = defineMessages(
     priorityUrgent: 'Urgent',
     ntfysettingssaved: 'Ntfy notification settings saved successfully!',
     ntfysettingsfailed: 'Ntfy notification settings failed to save.',
-    toastNtfyTestSending: 'Sending ntfy test notification…',
+    toastNtfyTestSending: 'Sending ntfy test notification',
     toastNtfyTestSuccess: 'Ntfy test notification sent!',
     toastNtfyTestFailed: 'Ntfy test notification failed to send.',
     validationNtfyUrl: 'You must provide a valid URL',

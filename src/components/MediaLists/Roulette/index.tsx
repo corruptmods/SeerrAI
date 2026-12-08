@@ -9,7 +9,7 @@ import ReactDOM from 'react-dom';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.MediaLists.Roulette', {
-  spinning: 'Picking something…',
+  spinning: 'Picking something',
   yourpick: 'Tonight you are watching',
   spinagain: 'Spin again',
   open: 'Open',

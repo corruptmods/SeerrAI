@@ -14,7 +14,7 @@ const messages = defineMessages('components.Backfill.ApproveModal', {
   approve: 'Start download',
   overrideWarning:
     '{count, plural, one {One of these files is} other {# of these files are}} below {app}’s quality profile (lower quality or score). {app} may swap {count, plural, one {it} other {them}} for a better copy later.',
-  approving: 'Starting…',
+  approving: 'Starting',
   whatToImport: 'What to import',
   all: 'Missing and upgrades',
   allDetail:

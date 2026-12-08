@@ -22,7 +22,7 @@ const messages = defineMessages(
     anime: 'Anime',
     music: 'Music',
     serverDefault: 'Server default ({name})',
-    loading: 'Loading profiles…',
+    loading: 'Loading profiles',
     unavailable: 'Could not load this server’s profiles.',
   }
 );

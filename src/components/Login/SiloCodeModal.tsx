@@ -20,8 +20,8 @@ const messages = defineMessages('components.Login.SiloCodeModal', {
   instructions:
     'Approve this code in Silo, signed in as yourself, on any device.',
   openSilo: 'Open Silo to approve it',
-  waiting: 'Waiting for approval…',
-  opened: 'Someone opened this code in Silo. Waiting for them to approve it…',
+  waiting: 'Waiting for approval',
+  opened: 'Someone opened this code in Silo. Waiting for them to approve it',
   denied: 'This code was refused in Silo.',
   expired: 'This code has expired.',
   failed: 'Silo could not be asked for a code. Try again in a moment.',

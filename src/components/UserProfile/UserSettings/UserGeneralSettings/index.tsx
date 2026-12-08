@@ -38,7 +38,7 @@ const messages = defineMessages(
     displayName: 'Display Name',
     email: 'Email',
     save: 'Save Changes',
-    saving: 'Saving…',
+    saving: 'Saving',
     accounttype: 'Account Type',
     role: 'Role',
     owner: 'Owner',

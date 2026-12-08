@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Ai.AiPanel', {
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
   failed: 'That did not work. Try again.',
   remaining: '{count, plural, one {# answer} other {# answers}} left today',
 });

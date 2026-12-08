@@ -30,7 +30,7 @@ export const messages = defineMessages('components.Backfill.Agent', {
   placeholder: 'Ask it to find something: “Get the missing Wendle episodes”',
   placeholderShort: 'Ask it to find something',
   ask: 'Ask',
-  asking: 'Starting…',
+  asking: 'Starting',
   askFailed: 'The agent could not start.',
   autoOn:
     'It also steps in when Backfill finds nothing for a requested or reported title.',
@@ -54,7 +54,7 @@ export const messages = defineMessages('components.Backfill.Agent', {
   requests:
     '{count, plural, one {# title requested} other {# titles requested}}',
   steps: '{count, plural, one {# step} other {# steps}}',
-  working: 'Working on it…',
+  working: 'Working on it',
   forTitle: 'Ask the admin agent',
   autoRan:
     'It searched for this on its own on {date}. It does that once per title, so from now on it only searches when asked.',

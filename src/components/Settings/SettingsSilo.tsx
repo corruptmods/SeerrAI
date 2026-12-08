@@ -36,7 +36,7 @@ const messages = defineMessages('components.Settings.SettingsSilo', {
     'The film and series libraries Seerr AI scans. Book, podcast and manga libraries aren’t listed. None listed? Use the button below.',
   mixedLibrary: 'Films and series',
   readLibraries: 'Read Libraries',
-  reading: 'Reading…',
+  reading: 'Reading',
   readFailed: 'Silo’s libraries could not be read.',
   toggleFailed: 'That library could not be changed.',
   scan: 'Full Library Scan',

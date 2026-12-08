@@ -44,9 +44,9 @@ const messages = defineMessages('components.Discover.CreateSlider', {
   validationDatarequired: 'You must provide a data value.',
   validationTitlerequired: 'You must provide a title.',
   addcustomslider: 'Create Custom Slider',
-  searchKeywords: 'Search keywords…',
-  searchGenres: 'Search genres…',
-  searchStudios: 'Search studios…',
+  searchKeywords: 'Search keywords',
+  searchGenres: 'Search genres',
+  searchStudios: 'Search studios',
   starttyping: 'Start typing to search.',
   nooptions: 'No results.',
 });

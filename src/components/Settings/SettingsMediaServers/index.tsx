@@ -63,7 +63,7 @@ const messages = defineMessages('components.Settings.SettingsMediaServers', {
   removeNobody: 'Everyone with an account on it can still sign in another way.',
   removeAccounts:
     "People's {server} accounts stay linked, and are used again if {server} is connected again.",
-  removing: 'Removing…',
+  removing: 'Removing',
   removed: '{server} was removed.',
   removeFailed: 'Something went wrong removing {server}.',
   primaryChanged: '{server} is now the primary server.',

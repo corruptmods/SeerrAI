@@ -13,10 +13,10 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Backfill.StartSearchModal', {
   title: 'Start a Backfill search',
   pickSeries: 'Series or movie',
-  filter: 'Find a series in Sonarr or a movie in Radarr…',
+  filter: 'Find a series in Sonarr or a movie in Radarr',
   noMatches: 'Nothing in Sonarr or Radarr matches.',
   pickTitle: 'Series, movie or album',
-  filterMusic: 'Find a series, movie, album or artist…',
+  filterMusic: 'Find a series, movie, album or artist',
   noMatchesMusic: 'Nothing in Sonarr, Radarr or Lidarr matches.',
   series: 'Series',
   movie: 'Movie',
@@ -28,7 +28,7 @@ const messages = defineMessages('components.Backfill.StartSearchModal', {
   add: 'Add',
   remove: 'Remove {name}',
   start: 'Start search',
-  starting: 'Starting…',
+  starting: 'Starting',
   failed: 'The search could not be started.',
   takesAWhile:
     'This takes a few minutes. The title’s page shows what was found.',

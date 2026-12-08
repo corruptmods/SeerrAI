@@ -11,7 +11,7 @@ const messages = defineMessages('components.Common.ListView', {
   confirm:
     'Request {count, plural, one {# title} other {# titles}}? Series get every season.',
   back: 'Back',
-  requesting: 'Requesting {done} of {count}…',
+  requesting: 'Requesting {done} of {count}',
 });
 
 interface BulkRequestBarProps {

@@ -38,7 +38,7 @@ const messages = defineMessages('components.Settings.Notifications', {
   authPass: 'SMTP Password',
   emailsettingssaved: 'Email notification settings saved successfully!',
   emailsettingsfailed: 'Email notification settings failed to save.',
-  toastEmailTestSending: 'Sending email test notification…',
+  toastEmailTestSending: 'Sending email test notification',
   toastEmailTestSuccess: 'Email test notification sent!',
   toastEmailTestFailed: 'Email test notification failed to send.',
   allowselfsigned: 'Allow Self-Signed Certificates',

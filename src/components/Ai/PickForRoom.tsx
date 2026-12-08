@@ -21,10 +21,10 @@ const messages = defineMessages('components.Ai.PickForRoom', {
   movies: 'A movie',
   series: 'A series',
   mood: 'In the mood for (optional)',
-  moodPlaceholder: 'something light, a thriller, under two hours…',
+  moodPlaceholder: 'something light, a thriller, under two hours',
   availableOnly: 'Only what is ready to watch',
   pick: 'Pick for Us',
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
 });
 
 interface Person {

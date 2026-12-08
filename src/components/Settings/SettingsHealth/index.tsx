@@ -35,7 +35,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   healthDescription:
     'Whether connected services answer, and what has quietly gone wrong.',
   checkAgain: 'Check Again',
-  checking: 'Checking…',
+  checking: 'Checking',
   checkedAt: 'Checked {time}',
   allClear: 'All clear',
   problems:
@@ -55,7 +55,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
     'Removed {count, plural, one {# request} other {# requests}} no longer linked to a title.',
   removeFailed: 'Could not remove the requests.',
   searchNow: 'Search now',
-  searching: 'Searching…',
+  searching: 'Searching',
   searchDone: 'Search started',
   searchStarted:
     '{count, plural, one {Searching for # missing episode} other {Searching for # missing episodes}} in {service}.',
@@ -96,7 +96,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   fixAutoTip:
     'Fixes new matches as they’re found, and up to 20 a night from the nightly check, without asking. Admins are told, and you can undo each fix below.',
   fixMatch: 'Fix match',
-  fixing: 'Fixing…',
+  fixing: 'Fixing',
   fixed: 'Fixed: Plex now has {title}.',
   fixRight: 'Plex has it right already.',
   fixGone: 'It’s no longer on Plex.',

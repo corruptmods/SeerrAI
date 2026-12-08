@@ -38,7 +38,7 @@ const messages = defineMessages(
     validationUserTokenRequired: 'You must provide a valid user or group key',
     pushoversettingssaved: 'Pushover notification settings saved successfully!',
     pushoversettingsfailed: 'Pushover notification settings failed to save.',
-    toastPushoverTestSending: 'Sending Pushover test notification…',
+    toastPushoverTestSending: 'Sending Pushover test notification',
     toastPushoverTestSuccess: 'Pushover test notification sent!',
     toastPushoverTestFailed: 'Pushover test notification failed to send.',
     validationTypes: 'You must select at least one notification type',

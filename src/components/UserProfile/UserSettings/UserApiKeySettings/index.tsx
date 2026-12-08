@@ -71,7 +71,7 @@ const messages = defineMessages(
     never: 'Never',
     neverTip: 'A key that never expires keeps working until you revoke it.',
     makeButton: 'Make Key',
-    making: 'Making…',
+    making: 'Making',
     makeFailed: 'The key could not be made.',
     newTitle: 'Your New API Key',
     copyNow: 'Copy it now and keep it safe. You won’t see it again.',

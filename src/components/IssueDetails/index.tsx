@@ -69,7 +69,7 @@ const messages = defineMessages('components.IssueDetails', {
   toastissuedeletefailed: 'Something went wrong while deleting the issue.',
   nocomments: 'No comments.',
   unknownissuetype: 'Unknown',
-  commentplaceholder: 'Add a comment…',
+  commentplaceholder: 'Add a comment',
 });
 
 const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {

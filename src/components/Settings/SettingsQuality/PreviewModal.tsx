@@ -30,7 +30,7 @@ const messages = defineMessages('components.Settings.SettingsQuality.Preview', {
   first: 'First setup. Nothing changes until you apply.',
   later: 'Nothing changes until you apply.',
   apply: 'Apply',
-  applying: 'Applying…',
+  applying: 'Applying',
   create: 'Create',
   update: 'Update',
   putBack: 'Put back',

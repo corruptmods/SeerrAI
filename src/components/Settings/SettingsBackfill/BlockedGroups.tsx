@@ -16,7 +16,7 @@ const messages = defineMessages(
     group: 'Release group',
     placeholder: 'As in release names, like quillowsap',
     add: 'Block',
-    adding: 'Blocking…',
+    adding: 'Blocking',
     remove: 'Unblock {group}',
     blocked: '{group} is blocked.',
     unblocked: '{group} is unblocked.',

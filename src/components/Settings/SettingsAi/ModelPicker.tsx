@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Settings.SettingsAi.ModelPicker', {
-  another: 'Another model…',
+  another: 'Another model',
   typeName: 'Model name',
-  loading: 'Loading models…',
+  loading: 'Loading models',
 });
 
 export interface ModelInfo {

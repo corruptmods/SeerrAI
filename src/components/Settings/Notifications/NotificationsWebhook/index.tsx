@@ -106,7 +106,7 @@ const messages = defineMessages(
     validationJsonPayloadRequired: 'You must provide a valid JSON payload',
     webhooksettingssaved: 'Webhook notification settings saved successfully!',
     webhooksettingsfailed: 'Webhook notification settings failed to save.',
-    toastWebhookTestSending: 'Sending webhook test notification…',
+    toastWebhookTestSending: 'Sending webhook test notification',
     toastWebhookTestSuccess: 'Webhook test notification sent!',
     toastWebhookTestFailed: 'Webhook test notification failed to send.',
     resetPayload: 'Reset to Default',

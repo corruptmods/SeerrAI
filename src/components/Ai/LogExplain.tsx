@@ -10,7 +10,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.Ai.LogExplain', {
   explain: 'Explain',
   explanation: 'What this means',
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
   sentNote: 'Keys, tokens and emails are removed before anything is sent.',
 });
 

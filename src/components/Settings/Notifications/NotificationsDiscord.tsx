@@ -30,7 +30,7 @@ const messages = defineMessages('components.Settings.Notifications', {
   useUserLocale: 'Use Notification Recipient Locale',
   discordsettingssaved: 'Discord notification settings saved successfully!',
   discordsettingsfailed: 'Discord notification settings failed to save.',
-  toastDiscordTestSending: 'Sending Discord test notification…',
+  toastDiscordTestSending: 'Sending Discord test notification',
   toastDiscordTestSuccess: 'Discord test notification sent!',
   toastDiscordTestFailed: 'Discord test notification failed to send.',
   validationUrl: 'You must provide a valid URL',

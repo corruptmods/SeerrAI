@@ -30,7 +30,7 @@ const messages = defineMessages(
     validationPriority: 'The priority must be a whole number from 0 to 10',
     gotifysettingssaved: 'Gotify notification settings saved successfully!',
     gotifysettingsfailed: 'Gotify notification settings failed to save.',
-    toastGotifyTestSending: 'Sending Gotify test notification…',
+    toastGotifyTestSending: 'Sending Gotify test notification',
     toastGotifyTestSuccess: 'Gotify test notification sent!',
     toastGotifyTestFailed: 'Gotify test notification failed to send.',
     validationTypes: 'You must select at least one notification type',

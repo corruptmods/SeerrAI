@@ -38,7 +38,7 @@ const messages = defineMessages('components.ManageSlideOver.AnimeSetting', {
     'Saving moves it in {arr} to match, replacing what its requests chose. Large titles can take a while.',
   save: 'Save',
   saveAndMove: 'Save and Move',
-  saving: 'Saving…',
+  saving: 'Saving',
   saved: 'Saved.',
   moved: 'Saved. {servers} {count, plural, one {is} other {are}} moving it.',
   moveFailed: 'Saved, but {server} could not be changed: {error}',

@@ -19,7 +19,7 @@ const messages = defineMessages('components.DeclineRequestModal', {
   reasonPlaceholder: 'Reason (optional), such as “Already on Netflix”',
   reasonHint:
     '{requestCount, plural, one {Whoever asked sees it} other {Everyone who asked sees it}}, on the request and in the notification.',
-  declining: 'Declining…',
+  declining: 'Declining',
   failed:
     '{requestCount, plural, one {The request could not be declined.} other {Not every request could be declined.}} Try again.',
 });

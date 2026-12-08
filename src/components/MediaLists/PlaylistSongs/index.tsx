@@ -33,7 +33,7 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
     'No songs yet. Import a Spotify or Apple Music playlist link and its songs are requested for you.',
   notLinked:
     'Import a Spotify or Apple Music playlist link to bring its songs in.',
-  matching: 'Finding it…',
+  matching: 'Finding it',
   queued: 'About to be requested',
   limit: 'Waiting for your limit',
   limitTip:

@@ -34,7 +34,7 @@ const messages = defineMessages('components.Settings.Notifications', {
     'The thread/topic ID must be a positive whole number',
   telegramsettingssaved: 'Telegram notification settings saved successfully!',
   telegramsettingsfailed: 'Telegram notification settings failed to save.',
-  toastTelegramTestSending: 'Sending Telegram test notification…',
+  toastTelegramTestSending: 'Sending Telegram test notification',
   toastTelegramTestSuccess: 'Telegram test notification sent!',
   toastTelegramTestFailed: 'Telegram test notification failed to send.',
   sendSilently: 'Send Silently',

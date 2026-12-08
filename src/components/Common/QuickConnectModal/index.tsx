@@ -7,7 +7,7 @@ import { Transition } from '@headlessui/react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Common.QuickConnectModal', {
-  waitingForAuth: 'Waiting for authorization...',
+  waitingForAuth: 'Waiting for authorization',
   expired: 'Code Expired',
   expiredMessage: 'This Quick Connect code has expired. Please try again.',
   error: 'Error',

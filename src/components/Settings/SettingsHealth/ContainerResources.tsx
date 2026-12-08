@@ -17,7 +17,7 @@ const messages = defineMessages(
     ofCores: 'of {cores, plural, one {# CPU} other {# CPUs}}',
     ofLimit: 'of {limit} limit',
     noLimit: 'no limit set · {total} on this machine',
-    measuring: 'measuring…',
+    measuring: 'measuring',
     processes: 'Processes',
     nodeMemory: 'Node.js',
     uptime: 'Up for',

@@ -30,7 +30,7 @@ const messages = defineMessages('components.Login', {
   credentialerror: 'The username or password is incorrect.',
   invalidurlerror: 'Couldn’t connect to the {mediaServerName} server.',
   tipUsernameHasTrailingWhitespace: 'The username ends with whitespace',
-  signingin: 'Signing In…',
+  signingin: 'Signing In',
   signin: 'Sign In',
   forgotpassword: 'Forgot Password?',
   quickconnect: 'Quick Connect',

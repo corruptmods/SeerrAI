@@ -17,14 +17,14 @@ const messages = defineMessages('components.Backfill.SearchAll', {
     'Searches each stuck title in turn, requested ones first. This uses many indexer queries, so it takes a while.',
   start: 'Search All Stuck',
   cancel: 'Cancel',
-  starting: 'Starting…',
+  starting: 'Starting',
   running: 'Searching everything stuck',
   progress:
     '{done} of {total} searched · {found, plural, =0 {nothing found yet} one {packs found for # title} other {packs found for # titles}}',
-  preparing: 'Reading what Sonarr and Radarr are missing…',
+  preparing: 'Reading what Sonarr and Radarr are missing',
   now: 'Now: {title}',
   stop: 'Stop',
-  stopping: 'Stopping after this title…',
+  stopping: 'Stopping after this title',
   finished:
     'Searched {done} of {total} stuck {total, plural, one {title} other {titles}}; {found, plural, =0 {nothing new was found} one {packs found for # title} other {packs found for # titles}}.',
   failed: 'Could not start searching.',

@@ -16,7 +16,7 @@ const messages = defineMessages('components.Settings.AnimeCheck', {
   description:
     'Titles where Sonarr or Radarr and Seerr AI disagree about anime. Fix each one with Anime in its manage panel.',
   run: 'Run Check',
-  running: 'Checking…',
+  running: 'Checking',
   runFailed: 'The check could not be started.',
   off: 'Anime Check is off. Turn it on above to run it.',
   neverRun: 'Not run yet. It runs daily, or now with Run Check.',

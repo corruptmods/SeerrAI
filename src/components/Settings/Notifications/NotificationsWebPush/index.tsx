@@ -19,7 +19,7 @@ const messages = defineMessages(
     embedPoster: 'Embed Poster',
     webpushsettingssaved: 'Web push notification settings saved successfully!',
     webpushsettingsfailed: 'Web push notification settings failed to save.',
-    toastWebPushTestSending: 'Sending web push test notification…',
+    toastWebPushTestSending: 'Sending web push test notification',
     toastWebPushTestSuccess: 'Web push test notification sent!',
     toastWebPushTestFailed: 'Web push test notification failed to send.',
     httpsRequirement: 'Web push needs Seerr AI served over HTTPS.',

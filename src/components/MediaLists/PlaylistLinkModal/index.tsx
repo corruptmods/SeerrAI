@@ -13,7 +13,7 @@ const messages = defineMessages('components.MediaLists.PlaylistLinkModal', {
     'A private playlist has to be shared or made public first. Spotify links bring in up to 100 songs.',
   placeholder: 'https://open.spotify.com/playlist/…',
   link: 'Import',
-  linking: 'Reading the playlist…',
+  linking: 'Reading the playlist',
   failed: 'That didn’t work: {detail}',
 });
 

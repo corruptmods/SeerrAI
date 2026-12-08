@@ -33,7 +33,7 @@ const messages = defineMessages('components.Settings', {
   clearBlocklistedTagsConfirm: 'Clear the blocklisted tags?',
   yes: 'Yes',
   no: 'No',
-  searchKeywords: 'Search keywords…',
+  searchKeywords: 'Search keywords',
   starttyping: 'Start typing to search.',
   nooptions: 'No results.',
   blocklistedTagImportTitle: 'Import Blocklisted Tag Configuration',

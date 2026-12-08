@@ -736,7 +736,7 @@ const SeriesReview = () => {
                     })}
                   </p>
                 )}
-                <div className="grid gap-2 sm:flex sm:flex-wrap">
+                <div className="grid gap-2">
                   <Button
                     buttonType="success"
                     disabled={

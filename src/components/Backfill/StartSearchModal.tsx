@@ -23,7 +23,7 @@ const messages = defineMessages('components.Backfill.StartSearchModal', {
   album: 'Album',
   searchNames: 'Search names',
   searchNamesTip:
-    'Extra names to search, such as the romanised or original title release groups use.',
+    'Extra names to search for, such as the original or romanised title that release groups use.',
   addName: 'Add a name',
   add: 'Add',
   remove: 'Remove {name}',

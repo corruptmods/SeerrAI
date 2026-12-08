@@ -23,7 +23,7 @@ const messages = defineMessages('components.Settings.AnimeSettings', {
     'What counts as anime decides where requests go in Sonarr and Radarr, and what the Anime page lists.',
   mode: 'Anime handling',
   modeTip:
-    'Auto turns it on while a Sonarr or Radarr server has an anime root folder, quality profile, language profile or tags of its own, or an override rule names the anime keyword or sets the anime series type. Off sends everything with the standard settings and hides the anime choices.',
+    'Auto turns it on when a Sonarr or Radarr server has its own anime root folder, quality profile, language profile or tags, or when an override rule is for anime. Off sends everything with the standard settings and hides the anime choices.',
   modeAuto: 'Auto',
   modeOn: 'On',
   modeOff: 'Off',
@@ -34,12 +34,12 @@ const messages = defineMessages('components.Settings.AnimeSettings', {
   reasonTags: 'anime tags that differ from the standard ones',
   reasonRule: 'an override rule for anime',
   nowOffNoLibrary:
-    'Off now: no Sonarr or Radarr server has an anime root folder, quality profile, language profile or tags of its own, and no override rule is for anime.',
+    'Off now: no Sonarr or Radarr server has its own anime settings, and no override rule is for anime.',
   nowOn: 'On, whatever the servers have.',
   nowOff: 'Off, whatever the servers have.',
   check: 'Anime Check',
   checkTip:
-    'Checks daily for titles Sonarr or Radarr treat differently from Seerr AI. It never runs while anime is off.',
+    'Checks daily for titles where Sonarr or Radarr and Seerr AI disagree about anime. It doesn’t run while anime is off.',
   leaveOut: 'Leave out anime made in',
   leaveOutTip:
     'Anime-style titles from these countries count as regular. Japanese-language animation is always anime.',

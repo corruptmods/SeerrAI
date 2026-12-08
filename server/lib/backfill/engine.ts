@@ -3143,7 +3143,7 @@ class Backfill {
       !selected.some((e) => e.overridden)
     ) {
       throw new Error(
-        'Nothing in this pack was turned down only by the quality profile, so it cannot be approved anyway.'
+        'Nothing in this pack was turned down only by the quality profile, so it can’t be downloaded anyway.'
       );
     }
     if (!selected.length) {
@@ -3268,7 +3268,7 @@ class Backfill {
                   : ''
               }${
                 selected.some((e) => e.overridden)
-                  ? `, ${selected.filter((e) => e.overridden).length} turned down by ${appOf(row.kind)}'s quality profile and approved anyway`
+                  ? `, ${selected.filter((e) => e.overridden).length} below ${appOf(row.kind)}'s quality profile and downloaded anyway`
                   : ''
               }${leftOut})`,
             },

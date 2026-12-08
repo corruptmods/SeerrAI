@@ -49,7 +49,7 @@ const messages = defineMessages('components.Selector', {
   searchGenres: 'Select genres…',
   searchStudios: 'Search studios…',
   searchUsers: 'Select users…',
-  starttyping: 'Starting typing to search.',
+  starttyping: 'Start typing to search.',
   nooptions: 'No results.',
   showmore: 'Show More',
   showless: 'Show Less',

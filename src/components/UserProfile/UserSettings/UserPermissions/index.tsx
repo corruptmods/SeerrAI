@@ -22,7 +22,7 @@ const messages = defineMessages(
     toastSettingsSuccess: 'Permissions saved successfully!',
     toastSettingsFailure: 'Something went wrong while saving settings.',
     permissions: 'Permissions',
-    unauthorizedDescription: 'You cannot modify your own permissions.',
+    unauthorizedDescription: 'You can’t change your own permissions.',
   }
 );
 

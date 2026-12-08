@@ -46,9 +46,9 @@ const messages = defineMessages(
     user: 'User',
     toastSettingsSuccess: 'Settings saved successfully!',
     toastSettingsFailure: 'Something went wrong while saving settings.',
-    toastSettingsFailureEmail: 'This email is already taken!',
+    toastSettingsFailureEmail: 'That email is already used by another user.',
     toastSettingsFailureEmailEmpty:
-      'Another user already has this username. You must set an email',
+      'Another user already has this username. Enter an email.',
     region: 'Discover Region',
     regionTip: 'Filter content by regional availability',
     discoverRegion: 'Discover Region',

@@ -9,12 +9,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Backfill.ApproveModal', {
-  title: 'Approve — {series}',
-  titleAnyway: 'Approve anyway — {series}',
-  approve: 'Approve & start download',
-  approveAnyway: 'Approve anyway & start download',
+  title: 'Download — {series}',
+  titleAnyway: 'Download anyway — {series}',
+  approve: 'Start download',
+  approveAnyway: 'Download anyway',
   overrideWarning:
-    '{app}’s quality profile turned down {count, plural, one {one of these files} other {# of these files}}: its quality isn’t in the profile, or it scores under the profile’s minimum. {count, plural, one {It is} other {They are}} imported anyway.',
+    '{count, plural, one {One of these files doesn’t} other {# of these files don’t}} meet {app}’s quality profile (the quality or score is too low). {count, plural, one {It’s} other {They’re}} downloaded anyway, and {app} may swap {count, plural, one {it} other {them}} for a better copy later.',
   approving: 'Starting…',
   whatToImport: 'What to import',
   all: 'Missing and upgrades',
@@ -58,7 +58,7 @@ const ApproveModal = ({
   /** The pack can no longer be approved; disables OK. */
   unavailable?: boolean;
   /**
-   * Approve anyway: also the files only the quality profile turned down.
+   * Download anyway: also the files only the quality profile turned down.
    */
   override?: boolean;
   onClose: () => void;

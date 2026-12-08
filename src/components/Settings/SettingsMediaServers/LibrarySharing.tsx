@@ -33,7 +33,7 @@ const messages = defineMessages(
   {
     librarySharing: 'Library Sharing',
     librarySharingDescription:
-      'Who sees each library on your media servers. Take a library from everyone, or give it to everyone, in one go. You can change one person’s libraries on their own settings page.',
+      'Choose who can see each library on your media servers. Remove a library from everyone, or share it with everyone, in one step. To change one person’s libraries, use their own settings page.',
     sharedWith:
       'Shared with {count} of {total, plural, one {# person} other {# people}}',
     nobodyToShare: 'Not shared with anyone yet.',
@@ -47,13 +47,13 @@ const messages = defineMessages(
       '{count, plural, one {# person gets it:} other {# people get it:}}',
     nobodyChanges: 'Nobody would change.',
     fromAll:
-      '{count, plural, one {# person had every library shared. They keep the others, but new libraries are no longer shared with them on their own.} other {# people had every library shared. They keep the others, but new libraries are no longer shared with them on their own.}}',
+      '{count, plural, one {# person had every library shared. They keep the others, but new libraries won’t be shared with them automatically.} other {# people had every library shared. They keep the others, but new libraries won’t be shared with them automatically.}}',
     emptied:
-      'Left as they are, as it is their only library: {names}. Change them on their own page, or in {server}.',
+      'Not changed, because it’s their only library: {names}. Change them on their own settings page or in {server}.',
     admins:
       '{count, plural, one {# administrator always sees every library.} other {# administrators always see every library.}}',
     oneTime:
-      'This is done once, now. People added later are not changed. It can be undone below.',
+      'This happens once, now. People added later aren’t affected. You can undo it below.',
     removeCount:
       '{count, plural, one {Remove from # person} other {Remove from # people}}',
     shareCount:
@@ -80,7 +80,7 @@ const messages = defineMessages(
     undone: 'Undone',
     undoTitle: 'Undo this change?',
     undoDescription:
-      'Each person gets back what they had before it. Anyone whose libraries were changed since is left as they are.',
+      'Everyone gets back what they had before. Anyone whose libraries have changed since is left as they are.',
     undoDone: 'Put back for {count, plural, one {# person} other {# people}}.',
     undoSkipped:
       '{count, plural, one {# person was changed since and was left as they are.} other {# people were changed since and were left as they are.}}',

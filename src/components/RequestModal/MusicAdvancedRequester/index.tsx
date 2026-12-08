@@ -30,7 +30,7 @@ const messages = defineMessages(
     ignoreQuotaTitle: 'Bypass User Quota',
     ignoreQuotaDescription: 'Won’t count against the user’s quota.',
     artistKept:
-      'Lidarr already has this artist, so their folder and profiles stay as they are.',
+      'Lidarr already has this artist, so its folder and profiles can’t be changed.',
   }
 );
 

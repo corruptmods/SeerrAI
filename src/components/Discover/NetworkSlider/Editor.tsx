@@ -35,7 +35,7 @@ const messages = defineMessages('components.Discover.NetworkSlider.Editor', {
   networkMissingLogo: '{networkName} has no logo, so it cannot be added.',
   duplicateNetwork: '{networkName} is already in the list.',
   networkAdded: '{networkName} has been added to the list.',
-  tooManyNetworks: 'A network list can contain at most {maxNetworks} networks.',
+  tooManyNetworks: 'You can add up to {maxNetworks} networks.',
 });
 
 interface NetworkSliderEditorProps {

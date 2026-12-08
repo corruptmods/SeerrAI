@@ -14,7 +14,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.AnimeCheck', {
   animeCheck: 'Anime Check',
   description:
-    'Titles Sonarr or Radarr treat differently from Seerr AI on anime. Fix each with Anime in its manage panel.',
+    'Titles where Sonarr or Radarr and Seerr AI disagree about anime. Fix each one with Anime in its manage panel.',
   run: 'Run Check',
   running: 'Checking…',
   runFailed: 'The check could not be started.',
@@ -33,7 +33,7 @@ const messages = defineMessages('components.Settings.AnimeCheck', {
   profilesNotChecked:
     'Profiles aren’t checked: no anime quality profile is set.',
   moviesNotChecked:
-    '{server}: not checked, with no anime root folder or profile set.',
+    '{server}: not checked. No anime root folder or profile is set.',
   serverError: '{server} could not be read: {error}',
   isAnime: 'Seerr AI: anime',
   notAnime: 'Seerr AI: not anime',

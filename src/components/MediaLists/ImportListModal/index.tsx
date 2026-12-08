@@ -30,7 +30,7 @@ export const messages = defineMessages(
     skip: 'Skip',
     add: 'Add {count}',
     back: 'Back',
-    nothingfound: 'Nothing recognisable in that text.',
+    nothingfound: 'No titles found in that text.',
     truncated: 'Only the first 100 lines were read.',
     searchagain: 'Search again',
     searchplaceholder: 'Search for the right title',

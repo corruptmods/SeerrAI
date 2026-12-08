@@ -90,7 +90,7 @@ const messages = defineMessages('components.Backfill.Dashboard', {
   searchTitles: 'Search titles',
   clearSearch: 'Clear the search',
   noMatch:
-    'Nothing on this tab matches “{query}”. Tab counts show where it is.',
+    'Nothing on this tab matches “{query}”. The tab counts show where else it appears.',
   left: '{size} left · {speed}/s',
   eta: '{time} left',
   searchFailed: 'The search could not be started.',

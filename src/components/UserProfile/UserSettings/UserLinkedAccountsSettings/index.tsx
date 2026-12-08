@@ -33,16 +33,14 @@ const messages = defineMessages(
     linkedAccounts: 'Linked Accounts',
     linkedAccountsHint:
       'These external accounts are linked to your {applicationName} account.',
-    noLinkedAccounts:
-      'You do not have any external accounts linked to your account.',
-    noPermissionDescription:
-      "You do not have permission to modify this user's linked accounts.",
-    plexErrorUnauthorized: 'Unable to connect to Plex using your credentials',
+    noLinkedAccounts: 'No external accounts are linked yet.',
+    noPermissionDescription: 'You can’t change this user’s linked accounts.',
+    plexErrorUnauthorized: 'Couldn’t sign in to Plex with those details.',
     plexErrorExists: 'This account is already linked to a Plex user',
     plexErrorNoAccess:
       'This Plex account does not have access to the Plex server.',
-    errorUnknown: 'An unknown error occurred',
-    deleteFailed: 'Unable to delete linked account.',
+    errorUnknown: 'Something went wrong.',
+    deleteFailed: 'Couldn’t delete the linked account.',
     notConnected: 'Not connected',
     notAvailable: 'Not available',
     linkAccount: 'Link Account',

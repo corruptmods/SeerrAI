@@ -39,7 +39,7 @@ const messages = defineMessages('components.Settings.SettingsNetwork', {
   csrfProtectionHoverTip: 'API key requests aren’t affected.',
   browserApps: 'Allow Browser Apps',
   browserAppsTip:
-    'Web apps on the sites below, such as Pluet in the browser, can use Seerr AI. Each person links the app to their account with a code, and it can then do what they can. Sign-ins and the server’s API key never work from these sites.',
+    'Lets web apps on the sites below, such as Pluet in the browser, use Seerr AI. Each person links the app to their account with a code, and the app can do what they can. Sign-ins and the server’s API key never work from these sites.',
   browserAppsSites: 'Allowed Sites',
   browserAppsSitesTip:
     'Exact addresses, such as https://watch.pluet.app, separated by commas.',
@@ -66,17 +66,16 @@ const messages = defineMessages('components.Settings.SettingsNetwork', {
   proxyPassword: 'Proxy Password',
   proxyBypassFilter: 'Proxy Ignored Addresses',
   proxyBypassFilterTip:
-    "Use ',' as a separator, and '*.' as a wildcard for subdomains",
+    'Separate with commas. Use *. as a wildcard for subdomains',
   proxyBypassLocalAddresses: 'Bypass Proxy for Local Addresses',
   validationDnsCacheMinTtl: 'You must provide a valid minimum TTL',
   validationDnsCacheMaxTtl: 'You must provide a valid maximum TTL',
   validationProxyPort: 'You must provide a valid port',
   networkDisclaimer:
-    'Prefer your container or system’s network settings over these. See the {docs}.',
+    'Use your container’s or system’s network settings instead where you can. See the {docs}.',
   docs: 'documentation',
   forceIpv4First: 'Force IPv4 Resolution First',
-  forceIpv4FirstTip:
-    'Force Seerr AI to resolve IPv4 addresses first instead of IPv6',
+  forceIpv4FirstTip: 'Look up IPv4 addresses before IPv6',
   dnsCache: 'DNS Cache',
   dnsCacheTip: 'Cache DNS lookups to save time and calls',
   dnsCacheHoverTip: 'Leave off if you have DNS lookup problems',

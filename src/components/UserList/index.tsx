@@ -88,10 +88,10 @@ const messages = defineMessages('components.UserList', {
   email: 'Email Address',
   password: 'Password',
   passwordinfodescription:
-    'Configure an application URL and enable email notifications to allow automatic password generation.',
+    'To email a generated password, set the application URL and turn on email notifications.',
   autogeneratepassword: 'Automatically Generate Password',
   autogeneratepasswordTip: 'Email a server-generated password to the user',
-  validationUsername: 'You must provide an username',
+  validationUsername: 'Username required',
   validationEmail: 'Email required',
   sortBy: 'Sort by {field}',
   sortByUser: 'Sort by username',
@@ -104,8 +104,7 @@ const messages = defineMessages('components.UserList', {
   ascending: 'ascending',
   descending: 'descending',
   searchUsers: 'Search…',
-  localLoginDisabled:
-    'The <strong>Enable Local Sign-In</strong> setting is currently disabled.',
+  localLoginDisabled: '<strong>Enable Local Sign-In</strong> is turned off.',
 });
 
 type Sort =

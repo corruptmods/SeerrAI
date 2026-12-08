@@ -27,7 +27,7 @@ const messages = defineMessages('components.ManageSlideOver.AnimeSetting', {
   detectedNotAnime: 'Detection says not anime.',
   setAnime: 'Anime',
   setNotAnime: 'Not anime',
-  inPlace: 'Where it belongs.',
+  inPlace: 'Already in the right place.',
   willMove: 'To match the setting:',
   belongsIn: 'Moves to {folder}',
   belongsOn: 'Goes on {profile}',
@@ -35,14 +35,14 @@ const messages = defineMessages('components.ManageSlideOver.AnimeSetting', {
   notInArr: 'Not in {arr} yet. This sets the Anime tick when it’s requested.',
   serverError: '{server} could not be read: {error}',
   saveHint:
-    'Saving moves it in {arr} to match, replacing what its requests chose. Big titles take a while to move.',
+    'Saving moves it in {arr} to match, replacing what its requests chose. Large titles can take a while.',
   save: 'Save',
   saveAndMove: 'Save and Move',
   saving: 'Saving…',
   saved: 'Saved.',
   moved: 'Saved. {servers} {count, plural, one {is} other {are}} moving it.',
   moveFailed: 'Saved, but {server} could not be changed: {error}',
-  loadError: 'Could not check where this sits: {error}',
+  loadError: 'Could not check where it is now: {error}',
   saveError: 'Could not save: {error}',
 });
 

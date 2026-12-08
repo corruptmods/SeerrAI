@@ -20,9 +20,9 @@ const messages = defineMessages('components.DownloadBlock', {
   estimatedtime: 'Estimated {time}',
   waiting: 'Waiting',
   waitingDetail:
-    'Held by {arr}’s delay profile, in case a better release turns up',
+    'Waiting in case a better release turns up ({arr}’s delay profile)',
   waitingFor:
-    'Held by {arr}’s delay profile for a better release; downloads in {time}',
+    'Waiting for a better release ({arr}’s delay profile). Downloads in {time}',
   hoursMinutes: '{hours} h {minutes} min',
   minutes: '{minutes} min',
   queued: 'Queued',

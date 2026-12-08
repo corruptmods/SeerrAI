@@ -26,7 +26,7 @@ Sonarr and Radarr search their indexers and give up quietly when nothing matches
 
 Approval can be **Missing episodes only** (recommended), or **Missing and upgrades**, which replaces files on disk and asks you to type the title's name to confirm.
 
-**Approve anyway**: a file the title's quality profile turned down only for its quality or its score can still be taken by an admin, with **Approve anyway…** beside Approve (or on a turned-down pack). The window says plainly that the profile turned these files down and they are imported anyway; with **Missing and upgrades** you type the title to confirm. Sonarr, Radarr or Lidarr may later replace such a file with one the profile allows. It isn't offered for a pack turned down for anything else, such as its size. Backfill never takes these files by itself or to replace a failed download, and the admin agent leaves them for you.
+**Download anyway**: sometimes a pack is turned down only because its files don't meet the title's quality profile in Sonarr, Radarr or Lidarr (the quality is too low, or the score is). If you'd rather have that copy than nothing, press **Download anyway…** and confirm. Sonarr, Radarr or Lidarr may swap it for a better copy later. It isn't offered when a pack was turned down for any other reason, such as its size. Backfill and the admin agent never do this on their own.
 
 ### Music
 
@@ -95,7 +95,7 @@ Without a category or label, a magnet link Backfill was reading when Seerr AI st
 
 **Settings → Backfill → Internet Archive** (off by default). When Backfill's search finds nothing usable for a title, it can also look on the Internet Archive (archive.org), where people upload old films, TV episodes, concert recordings and albums. Each kind has its own switch: **Movies**, **TV episodes** and **Music** (music only while Backfill does music).
 
-**Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page for an admin's **Approve**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
+**Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page until an admin presses **Download…**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
 
 - **archive.org** as its source, linking to the item's page;
 - the item's **licence** (linked when it is on creativecommons.org, rightsstatements.org or archive.org, shown as text otherwise, "None given" when there is none) and any rights statement, so you can decide whether you may download it;
@@ -111,7 +111,7 @@ Matching is strict, and anything unsure is left out rather than offered:
 
 Search results are screened by their title, year, ids and artist before any item is opened, so the right one is reached even when talk shows and clips come first; those that agree on most, then the most downloaded, are opened first.
 
-**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (400 to 576 lines) as the lowest standard-definition quality above SDTV (DVD in Radarr, WEBRip-480p in Sonarr), fewer lines as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and **Approve anyway** still works.
+**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (400 to 576 lines) as the lowest standard-definition quality above SDTV (DVD in Radarr, WEBRip-480p in Sonarr), fewer lines as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and **Download anyway** still works.
 
 Items that can't be downloaded freely are skipped: lending-library and print-disabled items, stream-only items, items with restricted access, and files the uploader marked private.
 

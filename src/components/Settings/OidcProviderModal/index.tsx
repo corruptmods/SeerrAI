@@ -55,10 +55,10 @@ const messages = defineMessages('components.Settings.OidcProviderModal', {
   enabledTip: 'Show this provider on the sign-in page and in Linked Accounts.',
   newUserSignUp: 'Let New People Sign Up',
   newUserSignUpTip:
-    'Creates an account, with default permissions, for anyone new. Off: only people who linked it can sign in.',
+    'Anyone new gets an account with default permissions. Off: only people who linked this provider can sign in.',
   whoCanSignIn: 'Who Can Sign In',
   whoCanSignInTip:
-    'Empty lets in anyone on {provider}. Rules limit it, such as <code>groups</code> containing <code>seerr-users</code>.',
+    'Empty lets in anyone with a {provider} account. Add rules to limit it, such as <code>groups</code> containing <code>seerr-users</code>.',
   claim: 'Claim',
   value: 'Value',
   addRule: 'Add Rule',

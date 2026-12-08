@@ -15,7 +15,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Music.MusicSearchResults', {
   artists: 'Artists',
   albums: 'Albums',
-  busy: 'MusicBrainz is busy right now; music results will come with your next search.',
+  busy: 'MusicBrainz is busy right now. Music results will show on your next search.',
   failed: 'MusicBrainz did not answer. Try again in a moment.',
 });
 

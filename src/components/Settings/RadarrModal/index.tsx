@@ -34,8 +34,8 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   validationProfileRequired: 'You must select a quality profile',
   validationMinimumAvailabilityRequired:
     'You must select a minimum availability',
-  toastRadarrTestSuccess: 'Radarr connection established successfully!',
-  toastRadarrTestFailure: 'Failed to connect to Radarr.',
+  toastRadarrTestSuccess: 'Connected to Radarr.',
+  toastRadarrTestFailure: 'Could not connect to Radarr.',
   add: 'Add Server',
   defaultserver: 'Default Server',
   default4kserver: 'Default 4K Server',

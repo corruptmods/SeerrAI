@@ -66,7 +66,7 @@ const messages = defineMessages('components.Subtitles.EpisodeSubtitles', {
   failed: 'Bazarr did not answer.',
   deleteTitle: 'Delete Subtitle File',
   deleteConfirm:
-    'Delete {file}? {mediaServerName} and Bazarr stop offering it, and it cannot be undone.',
+    'Delete {file}? {mediaServerName} and Bazarr will stop offering it. This can’t be undone.',
   deleted: 'Subtitle file deleted.',
 });
 

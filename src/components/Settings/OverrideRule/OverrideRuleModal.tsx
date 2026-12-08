@@ -30,7 +30,7 @@ const messages = defineMessages('components.Settings.OverrideRuleModal', {
   selectService: 'Select service',
   conditions: 'Conditions',
   conditionsDescription:
-    'Applies when every field matches; a field matches if any of its values do.',
+    'The rule applies when every field matches. A field matches if any of its values match.',
   settings: 'Settings',
   settingsDescription: 'What changes when the conditions above match.',
   users: 'Users',
@@ -39,12 +39,12 @@ const messages = defineMessages('components.Settings.OverrideRuleModal', {
   keywords: 'Keywords',
   certification: 'Age Ratings',
   certificationTip:
-    'Matches any chosen rating, for the Discover Region ({region}), else the US rating. Unrated titles never match.',
+    'Matches any chosen rating from the Discover Region ({region}), or the US rating if there is none. Unrated titles never match.',
   certificationTipUs:
-    'Matches any chosen rating, for the Discover Region ({region}). Unrated titles never match.',
+    'Matches any chosen rating from the Discover Region ({region}). Unrated titles never match.',
   countries: 'Production Countries',
   countriesTip:
-    'Matches if the title was made in any chosen country, as TMDB lists it.',
+    'Matches titles made in any chosen country, as TMDB lists them.',
   selectCountries: 'Select countries',
   rootfolder: 'Root Folder',
   selectRootFolder: 'Select root folder',
@@ -53,14 +53,14 @@ const messages = defineMessages('components.Settings.OverrideRuleModal', {
   tags: 'Tags',
   seriesType: 'Series Type',
   seriesTypeTip:
-    'How Sonarr numbers the series. Anime uses the anime folder, profiles and tags where this rule sets none.',
+    'How Sonarr numbers episodes. Anime uses the anime folder, profiles and tags unless this rule sets its own.',
   seriesTypeUnchanged: 'Leave to anime detection',
   seriesTypeStandard: 'Standard',
   seriesTypeDaily: 'Daily',
   seriesTypeAnime: 'Anime',
   movieAnime: 'Anime',
   movieAnimeTip:
-    'Whether the movie goes to Radarr as anime. Anime uses the anime folder, profile and tags where this rule sets none.',
+    'Whether the movie goes to Radarr as anime. Anime uses the anime folder, profile and tags unless this rule sets its own.',
   movieAnimeYes: 'Anime',
   movieAnimeNo: 'Not anime',
   notagoptions: 'No tags.',

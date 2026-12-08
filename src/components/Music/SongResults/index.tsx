@@ -30,7 +30,7 @@ const messages = defineMessages('components.Music.SongResults', {
   fewerVersions: 'Show fewer versions',
   onlyOnAlbums: 'Only on albums',
   onlyOnAlbumsTip:
-    'Not released on its own, so it can’t be requested by itself. Request its album instead.',
+    'This song isn’t released on its own. Request its album instead.',
 });
 
 /** Versions shown before "show more". */

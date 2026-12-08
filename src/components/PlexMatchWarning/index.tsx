@@ -20,7 +20,7 @@ const messages = defineMessages('components.PlexMatchWarning', {
   otherSameName:
     '{mediaServer} matched “{folder}” to a different title with the same name ({ids}), but {server} has {expected} there. Until fixed, the wrong title may show as available.',
   differentId:
-    '{mediaServer} and {server} use different entries for “{folder}” ({ids}), so {mediaServer}’s shows as available, not this one.',
+    '{mediaServer} and {server} have different entries for “{folder}” ({ids}). {mediaServer}’s entry shows as available, not this one.',
   unmatched:
     '{mediaServer} hasn’t matched “{folder}”, where {server} has {expected}, so it isn’t seen as in the library.',
   thisOne:

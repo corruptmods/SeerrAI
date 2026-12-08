@@ -16,21 +16,21 @@ const messages = defineMessages('components.TvDetails.FutureSeasonsButton', {
   explain:
     'Request each new season as soon as it’s announced, without the seasons already out.',
   explainOn:
-    'Season {season} and every one after it are requested as each is announced. Tap to stop.',
+    'Season {season} and later seasons are requested as they’re announced. Tap to stop.',
   explainOnFor:
-    'Season {season} and every one after it are requested as each is announced. {names} {count, plural, one {follows} other {follow}} this series. Tap to stop it for everyone.',
+    'Season {season} and later seasons are requested as they’re announced. {names} {count, plural, one {follows} other {follow}} this series. Tap to stop it for everyone.',
   explainOnShared:
-    'Season {season} and every one after it are requested as each is announced. Others follow this series too. Tap to stop yours.',
+    'Season {season} and later seasons are requested as they’re announced. Others follow this series too. Tap to stop yours.',
   explainShared:
-    'Season {season} and every one after it are already requested as each is announced, for someone who follows this series.',
+    'Someone else follows this series, so season {season} and later seasons are requested as they’re announced.',
   started:
-    'Season {season} of {title} and every season after it will be requested as each is announced.',
+    'Season {season} of {title} and later seasons will be requested as they’re announced.',
   paused: 'New Seasons Paused',
   explainPaused:
     'Paused, so nothing is being requested. Tap to stop following this series.',
   stopped: 'You will no longer get new seasons of {title}.',
   stoppedShared:
-    'You no longer follow {title}. Its new seasons still come for the others who do.',
+    'You no longer follow {title}. New seasons are still requested for the others who follow it.',
   stoppedEveryone:
     'New seasons of {title} will no longer be requested for anyone.',
   failed: 'Something went wrong. Try again.',

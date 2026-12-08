@@ -16,7 +16,7 @@ const messages = defineMessages('components.MediaLists.ShareListModal', {
   skip: 'Keep Private',
   nousers: 'There are no other users to share with.',
   picker:
-    'People who accept can include you in Pick for the Room, which reads your recent watching. Turn Pick for the Room off in your settings to be left out.',
+    'People who accept can include you in Pick for the Room, which uses your recent watching. To opt out, turn off Pick for the Room in your settings.',
   search: 'Search users',
   nomatch: 'No one matches "{query}".',
   searchformore: 'Not everyone is shown. Search to find someone else.',

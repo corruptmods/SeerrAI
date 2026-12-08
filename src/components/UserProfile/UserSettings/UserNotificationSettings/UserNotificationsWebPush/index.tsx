@@ -39,7 +39,7 @@ const messages = defineMessages(
     device: 'Device',
     subscriptiondeleted: 'Subscription deleted.',
     subscriptiondeleteerror:
-      'Something went wrong while deleting the user subscription.',
+      'Something went wrong while deleting the subscription.',
     nodevicestoshow: 'You have no web push subscriptions to show.',
     webpushhasbeenenabled: 'Web push has been enabled.',
     webpushhasbeendisabled: 'Web push has been disabled.',

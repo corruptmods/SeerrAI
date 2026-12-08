@@ -39,7 +39,7 @@ const messages = defineMessages('components.Seasonal.SettingsSeasons', {
   showingNow: 'On now, until {date}',
   next: 'Next: {dates}',
   noDates:
-    'Its dates aren’t known beyond the coming years. Set them by hand to keep it running.',
+    'Its dates aren’t known for later years. Set them yourself to keep it running.',
   from: 'From',
   to: 'to',
   starts: '{season} starts',

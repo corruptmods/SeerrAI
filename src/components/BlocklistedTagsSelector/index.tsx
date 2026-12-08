@@ -34,13 +34,13 @@ const messages = defineMessages('components.Settings', {
   yes: 'Yes',
   no: 'No',
   searchKeywords: 'Search keywords…',
-  starttyping: 'Starting typing to search.',
+  starttyping: 'Start typing to search.',
   nooptions: 'No results.',
   blocklistedTagImportTitle: 'Import Blocklisted Tag Configuration',
-  blocklistedTagImportInstructions: 'Paste blocklist tag configuration below.',
+  blocklistedTagImportInstructions: 'Paste your blocklisted tags below.',
   valueRequired: 'You must provide a value.',
   noSpecialCharacters:
-    'Must be TMDB keyword ids separated by commas, without a comma at either end.',
+    'Enter TMDB keyword IDs separated by commas, with no comma at the start or end.',
   invalidKeyword: '{keywordId} is not a TMDB keyword.',
 });
 

@@ -563,15 +563,15 @@ export const whyNotApproveAnyway = (candidate: {
   summary?: PlanSummary | null;
 }): string | undefined => {
   if (!overridable(candidate.plan)) {
-    return 'Nothing in this pack was turned down only by the quality profile, so it cannot be approved anyway.';
+    return 'Nothing in this pack was turned down only by the quality profile, so it can’t be downloaded anyway.';
   }
   if (candidate.summary?.outsideSize) {
-    return 'This pack is outside the size limits, so it cannot be approved anyway.';
+    return 'This pack is outside the size limits, so it can’t be downloaded anyway.';
   }
   if (
     candidate.plan.some((e) => e.action === 'fill' || e.action === 'upgrade')
   ) {
-    return 'This pack was turned down for more than the quality profile, so it cannot be approved anyway.';
+    return 'This pack was turned down for more than the quality profile, so it can’t be downloaded anyway.';
   }
   return undefined;
 };

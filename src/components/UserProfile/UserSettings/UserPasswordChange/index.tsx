@@ -40,8 +40,7 @@ const messages = defineMessages(
       'This account has no password. Set one below to let it sign in with email and password.',
     noPasswordSetOwnAccount:
       'Your account has no password. Set one below to sign in with your email and password.',
-    nopermissionDescription:
-      "You do not have permission to modify this user's password.",
+    nopermissionDescription: 'You can’t change this user’s password.',
   }
 );
 

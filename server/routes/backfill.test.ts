@@ -552,7 +552,7 @@ describe('Backfill routes', () => {
     );
     assert.match(
       job.log[0].message,
-      /approved 1 files \(missing only, 1 turned down by Sonarr's quality profile and approved anyway\)/
+      /approved 1 files \(missing only, 1 below Sonarr's quality profile and downloaded anyway\)/
     );
     assert.equal(
       (
@@ -619,7 +619,7 @@ describe('Backfill routes', () => {
     assert.equal(res.status, 400);
     assert.equal(
       res.body.message,
-      'This pack is outside the size limits, so it cannot be approved anyway.'
+      'This pack is outside the size limits, so it can’t be downloaded anyway.'
     );
     assert.equal(await offered(), false);
 

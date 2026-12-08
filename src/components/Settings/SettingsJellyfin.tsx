@@ -50,13 +50,13 @@ const messages = defineMessages('components.Settings', {
   apiKey: 'API key',
   jellyfinSyncFailedNoLibrariesFound: 'No libraries were found',
   jellyfinSyncFailedAutomaticGroupedFolders:
-    'Custom authentication with Automatic Library Grouping not supported',
+    'Automatic Library Grouping doesn’t work with custom authentication',
   jellyfinSyncFailedGenericError:
     'Something went wrong while syncing libraries',
   jellyfinSyncFailedConnectionError:
     'Can’t reach {mediaServerName}. Check it’s running and reachable from Seerr AI.',
   toggleLibraryFailure: 'Failed to update library.',
-  invalidurlerror: 'Unable to connect to {mediaServerName} server.',
+  invalidurlerror: 'Could not connect to {mediaServerName}.',
   syncing: 'Syncing',
   syncJellyfin: 'Sync Libraries',
   manualscanJellyfin: 'Manual Library Scan',

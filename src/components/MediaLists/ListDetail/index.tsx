@@ -59,7 +59,7 @@ const messages = defineMessages('components.MediaLists.ListDetail', {
   leavelist: 'Leave List',
   confirmleave: 'Leave this list? It will no longer appear in your lists.',
   confirmunlink:
-    'Unlink this playlist? Its songs stay, but songs added to it from now on won’t come in.',
+    'Unlink this playlist? Its songs stay, but new songs added to it won’t be imported.',
   markwatched: 'Mark as watched',
   unwatch: 'Mark as unwatched',
   towatch: 'To watch',
@@ -73,10 +73,10 @@ const messages = defineMessages('components.MediaLists.ListDetail', {
   'sort-release-asc': 'Oldest release',
   actionfailed: 'That did not work: {detail}',
   acceptprompt:
-    '{name} shared this list with you. If you accept, your watch history is used for its watched sync and Pick for the Room.',
+    '{name} shared this list with you. If you accept, your watch history is used to suggest removing watched titles and for Pick for the Room.',
   accept: 'Accept',
   cannotcheck:
-    'Watch sync can’t see what {names} watched (no media server account), so it won’t suggest removals.',
+    'We can’t see what {names} watched (no media server account), so no removals are suggested.',
 });
 
 /** The last chosen sort, per device, shared by every list. */

@@ -31,7 +31,7 @@ const messages = defineMessages('components.MediaLists.PlexListDetail', {
   openinplex: 'Open in Plex',
   autorequest: 'Request titles added to this list on Plex',
   autorequesttip:
-    'What’s on it now is left alone; titles added later are requested for you, within your request limits.',
+    'Titles already on the list aren’t requested. Titles added later are requested for you, within your request limits.',
   autorequestfailed: 'Could not change auto-request: {detail}',
   unmatched:
     '{count} {count, plural, one {title} other {titles}} on this list could not be matched, so {count, plural, one {it isn’t} other {they aren’t}} shown.',

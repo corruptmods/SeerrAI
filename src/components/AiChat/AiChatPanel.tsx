@@ -77,7 +77,7 @@ const messages = defineMessages('components.AiChat.AiChatPanel', {
   setCount:
     '{count, plural, one {# title} other {# titles}} from {name}, oldest first.',
   setCountMore:
-    'The {count} best known titles from {name}, oldest first; there are more.',
+    'Showing the {count} best known titles from {name}, oldest first. There are more.',
   showAll: 'Show All {count}',
 });
 

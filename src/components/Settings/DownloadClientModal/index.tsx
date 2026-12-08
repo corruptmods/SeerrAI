@@ -31,12 +31,11 @@ const messages = defineMessages('components.Settings.DownloadClientModal', {
   urlBase: 'URL Base',
   urlBaseTransmission: 'Usually /transmission/, as in Sonarr.',
   urlBaseRtorrent:
-    'Where its XML-RPC is, as in Sonarr: usually RPC2, or plugins/httprpc/action.php through ruTorrent.',
+    'The XML-RPC path, as in Sonarr. Usually RPC2, or plugins/httprpc/action.php with ruTorrent.',
   apiKey: 'API Key',
   apiKeyTip: 'In SABnzbd: Config → General → Security.',
   username: 'Username',
-  usernameTip:
-    'Leave blank if {client} lets this address in without signing in.',
+  usernameTip: 'Leave blank if {client} doesn’t ask this server to sign in.',
   password: 'Password',
   passwordTipDeluge: 'Deluge’s Web UI password.',
   savedSecret: 'Saved. Leave blank to keep it.',

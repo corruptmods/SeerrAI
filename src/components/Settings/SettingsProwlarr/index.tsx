@@ -18,13 +18,13 @@ import useSWR, { mutate as globalMutate } from 'swr';
 const messages = defineMessages('components.Settings.SettingsProwlarr', {
   prowlarr: 'Prowlarr',
   description:
-    'Songs taken from albums, and Backfill when set to search with it, search Prowlarr directly, under every name a title goes by. Sonarr, Radarr and Lidarr keep using their own indexers.',
+    'Backfill (when set to use it) and songs taken from albums search Prowlarr directly, under every name a title goes by. Sonarr, Radarr and Lidarr keep using their own indexers.',
   addProwlarr: 'Add Prowlarr',
   usedBy: 'Used by',
   backfillAndSongs: 'Backfill and songs taken from albums',
   deleteProwlarr: 'Disconnect Prowlarr',
   deleteProwlarrConfirm:
-    'Disconnect Prowlarr? Songs taken from albums, and Backfill when set to search with it, can’t search until it is added again.',
+    'Disconnect Prowlarr? Backfill (when set to use it) and songs taken from albums can’t search until you add it again.',
   deleteFailed: 'Could not disconnect Prowlarr: {reason}',
   noAnswer: 'it did not answer.',
 });

@@ -64,7 +64,7 @@ const messages = defineMessages('components.Settings.SettingsAi', {
   modelsFailed: 'The model list could not be loaded: {reason}',
   featureModels: 'Model for Each Feature',
   featureModelsTip:
-    'Optional: a cheaper or stronger model, and its effort, per feature. Empty uses the settings above.',
+    'Optional. Pick a cheaper or stronger model, and its effort, for each feature. Empty uses the settings above.',
   sameAsAbove: 'Same as above',
   effort: 'Effort',
   effortTip:

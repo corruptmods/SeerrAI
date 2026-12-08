@@ -41,7 +41,7 @@ const messages = defineMessages('components.Settings.Notifications', {
   sendSilentlyTip: 'Send notifications with no sound',
   approvalButtons: 'Approve and Decline Buttons',
   approvalButtonsTip:
-    'Adds Approve and Decline to requests waiting for approval, for people whose account has their own Telegram chat ID and can manage requests. Needs no open port, but the bot must have no webhook and not be used by another program',
+    'Adds Approve and Decline buttons to requests waiting for approval, for people who can manage requests and have their own Telegram chat ID. Needs no open port, but the bot must have no webhook and no other program using it',
 });
 
 const NotificationsTelegram = () => {

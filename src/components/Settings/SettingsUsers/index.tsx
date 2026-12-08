@@ -45,10 +45,10 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
     '{mediaServerName} users can sign in without being imported first',
   autoImportPlexUsers: 'Auto-Import Plex Users',
   autoImportPlexUsersTip:
-    'Hourly, give everyone you share your Plex server with an account, with the default permissions below',
+    'Every hour, create an account for everyone you share your Plex server with, using the default permissions below',
   removeUsersWithoutAccess: 'Remove Users Who Lose Access',
   removeUsersWithoutAccessTip:
-    'Hourly, delete the account and requests of anyone no longer shared on your Plex server, deleted from Jellyfin or Emby, or deleted or switched off in Silo. They must be missing on two checks in a row; admins are never removed.',
+    'Every hour, delete the account and requests of anyone who is no longer shared on your Plex server, was deleted from Jellyfin or Emby, or was deleted or switched off in Silo. They must be missing on two checks in a row. Admins are never removed.',
   movieRequestLimitLabel: 'Global Movie Request Limit',
   tvRequestLimitLabel: 'Global Series Request Limit',
   musicRequestLimitLabel: 'Global Album Request Limit',
@@ -62,7 +62,7 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
   removedTitleTimesValue: '{count, plural, one {Once} other {# times}}',
   overQuotaRequests: 'Send Requests Over the Limit to Admins',
   overQuotaRequestsTip:
-    'Someone over their limit can still request. It waits for an admin, is never approved automatically and is marked as over the limit',
+    'People over their limit can still request. The request waits for an admin, is never approved automatically, and is marked as over the limit',
   defaultPermissions: 'Default Permissions',
   defaultPermissionsTip: 'Initial permissions assigned to new users',
   defaultWatchlistSync: 'Watchlist Sync for New Users',
@@ -84,7 +84,7 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
     'Users with no {applicationTitle} password can’t sign in without a media server. They can set one in their profile or by password reset.',
   personalApiKeys: 'Let People Make Their Own API Keys',
   personalApiKeysTip:
-    'Keys for apps and scripts, each acting as the person who made it. Off stops existing keys',
+    'Keys for apps and scripts, each acting as the person who made it. Turning this off stops all existing keys',
   personalApiKeysWho: 'Who Can Make Them',
   personalApiKeysManagers: 'Admins and people who can manage users',
   personalApiKeysEveryone: 'Everyone',

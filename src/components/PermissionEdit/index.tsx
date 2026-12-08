@@ -9,7 +9,7 @@ import { useIntl } from 'react-intl';
 
 export const messages = defineMessages('components.PermissionEdit', {
   admin: 'Admin',
-  adminDescription: 'Full access. Skips all other permission checks.',
+  adminDescription: 'Full access. Overrides every other permission.',
   users: 'Manage Users',
   usersDescription: 'Can manage users, except admins. Can’t grant Admin.',
   managerequests: 'Manage Requests',

@@ -34,7 +34,7 @@ const messages = defineMessages('components.Music.MusicManage', {
   searchFailed: 'Could not start the search.',
   clearData: 'Clear Data',
   clearDataWarning:
-    '* Removes all Seerr AI data and requests for this artist. Lidarr is untouched; albums on {mediaServerName} return with the next scan.',
+    '* Removes all Seerr AI data and requests for this artist. Lidarr isn’t changed. Albums on {mediaServerName} come back after the next scan.',
   clearDataFailed: 'Something went wrong while clearing the artist’s data.',
 });
 

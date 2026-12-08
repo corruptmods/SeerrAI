@@ -89,14 +89,13 @@ const messages = defineMessages(
     agentenabled: 'Enable Agent',
     webhookUrl: 'Webhook URL',
     webhookUrlTip:
-      'Test Notification URL is set to {testUrl} instead of the actual webhook URL.',
+      'Test notifications are sent to {testUrl} instead of the webhook URL.',
     supportVariables: 'Support URL Variables',
     supportVariablesTip:
       'Available variables are documented in the webhook template variables section',
     authheader: 'Authorization Header',
     customHeaders: 'Custom Headers',
-    customHeadersTip:
-      'Add custom HTTP headers to include with webhook requests',
+    customHeadersTip: 'Extra HTTP headers to send with each webhook request',
     customHeadersAdd: 'Add Header',
     customHeadersRemove: 'Remove',
     customHeadersKey: 'Header Name',

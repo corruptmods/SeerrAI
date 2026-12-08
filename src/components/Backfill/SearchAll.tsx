@@ -14,7 +14,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.Backfill.SearchAll', {
   searchAll: 'Search all stuck',
   explain:
-    'Searches every stuck title one by one, requested first. Uses many indexer queries, so it takes a while.',
+    'Searches each stuck title in turn, requested ones first. This uses many indexer queries, so it takes a while.',
   start: 'Search All Stuck',
   cancel: 'Cancel',
   starting: 'Starting…',

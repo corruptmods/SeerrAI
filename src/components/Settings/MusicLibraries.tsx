@@ -12,7 +12,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.MusicLibraries', {
   musicLibraries: 'Music Libraries',
   musicLibrariesDescription:
-    'The music libraries that show which albums are here. With none on, anywhere, Lidarr’s files decide.',
+    'The music libraries that show which albums you already have. If none are on, Lidarr’s files decide.',
   noMusicLibraries:
     'No music libraries were found. Sync Libraries above to look again.',
   musicOff:

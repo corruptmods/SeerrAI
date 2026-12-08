@@ -57,7 +57,7 @@ const messages = defineMessages('components.Music.AlbumDetails', {
   requestSong: 'Request Song',
   onlyOnAlbums: 'Only on albums',
   onlyOnAlbumsTip:
-    'Not released on its own, so it can’t be requested by itself. Request its album instead.',
+    'This song isn’t released on its own. Request its album instead.',
   variousArtists:
     'Lidarr cannot add Various Artists, so this compilation cannot be requested.',
   playOn: 'Play on {server}',

@@ -24,7 +24,7 @@ const messages = defineMessages('components.Settings.SettingsTrakt', {
   format: 'That does not look like a Trakt Client ID.',
   watchHistory: 'Use What People Watched on Trakt',
   watchHistoryTip:
-    'What each person watched on their public Trakt profile is left out of their suggestions and helps AI Search know their taste. They add their Trakt username in their profile.',
+    'Titles each person watched on their public Trakt profile are left out of their suggestions, and help AI Search learn their taste. They add their Trakt username in their profile.',
   savedSettings: 'Trakt settings saved.',
 });
 

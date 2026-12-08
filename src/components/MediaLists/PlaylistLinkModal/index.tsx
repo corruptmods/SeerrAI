@@ -8,7 +8,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.MediaLists.PlaylistLinkModal', {
   title: 'Import a playlist',
   instructions:
-    'Paste a Spotify or Apple Music playlist’s share link. Its songs come in now, and songs added to it later come in each day; each is requested for you, within your song limit.',
+    'Paste a Spotify or Apple Music playlist share link. Its songs are imported now, and new songs are imported each day. Each song is requested for you, within your song limit.',
   privateNote:
     'A private playlist has to be shared or made public first. Spotify links bring in up to 100 songs.',
   placeholder: 'https://open.spotify.com/playlist/…',

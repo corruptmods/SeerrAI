@@ -33,9 +33,9 @@ const messages = defineMessages('components.Themes.ImportThemeModal', {
   newerVersion:
     'This theme file is for a newer version of Seerr AI than this one.',
   name: 'This theme file needs a name of up to 60 characters.',
-  unknownKey: '“{key}” isn’t something a theme file can hold.',
+  unknownKey: '“{key}” isn’t a setting a theme file can use.',
   notColour: '“{key}” has to be a colour, such as #1c1917.',
-  notValue: '“{key}” has a value it can’t have.',
+  notValue: '“{key}” has an invalid value.',
   unreadable: 'This file couldn’t be read.',
 });
 

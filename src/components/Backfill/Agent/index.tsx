@@ -27,7 +27,7 @@ const pageMessages = defineMessages('components.Backfill.Agent.List', {
   confirmClear: 'Delete them?',
   clearFailed: 'Could not clear finished conversations.',
   clearTip:
-    'Cleared automatically after the days set in Settings. Ones still downloading stay; downloads are never touched.',
+    'Cleared automatically after the number of days set in Settings. Conversations with downloads in progress stay, and downloads are never touched.',
 });
 
 const PAGE = 25;

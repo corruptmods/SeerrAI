@@ -51,17 +51,17 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsQuality', {
   quality: 'Quality',
   description:
-    'Seerr AI can set up quality profiles in Radarr and Sonarr for you, from its own presets or TRaSH Guides, with your adjustments on top. Nothing is sent to a server until you manage it and apply. It only changes the profiles it creates.',
+    'Seerr AI can set up quality profiles in Radarr and Sonarr for you, using its own presets or TRaSH Guides plus your adjustments. Nothing is sent to a server until you manage it and apply. Seerr AI only changes the profiles it creates.',
   trash: 'TRaSH Guides',
   trashChecked: 'Last checked {when}. Applies to every managed server.',
-  trashNever: 'Not fetched yet: it is fetched when a preset first uses it.',
+  trashNever: 'Not fetched yet. It is fetched the first time a preset uses it.',
   trashFailed: 'The last check failed: {error}',
   checkNow: 'Check now',
   checked: 'TRaSH Guides checked.',
   credit: 'TRaSH Guides is used under its MIT licence, copyright TRaSH.',
   autoApply: 'Apply updates automatically',
   autoApplyTip:
-    'Off: updates wait for you to preview them. On: each one goes in History, with an Undo.',
+    'Off: updates wait until you preview them. On: updates apply by themselves and appear in History, where you can undo them.',
   fillGaps: 'Fill gaps with Seerr AI',
   fillGapsTip:
     'Builds what TRaSH Guides doesn’t have, like SD and 720p, and adds your rules beside it.',
@@ -93,7 +93,7 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   manage: 'Manage this server',
   stopManaging: 'Stop managing',
   stopManagingTip:
-    'Its profiles stay in {app}, still working; Seerr AI stops changing them.',
+    'Its profiles stay in {app} and keep working. Seerr AI stops changing them.',
   previewApply: 'Preview & apply',
   putBack: 'Put it back',
   keepChange: 'Keep their change',
@@ -116,14 +116,14 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   copyFrom: 'Copy from another server',
   requestsUse: 'New requests use',
   requestsUseTip:
-    'The profile new requests to this server get (its quality profile in Settings → Services), set when you apply.',
+    'The quality profile new requests to this server get (the one in Settings → Services). It is set when you apply.',
   animeRequestsUse: 'New anime requests use',
   requestsKeep: 'Leave it as it is',
   copied: 'Copied from {server}.',
   preferUsenet: 'Prefer usenet',
-  preferEqualTip: 'Releases of the same quality tie, so usenet wins them.',
+  preferEqualTip: 'When two releases are equal quality, usenet wins.',
   preferAlwaysTip:
-    'Torrents wait, so usenet gets the first chance. Set in the delay profile, shown in the preview.',
+    'Torrents wait, so usenet gets the first chance. This is set in the delay profile, which the preview shows.',
   preferNoneTip: 'Scores exactly as the preset sets them.',
   preferEqual: 'At equal quality (recommended)',
   preferAlways: 'Whenever usenet has it',
@@ -154,13 +154,13 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   advancedTip: 'The band step, and moving single formats between bands.',
   bandStep: 'Band step',
   bandStepTip:
-    'Scores round to this, so near-equal releases tie and usenet wins. Bigger means more ties.',
+    'Scores are rounded to this, so near-equal releases tie and usenet wins. A bigger step means more ties.',
   asSet: 'As set',
   up: 'Up a band',
   down: 'Down a band',
   never: 'Never',
   stepDown:
-    'A title nothing matches for a long time can step down a preset for a while, then back up. Off unless you turn it on.',
+    'A title with no match for a long time can drop to a lower preset for a while, then go back up. Off unless you turn it on.',
   stepDownLink: 'Set it in Backfill',
   history: 'History',
   noHistory: 'Nothing applied yet.',

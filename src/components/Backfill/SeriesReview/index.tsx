@@ -120,11 +120,11 @@ const messages = defineMessages('components.Backfill.SeriesReview', {
   tracksCount: '{count, plural, one {# track} other {# tracks}}',
   willDelete:
     '{count} existing {count, plural, one {file is} other {files are}} deleted for good when replacements import.',
-  approve: 'Approve & download…',
-  approveAnyway: 'Approve anyway…',
+  approve: 'Download…',
+  approveAnyway: 'Download anyway…',
   overridableNote:
-    '{app}’s quality profile turned down {count, plural, one {# file} other {# files}} here. An admin can approve {count, plural, one {it} other {them}} anyway.',
-  profileTurnedDown: 'Approve anyway can take it',
+    '{count, plural, one {# file doesn’t} other {# files don’t}} meet {app}’s quality profile. You can still download {count, plural, one {it} other {them}}.',
+  profileTurnedDown: 'Below your quality profile',
   skipPack: 'Skip this pack',
   aiMatched:
     '{count, plural, one {# file was} other {# files were}} placed by the AI, not by name. Check under Show files before approving.',
@@ -173,7 +173,7 @@ const SeriesReview = () => {
   const [approving, setApproving] = useState(false);
   // Snapshot of the pack the Approve dialog opened for.
   const [approveTarget, setApproveTarget] = useState<CandidateView>();
-  // The dialog is Approve anyway: with what the quality profile turned down.
+  // The dialog is Download anyway: with what the quality profile turned down.
   const [approveOverride, setApproveOverride] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -721,7 +721,7 @@ const SeriesReview = () => {
                     })}
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <div className="grid gap-2 sm:flex sm:flex-wrap">
                   <Button
                     buttonType="success"
                     disabled={

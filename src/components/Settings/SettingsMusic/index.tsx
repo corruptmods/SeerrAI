@@ -20,10 +20,10 @@ export const messages = defineMessages('components.Settings.SettingsMusic', {
     'The New Music row on Discover, from ListenBrainz, and the Top Songs, Trending Songs, Top Albums and Top Artists rows, from Apple Music’s charts.',
   deezer: 'Match Songs with Deezer',
   deezerTip:
-    'Playlist songs are looked up on Deezer for their recording code (ISRC), which finds the very recording on MusicBrainz, and for the album of a song MusicBrainz doesn’t have, so it can be added there. Sends song titles and artists to Deezer.',
+    'Looks up playlist songs on Deezer to get each recording’s code (ISRC), which finds the exact recording on MusicBrainz. Also finds the album of a song MusicBrainz doesn’t have, so it can be added there. Sends song titles and artists to Deezer.',
   theAudioDbApiKey: 'TheAudioDB API Key',
   theAudioDbApiKeyTip:
-    'Optional. Pictures of artists Lidarr has none of come from TheAudioDB’s free key; a supporter account’s key is used instead when entered.',
+    'Optional. Used for artist pictures Lidarr doesn’t have. TheAudioDB’s free key is used unless you enter a supporter key.',
   theAudioDbSaved: 'A key is saved. Leave blank to keep it.',
   removeKey: 'Remove the saved key',
   maxAlbumsPerRequest: 'Most Albums in One Request',
@@ -31,19 +31,19 @@ export const messages = defineMessages('components.Settings.SettingsMusic', {
     'The most albums a whole-discography request asks for.',
   songRequests: 'Song Requests',
   songRequestsTip:
-    'Songs can be asked for one at a time, each version on its own (radio edit, club mix), from search and album pages.',
+    'People can request single songs, each version on its own (radio edit, club mix), from search and album pages.',
   songsFromAlbums: 'Take Songs from Albums',
   songsFromAlbumsTip:
-    'A song that came out on no single is taken from its album: Backfill’s indexers and download client fetch the album, Lidarr imports only the song, and the rest is deleted. Needs Backfill set up.',
+    'When a song has no single, its album is downloaded through Backfill’s indexers and download client. Lidarr imports only the song and the rest is deleted. Needs Backfill set up.',
   songQuota: 'Song Limit',
   songQuotaTip:
-    'Songs each person may ask for. Unlimited counts each song as one album against their music limit instead.',
+    'How many songs each person can request. With Unlimited, each song counts as one album against their music limit.',
   playlistImporting: 'Playlist Imports',
   playlistImportingTip:
-    'People can import Spotify and Apple Music playlists, and linked playlists are checked each day for new songs. Off stops both for everyone; songs already imported are still requested. To stop one person, use their settings.',
+    'People can import Spotify and Apple Music playlists, and linked playlists are checked daily for new songs. Turning this off stops both for everyone, but songs already imported are still requested. To stop one person, use their settings.',
   playlistOverLimit: 'Big Playlist Imports',
   playlistOverLimitTip:
-    'When a playlist brings in more songs than its person may request.',
+    'What to do when a playlist has more songs than the person can request.',
   playlistWait: 'Request the rest as their limit frees up',
   playlistApprove: 'Send imports over a size to an admin to approve',
   playlistApproveOver: 'Imports of more than this many songs need approval',

@@ -42,7 +42,7 @@ const messages = defineMessages('components.Blocklist', {
   blocklistSettingsDescription: 'Manage blocklisted media.',
   mediaName: 'Name',
   mediaType: 'Type',
-  mediaTmdbId: 'tmdb Id',
+  mediaTmdbId: 'TMDB ID',
   blocklistdate: 'date',
   blocklistedby: '{date} by {user}',
   reason: 'Reason',

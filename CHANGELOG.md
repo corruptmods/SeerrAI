@@ -2,6 +2,13 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Changed
+
+- Clearer, simpler wording across the app: shorter explanations, plain button labels and friendlier messages in Settings, Backfill, sign-in and elsewhere.
+- Backfill's **Approve anyway** is now **Download anyway**, with a one-line explanation, and its buttons stack neatly on phones.
+
 ## 2026.12.6 (6 December 2026)
 
 ### New
@@ -15,7 +22,6 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - Seerr AI now runs on Node.js 26 LTS (26.14.0; [release notes](https://nodejs.org/en/blog/release/v26.14.0)), supported until April 2029, on Alpine 3.25. Building it yourself outside Docker now needs Node.js 26 and pnpm 12 (`npm install -g pnpm@12`, as Node.js 26 no longer comes with corepack).
 - Its packages are on their latest releases, among them Next.js 16.5, React 19.3, TypeScript 6, Tailwind CSS 4, ESLint 10 and react-intl 12. Pages look as they did.
 - SQLite databases are now read and written with better-sqlite3 (with TypeORM 1) in place of sqlite3. Existing databases keep working as they are, in the same file, with nothing to do.
-- **Helm chart 1.4.0**: `secretsKey.existingSecret` gives Seerr AI its encryption key from a Kubernetes Secret, mounted read-only (and `secretsKey.previousExistingSecret` the previous one, while changing keys or turning encryption off).
 - New in the guide: [post-quantum HTTPS](./docs/seerr-ai/install.md#post-quantum-https). Seerr AI's own connections already use it where the other end supports it; for connections to Seerr AI, it says which reverse proxies do and how to check.
 
 ### Fixed

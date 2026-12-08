@@ -10,11 +10,10 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Backfill.ApproveModal', {
   title: 'Download — {series}',
-  titleAnyway: 'Download anyway — {series}',
+  titleAnyway: 'Download with lower quality — {series}',
   approve: 'Start download',
-  approveAnyway: 'Download anyway',
   overrideWarning:
-    '{count, plural, one {One of these files doesn’t} other {# of these files don’t}} meet {app}’s quality profile (the quality or score is too low). {count, plural, one {It’s} other {They’re}} downloaded anyway, and {app} may swap {count, plural, one {it} other {them}} for a better copy later.',
+    '{count, plural, one {One of these files is} other {# of these files are}} below {app}’s quality profile (lower quality or score). {app} may swap {count, plural, one {it} other {them}} for a better copy later.',
   approving: 'Starting…',
   whatToImport: 'What to import',
   all: 'Missing and upgrades',
@@ -58,7 +57,7 @@ const ApproveModal = ({
   /** The pack can no longer be approved; disables OK. */
   unavailable?: boolean;
   /**
-   * Download anyway: also the files only the quality profile turned down.
+   * Lower quality: also the files only the quality profile turned down.
    */
   override?: boolean;
   onClose: () => void;
@@ -199,11 +198,7 @@ const ApproveModal = ({
         onCancel={onClose}
         onOk={approve}
         okText={intl.formatMessage(
-          busy
-            ? messages.approving
-            : override
-              ? messages.approveAnyway
-              : messages.approve
+          busy ? messages.approving : messages.approve
         )}
         okButtonType="success"
         okDisabled={busy || unavailable || !confirmed || !chosen.length}

@@ -26,7 +26,7 @@ Sonarr and Radarr search their indexers and give up quietly when nothing matches
 
 Approval can be **Missing episodes only** (recommended), or **Missing and upgrades**, which replaces files on disk and asks you to type the title's name to confirm.
 
-**Download anyway**: sometimes a pack is turned down only because its files don't meet the title's quality profile in Sonarr, Radarr or Lidarr (the quality is too low, or the score is). If you'd rather have that copy than nothing, press **Download anyway…** and confirm. Sonarr, Radarr or Lidarr may swap it for a better copy later. It isn't offered when a pack was turned down for any other reason, such as its size. Backfill and the admin agent never do this on their own.
+**Lower quality**: sometimes files are left out only because they're below the title's quality profile in Sonarr, Radarr or Lidarr (the quality or score is too low). The plan then says so, and **Add … of lower quality** adds them, if lower quality is better than nothing. On a pack turned down for that reason alone, it's **Download … of lower quality**. Sonarr, Radarr or Lidarr may swap them for a better copy later. It isn't offered when files were turned down for any other reason, such as size, and Backfill and the admin agent never do it on their own.
 
 ### Music
 
@@ -111,7 +111,7 @@ Matching is strict, and anything unsure is left out rather than offered:
 
 Search results are screened by their title, year, ids and artist before any item is opened, so the right one is reached even when talk shows and clips come first; those that agree on most, then the most downloaded, are opened first.
 
-**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (400 to 576 lines) as the lowest standard-definition quality above SDTV (DVD in Radarr, WEBRip-480p in Sonarr), fewer lines as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and **Download anyway** still works.
+**Quality** is judged from the picture size archive.org gives, never better than it is: HD sizes as web releases at their resolution, standard definition (400 to 576 lines) as the lowest standard-definition quality above SDTV (DVD in Radarr, WEBRip-480p in Sonarr), fewer lines as SDTV, and Unknown when archive.org gives no size, so a low-resolution find doesn't stop Radarr or Sonarr upgrading later. If your quality profile doesn't allow it, the pack shows as turned down by the profile, and you can still download it with **Download … of lower quality**.
 
 Items that can't be downloaded freely are skipped: lending-library and print-disabled items, stream-only items, items with restricted access, and files the uploader marked private.
 

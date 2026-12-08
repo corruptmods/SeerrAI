@@ -95,7 +95,7 @@ Without a category or label, a magnet link Backfill was reading when Seerr AI st
 
 **Settings → Backfill → Internet Archive** (off by default). When Backfill's search finds nothing usable for a title, it can also look on the Internet Archive (archive.org), where people upload old films, TV episodes, concert recordings and albums. Each kind has its own switch: **Movies**, **TV episodes** and **Music** (music only while Backfill does music).
 
-**Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page until an admin presses **Download…**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
+**Nothing from archive.org downloads by itself.** Whatever it finds waits on the title's Backfill page until an admin presses **Download**, even with **Approve some packs automatically** on. Before you approve, the pack shows:
 
 - **archive.org** as its source, linking to the item's page;
 - the item's **licence** (linked when it is on creativecommons.org, rightsstatements.org or archive.org, shown as text otherwise, "None given" when there is none) and any rights statement, so you can decide whether you may download it;

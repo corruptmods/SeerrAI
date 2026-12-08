@@ -121,10 +121,10 @@ const messages = defineMessages('components.Backfill.SeriesReview', {
   tracksCount: '{count, plural, one {# track} other {# tracks}}',
   willDelete:
     '{count} existing {count, plural, one {file is} other {files are}} deleted for good when replacements import.',
-  approve: 'Download…',
-  approveCount: 'Download {what}…',
-  approveAnyway: 'Add {what} of lower quality…',
-  lowerQuality: 'Download {what} of lower quality…',
+  approve: 'Download',
+  approveCount: 'Download {what}',
+  approveAnyway: 'Add {what} of lower quality',
+  lowerQuality: 'Download {what} of lower quality',
   overridableNote:
     '{what} {count, plural, one {is} other {are}} below {app}’s quality profile, so {count, plural, one {it’s} other {they’re}} left out. Add {count, plural, one {it} other {them}} if lower quality is better than nothing.',
   profileTurnedDown: 'Below your quality profile',

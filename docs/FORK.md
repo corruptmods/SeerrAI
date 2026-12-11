@@ -11,7 +11,20 @@ there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
 Upstream `develop` has been read through `a60e1da6` (5 December 2026).
-Start the next read from that commit.
+Start the next read from that commit. On 11 December there was nothing new
+on it, so two open pull requests were read instead:
+- Taken: from #3703, `52bced8e` (a Sonarr request only completes early
+  when every requested season is available, not just the series, so a
+  season Sonarr never had is still sent). From #3477, its fix for rule tags
+  replacing the server's own: a rule's tags now add to the server's tags
+  (its anime ones for anime), worked out with the send-time routing.
+- Not taken from #3703: rejecting seasons TMDB doesn't list yet (it would
+  refuse future seasons, which the fork requests early), its retry changes
+  (the fork's `awaitingSonarr` covers them), its undispatchable-request
+  handling (the fork's `markUndispatchable` already does this), and
+  season checks against TVDB's numbering (only for TVDB metadata users;
+  worth another look if upstream merges it). The rest of #3477 rewrites
+  rule matching in a way that doesn't fit the fork's rules.
 
 From `3f3fee5e` to `a60e1da6`:
 - Taken: #3766 (notification emails stay readable in Gmail's dark mode:

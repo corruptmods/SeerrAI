@@ -121,7 +121,7 @@ Seerr AI decides what counts as anime the same way everywhere (requests, scans, 
 
 ## Override rules
 
-Override rules (**Settings → Services**) send matching requests to another folder, profile or tags. Seerr AI adds:
+Override rules (**Settings → Services**) send matching requests to another folder, profile or tags. A rule's tags are added to the server's own tags (its anime tags for anime), or to the tags the requester picked. Seerr AI adds:
 
 - **Age Ratings**: match titles by rating, such as G and PG, or TV-Y and TV-Y7, to send kids' titles to their own folder. Ratings are TMDB's for your Discover Region (Settings → General), or the US rating when there's none there.
 - **Production Countries**: match titles made in any of the chosen countries, such as Korea or France, to send them to their own folder or profile. TMDB's production countries are used, and a series' origin country too; a title TMDB gives no country never matches. As with every condition, anime only matches a rule that also names TMDB's anime keyword.

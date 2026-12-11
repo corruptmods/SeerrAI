@@ -888,8 +888,18 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           throw new Error('Media data not found');
         }
 
+        // A series can be available while a requested season Sonarr never had
+        // has no row yet, so only complete when every requested season is in.
+        const statusKey = entity.is4k ? 'status4k' : 'status';
         if (
-          media[entity.is4k ? 'status4k' : 'status'] === MediaStatus.AVAILABLE
+          entity.seasons.length > 0 &&
+          entity.seasons.every((requested) =>
+            media.seasons.some(
+              (season) =>
+                season.seasonNumber === requested.seasonNumber &&
+                season[statusKey] === MediaStatus.AVAILABLE
+            )
+          )
         ) {
           logger.warn('Media already exists, marking request as COMPLETED', {
             label: 'Media Request',

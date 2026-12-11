@@ -13,6 +13,7 @@ import Media from '@server/entity/Media';
 import MediaEvent, { MediaEventType } from '@server/entity/MediaEvent';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
+import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import cacheManager from '@server/lib/cache';
@@ -175,6 +176,7 @@ const seriesRequest = async (
       tvdbId: 1234,
       status,
       status4k: MediaStatus.UNKNOWN,
+      seasons: [new Season({ seasonNumber: 1, status })],
     })
   );
   const saved = await getRepository(MediaRequest).save(

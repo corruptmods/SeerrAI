@@ -58,6 +58,9 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState<number[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
+  // The menu opens toward the side of the screen with room: a button in the
+  // left half of a phone's two-column row would push it off the left edge.
+  const [openRight, setOpenRight] = useState(false);
 
   useClickOutside(containerRef, () => {
     if (!compact) {
@@ -266,7 +269,13 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
       ) : (
         <Button
           buttonType={isInAnyList ? 'primary' : 'default'}
-          onClick={() => setOpen((open) => !open)}
+          onClick={() => {
+            const box = containerRef.current?.getBoundingClientRect();
+            setOpenRight(
+              !!box && box.left + box.width / 2 < window.innerWidth / 2
+            );
+            setOpen((open) => !open);
+          }}
         >
           {isInAnyList ? <BookmarkFilledIcon /> : <BookmarkIcon />}
           <span>
@@ -304,7 +313,11 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
             </Modal>
           </Transition>
         ) : (
-          <div className="media-action-menu absolute right-0 z-50 mt-2 w-64 rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg">
+          <div
+            className={`media-action-menu absolute z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg ${
+              openRight ? 'left-0' : 'right-0'
+            }`}
+          >
             {body}
           </div>
         ))}

@@ -2,7 +2,7 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
-## Coming next
+## 2026.12.12 (12 December 2026)
 
 ### New
 

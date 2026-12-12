@@ -16,6 +16,7 @@ import { MediaRequest } from '@server/entity/MediaRequest';
 import { Watchlist } from '@server/entity/Watchlist';
 import { detectAnime } from '@server/lib/animeDecision';
 import downloadTracker from '@server/lib/downloadtracker';
+import episodeSync from '@server/lib/episodeSync';
 import { featureEnabled } from '@server/lib/features';
 import {
   SeriesFinishedError,
@@ -37,6 +38,9 @@ import { Router } from 'express';
 import { In } from 'typeorm';
 
 /** Rank of an episode's download stages; the furthest along is shown. */
+/** How long a season page waits for Sonarr when its episodes are unmarked. */
+const TITLE_READ_WAIT_MS = 4_000;
+
 const STAGE_ORDER: Record<DownloadStage, number> = {
   failed: 0,
   needsAttention: 1,
@@ -141,15 +145,62 @@ tvRoutes.get('/:id/season/:seasonNumber', async (req, res, next) => {
     // A copy the viewer's libraries don't hold has no episodes for them.
     await limitToLibraries([media], req.user);
 
+    // The media server holds some or all of the season, yet no episode is
+    // marked: Episode Sync hasn't caught up (just requested, or just scanned
+    // in). Read the title from Sonarr now rather than show every episode as
+    // missing.
+    const held =
+      !!media &&
+      !media.outsideLibraries &&
+      !!mediaSeason &&
+      [MediaStatus.PARTIALLY_AVAILABLE, MediaStatus.AVAILABLE].includes(
+        mediaSeason.status
+      );
+    let episodesUnknown = false;
+    let wholeSeason = false;
+
     if (mediaSeason) {
-      const episodeRows: Episode[] = await getRepository(Episode).find({
-        where: { season: { id: mediaSeason.id } },
-      });
+      const readRows = () =>
+        getRepository(Episode).find({
+          where: { season: { id: mediaSeason.id } },
+        });
+      const noneMarked = (rows: Episode[]) =>
+        !rows.some((row) => row.status === MediaStatus.AVAILABLE);
+
+      let episodeRows: Episode[] = await readRows();
+
+      if (held && media && noneMarked(episodeRows)) {
+        const read = await Promise.race([
+          episodeSync.syncTitle(media.id),
+          new Promise<false>((resolve) =>
+            setTimeout(() => resolve(false), TITLE_READ_WAIT_MS).unref()
+          ),
+        ]);
+        if (read) {
+          episodeRows = await readRows();
+        }
+        if (noneMarked(episodeRows)) {
+          if (mediaSeason.status === MediaStatus.AVAILABLE) {
+            // The whole season is there, so every episode is.
+            wholeSeason = true;
+            for (const episode of season.episodes) {
+              availability.set(episode.episode_number, {
+                available: true,
+                available4k: false,
+              });
+            }
+          } else {
+            // Some are there, but nothing yet says which.
+            episodesUnknown = true;
+          }
+        }
+      }
 
       for (const row of episodeRows) {
         availability.set(row.episodeNumber, {
           available:
-            !media?.outsideLibraries && row.status === MediaStatus.AVAILABLE,
+            wholeSeason ||
+            (!media?.outsideLibraries && row.status === MediaStatus.AVAILABLE),
           available4k:
             !media?.outsideLibraries4k &&
             row.status4k === MediaStatus.AVAILABLE,
@@ -200,6 +251,9 @@ tvRoutes.get('/:id/season/:seasonNumber', async (req, res, next) => {
     }
 
     const mapped = mapSeasonWithEpisodes(season, availability, requested);
+    if (episodesUnknown) {
+      mapped.episodesUnknown = true;
+    }
     // Current downloads, from Sonarr's queue and Backfill's own.
     if (media) {
       const progress = [

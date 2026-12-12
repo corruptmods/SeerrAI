@@ -107,6 +107,7 @@ beforeEach(() => {
   episodeCalls = [];
   failing = new Set();
   Reflect.set(episodeSync, 'synced', new Map());
+  Reflect.set(episodeSync, 'readAt', new Map());
 });
 
 const files = (count: number) =>
@@ -204,5 +205,34 @@ describe('Episode Sync', () => {
 
     await episodeSync.run();
     assert.equal(await availableOf(again), 2);
+  });
+  it('reads one title on its own, at most once a minute', async () => {
+    const media = await show(70007, 507);
+    episodesOf[507] = files(2);
+
+    const [first, second] = await Promise.all([
+      episodeSync.syncTitle(media.id, 1_000),
+      episodeSync.syncTitle(media.id, 1_000),
+    ]);
+    assert.equal(first, true);
+    assert.equal(second, true, 'shares the read already under way');
+    assert.deepEqual(episodeCalls, [507]);
+    assert.equal(await availableOf(media), 2);
+
+    assert.equal(await episodeSync.syncTitle(media.id, 30_000), false);
+    assert.equal(await episodeSync.syncTitle(media.id, 62_000), true);
+    assert.deepEqual(episodeCalls, [507, 507]);
+  });
+
+  it('does nothing for a title never sent to Sonarr', async () => {
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: 70008,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PARTIALLY_AVAILABLE,
+      })
+    );
+    assert.equal(await episodeSync.syncTitle(media.id, 1_000), false);
+    assert.deepEqual(episodeCalls, []);
   });
 });

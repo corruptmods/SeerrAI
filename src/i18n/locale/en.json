@@ -4673,6 +4673,7 @@
   "components.TvDetails.Season.requested": "Requested",
   "components.TvDetails.Season.requestseason": "Request Season",
   "components.TvDetails.Season.somethingwentwrong": "Something went wrong while retrieving season data.",
+  "components.TvDetails.Season.unknown": "Some of this season is in the library. Which episodes will show here once Sonarr lists their files.",
   "components.TvDetails.TvCast.fullseriescast": "Full Series Cast",
   "components.TvDetails.TvCrew.fullseriescrew": "Full Series Crew",
   "components.TvDetails.addtowatchlist": "Add To Watchlist",

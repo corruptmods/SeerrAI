@@ -26,6 +26,8 @@ const messages = defineMessages('components.TvDetails.Season', {
   requested: 'Requested',
   missing:
     '{count, plural, one {# episode is} other {# episodes are}} not in the library yet.',
+  unknown:
+    'Some of this season is in the library. Which episodes will show here once Sonarr lists their files.',
 });
 
 /** Download stage and progress for an incoming episode. */
@@ -68,6 +70,7 @@ const Season = ({
     {
       // Poll while anything is downloading so progress shows live.
       refreshInterval: (latest) =>
+        latest?.episodesUnknown ||
         latest?.episodes.some(
           (episode) =>
             episode.download || (episode.requested && !episode.available)
@@ -87,13 +90,19 @@ const Season = ({
     return <div>{intl.formatMessage(messages.somethingwentwrong)}</div>;
   }
 
+  // Not offered while it isn't known which episodes are there.
   const needsRequest = (episode: SeasonWithEpisodes['episodes'][number]) =>
-    !episode.available && !episode.requested;
+    !data.episodesUnknown && !episode.available && !episode.requested;
   const missing = data.episodes.filter(needsRequest).length;
 
   return (
     <div className="flex flex-col justify-center divide-y divide-subtle">
       <SeasonMissingBar tvId={tvId} seasonNumber={seasonNumber} />
+      {data.episodesUnknown && (
+        <p className="py-4 text-sm text-muted">
+          {intl.formatMessage(messages.unknown)}
+        </p>
+      )}
       {onRequestSeason && missing > 0 && (
         <div className="flex flex-col items-start justify-between gap-2 py-4 sm:flex-row sm:items-center">
           <p className="text-sm text-muted">
@@ -149,7 +158,8 @@ const Season = ({
                         </div>
                       ) : (
                         episode.requested &&
-                        !episode.available && (
+                        !episode.available &&
+                        !data.episodesUnknown && (
                           <div className="flex items-center">
                             <Badge badgeType="primary">
                               {intl.formatMessage(messages.requested)}

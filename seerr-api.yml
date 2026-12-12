@@ -3374,6 +3374,11 @@ components:
     Episode:
       type: object
       properties:
+        available:
+          type: boolean
+          description: In the library
+        available4k:
+          type: boolean
         requested:
           type: boolean
           description: Covered by a pending or approved request, for itself or its season
@@ -3425,6 +3430,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Episode'
+        episodesUnknown:
+          type: boolean
+          description: The media server holds some of the season, but nothing yet says which episodes
     TvDetails:
       type: object
       properties:

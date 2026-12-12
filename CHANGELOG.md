@@ -2,6 +2,12 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Fixed
+
+- A season the library has some or all of no longer shows every episode as **Requested** while Sonarr's episode list hasn't been read since the files came in (just after a request, or a library scan). The season page now reads Sonarr straight away; a season that's all in the library shows every episode as there; and if Sonarr can't say which episodes are there, the season says so instead of guessing.
+
 ## 2026.12.12 (12 December 2026)
 
 ### New

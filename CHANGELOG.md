@@ -4,6 +4,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### New
+
+- Backfill removes the downloads it kept for importing by hand (when some files didn't import, or a job failed with its files all in) two weeks after the job finished, so they don't stay in the download client for good.
+
 ### Changed
 
 - Clearer, simpler wording across the app: shorter explanations, plain button labels and friendlier messages in Settings, Backfill, sign-in and elsewhere.

@@ -89,6 +89,8 @@ Backfill adds a pack with only the chosen files picked, follows it, has Sonarr o
 | SABnzbd | A category | | With its files |
 | NZBGet (16 and newer) | A category | | From the queue with what it downloaded, or from the history; the finished folder's leftovers (an .nfo, a sample) stay, as the videos were moved out by the import |
 
+A download is kept when some of its files didn't import, or when a job fails with all its files in, so they can be imported by hand. Two weeks after the job finished, Backfill removes it the same way, unless a running job or song fetch is using it.
+
 Without a category or label, a magnet link Backfill was reading when Seerr AI stopped is not cleared away by it. The Health page says when a client is missing something Backfill uses.
 
 ### The Internet Archive

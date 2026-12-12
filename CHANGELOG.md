@@ -15,6 +15,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - The Add to List menu on a title's page no longer runs off the left edge of a phone's screen.
 - Asking for a new season of a series you already have now sends it to Sonarr. When Sonarr had never had that season, the request was marked done as soon as it was approved, because the series counted as available.
 - An override rule's tags now add to the Sonarr or Radarr server's own tags (its anime tags for anime) instead of replacing them.
+- Music's chart rows keep showing the last chart from Apple Music while its feed fails (it sometimes answers with an error), instead of an error.
 - Seerr AI now runs on Node.js 26.15.0, for its December 2026 security fixes, and css-what, used when styling notification emails, is on 8.1, which fixes three advisories.
 - Building it yourself with `build.sh` no longer stops at the security check: tar, which only helps build the SQLite driver, is on 8.1.5, which fixes its advisories, and nothing is left listed as “not counted” except the deepmerge advisory Seerr AI patches. Compiling the SQLite driver yourself, on platforms without a ready-built one, now uses your Node.js’s own headers (the command in [Building from source](./docs/getting-started/buildfromsource.mdx) has changed).
 

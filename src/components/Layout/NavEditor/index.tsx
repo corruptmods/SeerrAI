@@ -598,11 +598,12 @@ const NavEditor = ({
           : intl.formatMessage(messages.hideTip);
 
   const actions = (
-    <div className="flex gap-2" data-testid="nav-editor-actions">
+    // Equal halves whatever the labels' length.
+    <div className="grid grid-cols-2 gap-2" data-testid="nav-editor-actions">
       <Button
         buttonType="ghost"
         buttonSize={phone ? 'md' : 'sm'}
-        className="flex-1"
+        className="w-full min-w-0"
         disabled={saving}
         onClick={onCancel}
         data-testid="nav-editor-cancel"
@@ -612,7 +613,7 @@ const NavEditor = ({
       <Button
         buttonType="primary"
         buttonSize={phone ? 'md' : 'sm'}
-        className="flex-1"
+        className="w-full min-w-0"
         disabled={saving}
         onClick={onSave}
         data-testid="nav-editor-save"

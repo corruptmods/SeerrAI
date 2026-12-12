@@ -26,15 +26,16 @@ import useSWR from 'swr';
 export const messages = defineMessages('components.Backfill.Agent', {
   agent: 'Admin agent',
   description:
-    'An AI that digs deeper: it tries other searches, checks pack contents and downloads only what’s missing.',
+    'An AI that tries other searches, checks what’s inside packs and downloads only what’s missing.',
   placeholder: 'Ask it to find something: “Get the missing Wendle episodes”',
   placeholderShort: 'Ask it to find something',
   ask: 'Ask',
-  asking: 'Starting…',
+  asking: 'Starting',
   askFailed: 'The agent could not start.',
   autoOn:
     'It also steps in when Backfill finds nothing for a requested or reported title.',
-  autoOff: 'It only works when asked; running on its own is off in Settings.',
+  autoOff:
+    'It only works when you ask. Running on its own is turned off in Settings.',
   settings: 'Settings',
   allRuns: 'All runs',
   noRuns: 'Nothing yet. Ask it something to get started.',
@@ -53,10 +54,10 @@ export const messages = defineMessages('components.Backfill.Agent', {
   requests:
     '{count, plural, one {# title requested} other {# titles requested}}',
   steps: '{count, plural, one {# step} other {# steps}}',
-  working: 'Working on it…',
+  working: 'Working on it',
   forTitle: 'Ask the admin agent',
   autoRan:
-    'It looked for this on its own on {date}, which it does once per title. Now it looks only when asked.',
+    'It searched for this on its own on {date}. It does that once per title, so from now on it only searches when asked.',
   forTitleTip:
     'It looks further than Sonarr and Radarr. Left empty, it gets whatever is missing.',
   forAlbumTip:

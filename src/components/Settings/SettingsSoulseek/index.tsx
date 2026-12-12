@@ -18,7 +18,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsSoulseek', {
   soulseek: 'Soulseek',
   description:
-    'A song taken from an album is looked for on Soulseek, through slskd, when no release of its album or single is on the indexers. Only the song’s file is downloaded, and Lidarr imports it. Needs slskd 0.26 or newer.',
+    'When the indexers have no release of a song’s single or album, Seerr AI looks for the song on Soulseek through slskd. Only the song’s file is downloaded, and Lidarr imports it. Needs slskd 0.26 or newer.',
   addSoulseek: 'Add Soulseek',
   downloads: 'Downloads',
   deleteSoulseek: 'Disconnect Soulseek',

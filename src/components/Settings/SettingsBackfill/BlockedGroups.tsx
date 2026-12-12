@@ -11,19 +11,19 @@ const messages = defineMessages(
   {
     title: 'Blocked release groups',
     description:
-      'Releases from these groups are never taken, by Backfill, the agent, Radarr or Sonarr. Existing files from them are replaced.',
+      'Backfill, the agent, Radarr and Sonarr never download releases from these groups. Existing files from them are replaced.',
     none: 'No groups are blocked.',
     group: 'Release group',
     placeholder: 'As in release names, like quillowsap',
     add: 'Block',
-    adding: 'Blocking…',
+    adding: 'Blocking',
     remove: 'Unblock {group}',
     blocked: '{group} is blocked.',
     unblocked: '{group} is unblocked.',
-    notEverywhere: 'Saved, but not every server took it: {problems}',
+    notEverywhere: 'Saved, but some servers didn’t accept it: {problems}',
     failed: 'That could not be changed.',
     invalid:
-      'A group name is letters, numbers, dots, dashes or spaces, up to 60.',
+      'Use letters, numbers, dots, dashes or spaces, up to 60 characters.',
   }
 );
 

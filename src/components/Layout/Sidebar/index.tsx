@@ -1,4 +1,5 @@
 import Badge from '@app/components/Common/Badge';
+import NavItemMenu from '@app/components/Layout/NavItemMenu';
 import BrandLogo from '@app/components/Layout/Sidebar/BrandLogo';
 import VersionStatus from '@app/components/Layout/VersionStatus';
 import SeasonMark from '@app/components/Seasonal/SeasonMark';
@@ -6,6 +7,7 @@ import { loadNavEditor, useNavLayout } from '@app/context/NavLayoutContext';
 import useClickOutside from '@app/hooks/useClickOutside';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
@@ -19,6 +21,7 @@ import {
   EyeSlashIcon,
   FilmIcon,
   MusicalNoteIcon,
+  PencilSquareIcon,
   SparklesIcon,
   TvIcon,
   UsersIcon,
@@ -29,7 +32,7 @@ import type { NavItem } from '@server/constants/navigation';
 import { sortByNavOrder, withoutHiddenNav } from '@server/constants/navigation';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Fragment, useRef } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 export const menuMessages = defineMessages('components.Layout.Sidebar', {
@@ -46,6 +49,9 @@ export const menuMessages = defineMessages('components.Layout.Sidebar', {
   backfill: 'Backfill',
   settings: 'Settings',
   closeSidebar: 'Close sidebar',
+  arrangeFailed: 'The menu editor couldn’t be opened.',
+  saveFailed: 'Your menu couldn’t be saved.',
+  editMenu: 'Edit menu',
 });
 
 interface SidebarProps {
@@ -195,9 +201,30 @@ const Sidebar = ({
   const intl = useIntl();
   const { hasPermission } = useUser();
   const featureIsOn = useFeatureCheck();
-  const { draft, setDraft, order, hidden } = useNavLayout();
-  // Discover loads it when customizing starts and reports a failure.
-  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => undefined);
+  const {
+    draft,
+    setDraft,
+    order,
+    hidden,
+    save,
+    tab,
+    setTab,
+    origin,
+    startArranging,
+  } = useNavLayout();
+  const { addToast } = useToasts();
+  const [saving, setSaving] = useState(false);
+  // Where the editor puts Save and Cancel: below the scrolling part.
+  const [desktopFooter, setDesktopFooter] = useState<HTMLElement | null>(null);
+  const [mobileFooter, setMobileFooter] = useState<HTMLElement | null>(null);
+  const desktopNav = useRef<HTMLElement>(null);
+  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => {
+    addToast(intl.formatMessage(menuMessages.arrangeFailed), {
+      appearance: 'error',
+      autoDismiss: true,
+    });
+    setDraft(undefined);
+  });
   useClickOutside(navRef, () => setClosed());
 
   // Usable items in the person's order. Unusable ones (permission, feature
@@ -213,8 +240,37 @@ const Sidebar = ({
     );
   const links = withoutHiddenNav(usable, hidden);
 
-  // While arranging the menu (from Discover), the editor replaces the links.
-  const editor =
+  // When editing ends, focus goes back to the ⋯ button it started from.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    const nav = desktopNav.current;
+    if (wasEditing.current && !draft && nav?.offsetParent) {
+      (
+        nav.querySelector<HTMLElement>(`[data-nav-menu="${origin}"]`) ??
+        nav.querySelector<HTMLElement>('a')
+      )?.focus();
+    }
+    wasEditing.current = !!draft;
+  }, [draft, origin]);
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      await save(draft);
+      setDraft(undefined);
+    } catch {
+      addToast(intl.formatMessage(menuMessages.saveFailed), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // While the menu is edited, the editor replaces the links.
+  const editor = (footer: HTMLElement | null) =>
     draft && NavEditor ? (
       <NavEditor
         items={usable.map((link) => ({
@@ -224,8 +280,30 @@ const Sidebar = ({
         }))}
         draft={draft}
         onChange={setDraft}
+        tab={tab}
+        onTabChange={setTab}
+        onSave={saveDraft}
+        onCancel={() => setDraft(undefined)}
+        saving={saving}
+        footer={footer}
       />
     ) : null;
+
+  const badge = (count: number, active: boolean) => (
+    // Makes way for the ⋯ button.
+    <div className="ml-auto flex transition-opacity duration-150 group-hover:opacity-0 group-has-[[data-nav-menu]:focus-visible]:opacity-0 group-has-[[data-nav-menu][data-open]]:opacity-0 pointer-coarse:mr-8 pointer-coarse:opacity-100!">
+      <Badge
+        badgeType={active ? 'deep' : 'default'}
+        className={`rounded-md ${
+          active
+            ? ''
+            : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
+        }`}
+      >
+        {count}
+      </Badge>
+    </div>
+  );
 
   return (
     <>
@@ -268,53 +346,71 @@ const Sidebar = ({
                       <XMarkIcon className="h-6 w-6 text-white" />
                     </button>
                   </div>
-                  <div
-                    ref={navRef}
-                    className="flex flex-1 flex-col overflow-y-auto pt-4 pb-8 sm:pb-4"
-                  >
-                    <div className="flex shrink-0 items-center px-2">
-                      <span className="w-full px-4 text-xl text-gray-50">
-                        <Link href="/" className="relative block h-24 w-64">
-                          <BrandLogo />
-                          <SeasonMark className="absolute top-3 right-6 h-6 w-6" />
-                        </Link>
-                      </span>
-                    </div>
-                    <nav className="space-y-4 mt-10 flex-1 px-4">
-                      {editor ??
-                        links.map((sidebarLink) => {
-                          return (
-                            <Link
-                              key={`mobile-${sidebarLink.messagesKey}`}
-                              href={sidebarLink.href}
-                              as={sidebarLink.as}
-                              onClick={() => setClosed()}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  setClosed();
-                                }
-                              }}
-                              role="button"
-                              tabIndex={0}
-                              className={`flex items-center rounded-md px-2 py-2 text-base leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
-                                router.pathname.match(sidebarLink.activeRegExp)
-                                  ? activeLink
-                                  : inactiveLink
-                              } `}
-                              data-testid={`${sidebarLink.dataTestId}-mobile`}
-                            >
-                              {sidebarLink.svgIcon}
-                              {intl.formatMessage(
-                                menuMessages[sidebarLink.messagesKey]
-                              )}
-                            </Link>
-                          );
-                        })}
-                    </nav>
-                    {hasPermission(Permission.ADMIN) && (
-                      <div className="px-2">
-                        <VersionStatus onClick={() => setClosed()} />
+                  <div ref={navRef} className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex flex-1 flex-col overflow-y-auto pt-4 pb-8 sm:pb-4">
+                      <div className="flex shrink-0 items-center px-2">
+                        <span className="w-full px-4 text-xl text-gray-50">
+                          <Link href="/" className="relative block h-24 w-64">
+                            <BrandLogo />
+                            <SeasonMark className="absolute top-3 right-6 h-6 w-6" />
+                          </Link>
+                        </span>
                       </div>
+                      <nav className="space-y-4 mt-10 flex-1 px-4">
+                        {editor(mobileFooter) ??
+                          links.map((sidebarLink) => {
+                            return (
+                              <Link
+                                key={`mobile-${sidebarLink.messagesKey}`}
+                                href={sidebarLink.href}
+                                as={sidebarLink.as}
+                                onClick={() => setClosed()}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    setClosed();
+                                  }
+                                }}
+                                role="button"
+                                tabIndex={0}
+                                className={`flex items-center rounded-md px-2 py-2 text-base leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
+                                  router.pathname.match(
+                                    sidebarLink.activeRegExp
+                                  )
+                                    ? activeLink
+                                    : inactiveLink
+                                } `}
+                                data-testid={`${sidebarLink.dataTestId}-mobile`}
+                              >
+                                {sidebarLink.svgIcon}
+                                {intl.formatMessage(
+                                  menuMessages[sidebarLink.messagesKey]
+                                )}
+                              </Link>
+                            );
+                          })}
+                        {!draft && (
+                          <button
+                            type="button"
+                            className="flex w-full items-center rounded-md px-2 py-2 text-base leading-6 font-medium text-muted transition duration-150 ease-in-out hover:bg-surface-raised hover:text-strong focus:bg-surface-raised focus:outline-hidden"
+                            onClick={() => startArranging()}
+                            data-testid="sidebar-edit-menu"
+                          >
+                            <PencilSquareIcon className="mr-3 h-6 w-6" />
+                            {intl.formatMessage(menuMessages.editMenu)}
+                          </button>
+                        )}
+                      </nav>
+                      {hasPermission(Permission.ADMIN) && !draft && (
+                        <div className="px-2">
+                          <VersionStatus onClick={() => setClosed()} />
+                        </div>
+                      )}
+                    </div>
+                    {draft && (
+                      <div
+                        ref={setMobileFooter}
+                        className="shrink-0 border-t border-subtle px-4 py-3"
+                      />
                     )}
                   </div>
                 </div>
@@ -339,83 +435,61 @@ const Sidebar = ({
                   </Link>
                 </span>
               </div>
-              <nav className="space-y-4 mt-8 flex-1 px-4">
-                {editor ??
+              <nav ref={desktopNav} className="space-y-4 mt-8 flex-1 px-4">
+                {editor(desktopFooter) ??
                   links.map((sidebarLink) => {
+                    const name = intl.formatMessage(
+                      menuMessages[sidebarLink.messagesKey]
+                    );
+                    const active = !!router.pathname.match(
+                      sidebarLink.activeRegExp
+                    );
                     return (
-                      <Link
+                      <div
                         key={`desktop-${sidebarLink.messagesKey}`}
-                        href={sidebarLink.href}
-                        as={sidebarLink.as}
-                        className={`group flex items-center rounded-md px-2 py-2 text-lg leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
-                          router.pathname.match(sidebarLink.activeRegExp)
-                            ? activeLink
-                            : inactiveLink
-                        } `}
-                        data-testid={sidebarLink.dataTestId}
+                        className="group relative"
+                        data-testid={`sidebar-row-${sidebarLink.id}`}
                       >
-                        {sidebarLink.svgIcon}
-                        {intl.formatMessage(
-                          menuMessages[sidebarLink.messagesKey]
-                        )}
-                        {sidebarLink.messagesKey === 'requests' &&
-                          pendingRequestsCount > 0 &&
-                          hasPermission(Permission.MANAGE_REQUESTS) && (
-                            <div className="ml-auto flex">
-                              <Badge
-                                badgeType={
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? 'deep'
-                                    : 'default'
-                                }
-                                className={`rounded-md ${
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? ''
-                                    : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
-                                }`}
-                              >
-                                {pendingRequestsCount}
-                              </Badge>
-                            </div>
-                          )}
-                        {sidebarLink.messagesKey === 'issues' &&
-                          openIssuesCount > 0 &&
-                          hasPermission(Permission.MANAGE_ISSUES) && (
-                            <div className="ml-auto flex">
-                              <Badge
-                                badgeType={
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? 'deep'
-                                    : 'default'
-                                }
-                                className={`rounded-md ${
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? ''
-                                    : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
-                                }`}
-                              >
-                                {openIssuesCount}
-                              </Badge>
-                            </div>
-                          )}
-                      </Link>
+                        <Link
+                          href={sidebarLink.href}
+                          as={sidebarLink.as}
+                          className={`flex items-center rounded-md px-2 py-2 text-lg leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
+                            active ? activeLink : inactiveLink
+                          } `}
+                          data-testid={sidebarLink.dataTestId}
+                        >
+                          {sidebarLink.svgIcon}
+                          {name}
+                          {sidebarLink.messagesKey === 'requests' &&
+                            pendingRequestsCount > 0 &&
+                            hasPermission(Permission.MANAGE_REQUESTS) &&
+                            badge(pendingRequestsCount, active)}
+                          {sidebarLink.messagesKey === 'issues' &&
+                            openIssuesCount > 0 &&
+                            hasPermission(Permission.MANAGE_ISSUES) &&
+                            badge(openIssuesCount, active)}
+                        </Link>
+                        <NavItemMenu
+                          id={sidebarLink.id}
+                          name={name}
+                          active={active}
+                        />
+                      </div>
                     );
                   })}
               </nav>
-              {hasPermission(Permission.ADMIN) && (
+              {hasPermission(Permission.ADMIN) && !draft && (
                 <div className="px-2">
                   <VersionStatus />
                 </div>
               )}
             </div>
+            {draft && (
+              <div
+                ref={setDesktopFooter}
+                className="shrink-0 border-t border-subtle px-4 py-3"
+              />
+            )}
           </div>
         </div>
       </div>

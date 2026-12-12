@@ -9,7 +9,7 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Ai.IssueTriage', {
   suggest: 'Suggest a Fix',
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
   heading: 'Suggested fix',
   caveat: 'From the report and comments only; check before acting on it.',
 });

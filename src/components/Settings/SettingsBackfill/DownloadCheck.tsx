@@ -10,7 +10,7 @@ const messages = defineMessages(
   {
     title: 'Download Check',
     description:
-      'Looks at what Sonarr and Radarr grab, before it downloads and when its import gets stuck. Rejects fakes and wrong titles, imports the right title under another name, and leaves the rest for you. It works without the rest of Backfill.',
+      'Checks what Sonarr and Radarr download, before it starts and when an import gets stuck. It rejects fakes and wrong titles, imports files that are the right title under another name, and leaves anything else for you. It works without the rest of Backfill.',
     off: 'Off',
     offTip: 'Nothing is checked.',
     report: 'Report only',
@@ -19,7 +19,7 @@ const messages = defineMessages(
     on: 'On',
     onTip: 'Acts on what it finds.',
     torrentFiles:
-      'Torrents’ files are checked too when your torrent client is added in Settings → Services.',
+      'Torrent files are checked too once your torrent client is added in Settings → Services.',
     saved: 'Download Check is {mode}.',
     failed: 'That could not be saved.',
   }

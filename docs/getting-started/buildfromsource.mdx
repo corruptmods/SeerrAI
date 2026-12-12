@@ -34,9 +34,9 @@ git checkout main
 CYPRESS_INSTALL_BINARY=0 pnpm install --frozen-lockfile
 ```
 :::note
-The SQLite driver (better-sqlite3) comes with ready-built binaries for x64 and arm64 Linux, macOS and Windows. On any other platform (32-bit ARM, for example), compile it once after installing, which needs Python 3, `make` and a C++ compiler:
+The SQLite driver (better-sqlite3) comes with ready-built binaries for x64 and arm64 Linux, macOS and Windows. On any other platform (32-bit ARM, for example), compile it once after installing, which needs Python 3, `make` and a C++ compiler. It builds against the headers that come with your Node.js:
 ```bash
-pnpm exec node-gyp rebuild --release --force_build=1 --directory=node_modules/better-sqlite3
+pnpm exec node-gyp rebuild --release --force_build=1 --nodedir="$(dirname "$(dirname "$(command -v node)")")" --directory=node_modules/better-sqlite3
 ```
 :::
 4. Build the project:

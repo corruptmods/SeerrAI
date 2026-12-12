@@ -21,7 +21,7 @@ const messages = defineMessages('components.Settings.SettingsProwlarr', {
   apiKey: 'API key',
   apiKeySaved: 'Saved; leave blank to keep it',
   apiKeyTip: 'In Prowlarr: Settings → General → Security.',
-  testOk: 'Prowlarr {version} answered.',
+  testOk: 'Connected to Prowlarr {version}.',
   testFailed: 'Could not reach Prowlarr.',
   saveFailed: 'Could not save Prowlarr: {reason}',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',

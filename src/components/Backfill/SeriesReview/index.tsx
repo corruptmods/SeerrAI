@@ -36,6 +36,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  ExclamationTriangleIcon,
   EyeSlashIcon,
   FilmIcon,
   ForwardIcon,
@@ -120,11 +121,13 @@ const messages = defineMessages('components.Backfill.SeriesReview', {
   tracksCount: '{count, plural, one {# track} other {# tracks}}',
   willDelete:
     '{count} existing {count, plural, one {file is} other {files are}} deleted for good when replacements import.',
-  approve: 'Approve & download…',
-  approveAnyway: 'Approve anyway…',
+  approve: 'Download',
+  approveCount: 'Download {what}',
+  approveAnyway: 'Add {what} of lower quality',
+  lowerQuality: 'Download {what} of lower quality',
   overridableNote:
-    '{app}’s quality profile turned down {count, plural, one {# file} other {# files}} here. An admin can approve {count, plural, one {it} other {them}} anyway.',
-  profileTurnedDown: 'Approve anyway can take it',
+    '{what} {count, plural, one {is} other {are}} below {app}’s quality profile, so {count, plural, one {it’s} other {they’re}} left out. Add {count, plural, one {it} other {them}} if lower quality is better than nothing.',
+  profileTurnedDown: 'Below your quality profile',
   skipPack: 'Skip this pack',
   aiMatched:
     '{count, plural, one {# file was} other {# files were}} placed by the AI, not by name. Check under Show files before approving.',
@@ -173,7 +176,7 @@ const SeriesReview = () => {
   const [approving, setApproving] = useState(false);
   // Snapshot of the pack the Approve dialog opened for.
   const [approveTarget, setApproveTarget] = useState<CandidateView>();
-  // The dialog is Approve anyway: with what the quality profile turned down.
+  // The dialog also takes what the quality profile turned down.
   const [approveOverride, setApproveOverride] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -284,6 +287,17 @@ const SeriesReview = () => {
     setApproveOverride(override);
     setApproving(true);
   };
+
+  // "2 episodes", "1 file" or "3 tracks", by the title's kind.
+  const countOf = (count: number) =>
+    intl.formatMessage(
+      series.kind === 'movie'
+        ? messages.filesCount
+        : series.kind === 'album'
+          ? messages.tracksCount
+          : messages.episodesCount,
+      { count }
+    );
 
   const fileCount = (c: CandidateView) =>
     (c.summary?.fill ?? 0) + (c.summary?.upgrade ?? 0);
@@ -718,10 +732,11 @@ const SeriesReview = () => {
                     {intl.formatMessage(messages.overridableNote, {
                       app,
                       count: selected.summary.overridable,
+                      what: countOf(selected.summary.overridable),
                     })}
                   </p>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <div className="grid gap-2">
                   <Button
                     buttonType="success"
                     disabled={
@@ -732,16 +747,27 @@ const SeriesReview = () => {
                     onClick={() => openApprove(selected, false)}
                   >
                     <CheckIcon />
-                    <span>{intl.formatMessage(messages.approve)}</span>
+                    <span>
+                      {fileCount(selected)
+                        ? intl.formatMessage(messages.approveCount, {
+                            what: countOf(fileCount(selected)),
+                          })
+                        : intl.formatMessage(messages.approve)}
+                    </span>
                   </Button>
                   {!!selected.summary.overridable && (
                     <Button
-                      buttonType="warning"
+                      buttonType="default"
+                      className="whitespace-normal"
                       disabled={blocked || !data.readiness.ready}
                       onClick={() => openApprove(selected, true)}
                     >
-                      <CheckIcon />
-                      <span>{intl.formatMessage(messages.approveAnyway)}</span>
+                      <ExclamationTriangleIcon className="text-yellow-400 light:text-warning-text" />
+                      <span>
+                        {intl.formatMessage(messages.approveAnyway, {
+                          what: countOf(selected.summary.overridable),
+                        })}
+                      </span>
                     </Button>
                   )}
                   <Button
@@ -866,8 +892,10 @@ const SeriesReview = () => {
                                   disabled={blocked || !data.readiness.ready}
                                   onClick={() => openApprove(c, true)}
                                 >
-                                  <CheckIcon className="h-3 w-3" />
-                                  {intl.formatMessage(messages.approveAnyway)}
+                                  <ExclamationTriangleIcon className="h-3 w-3" />
+                                  {intl.formatMessage(messages.lowerQuality, {
+                                    what: countOf(c.summary.overridable),
+                                  })}
                                 </button>
                               )}
                             {!!c.plan?.length && (

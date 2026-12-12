@@ -29,9 +29,9 @@ const messages = defineMessages('components.Login', {
   loginerror: 'Something went wrong while trying to sign in.',
   toomanyattempts: 'Too many sign-in attempts. Try again in a few minutes.',
   credentialerror: 'The username or password is incorrect.',
-  invalidurlerror: 'Unable to connect to {mediaServerName} server.',
+  invalidurlerror: 'Couldn’t connect to the {mediaServerName} server.',
   tipUsernameHasTrailingWhitespace: 'The username ends with whitespace',
-  signingin: 'Signing In…',
+  signingin: 'Signing In',
   signin: 'Sign In',
   forgotpassword: 'Forgot Password?',
   existingaccounterror:

@@ -40,7 +40,7 @@ const messages = defineMessages('components.AiChat.AiBulkSheet', {
     '{count, plural, =0 {} one {# could not be requested.} other {# could not be requested.}}',
   openList: 'Open the List',
   outcomeRequested: 'Requested',
-  requesting: 'Requesting {done} of {total}…',
+  requesting: 'Requesting {done} of {total}',
   notOut: 'Not out yet',
   chooseAll: 'Tick All',
   chooseNone: 'Untick All',

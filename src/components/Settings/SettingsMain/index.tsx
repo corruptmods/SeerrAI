@@ -47,16 +47,16 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   originallanguageTip: 'Filter content by original language',
   blocklistRegion: 'Blocklist Region',
   blocklistRegionTip:
-    'Region used for blocklist content scanning (independent of discover settings)',
+    'Region used when scanning for blocklisted content. Separate from the Discover region.',
   blocklistLanguage: 'Blocklist Language',
   blocklistLanguageTip:
-    'Language used for blocklist content scanning (independent of discover settings)',
+    'Language used when scanning for blocklisted content. Separate from the Discover language.',
   blocklistedTags: 'Blocklist Content with Tags',
   blocklistedTagsTip:
     'Automatically blocklist titles with these tags ("Process Blocklisted Tags" job)',
   blocklistedTagsLimit: 'Limit Content Blocklisted per Tag',
   blocklistedTagsLimitTip:
-    'Pages per sort the "Process Blocklisted Tags" job blocklists. More is more accurate but uses more space.',
+    'How many pages per sort the "Process Blocklisted Tags" job blocklists. More pages are more thorough but use more space.',
   streamingRegion: 'Streaming Region',
   streamingRegionTip: 'Show streaming sites by regional availability',
   hideBlocklisted: 'Hide Blocklisted Items',
@@ -75,7 +75,7 @@ const messages = defineMessages('components.Settings.SettingsMain', {
     'Recently Added, availability and play links follow each person’s media server libraries. Admins and people who manage requests or users see everything.',
   cacheImages: 'Enable Image Caching',
   cacheImagesTip:
-    'Cache externally sourced images (requires a significant amount of disk space)',
+    'Save outside images on this server. Needs a lot of disk space.',
   imageCacheMaxMb: 'Image Cache Size Limit',
   imageCacheMaxMbTip:
     'In MB. Past this, the least recently viewed images go first.',

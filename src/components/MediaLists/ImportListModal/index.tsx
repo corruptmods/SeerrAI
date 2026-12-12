@@ -30,21 +30,21 @@ export const messages = defineMessages(
     skip: 'Skip',
     add: 'Add {count}',
     back: 'Back',
-    nothingfound: 'Nothing recognisable in that text.',
+    nothingfound: 'No titles found in that text.',
     truncated: 'Only the first 100 lines were read.',
     searchagain: 'Search again',
     searchplaceholder: 'Search for the right title',
     alsorequest: 'Also request anything not already in the library',
     notrequested:
       'Added to the list. {count, plural, one {# title wasn’t} other {# titles weren’t}} requested (20 at most per import); request them from the list.',
-    matching: 'Matching titles…',
+    matching: 'Matching titles',
     collection:
       ' — Collection, {count} {count, plural, one {film} other {films}}',
     series: ' — Series',
     movie: ' — Movie',
     instructionsTrakt:
       'Paste titles, one per line, or a link to a public Trakt list or watchlist.',
-    readingTrakt: 'Reading the Trakt list…',
+    readingTrakt: 'Reading the Trakt list',
     truncatedTrakt: 'Only the first 500 titles were read.',
     traktNotSetUp:
       'Trakt is not set up here yet. An admin can add it in Settings → Services.',

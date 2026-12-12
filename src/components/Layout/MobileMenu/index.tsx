@@ -5,12 +5,12 @@ import useClickOutside from '@app/hooks/useClickOutside';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import useStayAtBottom from '@app/hooks/useStayAtBottom';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import {
-  AdjustmentsHorizontalIcon,
   BookmarkIcon,
   CalendarDaysIcon,
   ClockIcon,
@@ -22,6 +22,7 @@ import {
   BookmarkIcon as FilledBookmarkIcon,
   FilmIcon,
   MusicalNoteIcon,
+  PencilSquareIcon,
   SparklesIcon,
   TvIcon,
   UsersIcon,
@@ -54,7 +55,7 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Layout.MobileMenu', {
   more: 'More',
-  arrangeMenu: 'Arrange menu',
+  editMenu: 'Edit menu',
 });
 
 interface MobileMenuProps {
@@ -90,9 +91,19 @@ const MobileMenu = ({
   const { hasPermission } = useUser();
   const featureIsOn = useFeatureCheck();
   const router = useRouter();
-  const { draft, setDraft, order, hidden } = useNavLayout();
-  // Discover loads it when customizing starts and reports a failure.
-  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => undefined);
+  const { draft, setDraft, order, hidden, save, startArranging, tab, setTab } =
+    useNavLayout();
+  const { addToast } = useToasts();
+  const [saving, setSaving] = useState(false);
+  // Where the editor puts Save and Cancel: below the scrolling part.
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
+  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => {
+    addToast(intl.formatMessage(menuMessages.arrangeFailed), {
+      appearance: 'error',
+      autoDismiss: true,
+    });
+    setDraft(undefined);
+  });
   const editing = !!draft;
   useClickOutside(ref, () => {
     setTimeout(() => {
@@ -237,14 +248,29 @@ const MobileMenu = ({
   );
   const filteredLinks = withoutHiddenNav(usableLinks, hidden);
   // The first shown go on the bar; the menu button appears for the rest.
-  const [barPart, menuPart] = splitAtNavBar(usableLinks, hidden);
+  const [barPart] = splitAtNavBar(usableLinks, hidden);
   const barLinks = withoutHiddenNav(barPart, hidden);
-  const hasMenu = menuPart.length > 0;
 
-  // Close the menu when customizing starts or ends.
+  // Open the editor when arranging starts; close the menu when it ends.
   useEffect(() => {
-    setIsOpen(false);
+    setIsOpen(editing);
   }, [editing]);
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      await save(draft);
+      setDraft(undefined);
+    } catch {
+      addToast(intl.formatMessage(menuMessages.saveFailed), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     // Above Discover's Save bar while arranging the menu.
@@ -264,66 +290,97 @@ const MobileMenu = ({
         leave="transition duration-500"
         leaveFrom="opacity-100 -translate-y-full"
         leaveTo="opacity-0 translate-y-0"
-        className={`absolute top-0 right-0 left-0 space-y-6 flex w-full -translate-y-full flex-col border-t border-strong bg-page/bar px-6 py-6 font-semibold text-gray-100 backdrop-blur-sm ${
-          editing ? 'max-h-[75vh] overflow-y-auto' : ''
+        className={`absolute top-0 right-0 left-0 flex w-full -translate-y-full flex-col border-t border-strong bg-page/bar font-semibold text-gray-100 backdrop-blur-sm ${
+          editing ? 'max-h-[80vh]' : 'space-y-6 px-6 py-6'
         }`}
         data-seerr="more-menu"
       >
         {draft && NavEditor ? (
-          <NavEditor
-            phone
-            items={usableLinks.map((link) => ({
-              id: link.id,
-              name: typeof link.content === 'string' ? link.content : link.id,
-              icon: link.svgIcon,
-            }))}
-            draft={draft}
-            onChange={setDraft}
-          />
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-3">
+              <NavEditor
+                phone
+                items={usableLinks.map((link) => ({
+                  id: link.id,
+                  name:
+                    typeof link.content === 'string' ? link.content : link.id,
+                  icon: link.svgIcon,
+                }))}
+                draft={draft}
+                onChange={setDraft}
+                tab={tab}
+                onTabChange={setTab}
+                onSave={saveDraft}
+                onCancel={() => setDraft(undefined)}
+                saving={saving}
+                footer={footer}
+              />
+            </div>
+            <div
+              ref={setFooter}
+              className="shrink-0 border-t border-subtle px-6 py-3"
+            />
+          </>
         ) : (
-          filteredLinks.map((link) => {
-            const isActive = router.pathname.match(link.activeRegExp);
-            return (
-              <Link
-                key={`mobile-menu-link-${link.href}`}
-                href={link.href}
-                className={`flex items-center ${
-                  isActive ? 'text-accent-text' : ''
-                }`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setIsOpen(false);
-                  }
-                }}
-                onClick={() => setIsOpen(false)}
-                role="button"
-                tabIndex={0}
-              >
-                {cloneElement(isActive ? link.svgIconSelected : link.svgIcon, {
-                  className: 'h-5 w-5',
-                })}
-                <span className="ml-2">{link.content}</span>
-                {link.href === '/requests' &&
-                  pendingRequestsCount > 0 &&
-                  hasPermission(Permission.MANAGE_REQUESTS) && (
-                    <div className="ml-auto flex">
-                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
-                        {pendingRequestsCount}
-                      </Badge>
-                    </div>
+          <>
+            {filteredLinks.map((link) => {
+              const isActive = router.pathname.match(link.activeRegExp);
+              return (
+                <Link
+                  key={`mobile-menu-link-${link.href}`}
+                  href={link.href}
+                  className={`flex items-center ${
+                    isActive ? 'text-accent-text' : ''
+                  }`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setIsOpen(false);
+                    }
+                  }}
+                  onClick={() => setIsOpen(false)}
+                  role="button"
+                  tabIndex={0}
+                >
+                  {cloneElement(
+                    isActive ? link.svgIconSelected : link.svgIcon,
+                    {
+                      className: 'h-5 w-5',
+                    }
                   )}
-                {link.href === '/issues' &&
-                  openIssuesCount > 0 &&
-                  hasPermission(Permission.MANAGE_ISSUES) && (
-                    <div className="ml-auto flex">
-                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
-                        {openIssuesCount}
-                      </Badge>
-                    </div>
-                  )}
-              </Link>
-            );
-          })
+                  <span className="ml-2">{link.content}</span>
+                  {link.href === '/requests' &&
+                    pendingRequestsCount > 0 &&
+                    hasPermission(Permission.MANAGE_REQUESTS) && (
+                      <div className="ml-auto flex">
+                        <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
+                          {pendingRequestsCount}
+                        </Badge>
+                      </div>
+                    )}
+                  {link.href === '/issues' &&
+                    openIssuesCount > 0 &&
+                    hasPermission(Permission.MANAGE_ISSUES) && (
+                      <div className="ml-auto flex">
+                        <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
+                          {openIssuesCount}
+                        </Badge>
+                      </div>
+                    )}
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              className="flex items-center text-muted"
+              onClick={() => startArranging()}
+              data-testid="mobile-menu-start-arranging"
+            >
+              <PencilSquareIcon className="h-5 w-5" />
+              <span className="ml-2">
+                {intl.formatMessage(messages.editMenu)}
+              </span>
+            </button>
+          </>
         )}
       </Transition>
       <div
@@ -386,7 +443,7 @@ const MobileMenu = ({
               }`}
               onClick={() => toggle()}
               aria-label={intl.formatMessage(
-                isOpen ? globalMessages.close : messages.arrangeMenu
+                isOpen ? globalMessages.close : messages.editMenu
               )}
               aria-expanded={isOpen}
               data-testid="mobile-menu-arrange"
@@ -394,28 +451,26 @@ const MobileMenu = ({
               {isOpen ? (
                 <XMarkIcon className="h-6 w-6" />
               ) : (
-                <AdjustmentsHorizontalIcon className="h-6 w-6" />
+                <PencilSquareIcon className="h-6 w-6" />
               )}
             </button>
           ) : (
-            hasMenu && (
-              <button
-                className={`space-y-1 flex flex-col items-center ${
-                  isOpen ? 'text-accent-text' : ''
-                }`}
-                onClick={() => toggle()}
-                aria-label={intl.formatMessage(
-                  isOpen ? globalMessages.close : messages.more
-                )}
-                aria-expanded={isOpen}
-              >
-                {isOpen ? (
-                  <XMarkIcon className="h-6 w-6" />
-                ) : (
-                  <EllipsisHorizontalIcon className="h-6 w-6" />
-                )}
-              </button>
-            )
+            <button
+              className={`space-y-1 flex flex-col items-center ${
+                isOpen ? 'text-accent-text' : ''
+              }`}
+              onClick={() => toggle()}
+              aria-label={intl.formatMessage(
+                isOpen ? globalMessages.close : messages.more
+              )}
+              aria-expanded={isOpen}
+            >
+              {isOpen ? (
+                <XMarkIcon className="h-6 w-6" />
+              ) : (
+                <EllipsisHorizontalIcon className="h-6 w-6" />
+              )}
+            </button>
           )}
         </div>
       </div>

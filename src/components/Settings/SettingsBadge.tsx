@@ -5,10 +5,9 @@ import defineMessages from '@app/utils/defineMessages';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Settings', {
-  advancedTooltip:
-    'Incorrectly configuring this setting may result in broken functionality',
+  advancedTooltip: 'Changing this the wrong way may break things',
   experimentalTooltip:
-    'Enabling this setting may result in unexpected application behavior',
+    'This setting is experimental and may cause unexpected behaviour',
 });
 
 const SettingsBadge = ({

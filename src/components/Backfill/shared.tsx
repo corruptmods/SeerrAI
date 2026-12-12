@@ -16,7 +16,7 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Backfill', {
   stuck: 'Stuck',
-  searching: 'Searching…',
+  searching: 'Searching',
   found: 'Pack waiting for approval',
   none: 'Nothing found',
   downloading: 'Backfilling',

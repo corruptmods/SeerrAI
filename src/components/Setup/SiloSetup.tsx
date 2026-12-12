@@ -33,19 +33,19 @@ const messages = defineMessages('components.Login', {
   validationusernamerequired: 'Username required',
   validationPortRequired: 'You must provide a valid port number',
   validationUrlBaseLeadingSlash: 'URL base must have a leading slash',
-  validationUrlBaseTrailingSlash: 'URL base must not end in a trailing slash',
+  validationUrlBaseTrailingSlash: 'URL base must not end with a slash',
   loginerror: 'Something went wrong while trying to sign in.',
   adminerror: 'You must use an admin account to sign in.',
   credentialerror: 'The username or password is incorrect.',
-  invalidurlerror: 'Unable to connect to {mediaServerName} server.',
-  signingin: 'Signing In…',
+  invalidurlerror: 'Couldn’t connect to the {mediaServerName} server.',
+  signingin: 'Signing In',
   signin: 'Sign In',
   back: 'Go back',
   siloPasswordChange:
     'This Silo account has a temporary password. Sign in to Silo, change it, then try again.',
   siloApiKey: 'API Key (optional)',
   siloApiKeyTip:
-    'Seerr AI creates its own key when you sign in. Paste one only if Silo refuses that; it needs the admin:monitor:read and libraries:read scopes.',
+    'Seerr AI makes its own key when you sign in. Paste one only if Silo refuses that. It needs the admin:monitor:read and libraries:read scopes.',
   siloUrlBaseHelp: 'Only if Silo is reached under a path, such as /silo.',
 });
 

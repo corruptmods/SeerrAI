@@ -1,9 +1,11 @@
 import type { AddSeriesOptions } from '@server/api/servarr/sonarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 import TheMovieDb from '@server/api/themoviedb';
-import { MediaType } from '@server/constants/media';
+import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
+import Season from '@server/entity/Season';
 import { User } from '@server/entity/User';
 import { UserSettings } from '@server/entity/UserSettings';
 import { Permission } from '@server/lib/permissions';
@@ -159,6 +161,41 @@ describe('a series sent without a quality profile', () => {
     assert.deepEqual(
       added.map((a) => [a.profileId, a.rootFolderPath]),
       [[1, '/tv']]
+    );
+  });
+});
+
+describe('a series that is available without the requested season', () => {
+  it('still sends the season to Sonarr', async () => {
+    // Sonarr never had season 2, so the scanner made no row for it.
+    await getRepository(Media).save(
+      new Media({
+        tmdbId: 77005,
+        tvdbId: 78005,
+        mediaType: MediaType.TV,
+        status: MediaStatus.AVAILABLE,
+        seasons: [
+          new Season({ seasonNumber: 1, status: MediaStatus.AVAILABLE }),
+        ],
+      })
+    );
+    stub(TheMovieDb.prototype, 'getTvShow', {
+      ...series(77005, false),
+      seasons: [
+        { season_number: 1, episode_count: 8 },
+        { season_number: 2, episode_count: 8 },
+      ],
+    });
+
+    await MediaRequest.request(
+      { mediaId: 77005, mediaType: MediaType.TV, seasons: [2], is4k: false },
+      requester
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    assert.deepEqual(
+      added.map((a) => [a.tvdbid, a.seasons]),
+      [[78005, [2]]]
     );
   });
 });

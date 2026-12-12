@@ -19,7 +19,7 @@ const messages = defineMessages('components.Login', {
   emailAlreadyTaken: 'This email is already in use.',
   validationEmailRequired: 'You must provide an email',
   validationEmailFormat: 'Invalid email',
-  saving: 'Adding…',
+  saving: 'Adding',
   save: 'Add',
   saveFailed: 'Something went wrong while saving.',
 });

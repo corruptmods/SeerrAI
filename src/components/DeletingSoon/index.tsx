@@ -12,7 +12,7 @@ const messages = defineMessages('components.DeletingSoon', {
   deletingTomorrow: 'Deleting tomorrow',
   deletingInDays: 'Deleting in {days} days',
   keep: 'Keep',
-  keeping: 'Keeping…',
+  keeping: 'Keeping',
   kept: '<strong>{title}</strong> will be kept.',
   keepFailed: 'Could not keep {title}: {message}',
 });

@@ -25,7 +25,7 @@ const messages = defineMessages('components.Login', {
   toomanyattempts: 'Too many sign-in attempts. Try again in a few minutes.',
   credentialerror: 'The email address or password is incorrect.',
   tipEmailHasTrailingWhitespace: 'The email ends with whitespace',
-  signingin: 'Signing In…',
+  signingin: 'Signing In',
   signin: 'Sign In',
   forgotpassword: 'Forgot Password?',
 });

@@ -36,7 +36,7 @@ const messages = defineMessages('components.Setup', {
   configsilo: 'Configure Silo',
   setup: 'Setup',
   finish: 'Finish Setup',
-  finishing: 'Finishing…',
+  finishing: 'Finishing',
   continue: 'Continue',
   servertype: 'Choose Server Type',
   signin: 'Sign In',

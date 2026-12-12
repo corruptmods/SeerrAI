@@ -17,7 +17,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.Subtitles.TranscribeModal', {
   title: 'Transcribe Episodes',
   intro:
-    'Whisper writes subtitles from each episode’s audio, one at a time, several minutes each. Episodes already done are skipped.',
+    'Whisper writes subtitles from each episode’s audio. It does one episode at a time, and each takes several minutes. Episodes already done are skipped.',
   missing: 'Episodes with no subtitles',
   season: 'One season',
   everything: 'Every episode not transcribed yet',

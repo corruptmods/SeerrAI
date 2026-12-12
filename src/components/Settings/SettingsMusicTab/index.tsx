@@ -44,7 +44,7 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
     'Search gets a Music tab, and the Music page its own search box. Hidden for anyone who turned music off.',
   inAll: 'Include Music in All Search Results',
   inAllTip:
-    'Artist and album rows below the other results, loaded last so they never slow them down. On to start once Lidarr is set up.',
+    'Shows artist and album rows below the other results. They load last, so they never slow search down. Starts on once Lidarr is set up.',
   offForEveryone: 'Music is off for everyone. Turn it on to set it up.',
   metadata: 'Where Music Comes From',
   whereItLives: 'Where It Lives',
@@ -57,7 +57,7 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
   libraries: 'Music Libraries',
   librariesWhere: 'Settings → Media Servers',
   librariesTip:
-    'Each server’s music libraries, under Edit, which say which albums are here.',
+    'Each server’s music libraries, set under Edit. They tell Seerr AI which albums you already have.',
   albumLimits: 'Album Limits',
   albumLimitsWhere: 'Settings → Users',
   albumLimitsTip:

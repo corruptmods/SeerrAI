@@ -33,12 +33,12 @@ const DetailLine = ({ kind, line }: { kind: string; line: string }) => {
 const messages = defineMessages('components.Backfill.Agent.ProposalCard', {
   proposalTitle: 'Waiting for your approval',
   proposalIntro:
-    'Nothing below has been done yet. Approve to do it now, or decline to change nothing.',
+    'None of this has happened yet. Approve to go ahead, or decline to change nothing.',
   approve: 'Approve',
   approveDelete: 'Approve and delete',
   confirmApprove: 'Delete for good?',
   decline: 'Decline',
-  deciding: 'Working…',
+  deciding: 'Working',
 });
 
 /**

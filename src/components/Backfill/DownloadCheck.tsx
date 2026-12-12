@@ -30,7 +30,7 @@ const messages = defineMessages('components.Backfill.DownloadCheck', {
   waiting:
     '{count, plural, one {# download needs you} other {# downloads need you}}',
   empty: 'Nothing found yet.',
-  program: 'Has a program in it: {files}',
+  program: 'Contains a program: {files}',
   archive: 'Only packed files, which {app} can’t import',
   noVideo: 'No video in it',
   sample: 'Only a sample',
@@ -43,9 +43,9 @@ const messages = defineMessages('components.Backfill.DownloadCheck', {
   otherTitle: 'Another title',
   renumberedHave: 'It’s {episode}, “{title}”, which you have',
   renumbered: 'Numbered another way: it’s {episode}, “{title}”',
-  notUpgrade: 'No better than the file there: {offered} against {have}',
-  notUpgradeShort: 'No better than the file there',
-  moreEpisodes: 'The file there also has {also}',
+  notUpgrade: 'No better than the existing file: {offered} against {have}',
+  notUpgradeShort: 'No better than the existing file',
+  moreEpisodes: 'The existing file also has {also}',
   duplicate: 'A better copy is already coming',
   sameTitle: 'The right title, named another way',
   unsureTitle: 'Matched by ID only; the name doesn’t show it’s this title',
@@ -56,13 +56,13 @@ const messages = defineMessages('components.Backfill.DownloadCheck', {
   partial: 'Only part of it came in',
   alreadyImported: 'Already imported',
   unknown: 'Stuck for a reason Download Check doesn’t know',
-  unmapped: 'Which file is which episode can’t be told',
+  unmapped: 'Can’t tell which file is which episode',
   goesInAs: 'Left alone, it would go in as {what}.',
   afterSearch: '{app} blocklisted it and searched again.',
   afterByTitle:
-    '{app} blocklisted it. Backfill looks for the episode by its title, as a search by number finds this again.',
+    '{app} blocklisted it. Backfill searches by episode title, because a search by number would find it again.',
   afterNoSearch:
-    '{app} blocklisted it. Not searched by number, which finds this again.',
+    '{app} blocklisted it. It wasn’t searched for by number, because that would find it again.',
   afterNone:
     '{app} blocklisted it. Nothing’s missing, so nothing was searched.',
   doneReject: 'Rejected',

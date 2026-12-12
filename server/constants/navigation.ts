@@ -1,9 +1,9 @@
 // Sidebar and phone menu items by stable names, in default order. Both share
 // one order, so the menu editor lists exactly what both show; the first shown
 // fill the phone's bottom bar (NAV_BAR_SIZE). Users can reorder and hide items
-// (Discover, Customize), saved in their user settings. An item added later
-// takes its default place in older saved orders and is shown, so nobody has to
-// re-save to see it.
+// (each sidebar item's ⋯ menu, or the phone menu's Edit menu), saved in their
+// user settings. An item added later takes its default place in older saved
+// orders and is shown, so nobody has to re-save to see it.
 export const NAV_ITEMS = [
   // The phone bar's original five.
   'discover',
@@ -24,10 +24,9 @@ export const NAV_ITEMS = [
 
 export type NavItem = (typeof NAV_ITEMS)[number];
 
-// Items nobody can hide. Discover is where the menu is arranged, and on a phone
-// the menu is the only way back to it, so hiding it could make everything
-// unrecoverable. Settings stays for whoever can see it. Everything else can be
-// re-shown from Discover.
+// Items nobody can hide. Discover is the home page, and on a phone the menu is
+// the only way back to it. Settings stays for whoever can see it. Everything
+// else can be re-shown from the menu editor.
 export const NAV_ALWAYS_SHOWN: readonly NavItem[] = ['discover', 'settings'];
 
 export const isNavItem = (value: unknown): value is NavItem =>

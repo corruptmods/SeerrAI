@@ -78,7 +78,7 @@ const messages = defineMessages('components.RequestModal', {
   followingNew:
     'New seasons of <strong>{title}</strong> will be requested as each is announced.',
   followFailed:
-    'The request went through, but following new seasons did not. Use Get New Seasons on the series page.',
+    'Your request was sent, but new seasons couldn’t be turned on. Use Get New Seasons on the series page.',
 });
 
 /** TMDB statuses for a series with no more seasons coming. */

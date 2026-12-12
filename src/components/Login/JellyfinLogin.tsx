@@ -28,13 +28,13 @@ const messages = defineMessages('components.Login', {
   adminerror: 'You must use an admin account to sign in.',
   noadminerror: 'No admin user found on the server.',
   credentialerror: 'The username or password is incorrect.',
-  invalidurlerror: 'Unable to connect to {mediaServerName} server.',
+  invalidurlerror: 'Couldn’t connect to the {mediaServerName} server.',
   tipUsernameHasTrailingWhitespace: 'The username ends with whitespace',
-  signingin: 'Signing In…',
+  signingin: 'Signing In',
   signin: 'Sign In',
   forgotpassword: 'Forgot Password?',
   quickconnect: 'Quick Connect',
-  quickconnecterror: 'Quick Connect failed. Please try again.',
+  quickconnecterror: 'Quick Connect failed. Try again.',
   existingaccounterror:
     'Another account here uses this name as its email. Sign in with it, then link {mediaServerName} in your profile.',
 });

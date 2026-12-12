@@ -119,7 +119,7 @@ const messages = defineMessages('components.MovieDetails', {
   imdbuserscore: 'IMDB User Score – votes: {formattedCount}',
   watchlistSuccess: '<strong>{title}</strong> added to watchlist successfully!',
   watchlistDeleted:
-    '<strong>{title}</strong> Removed from watchlist successfully!',
+    '<strong>{title}</strong> removed from watchlist successfully!',
   watchlistError: 'Something went wrong. Please try again.',
   removefromwatchlist: 'Remove From Watchlist',
   addtowatchlist: 'Add To Watchlist',

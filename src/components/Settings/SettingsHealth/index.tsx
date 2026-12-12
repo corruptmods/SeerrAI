@@ -35,7 +35,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   healthDescription:
     'Whether connected services answer, and what has quietly gone wrong.',
   checkAgain: 'Check Again',
-  checking: 'Checking…',
+  checking: 'Checking',
   checkedAt: 'Checked {time}',
   allClear: 'All clear',
   problems:
@@ -55,7 +55,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
     'Removed {count, plural, one {# request} other {# requests}} no longer linked to a title.',
   removeFailed: 'Could not remove the requests.',
   searchNow: 'Search now',
-  searching: 'Searching…',
+  searching: 'Searching',
   searchDone: 'Search started',
   searchStarted:
     '{count, plural, one {Searching for # missing episode} other {Searching for # missing episodes}} in {service}.',
@@ -91,12 +91,12 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   settingFailed: 'Could not save the setting.',
   fixMatches: 'Fix matches from here',
   fixMatchesTip:
-    'A Fix Match button on each one Seerr AI can put right: it finds the title in Plex by the ID Radarr or Sonarr has, then checks Plex took it.',
+    'Adds a Fix Match button wherever Seerr AI can correct a match. It finds the title in Plex using the ID from Radarr or Sonarr, then checks that Plex accepted it.',
   fixAuto: 'Fix automatically',
   fixAutoTip:
-    'New ones as they’re found, and up to 20 from the nightly check each night, without asking. Admins are told, and each can be undone below.',
+    'Fixes new matches as they’re found, and up to 20 a night from the nightly check, without asking. Admins are told, and you can undo each fix below.',
   fixMatch: 'Fix match',
-  fixing: 'Fixing…',
+  fixing: 'Fixing',
   fixed: 'Fixed: Plex now has {title}.',
   fixRight: 'Plex has it right already.',
   fixGone: 'It’s no longer on Plex.',
@@ -124,7 +124,7 @@ const messages = defineMessages('components.Settings.SettingsHealth', {
   secretsPlainTip:
     'Passwords, API keys and tokens are stored as plain text. Encrypting them is optional.',
   secretsUnreadableTip:
-    'Some are encrypted with a key Seerr AI wasn’t given, so they act as unset. Nothing is deleted: give the key and restart.',
+    'Some are encrypted with a key Seerr AI doesn’t have, so they count as unset. Nothing is deleted. Provide the key and restart.',
   secretsGuide: 'How to encrypt them',
   secretsFix: 'What to do',
   qualityProfiles: 'Quality profiles',

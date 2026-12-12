@@ -22,8 +22,7 @@ const messages = defineMessages('components.Settings.SettingsLidarr', {
   lidarrSettingsDescription:
     'Connect Lidarr to bring music to Seerr AI. Music appears once one server is the default.',
   addlidarr: 'Add Lidarr Server',
-  noDefault:
-    'Mark one Lidarr server as the default: music appears once one is.',
+  noDefault: 'Choose a default Lidarr server. Music appears once you do.',
   deleteServer: 'Delete Lidarr Server',
   deleteServerConfirm: 'Are you sure you want to delete this server?',
   deleteFailed: 'Could not delete the server.',

@@ -42,14 +42,14 @@ const messages = defineMessages(
     plexSignInDescription:
       'Sign in with the Plex account that owns the server. It’s linked to your account here; your email stays as is.',
     plexSignIn: 'Sign In with Plex',
-    plexSigningIn: 'Signing In…',
+    plexSigningIn: 'Signing In',
     plexContinueAs: 'Continue as {name}',
     plexSignedInAs: 'Signed in to Plex as {name}.',
     plexSignInFailed: 'Signing in with Plex did not work. Try again.',
     plexAccountTaken:
       'That Plex account is already linked to someone else here.',
     server: 'Server',
-    loadingServers: 'Finding your Plex servers…',
+    loadingServers: 'Finding your Plex servers',
     noServers:
       'No Plex servers owned by this account were found. Enter the address by hand.',
     serverOption:
@@ -82,13 +82,13 @@ const messages = defineMessages(
     allowSignIn: 'Allow sign-in with {server}',
     allowSignInTip: 'People can sign in with their {server} account',
     connect: 'Connect',
-    connecting: 'Connecting…',
+    connecting: 'Connecting',
     librariesDescription:
       'The libraries Seerr AI scans. You can change them later under Edit.',
     filmsAndSeries: 'Films and Series',
     music: 'Music',
     noneFound: 'None were found.',
-    syncingLibraries: 'Finding libraries…',
+    syncingLibraries: 'Finding libraries',
     librariesFailed:
       'The libraries could not be listed. Try again, or choose them later from Edit.',
     retry: 'Try Again',

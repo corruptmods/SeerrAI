@@ -85,13 +85,13 @@ const messages = defineMessages('components.Subtitles.SubtitlesCard', {
   aboutTranscribe: 'Transcribe: AI subtitles from the audio, not done yet',
   aboutTranscribeSeries:
     'Transcribe: AI subtitles from the audio, {left} of {total} to do',
-  transcribingNow: 'Transcribing now…',
-  transcribingEpisode: 'Transcribing S{season} E{episode}…',
-  waitingInBazarr: 'Waiting its turn in Bazarr…',
-  waitingInBazarrEpisode: 'S{season} E{episode} waiting its turn in Bazarr…',
+  transcribingNow: 'Transcribing now',
+  transcribingEpisode: 'Transcribing S{season} E{episode}',
+  waitingInBazarr: 'Waiting its turn in Bazarr',
+  waitingInBazarrEpisode: 'S{season} E{episode} waiting its turn in Bazarr',
   transcribingQueued: '{count} more queued',
-  searchingNow: 'Searching for the missing subtitles…',
-  searchWaiting: 'The search is waiting its turn in Bazarr…',
+  searchingNow: 'Searching for the missing subtitles',
+  searchWaiting: 'The search is waiting its turn in Bazarr',
   jobsAhead: '{count, plural, one {# job} other {# jobs}} ahead of it',
   bazarrBusy: 'Bazarr has been busy with other jobs for {time}',
   jobProgress: '{value} of {max}',
@@ -116,7 +116,7 @@ const messages = defineMessages('components.Subtitles.SubtitlesCard', {
   couldNot: 'That did not work: {reason}',
   deleteTitle: 'Delete Subtitle File',
   deleteConfirm:
-    'Delete {file}? {mediaServerName} and Bazarr stop offering it, and it cannot be undone.',
+    'Delete {file}? {mediaServerName} and Bazarr will stop offering it. This can’t be undone.',
   deleted: 'Subtitle file deleted.',
   transcribeStarted:
     'Transcribing. It shows here when Whisper is done, which can take a while.',

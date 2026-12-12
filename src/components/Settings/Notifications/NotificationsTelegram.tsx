@@ -34,14 +34,14 @@ const messages = defineMessages('components.Settings.Notifications', {
     'The thread/topic ID must be a positive whole number',
   telegramsettingssaved: 'Telegram notification settings saved successfully!',
   telegramsettingsfailed: 'Telegram notification settings failed to save.',
-  toastTelegramTestSending: 'Sending Telegram test notification…',
+  toastTelegramTestSending: 'Sending Telegram test notification',
   toastTelegramTestSuccess: 'Telegram test notification sent!',
   toastTelegramTestFailed: 'Telegram test notification failed to send.',
   sendSilently: 'Send Silently',
   sendSilentlyTip: 'Send notifications with no sound',
   approvalButtons: 'Approve and Decline Buttons',
   approvalButtonsTip:
-    'Adds Approve and Decline to requests waiting for approval, for people whose account has their own Telegram chat ID and can manage requests. Needs no open port, but the bot must have no webhook and not be used by another program',
+    'Adds Approve and Decline buttons to requests waiting for approval, for people who can manage requests and have their own Telegram chat ID. Needs no open port, but the bot must have no webhook and no other program using it',
 });
 
 const NotificationsTelegram = () => {

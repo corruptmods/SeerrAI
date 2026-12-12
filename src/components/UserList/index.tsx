@@ -78,7 +78,7 @@ const messages = defineMessages('components.UserList', {
     'They can no longer sign in to {mediaServerName}; their account and watch history stay there',
   notdeleted: 'The user was not deleted: {detail}',
   createlocaluser: 'Create Local User',
-  creating: 'Creating…',
+  creating: 'Creating',
   create: 'Create',
   validationpasswordminchars: 'Use at least 8 characters',
   usercreatedfailed: 'Something went wrong while creating the user.',
@@ -88,10 +88,10 @@ const messages = defineMessages('components.UserList', {
   email: 'Email Address',
   password: 'Password',
   passwordinfodescription:
-    'Configure an application URL and enable email notifications to allow automatic password generation.',
+    'To email a generated password, set the application URL and turn on email notifications.',
   autogeneratepassword: 'Automatically Generate Password',
   autogeneratepasswordTip: 'Email a server-generated password to the user',
-  validationUsername: 'You must provide an username',
+  validationUsername: 'Username required',
   validationEmail: 'Email required',
   sortBy: 'Sort by {field}',
   sortByUser: 'Sort by username',
@@ -103,9 +103,8 @@ const messages = defineMessages('components.UserList', {
   toggleSortDirectionAria: 'Toggle sort direction',
   ascending: 'ascending',
   descending: 'descending',
-  searchUsers: 'Search…',
-  localLoginDisabled:
-    'The <strong>Enable Local Sign-In</strong> setting is currently disabled.',
+  searchUsers: 'Search',
+  localLoginDisabled: '<strong>Enable Local Sign-In</strong> is turned off.',
 });
 
 type Sort =

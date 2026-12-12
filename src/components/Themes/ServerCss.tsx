@@ -22,7 +22,7 @@ const messages = defineMessages('components.Themes.ServerCss', {
     '@import url("https://theme-park.dev/css/base/overseerr/nord.css");\n\n/* Rounder buttons for everyone */\n[data-seerr="button"] {\n  border-radius: 999px;\n}',
   hooksTitle: 'Styles that survive updates',
   hooks:
-    'Style the names in the <link>list of style hooks</link>, such as <code>data-seerr="title-card"</code>; anything else may change between versions.',
+    'Only use the names in the <link>list of style hooks</link>, such as <code>data-seerr="title-card"</code>. Anything else may change in a future version.',
   safeTitle: 'If a style breaks things',
   safe: 'Add <code>?safe</code> to any address to open Seerr AI without custom CSS. <link>Open this page that way</link>.',
   saveCss: 'Save CSS',

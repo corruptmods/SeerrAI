@@ -31,7 +31,7 @@ const messages = defineMessages('components.Subtitles.SubtitleSearchModal', {
   noneQueued:
     'No provider had the missing subtitle. It is already queued to be transcribed from the audio.',
   noneNotMissing:
-    'No provider has another subtitle. Nothing was transcribed, as it would replace yours; tap Transcribe to do it anyway.',
+    'No provider has another subtitle. Nothing was transcribed, because that would replace yours. Tap Transcribe to do it anyway.',
   noneNotMissingPlain: 'No provider has another subtitle for this.',
   noneUnavailable:
     'No provider has the missing subtitle, and Bazarr has no Whisper to transcribe one.',

@@ -22,7 +22,7 @@ const messages = defineMessages(
     telegramsettingsfailed: 'Telegram notification settings failed to save.',
     telegramChatId: 'Chat ID',
     telegramChatIdTipLong:
-      '<TelegramBotLink>Start a chat</TelegramBotLink>, add <GetIdBotLink>@get_id_bot</GetIdBotLink>, and issue the <code>/my_id</code> command',
+      '<TelegramBotLink>Start a chat</TelegramBotLink>, add <GetIdBotLink>@get_id_bot</GetIdBotLink>, and send the <code>/my_id</code> command',
     telegramMessageThreadId: 'Thread/Topic ID',
     telegramMessageThreadIdTip: 'For a group chat with topics: the topic’s ID',
     sendSilently: 'Send Silently',

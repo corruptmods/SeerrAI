@@ -27,7 +27,7 @@ const messages = defineMessages(
       'Pushbullet notification settings saved successfully!',
     pushbulletSettingsFailed:
       'Pushbullet notification settings failed to save.',
-    toastPushbulletTestSending: 'Sending Pushbullet test notification…',
+    toastPushbulletTestSending: 'Sending Pushbullet test notification',
     toastPushbulletTestSuccess: 'Pushbullet test notification sent!',
     toastPushbulletTestFailed: 'Pushbullet test notification failed to send.',
     validationTypes: 'You must select at least one notification type',

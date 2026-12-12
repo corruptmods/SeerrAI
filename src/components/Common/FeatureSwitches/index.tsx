@@ -37,7 +37,7 @@ const messages = defineMessages('components.Common.FeatureSwitches', {
   subtitlesTip: 'Subtitles on title pages and episodes, from Bazarr',
   autoFix: 'Fix Reported Problems',
   autoFixTip:
-    'Fixes reported issues right away: subtitles, missing episodes, broken or wrong files. Comments with what it did',
+    'Fixes reported problems right away: subtitles, missing episodes, broken or wrong files. It comments with what it did',
   siri: 'Siri Reports',
   siriTip:
     'Say “Fix this show” to Siri to report what’s playing, with the shortcut on the Siri page',
@@ -69,13 +69,13 @@ const messages = defineMessages('components.Common.FeatureSwitches', {
     'Likely cause and fix on each issue (issue managers). Sends the issue and comments',
   aiReports: 'Understand Reports',
   aiReportsTip:
-    'Works out what a report asks for when the usual rules can’t tell. Sends the report’s words only',
+    'Works out what a report asks for when simple matching can’t. Sends only the report’s text',
   aiLogs: 'Explain Logs',
   aiLogsTip:
     'Explains log entries in plain English (admins). Keys, tokens and emails are removed first',
   aiBackfill: 'Backfill Second Opinion',
   aiBackfillTip:
-    'Places pack files with unclear names, for an admin to check, and names the releases likely to hold a song nothing else finds. Sends series and song titles, episode titles, and release and file names',
+    'Matches pack files with unclear names, for an admin to check, and suggests releases that may hold a song nothing else finds. Sends series and song titles, episode titles, and release and file names',
   aiAgent: 'Admin Agent',
   aiAgentTip:
     'Finds what Backfill can’t, on its own or when an admin asks. Sends titles, episode lists and release names',

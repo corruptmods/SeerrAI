@@ -17,7 +17,7 @@ import useSWR, { mutate as globalMutate } from 'swr';
 const messages = defineMessages('components.Settings.SettingsTrakt', {
   title: 'Trakt',
   description:
-    'The key Seerr AI reads Trakt with. With it, people can paste a public Trakt list or watchlist link into Import on any of their lists and have their public Trakt watchlist requested. With Use What People Watched on Trakt on, what they watched there also counts as watched. Each person adds their Trakt username in their profile, which must be public; nobody signs in to Trakt.',
+    'The Client ID Seerr AI uses to read Trakt. With it, people can paste a public Trakt list or watchlist link into Import on any of their lists, and have their public Trakt watchlist requested. With Use What People Watched on Trakt on, what they watched there also counts as watched. Each person adds their Trakt username in their profile, and that profile must be public. Nobody signs in to Trakt.',
   addTrakt: 'Add Trakt',
   usedBy: 'Used by',
   listsAndWatchlists: 'List imports and watchlists',

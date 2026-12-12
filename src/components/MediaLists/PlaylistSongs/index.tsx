@@ -30,14 +30,14 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
   emptyNoImport: 'No songs yet.',
   readProblem: 'It couldn’t be read last time: {problem}',
   empty:
-    'No songs yet. Import a Spotify or Apple Music playlist’s share link to bring its songs in, and they’re requested for you.',
+    'No songs yet. Import a Spotify or Apple Music playlist link and its songs are requested for you.',
   notLinked:
-    'Import a Spotify or Apple Music playlist’s share link to bring its songs in.',
-  matching: 'Finding it…',
+    'Import a Spotify or Apple Music playlist link to bring its songs in.',
+  matching: 'Finding it',
   queued: 'About to be requested',
   limit: 'Waiting for your limit',
   limitTip:
-    'Requested by itself once your song limit allows it, the next day or after.',
+    'It will be requested automatically once your song limit allows it.',
   approval: 'Waiting for approval',
   requested: 'Requested',
   here: 'Here or on its way',
@@ -45,17 +45,17 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
   failed: 'Can’t be requested',
   notGot: 'Couldn’t be downloaded',
   notGotTip:
-    'No download of its album with this song could be got. Try again to look once more.',
+    'No download of its album with this song could be found. Try again to search once more.',
   unmatched: 'Not found',
   unmatchedTip:
-    'MusicBrainz doesn’t know this song, so it can’t be requested yet. Music that’s only on Spotify or YouTube often isn’t there. It’s looked for again each week.',
+    'MusicBrainz doesn’t have this song, so it can’t be requested yet. Songs only on Spotify or YouTube are often missing. We check again every week.',
   notFoundTitle: 'Not found on MusicBrainz',
   notFoundIntro:
-    'These can’t be requested yet: MusicBrainz, where songs are found for Lidarr, doesn’t know them. Songs released only on Spotify or YouTube often aren’t there. Each is looked for again every week, or now with Try again.',
+    'These songs aren’t on MusicBrainz, which Lidarr uses to find music, so they can’t be requested yet. Songs only on Spotify or YouTube are often missing. We check again every week, or now with Try again.',
   tryAgain: 'Try again',
   addToMusicBrainz: 'Add to MusicBrainz',
   addToMusicBrainzTip:
-    'Opens Harmony with its album filled in from Deezer, ready to add to MusicBrainz. Once it’s added, Try again to request it.',
+    'Opens Harmony with this album filled in from Deezer, ready to add to MusicBrainz. Once it’s added, use Try again to request it.',
   remove: 'Take off the playlist',
   waitingToSearch:
     'Albums with nothing found yet, to be searched again later: {count}',

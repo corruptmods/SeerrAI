@@ -30,7 +30,7 @@ import { useDrag, useDrop } from 'react-aria';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Discover.DiscoverSliderEdit', {
-  deletesuccess: 'Sucessfully deleted slider.',
+  deletesuccess: 'Slider deleted.',
   deletefail: 'Failed to delete slider.',
   remove: 'Remove',
   moveUp: 'Move up',

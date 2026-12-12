@@ -42,7 +42,7 @@ const messages = defineMessages(
     priorityUrgent: 'Urgent',
     ntfysettingssaved: 'Ntfy notification settings saved successfully!',
     ntfysettingsfailed: 'Ntfy notification settings failed to save.',
-    toastNtfyTestSending: 'Sending ntfy test notification…',
+    toastNtfyTestSending: 'Sending ntfy test notification',
     toastNtfyTestSuccess: 'Ntfy test notification sent!',
     toastNtfyTestFailed: 'Ntfy test notification failed to send.',
     validationNtfyUrl: 'You must provide a valid URL',
@@ -51,12 +51,12 @@ const messages = defineMessages(
     validationTypes: 'You must select at least one notification type',
     approvalButtons: 'Approve and Decline Buttons',
     approvalButtonsTip:
-      'Adds Approve and Decline to requests waiting for approval. The phone sends a press straight to the Application URL, so it must be able to reach it. Anyone who can read this topic can use them',
+      'Adds Approve and Decline buttons to requests waiting for approval. A press goes from the phone straight to the Application URL, so the phone must be able to reach it. Anyone who can read this topic can use the buttons',
     approvalButtonsNeedUrl:
       'Set the Application URL in Settings → General to use these',
     approveAs: 'Approve As',
     approveAsTip:
-      'Whose approval the buttons give; it must be an account that can manage requests',
+      'The account the buttons approve as. It must be able to manage requests',
   }
 );
 

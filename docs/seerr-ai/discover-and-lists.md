@@ -9,9 +9,22 @@ Press the pencil button at the bottom right of Discover.
 - **Rows**: each row has **Show on my home page**. Your choice is yours alone; **Show All Rows** undoes it.
 - **Admins** get **Customize Discover** to arrange the page for everyone: order, rows on or off, new rows. There, a row's switch is **Shown to everyone**, and the eye hides it for you only. Resetting to default clears what everyone hid.
 - **Your networks**: in the **Networks** row, add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
-- **Your menu**: the sidebar shows a handle, arrows and an eye on each item. Drag or move items into your order, and hide the ones you don't use. On a phone, press **Arrange menu** on the bar at the bottom; the first five items you show go on the bar (**On the bar**), the rest in its menu. **Reset Menu** puts everything back.
 
-Save keeps it all; leaving drops it. Discover and Settings can't be hidden. Items you can't use stay hidden, and new items appear in their usual place.
+Save keeps it all; leaving drops it.
+
+## Your menu
+
+Point at an item in the sidebar and press its **⋯** button:
+
+- **Reorder menu**: drag items into the order you like. You can also point at an item and use its arrows, or focus its handle and press the up or down arrow key.
+- **Show or hide items**: switch off what you don't use. Hidden items stay in the list, so you can switch them back on.
+- **Hide Movies** (or whichever item it is) hides that one item straight away.
+
+The first two open the same editor in the sidebar; switch between **Reorder** and **Show or hide** at the top. Nothing changes until you press **Save Changes**. **Cancel** (or Esc) leaves your menu as it was, and **Reset** puts everything back in the usual order, all shown.
+
+On a phone, press **More** on the bar at the bottom, then **Edit menu**. The first five items you show go on the bar (**On the bar**), the rest in its menu. On a tablet, **Edit menu** is at the end of the sidebar.
+
+Discover and Settings can't be hidden. Items you can't use stay hidden, and new items appear in their usual place.
 
 ### Rows Seerr AI adds
 

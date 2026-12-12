@@ -38,7 +38,7 @@ import * as Yup from 'yup';
 const messages = defineMessages('components.Settings.SettingsAppearance', {
   appearance: 'Appearance',
   description:
-    'The default look, and the sign-in page’s. Everyone can still pick their own.',
+    'The default look, including the sign-in page. Everyone can still pick their own.',
   defaultTheme: 'Default theme',
   mode: 'Mode',
   modeAuto: 'Match the person’s device',

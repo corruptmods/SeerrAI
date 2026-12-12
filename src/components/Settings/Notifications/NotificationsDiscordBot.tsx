@@ -31,9 +31,9 @@ const messages = defineMessages(
   'components.Settings.Notifications.DiscordBot',
   {
     intro:
-      'Seerr AI can run its own Discord bot, which posts each request waiting for approval to a channel with Approve and Decline buttons. It connects out to Discord, so no port has to be open. It’s separate from Discord notifications, which keep working as they are.',
+      'Seerr AI can run its own Discord bot. It posts each request waiting for approval to a channel, with Approve and Decline buttons. It connects out to Discord, so you don’t need to open a port. Your Discord notifications are separate and keep working.',
     statusOff: 'The Discord bot is off.',
-    statusConnecting: 'Connecting to Discord…',
+    statusConnecting: 'Connecting to Discord',
     statusConnected: 'Connected to Discord as {name}.',
     statusRetrying:
       'Lost the connection to Discord; trying again. Discord said: {detail}',
@@ -52,7 +52,7 @@ const messages = defineMessages(
     botToken: 'Bot Token',
     tokenSaved: 'Saved; leave blank to keep it',
     checkToken: 'Check and Save Token',
-    checking: 'Checking…',
+    checking: 'Checking',
     botIs: 'The token works: this is {name}.',
     codeGrant:
       'Turn off <strong>Requires OAuth2 Code Grant</strong> on the Bot page, or Discord won’t let you invite it.',
@@ -74,19 +74,19 @@ const messages = defineMessages(
       'Requests waiting for approval are posted here. Everyone who can see the channel sees them, but only the approvers in the next step can use the buttons.',
     server: 'Server',
     channel: 'Channel',
-    choose: 'Choose…',
+    choose: 'Choose',
     cantPost: '{channel} (the bot lacks permission here)',
     saveChannel: 'Save Channel',
     channelSaved: 'Channel saved.',
     step5Title: 'Link the approvers',
     step5Text:
-      'A press counts as whoever made it, so each person who approves needs their Discord user ID in <strong>Profile → Settings → Notifications → Discord</strong>. To copy it, turn on <strong>Developer Mode</strong> in Discord (User Settings → Advanced), then right-click your name and choose <strong>Copy User ID</strong>. Presses from anyone else are refused and change nothing.',
+      'Each button press counts as the person who pressed it, so every approver needs their Discord user ID in <strong>Profile → Settings → Notifications → Discord</strong>. To copy it, turn on <strong>Developer Mode</strong> in Discord (User Settings → Advanced), then right-click your name and choose <strong>Copy User ID</strong>. Presses from anyone else are refused and change nothing.',
     linked: 'Linked',
     notLinked: 'No Discord user ID',
     shared: 'Shares an ID with another approver, so neither works',
     step6Title: 'Send a test, then turn it on',
     step6Text:
-      'The test message has the buttons too, but pressing them only says it’s a test and whether that Discord account is linked.',
+      'The test message has the buttons too. Pressing them only tells you it’s a test and whether your Discord account is linked.',
     sendTest: 'Send Test Message',
     testSent: 'Test message sent.',
     testFailed: 'The test message wasn’t sent.',

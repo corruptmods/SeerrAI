@@ -16,6 +16,15 @@ const TTL_SECONDS = 6 * 3600;
 
 const TIMEOUT_MS = 15_000;
 
+/**
+ * The last chart Apple gave for each country and kind, served while its feed
+ * fails (it answers 502 now and then) rather than showing no chart.
+ */
+const lastGood = new Map<string, AppleChartEntry[]>();
+
+/** Forgets the charts kept for failures (for tests). */
+export const forgetLastCharts = (): void => lastGood.clear();
+
 export type AppleChartKind = 'songs' | 'albums';
 
 /** One song or album on a chart. */
@@ -61,6 +70,22 @@ class AppleChartsAPI extends ExternalAPI {
 
   /** A country's chart ("us", "gb"), most played first. */
   public async mostPlayed(
+    country: string,
+    kind: AppleChartKind
+  ): Promise<AppleChartEntry[]> {
+    const key = `${country}/${kind}`;
+    try {
+      const entries = await this.readChart(country, kind);
+      if (entries.length) lastGood.set(key, entries);
+      return entries;
+    } catch (e) {
+      const kept = lastGood.get(key);
+      if (kept) return kept;
+      throw e;
+    }
+  }
+
+  private async readChart(
     country: string,
     kind: AppleChartKind
   ): Promise<AppleChartEntry[]> {

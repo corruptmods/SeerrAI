@@ -55,11 +55,11 @@ const messages = defineMessages('components.AiChat.AiChatPanel', {
   removePhoto: 'Remove the Photo',
   photoAlt: 'The photo sent',
   photoUnreadable: 'That photo could not be opened. Try a JPEG or PNG.',
-  placeholderPhoto: 'Ask about the photo…',
-  placeholder: 'Describe it or ask…',
-  placeholderFix: 'Ask, or report a problem…',
+  placeholderPhoto: 'Ask about the photo',
+  placeholder: 'Describe it or ask',
+  placeholderFix: 'Ask, or report a problem',
   send: 'Send',
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
   nothingFound: 'Nothing matched. Try describing it another way.',
   openFix: 'Follow it',
   confirmFix: 'Go Ahead',
@@ -77,7 +77,7 @@ const messages = defineMessages('components.AiChat.AiChatPanel', {
   setCount:
     '{count, plural, one {# title} other {# titles}} from {name}, oldest first.',
   setCountMore:
-    'The {count} best known titles from {name}, oldest first; there are more.',
+    'Showing the {count} best known titles from {name}, oldest first. There are more.',
   showAll: 'Show All {count}',
 });
 

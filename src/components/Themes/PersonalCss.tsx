@@ -26,8 +26,7 @@ const messages = defineMessages('components.Themes.PersonalCss', {
   failed: 'Something went wrong while saving your CSS.',
   tooLarge: 'This is too long: 32 KB at most.',
   notText: 'This isn’t CSS.',
-  import:
-    '@import can’t be used here: styles can’t be brought in from elsewhere.',
+  import: '@import can’t be used here. Styles can’t be loaded from elsewhere.',
   url: 'Pictures and fonts must come from this server, so {address} can’t be used. Use a path like /my-picture.png.',
   script: '{what} can’t be used: it runs code.',
 });

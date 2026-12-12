@@ -25,13 +25,13 @@ const messages = defineMessages(
     password: 'Password',
     usernameRequired: 'You must provide a username',
     passwordRequired: 'You must provide a password',
-    saving: 'Adding…',
+    saving: 'Adding',
     save: 'Link',
     errorUnauthorized:
-      'Unable to connect to {mediaServerName} using your credentials',
+      'Couldn’t sign in to {mediaServerName} with those details.',
     errorExists: 'This account is already linked to a {applicationName} user',
     errorDisabled: 'This {mediaServerName} account is switched off.',
-    errorUnknown: 'An unknown error occurred',
+    errorUnknown: 'Something went wrong.',
     quickConnect: 'Use Quick Connect',
     siloCode: 'Use a code from Silo instead',
     siloPasswordChange:

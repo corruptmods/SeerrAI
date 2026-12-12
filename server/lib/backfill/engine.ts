@@ -161,7 +161,7 @@ import type {
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAxiosError } from 'axios';
-import { In, IsNull, Like, MoreThan, Not } from 'typeorm';
+import { In, IsNull, LessThan, Like, MoreThan, Not } from 'typeorm';
 
 /*
  * Backfill's engine.
@@ -204,6 +204,14 @@ const PACE_MIN_MS = 5_000;
 const PROBE_SWEEP_EVERY_MS = 10 * 60_000;
 /** A probe this old is orphaned; probes are read within a minute. */
 const PROBE_LEFT_AFTER_MS = 10 * 60_000;
+/**
+ * A download kept when its job ended (files that didn't import, or a job
+ * that failed with them all in) is removed this long after, so it doesn't
+ * stay in the client for good; there's time to import by hand first.
+ */
+export const KEPT_DOWNLOAD_MS = 14 * 24 * 60 * 60_000;
+/** How often finished jobs are checked for downloads past that time. */
+const KEPT_SWEEP_EVERY_MS = 6 * 60 * 60_000;
 const METADATA_GIVE_UP_MS = 30 * 60_000;
 const IMPORT_GIVE_UP_MS = 3 * 60 * 60_000;
 const MAX_LOG_LINES = 300;
@@ -556,6 +564,7 @@ class Backfill {
   private probing = new Set<string>();
   // The first sweep waits a full interval after start too.
   private sweptAt = Date.now();
+  private keptSweptAt = 0;
   /** Settles when the running tick, if any, ends. */
   private ticked: Promise<void> = Promise.resolve();
   /** Gives up on torrents that stall, can't finish or crawl. */
@@ -2940,6 +2949,91 @@ class Backfill {
    * category that downloaded nothing, belong to no download, aren't being
    * read now, and are old enough to be orphaned.
    */
+  /**
+   * Removes downloads that finished jobs kept, once KEPT_DOWNLOAD_MS has
+   * passed, unless a running job or song fetch uses the same one. A job's
+   * download id is cleared once its download is gone, so it is checked once.
+   */
+  public async sweepKept(now = Date.now()): Promise<number> {
+    // A clock set back counts as due rather than waiting out the gap.
+    if (
+      now >= this.keptSweptAt &&
+      now - this.keptSweptAt < KEPT_SWEEP_EVERY_MS
+    ) {
+      return 0;
+    }
+    this.keptSweptAt = now;
+    const jobs = getRepository(BackfillJob);
+    const finished = await jobs.find({
+      where: {
+        status: In(['done', 'failed']),
+        downloadId: Not(IsNull()),
+        finishedAt: LessThan(new Date(now - KEPT_DOWNLOAD_MS)),
+      },
+    });
+    if (!finished.length) return 0;
+    const inUse = new Set(
+      [
+        ...(await jobs.find({
+          select: { id: true, downloadId: true },
+          where: {
+            status: Not(In(['done', 'failed'])),
+            downloadId: Not(IsNull()),
+          },
+        })),
+        ...(await getRepository(SongFetch).find({
+          select: { id: true, downloadId: true },
+          where: {
+            downloadId: Not(IsNull()),
+            status: In(['queued', 'searching', 'downloading', 'importing']),
+          },
+        })),
+      ].map((j) => j.downloadId!.toLowerCase())
+    );
+    let removed = 0;
+    for (const job of finished) {
+      if (inUse.has(job.downloadId!.toLowerCase())) continue;
+      try {
+        // A client removed from Seerr can't be asked; one that can't be
+        // reached now is asked again next time.
+        const gone = !getSettings().downloadClients.some(
+          (c) => c.id === job.clientId
+        );
+        if (!gone && (await this.stillInClient(job))) {
+          await this.removeDownload(job);
+          this.note(
+            job,
+            'info',
+            'Removed the download kept when this finished, as nothing more was imported from it'
+          );
+          removed += 1;
+        }
+        await jobs.update({ id: job.id }, { downloadId: null, log: job.log });
+      } catch (e) {
+        logger.debug('Could not remove a kept download yet', {
+          label: LABEL,
+          jobId: job.id,
+          errorMessage: message(e),
+        });
+      }
+    }
+    if (removed) {
+      logger.info(`Removed ${removed} downloads kept by finished jobs`, {
+        label: LABEL,
+      });
+    }
+    return removed;
+  }
+
+  /** Whether a job's download is still in its client; throws if unknown. */
+  private async stillInClient(job: BackfillJob): Promise<boolean> {
+    const client = this.clientById(job.clientId);
+    if (job.protocol === 'torrent') {
+      return !!(await torrentClientFor(client).findTorrent(job.downloadId!));
+    }
+    return !!(await usenetClientFor(client).getJob(job.downloadId!));
+  }
+
   private async sweepProbes(now = Date.now()): Promise<number> {
     // A clock set back counts as due rather than waiting out the gap.
     if (now >= this.sweptAt && now - this.sweptAt < PROBE_SWEEP_EVERY_MS) {
@@ -3143,7 +3237,7 @@ class Backfill {
       !selected.some((e) => e.overridden)
     ) {
       throw new Error(
-        'Nothing in this pack was turned down only by the quality profile, so it cannot be approved anyway.'
+        'Nothing in this pack was turned down only by the quality profile, so it can’t be downloaded anyway.'
       );
     }
     if (!selected.length) {
@@ -3268,7 +3362,7 @@ class Backfill {
                   : ''
               }${
                 selected.some((e) => e.overridden)
-                  ? `, ${selected.filter((e) => e.overridden).length} turned down by ${appOf(row.kind)}'s quality profile and approved anyway`
+                  ? `, ${selected.filter((e) => e.overridden).length} below ${appOf(row.kind)}'s quality profile and downloaded anyway`
                   : ''
               }${leftOut})`,
             },
@@ -3786,6 +3880,12 @@ class Backfill {
           );
         }
       }
+      await this.sweepKept().catch((e) =>
+        logger.warn('Could not remove downloads kept by finished jobs', {
+          label: LABEL,
+          errorMessage: message(e),
+        })
+      );
       await this.sweepProbes().catch((e) =>
         logger.warn(
           'Could not check the torrent client for magnet probes left behind',

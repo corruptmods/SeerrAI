@@ -20,18 +20,18 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsBackfill', {
   backfill: 'Backfill',
   description:
-    'Finds what Sonarr couldn’t by searching again, through Prowlarr under every name or through Sonarr, Radarr and Lidarr, checks each file, and downloads only what you approve.',
+    'Searches again for titles Sonarr couldn’t find, using Prowlarr or Sonarr, Radarr and Lidarr. It checks each file and downloads only what you approve.',
   enabled: 'Enable Backfill',
   enabledTip: 'Scans run on a schedule (Settings → Jobs & Cache).',
   prowlarr: 'Prowlarr',
   prowlarrAt:
     'Searches Prowlarr at {address}. <ServicesLink>Change it in Services</ServicesLink>.',
   prowlarrMissing:
-    'Searching with Prowlarr needs it set up. <ServicesLink>Set it up in Settings → Services</ServicesLink>, or search with Sonarr, Radarr and Lidarr.',
+    'Prowlarr isn’t set up yet. <ServicesLink>Set it up in Settings → Services</ServicesLink>, or search with Sonarr, Radarr and Lidarr.',
   search: 'Searching',
   searchWith: 'Search with',
   searchWithTip:
-    'Prowlarr searches every name a title goes by and whole packs, so it finds more for stuck titles. Sonarr, Radarr and Lidarr search by their own ids and say which episode, film or album each release is. Both does both, and uses more of your indexers’ searches.',
+    'Prowlarr searches every name a title goes by, and whole packs, so it finds more for stuck titles. Sonarr, Radarr and Lidarr search by their own IDs and know which episode, film or album each release is. Both does both, but uses more of your indexers’ searches.',
   searchArrs: 'Sonarr, Radarr and Lidarr',
   searchBoth: 'Both',
   downloads: 'Downloads',
@@ -54,7 +54,7 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
     'Hours a new episode or film is left to Sonarr or Radarr once it’s out',
   searchAfterArr: 'Search right after Sonarr, Radarr or Lidarr finds nothing',
   searchAfterArrTip:
-    'Titles requested in the last 3 days are searched about 20 minutes after their own search comes up empty, instead of waiting for the hours above and the next scan. Each is searched once this way.',
+    'For titles requested in the last 3 days: search about 20 minutes after Sonarr, Radarr or Lidarr comes up empty, instead of waiting for the hours above and the next scan. Each title is searched this way once.',
   includeCutoffUnmet: 'Treat files below the cutoff as gaps',
   includeCutoffUnmetTip: 'Off: packs that only upgrade files aren’t offered.',
   includeSpecials: 'Include specials (season 0)',
@@ -63,7 +63,7 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   archiveOrg: 'Internet Archive',
   archiveOrgEnabled: 'Search archive.org when nothing usable is found',
   archiveOrgEnabledTip:
-    'Films, TV episodes and music that people uploaded to the Internet Archive (archive.org), matched strictly. What it finds always waits for your approval, with its licence and collection shown; nothing downloads on its own. Downloads go to the torrent client above (not rTorrent, which can’t download from archive.org’s servers).',
+    'Looks for films, TV episodes and music that people uploaded to the Internet Archive (archive.org), with strict matching. Anything it finds waits for your approval, with its licence and collection shown. Nothing downloads on its own. Downloads go to the torrent client above (not rTorrent, which can’t download from archive.org’s servers).',
   archiveOrgMovies: 'Movies',
   archiveOrgSeries: 'TV episodes',
   archiveOrgMusic: 'Music',
@@ -85,14 +85,14 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   maxMusicJobsTip: 'Albums, and songs taken from albums.',
   stallHours: 'Give up on a torrent after this many hours without progress',
   stallHoursTip:
-    'Also when nobody sharing it has had a complete copy for that long, so it can’t finish. Paused or queued time doesn’t count. 0 waits forever.',
+    'Also gives up when no one sharing it has had a complete copy for that long. Paused or queued time doesn’t count. 0 waits forever.',
   slowHours: 'Give up on a torrent that would take longer than this many hours',
   slowHoursTip:
     'Judged by its speed over the last four hours. Paused or queued time doesn’t count. 0 never gives up.',
   minFreeSpaceGb: 'Keep free on the series’ disk (GB)',
   stepDown: 'Step down a quality preset',
   stepDownTip:
-    'A title on one of Seerr AI’s quality presets (Settings → Quality) that nothing is grabbed for moves to the next looser preset, then back once something is.',
+    'If nothing can be downloaded for a title on one of Seerr AI’s quality presets (Settings → Quality), it moves to the next looser preset. It moves back once something downloads.',
   stepDownDays: 'Days before it steps down',
   historyDays: 'Days to keep finished downloads',
   historyDaysTip:
@@ -103,7 +103,7 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   openBackfill: 'Open Backfill',
   agent: 'Admin agent',
   agentTip:
-    'An AI that digs further when Backfill finds nothing (needs AI and Admin Agent on). It replaces or deletes nothing without your approval.',
+    'An AI that keeps looking when Backfill finds nothing. Needs AI and Admin Agent on. It never replaces or deletes anything without your approval.',
   agentAutoRun: 'Step in on its own',
   agentAutoRunTip:
     'Steps in when Backfill finds nothing for a requested or reported title. Off: only when an admin asks.',
@@ -113,7 +113,7 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   agentMaxSteps: 'Steps it may take in one go',
   agentAutoContinue: 'Times it carries on by itself',
   agentAutoContinueTip:
-    'Extra goes it takes on its own when out of steps, if the last started a download. 0 waits for you.',
+    'Extra tries it makes on its own after running out of steps, if the last one started a download. 0 waits for you.',
   agentKeepDays: 'Days to keep finished conversations',
   agentKeepDaysTip:
     'Older ones are deleted; 0 keeps them. Downloads are never touched.',

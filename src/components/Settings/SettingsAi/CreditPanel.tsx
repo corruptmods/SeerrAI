@@ -21,7 +21,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   credit: 'Credit',
   description:
-    'Providers don’t share your balance, so it’s your entered balance minus spending since.',
+    'Providers don’t share your balance, so this is the balance you entered minus what has been spent since.',
   outOfCredit:
     'The account ran out of credit on {date}. AI features fail until it’s topped up.',
   addCredit: 'Add credit',
@@ -30,10 +30,10 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   left: 'Left',
   leftUnknown: 'Enter your balance below',
   fromProvider:
-    "From {provider}'s own spending report: everything the account spent, counted in whole days (UTC).",
+    'From {provider}’s spending report. Covers everything the account spent, in whole days (UTC).',
   estimated:
     'Estimated from Seerr AI’s own requests at the prices below. Other use of this account isn’t counted.',
-  unpriced: 'Not counted, as there is no price for it: {models}.',
+  unpriced: 'Not counted, because there is no price for: {models}.',
   providerProblem:
     "{provider}'s spending report could not be read, so this is Seerr AI's own estimate: {reason}",
   balance: 'Balance Now',
@@ -54,7 +54,7 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   pasteKey: 'Paste the admin key',
   prices: 'Prices',
   pricesTip:
-    'US dollars per million tokens. Used for estimates without an admin key; thinking counts as output.',
+    'US dollars per million tokens. Used for estimates when there is no admin key. Thinking counts as output.',
   pricing: 'Pricing page',
   input: 'Input',
   output: 'Output',

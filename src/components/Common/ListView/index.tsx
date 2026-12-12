@@ -34,7 +34,7 @@ const messages = defineMessages('components.Common.ListView', {
   clearFilter: 'Clear filter',
   matches:
     '{matches, plural, one {# match} other {# matches}} in {loaded} titles',
-  lookingThrough: 'Looking through {loaded} titles…',
+  lookingThrough: 'Looking through {loaded} titles',
   lookedThrough: 'Looked through the first {loaded} titles.',
   searchFurther: 'Keep looking',
   nomatch: 'Nothing here matches “{query}”.',

@@ -21,10 +21,9 @@ import {
   musicRowLink,
   musicRowUrl,
 } from '@app/components/Music/musicRows';
-import { loadNavEditor, useNavLayout } from '@app/context/NavLayoutContext';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import { useFeatureCheck } from '@app/hooks/useFeature';
-import useLazyModule, { loadModule } from '@app/hooks/useLazyModule';
+import useLazyModule from '@app/hooks/useLazyModule';
 import usePageReturn from '@app/hooks/usePageReturn';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -42,11 +41,6 @@ import { DiscoverSliderType } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
 import { ApiErrorCode } from '@server/constants/error';
 import {
-  editableNavLayout,
-  isDefaultNavOrder,
-  sameNavLayout,
-} from '@server/constants/navigation';
-import {
   readStreamingRow,
   streamingServiceQuery,
 } from '@server/constants/streamingServices';
@@ -57,13 +51,11 @@ import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
 // Heavy editor modules (drag-and-drop, selects) load only when editing
-// starts. The sidebar editor loads with them, so a failed load is reported
-// once, here.
+// starts.
 const loadEditor = () =>
   Promise.all([
     import('@app/components/Discover/CreateSlider'),
     import('@app/components/Discover/DiscoverSliderEdit'),
-    loadModule(loadNavEditor),
   ]).then(([create, edit]) => ({
     CreateSlider: create.default,
     DiscoverSliderEdit: edit.default,
@@ -77,19 +69,17 @@ const messages = defineMessages('components.Discover', {
     'Titles on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink> show here.',
   resettodefault: 'Reset to Default',
   resetwarning: 'Resets all sliders to default and deletes custom ones.',
-  updatesuccess: 'Updated discover customization settings.',
-  updatefailed:
-    'Something went wrong updating the discover customization settings.',
-  resetsuccess: 'Sucessfully reset discover customization settings.',
-  resetfailed:
-    'Something went wrong resetting the discover customization settings.',
+  updatesuccess: 'Discover settings saved.',
+  updatefailed: 'Something went wrong while saving the Discover settings.',
+  resetsuccess: 'Discover reset to default.',
+  resetfailed: 'Something went wrong while resetting Discover.',
   customizediscover: 'Customize Discover',
   customizemine: 'Choose what your home page shows',
   stopediting: 'Stop Editing',
   showall: 'Show All Rows',
   personalsaved: 'Your home page is saved.',
   personalfailed: 'Your home page could not be saved.',
-  toomanynetworks: 'A network list can contain at most {maxNetworks} networks.',
+  toomanynetworks: 'You can add up to {maxNetworks} networks.',
   invalidnetworklist: 'The list of networks is not valid.',
   createnewslider: 'Create New Slider',
 });
@@ -142,9 +132,6 @@ const Discover = () => {
     () => discoverData ?? []
   );
   const [isEditing, setIsEditing] = useState(false);
-  // Menu layout is edited in the menus themselves and saved with the page.
-  const nav = useNavLayout();
-  const { setDraft: setNavDraft } = nav;
   const editor = useLazyModule(loadEditor, isEditing, () => {
     addToast(intl.formatMessage(messages.couldnotedit), {
       appearance: 'error',
@@ -172,14 +159,6 @@ const Discover = () => {
       setMyNetworks(savedNetworks);
     }
   }, [savedNetworks, isEditing]);
-  // Menu editors show while customizing, until it ends or the page unmounts.
-  const savedNav = nav.saved;
-  useEffect(() => {
-    setNavDraft(isEditing ? editableNavLayout(savedNav) : undefined);
-    // Only on start/end: anything saved meanwhile is the draft itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditing, setNavDraft]);
-  useEffect(() => () => setNavDraft(undefined), [setNavDraft]);
   // Coming back after a reload or resume: the scroll, once the rows are laid
   // out (each row keeps its sideways scroll itself).
   usePageReturn('home', { isReady: () => !!discoverData || !!discoverError });
@@ -188,9 +167,7 @@ const Discover = () => {
   const hiddenChanged = () =>
     [...myHidden].sort().join(',') !== [...savedHidden].sort().join(',');
   const networksChanged = () => myNetworks !== savedNetworks;
-  const navChanged = () => !!nav.draft && !sameNavLayout(nav.draft, nav.saved);
-  const mineChanged = () =>
-    hiddenChanged() || networksChanged() || navChanged();
+  const mineChanged = () => hiddenChanged() || networksChanged();
   const hasChanged = () => layoutChanged() || mineChanged();
   const hiddenForMe = (id?: number) =>
     id !== undefined && myHidden.includes(id);
@@ -211,14 +188,6 @@ const Discover = () => {
         await axios.post(`/api/v1/user/${user.id}/settings/discover`, {
           hidden: myHidden,
           networks: myNetworks,
-        });
-      }
-      if (navChanged() && nav.draft && user) {
-        await axios.post(`/api/v1/user/${user.id}/settings/sidebar`, {
-          // Store the default order as [] so later-added items take their
-          // default place.
-          order: isDefaultNavOrder(nav.draft.order) ? [] : nav.draft.order,
-          hidden: nav.draft.hidden,
         });
       }
       if (mineChanged()) {

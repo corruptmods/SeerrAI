@@ -5,7 +5,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsMusicTab', {
   pace: 'How Fast Songs Move',
   paceDescription:
-    'The limits songs are held to, so the indexers, MusicBrainz and your download client aren’t flooded, and how much of each is in use now.',
+    'The limits that keep your indexers, MusicBrainz and download client from being flooded, and how much of each is in use now.',
   matching: 'Matching playlist songs',
   matchingLimit:
     '{perPass} at a time, one batch after another, until none are left',
@@ -15,14 +15,14 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
   singles: 'Searching for singles in Lidarr',
   singlesLimit: 'Up to {count} a minute',
   singlesNow:
-    'A song whose single Lidarr grabs nothing for is taken from an album.',
+    'If Lidarr finds nothing for a song’s single, the song is taken from an album.',
   albums: 'Searching albums for songs',
   albumsLimit:
-    'The best {open} releases are opened, and up to {packs} discographies when nothing names the album',
+    'Opens the best {open} releases, and up to {packs} discographies when no release names the album',
   albumsNow: '{searching} searching, {later} waiting to search again',
   albumsNext: 'Next search again {when}',
   albumsAgain:
-    'A search that finds nothing waits {hours} hours before the next, then the songs are given up on.',
+    'After a search finds nothing, it waits {hours} hours before the next one. Then the songs are given up on.',
   downloads: 'Song downloads',
   downloadsLimit:
     '{slots} at once, Backfill’s limit for music downloads (Settings → Backfill)',
@@ -30,7 +30,7 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
     '{downloading} downloading, {waiting} waiting for a slot, {importing} importing',
   soulseek: 'Soulseek',
   soulseekLimit:
-    'Up to {songs} songs of an album searched, and {sharers} sharers tried, before Soulseek is passed over',
+    'Searches up to {songs} songs of an album and tries {sharers} sharers before skipping Soulseek',
   soulseekOff: 'Not set up (Settings → Services)',
   limit: 'Limit',
   now: 'Now',

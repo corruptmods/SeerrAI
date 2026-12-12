@@ -19,7 +19,7 @@ const messages = defineMessages('components.Backfill.ArchiveFind', {
   resolution: 'Resolution',
   format: 'Format',
   approvalNote:
-    'Found on the Internet Archive. Check the licence before approving: whatever it is, the files are downloaded only once you approve.',
+    'Found on the Internet Archive. Check the licence before you approve. Nothing is downloaded until you do.',
 });
 
 /** An item link that only ever points at archive.org. */

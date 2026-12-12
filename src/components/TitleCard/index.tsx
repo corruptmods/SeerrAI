@@ -73,10 +73,9 @@ interface TitleCardProps {
 const messages = defineMessages('components.TitleCard', {
   addToWatchList: 'Add to watchlist',
   removeFromWatchList: 'Remove from watchlist',
-  watchlistSuccess:
-    '<strong>{title}</strong> added to watchlist  successfully!',
+  watchlistSuccess: '<strong>{title}</strong> added to watchlist successfully!',
   watchlistDeleted:
-    '<strong>{title}</strong> Removed from watchlist  successfully!',
+    '<strong>{title}</strong> removed from watchlist successfully!',
   watchlistCancel: 'watchlist for <strong>{title}</strong> canceled.',
   watchlistError: 'Something went wrong. Please try again.',
 });

@@ -28,8 +28,7 @@ const messages = defineMessages('components.UserProfile.UserSettings', {
   menuNotifications: 'Notifications',
   menuPermissions: 'Permissions',
   menuLibraries: 'Libraries',
-  unauthorizedDescription:
-    "You do not have permission to modify this user's settings.",
+  unauthorizedDescription: 'You can’t change this user’s settings.',
 });
 
 type UserSettingsProps = {

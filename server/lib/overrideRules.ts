@@ -11,7 +11,9 @@ import { getRepository } from '@server/datasource';
 import OverrideRule from '@server/entity/OverrideRule';
 import type { User } from '@server/entity/User';
 import { detectAnime } from '@server/lib/animeDecision';
+import { radarrRouting } from '@server/lib/radarrRouting';
 import { getSettings } from '@server/lib/settings';
+import { sonarrRouting } from '@server/lib/sonarrRouting';
 import type { RuleCertification } from '@server/utils/ruleCertification';
 import { parseRuleCertifications } from '@server/utils/ruleCertification';
 
@@ -282,6 +284,22 @@ async function overrideRules({
       seriesType = null;
     }
     if (prioritizedRule.tags) {
+      // A rule's tags add to the server's own (its anime ones for anime), as
+      // sent without the rule, rather than replacing them. A title's own anime
+      // setting beats the rule's series type, as at send time.
+      if (!tags?.length) {
+        const ruleType = animeSetting == null ? seriesType : null;
+        const sonarrServer =
+          mediaType === MediaType.TV
+            ? settings.sonarr.find((s) => s.id === serviceId)
+            : undefined;
+        tags = sonarrServer
+          ? sonarrRouting(tmdbMedia, sonarrServer, ruleType, animeSetting).tags
+          : radarrServer
+            ? radarrRouting(tmdbMedia, radarrServer, ruleType, animeSetting)
+                .tags
+            : [];
+      }
       tags = [
         ...new Set([
           ...(tags || []),

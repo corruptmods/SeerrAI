@@ -7,7 +7,7 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages('components.Settings.ProfileFolders', {
   profileFolders: 'Folders by Quality Profile',
   profileFoldersTip:
-    'A request with one of these profiles goes to its folder, over override rules. Only request managers can pick another',
+    'Requests with one of these profiles go to its folder, even if an override rule says otherwise. Only request managers can pick another',
   qualityProfile: 'Quality Profile',
   rootFolder: 'Root Folder',
   add: 'Add Profile',

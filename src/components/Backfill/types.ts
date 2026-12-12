@@ -74,10 +74,10 @@ export interface EntryView {
   why?: string;
   /**
    * Turned down only by the quality profile: what it would otherwise be, for
-   * Approve anyway.
+   * lower-quality download.
    */
   override?: { action: 'fill' | 'upgrade'; replaces: number };
-  /** Taken despite the quality profile, by Approve anyway. */
+  /** Taken despite the quality profile, by lower-quality download. */
   overridden?: boolean;
 }
 

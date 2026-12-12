@@ -631,3 +631,50 @@ describe("a rule's countries as saved", () => {
     assert.equal(formatRuleCountries('Nowhere'), null);
   });
 });
+
+describe("an override rule's tags", () => {
+  const tagsFor = async (
+    tmdbMedia: TmdbTvDetails,
+    {
+      tags = null as number[] | null,
+      animeSetting = null as boolean | null,
+    } = {}
+  ) =>
+    (
+      await overrideRules({
+        mediaType: MediaType.TV,
+        is4k: false,
+        tmdbMedia,
+        requestUser: requester,
+        serviceId: 0,
+        tags,
+        animeSetting,
+      })
+    ).tags;
+
+  beforeEach(async () => {
+    settings.sonarr = [
+      {
+        id: 0,
+        isDefault: true,
+        is4k: false,
+        tags: [1, 2],
+        animeTags: [5],
+      } as SonarrSettings,
+    ];
+    await rule({ sonarrServiceId: 0, language: 'en', tags: '2,9' });
+  });
+
+  it("add to the server's tags rather than replacing them", async () => {
+    assert.deepEqual(await tagsFor(series({})), [1, 2, 9]);
+  });
+
+  it("add to the server's anime tags for anime", async () => {
+    await rule({ sonarrServiceId: 0, keywords: '210024', tags: '9' });
+    assert.deepEqual(await tagsFor(series({}), { animeSetting: true }), [5, 9]);
+  });
+
+  it('add to the tags the requester chose instead, when they chose some', async () => {
+    assert.deepEqual(await tagsFor(series({}), { tags: [7] }), [7, 2, 9]);
+  });
+});

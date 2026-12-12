@@ -45,15 +45,15 @@ import AsyncSelect from 'react-select/async';
 import useSWR from 'swr';
 
 const messages = defineMessages('components.Selector', {
-  searchKeywords: 'Search keywords…',
-  searchGenres: 'Select genres…',
-  searchStudios: 'Search studios…',
-  searchUsers: 'Select users…',
-  starttyping: 'Starting typing to search.',
+  searchKeywords: 'Search keywords',
+  searchGenres: 'Select genres',
+  searchStudios: 'Search studios',
+  searchUsers: 'Select users',
+  starttyping: 'Start typing to search.',
   nooptions: 'No results.',
   showmore: 'Show More',
   showless: 'Show Less',
-  searchStatus: 'Select status...',
+  searchStatus: 'Select status',
   returningSeries: 'Returning Series',
   planned: 'Planned',
   inProduction: 'In Production',

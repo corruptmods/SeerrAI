@@ -14,9 +14,15 @@ Save keeps it all; leaving drops it.
 
 ## Your menu
 
-Point at an item in the sidebar to show its handle (left) and its **⋯** button (right). Drag the handle to move the item; drop it where the line shows. **⋯** has **Hide from menu** and **Arrange menu**. Moving and hiding save straight away. **Arrange menu** shows every item, hidden ones too, with a handle, arrows and an eye: drag or move items into your order, show or hide them, then **Save Changes**. **Reset Menu** puts everything back.
+Point at an item in the sidebar and press its **⋯** button:
 
-On a phone, press **More** on the bar at the bottom, then **Arrange menu**. The first five items you show go on the bar (**On the bar**), the rest in its menu.
+- **Reorder menu**: drag items into the order you like. You can also point at an item and use its arrows, or focus its handle and press the up or down arrow key.
+- **Show or hide items**: switch off what you don't use. Hidden items stay in the list, so you can switch them back on.
+- **Hide Movies** (or whichever item it is) hides that one item straight away.
+
+The first two open the same editor in the sidebar; switch between **Reorder** and **Show or hide** at the top. Nothing changes until you press **Save Changes**. **Cancel** (or Esc) leaves your menu as it was, and **Reset** puts everything back in the usual order, all shown.
+
+On a phone, press **More** on the bar at the bottom, then **Edit menu**. The first five items you show go on the bar (**On the bar**), the rest in its menu. On a tablet, **Edit menu** is at the end of the sidebar.
 
 Discover and Settings can't be hidden. Items you can't use stay hidden, and new items appear in their usual place.
 

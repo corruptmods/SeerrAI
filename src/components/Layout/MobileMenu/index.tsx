@@ -11,7 +11,6 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import {
-  AdjustmentsHorizontalIcon,
   BookmarkIcon,
   CalendarDaysIcon,
   ClockIcon,
@@ -23,6 +22,7 @@ import {
   BookmarkIcon as FilledBookmarkIcon,
   FilmIcon,
   MusicalNoteIcon,
+  PencilSquareIcon,
   SparklesIcon,
   TvIcon,
   UsersIcon,
@@ -55,7 +55,7 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Layout.MobileMenu', {
   more: 'More',
-  arrangeMenu: 'Arrange menu',
+  editMenu: 'Edit menu',
 });
 
 interface MobileMenuProps {
@@ -91,10 +91,12 @@ const MobileMenu = ({
   const { hasPermission } = useUser();
   const featureIsOn = useFeatureCheck();
   const router = useRouter();
-  const { draft, setDraft, order, hidden, save, startArranging } =
+  const { draft, setDraft, order, hidden, save, startArranging, tab, setTab } =
     useNavLayout();
   const { addToast } = useToasts();
   const [saving, setSaving] = useState(false);
+  // Where the editor puts Save and Cancel: below the scrolling part.
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
   const NavEditor = useLazyModule(loadNavEditor, !!draft, () => {
     addToast(intl.formatMessage(menuMessages.arrangeFailed), {
       appearance: 'error',
@@ -288,25 +290,37 @@ const MobileMenu = ({
         leave="transition duration-500"
         leaveFrom="opacity-100 -translate-y-full"
         leaveTo="opacity-0 translate-y-0"
-        className={`absolute top-0 right-0 left-0 space-y-6 flex w-full -translate-y-full flex-col border-t border-strong bg-page/bar px-6 py-6 font-semibold text-gray-100 backdrop-blur-sm ${
-          editing ? 'max-h-[75vh] overflow-y-auto' : ''
+        className={`absolute top-0 right-0 left-0 flex w-full -translate-y-full flex-col border-t border-strong bg-page/bar font-semibold text-gray-100 backdrop-blur-sm ${
+          editing ? 'max-h-[80vh]' : 'space-y-6 px-6 py-6'
         }`}
         data-seerr="more-menu"
       >
         {draft && NavEditor ? (
-          <NavEditor
-            phone
-            items={usableLinks.map((link) => ({
-              id: link.id,
-              name: typeof link.content === 'string' ? link.content : link.id,
-              icon: link.svgIcon,
-            }))}
-            draft={draft}
-            onChange={setDraft}
-            onSave={saveDraft}
-            onCancel={() => setDraft(undefined)}
-            saving={saving}
-          />
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 pb-3">
+              <NavEditor
+                phone
+                items={usableLinks.map((link) => ({
+                  id: link.id,
+                  name:
+                    typeof link.content === 'string' ? link.content : link.id,
+                  icon: link.svgIcon,
+                }))}
+                draft={draft}
+                onChange={setDraft}
+                tab={tab}
+                onTabChange={setTab}
+                onSave={saveDraft}
+                onCancel={() => setDraft(undefined)}
+                saving={saving}
+                footer={footer}
+              />
+            </div>
+            <div
+              ref={setFooter}
+              className="shrink-0 border-t border-subtle px-6 py-3"
+            />
+          </>
         ) : (
           <>
             {filteredLinks.map((link) => {
@@ -358,12 +372,12 @@ const MobileMenu = ({
             <button
               type="button"
               className="flex items-center text-muted"
-              onClick={startArranging}
+              onClick={() => startArranging()}
               data-testid="mobile-menu-start-arranging"
             >
-              <AdjustmentsHorizontalIcon className="h-5 w-5" />
+              <PencilSquareIcon className="h-5 w-5" />
               <span className="ml-2">
-                {intl.formatMessage(messages.arrangeMenu)}
+                {intl.formatMessage(messages.editMenu)}
               </span>
             </button>
           </>
@@ -429,7 +443,7 @@ const MobileMenu = ({
               }`}
               onClick={() => toggle()}
               aria-label={intl.formatMessage(
-                isOpen ? globalMessages.close : messages.arrangeMenu
+                isOpen ? globalMessages.close : messages.editMenu
               )}
               aria-expanded={isOpen}
               data-testid="mobile-menu-arrange"
@@ -437,7 +451,7 @@ const MobileMenu = ({
               {isOpen ? (
                 <XMarkIcon className="h-6 w-6" />
               ) : (
-                <AdjustmentsHorizontalIcon className="h-6 w-6" />
+                <PencilSquareIcon className="h-6 w-6" />
               )}
             </button>
           ) : (

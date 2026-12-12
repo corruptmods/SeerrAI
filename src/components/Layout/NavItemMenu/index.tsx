@@ -3,10 +3,11 @@ import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import {
-  AdjustmentsHorizontalIcon,
-  EllipsisHorizontalIcon,
+  ArrowsUpDownIcon,
+  EyeIcon,
   EyeSlashIcon,
-} from '@heroicons/react/24/solid';
+} from '@heroicons/react/24/outline';
+import { EllipsisHorizontalIcon } from '@heroicons/react/24/solid';
 import type { NavItem } from '@server/constants/navigation';
 import {
   canHideNavItem,
@@ -16,38 +17,43 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Layout.NavItemMenu', {
   options: 'Options for {item}',
-  hide: 'Hide from menu',
-  arrange: 'Arrange menu',
-  hidden: '{item} is hidden. Use Arrange menu to show it again.',
+  reorder: 'Reorder menu',
+  showOrHide: 'Show or hide items',
+  hide: 'Hide {item}',
+  hidden: '{item} is hidden. Use Show or hide items to bring it back.',
   failed: 'Your menu couldn’t be saved.',
 });
 
 interface NavItemMenuProps {
   id: NavItem;
   name: string;
+  /** On the current page's item, which has the accent behind it. */
+  active?: boolean;
 }
 
+const itemClass =
+  'flex w-full items-center gap-2.5 rounded-sm px-3 py-2 text-left text-sm font-medium text-default data-focus:bg-linear-to-br/srgb data-focus:from-accent data-focus:to-accent-alt data-focus:text-on-accent';
+
 /*
- * The ⋯ button beside a sidebar item: hide it, or arrange the whole menu.
- * Hiding saves at once. (Items are moved by dragging their handle.)
+ * The ⋯ button on a sidebar item: reorder the menu, show or hide its items
+ * (both open the editor), or hide this item at once.
  */
-const NavItemMenu = ({ id, name }: NavItemMenuProps) => {
+const NavItemMenu = ({ id, name, active = false }: NavItemMenuProps) => {
   const intl = useIntl();
   const { addToast } = useToasts();
   const { saved, save, startArranging } = useNavLayout();
 
-  const change = async (
-    edit: (layout: ReturnType<typeof editableNavLayout>) => {
-      order: NavItem[];
-      hidden: NavItem[];
-    },
-    done?: string
-  ) => {
+  const hide = async () => {
+    const layout = editableNavLayout(saved);
     try {
-      await save(edit(editableNavLayout(saved)));
-      if (done) {
-        addToast(done, { appearance: 'info', autoDismiss: true });
-      }
+      await save({
+        ...layout,
+        hidden: [...new Set([...layout.hidden, id])],
+      });
+      addToast(intl.formatMessage(messages.hidden, { item: name }), {
+        appearance: 'info',
+        autoDismiss: true,
+      });
     } catch {
       addToast(intl.formatMessage(messages.failed), {
         appearance: 'error',
@@ -56,57 +62,68 @@ const NavItemMenu = ({ id, name }: NavItemMenuProps) => {
     }
   };
 
-  const item = (
-    label: string,
-    icon: React.ReactNode,
-    onClick: () => void,
-    testId: string
-  ) => (
-    <MenuItem>
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-100 data-focus:bg-gray-600 data-focus:text-strong"
-        data-testid={`nav-item-menu-${testId}`}
-      >
-        {icon}
-        {label}
-      </button>
-    </MenuItem>
-  );
-
   return (
     <Menu>
+      {/*
+       * Shown when the row is pointed at or focused, and always where there
+       * is no pointer to hover with.
+       */}
       <MenuButton
-        className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-strong focus:opacity-100 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden data-open:opacity-100"
+        className={`absolute top-1/2 right-1.5 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md opacity-0 transition duration-150 group-hover:opacity-100 focus:outline-hidden focus-visible:opacity-100 focus-visible:ring-2 data-open:opacity-100 pointer-coarse:opacity-100 ${
+          active
+            ? 'text-on-accent hover:bg-on-accent/15 focus-visible:ring-on-accent data-open:bg-on-accent/15'
+            : 'text-muted hover:bg-strong/10 hover:text-strong focus-visible:ring-accent-text data-open:bg-strong/10 data-open:text-strong'
+        }`}
         aria-label={intl.formatMessage(messages.options, { item: name })}
+        data-nav-menu={id}
         data-testid={`nav-item-menu-${id}`}
       >
         <EllipsisHorizontalIcon className="h-5 w-5" />
       </MenuButton>
       <MenuItems
-        anchor="bottom end"
-        className="z-50 mt-1 w-48 rounded-md bg-gray-700 py-1 shadow-lg ring-1 ring-black/5 focus:outline-hidden"
+        anchor={{ to: 'bottom start', gap: 6 }}
+        transition
+        className="z-50 w-56 origin-top-left rounded-md bg-surface/panel p-1 shadow-lg ring-1 ring-subtle backdrop-blur-md transition duration-100 ease-out outline-none data-closed:scale-95 data-closed:opacity-0 motion-reduce:transition-none"
       >
-        {canHideNavItem(id) &&
-          item(
-            intl.formatMessage(messages.hide),
-            <EyeSlashIcon className="h-4 w-4" />,
-            () =>
-              change(
-                (layout) => ({
-                  ...layout,
-                  hidden: [...new Set([...layout.hidden, id])],
-                }),
-                intl.formatMessage(messages.hidden, { item: name })
-              ),
-            'hide'
-          )}
-        {item(
-          intl.formatMessage(messages.arrange),
-          <AdjustmentsHorizontalIcon className="h-4 w-4" />,
-          startArranging,
-          'arrange'
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => startArranging('reorder', id)}
+            className={itemClass}
+            data-testid="nav-item-menu-reorder"
+          >
+            <ArrowsUpDownIcon className="h-5 w-5 shrink-0" />
+            {intl.formatMessage(messages.reorder)}
+          </button>
+        </MenuItem>
+        <MenuItem>
+          <button
+            type="button"
+            onClick={() => startArranging('visibility', id)}
+            className={itemClass}
+            data-testid="nav-item-menu-visibility"
+          >
+            <EyeIcon className="h-5 w-5 shrink-0" />
+            {intl.formatMessage(messages.showOrHide)}
+          </button>
+        </MenuItem>
+        {canHideNavItem(id) && (
+          <>
+            <div className="mx-1 my-1 border-t border-subtle" role="none" />
+            <MenuItem>
+              <button
+                type="button"
+                onClick={hide}
+                className={itemClass}
+                data-testid="nav-item-menu-hide"
+              >
+                <EyeSlashIcon className="h-5 w-5 shrink-0" />
+                <span className="min-w-0 wrap-break-word">
+                  {intl.formatMessage(messages.hide, { item: name })}
+                </span>
+              </button>
+            </MenuItem>
+          </>
         )}
       </MenuItems>
     </Menu>

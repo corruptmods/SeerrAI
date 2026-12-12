@@ -179,7 +179,7 @@ const Row = ({
   });
   const name = (
     <span
-      className={`min-w-0 wrap-break-word transition-colors duration-150 ${
+      className={`min-w-0 truncate transition-colors duration-150 ${
         phone ? 'text-base font-semibold' : 'text-lg leading-6 font-medium'
       } ${hidden ? 'text-muted' : 'text-strong'}`}
     >
@@ -236,7 +236,9 @@ const Row = ({
            * The arrows are for a pointer (shown on hover, and always where
            * there is none to hover with); the keyboard uses the handle.
            */}
-          <div className="ml-auto flex shrink-0 items-center pl-1 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          <span className="flex-1" />
+          {/* No room taken until shown, so names keep their space. */}
+          <div className="hidden shrink-0 items-center pl-1 group-focus-within:flex group-hover:flex pointer-coarse:flex">
             <button
               type="button"
               tabIndex={-1}
@@ -601,7 +603,7 @@ const NavEditor = ({
     // Equal halves whatever the labels' length.
     <div className="grid grid-cols-2 gap-2" data-testid="nav-editor-actions">
       <Button
-        buttonType="ghost"
+        buttonType="default"
         buttonSize={phone ? 'md' : 'sm'}
         className="w-full min-w-0"
         disabled={saving}

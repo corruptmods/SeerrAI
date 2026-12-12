@@ -459,6 +459,7 @@ below it on its own (`pnpm why <package>`).
 | `multer >=2.5.0` | [GHSA-q7qp-rjg7-q26m](https://github.com/advisories/GHSA-q7qp-rjg7-q26m) | Through express-openapi-validator, for uploads |
 | `fast-uri >=3.1.9 <4` | [GHSA-w74x-v6f9-j3xg](https://github.com/advisories/GHSA-w74x-v6f9-j3xg), [GHSA-wjr9-j795-jxcr](https://github.com/advisories/GHSA-wjr9-j795-jxcr), [GHSA-xhq7-xmqj-769h](https://github.com/advisories/GHSA-xhq7-xmqj-769h), [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) | Through express-openapi-validator's ajv, which checks addresses in API requests; ajv wants 3.x |
 | `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
+| `css-what` `>=8.1.0 <9` | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) | Through email-templates' juice and cheerio, which only parse Seerr AI's own email styles. cheerio-select still asks for 6; 8 is ESM-only, which Node.js 26 loads from CommonJS, and both juice versions inline styles as before |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
 `compression` is a direct dependency, held at 1.8.2 for
@@ -498,8 +499,9 @@ image only holds what it built. Other platforms build it the same way
 
 The Node.js version is pinned by digest in the Dockerfiles;
 2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
-then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.14.0, Alpine
-3.25), with `engines` at `^26.14.0`, so CI runs on 26 too. Node.js 26 comes
+then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.15.0, Alpine
+3.25, for its December 2026 security fixes), with `engines` at `^26.15.0`,
+so CI runs on 26 too. Node.js 26 comes
 without corepack, so the Dockerfile installs pnpm with npm at the version
 `packageManager` names.
 

@@ -50,7 +50,7 @@ Almost everything here is optional. Admins turn a feature off for everyone in **
 | **Quality profiles** | Radarr and Sonarr profiles from Seerr AI or TRaSH Guides, per server, with what each does in plain words; off until you apply. |
 | **Health and Match Check** | Every service checked, alerts when something breaks, wrong matches caught and, on Plex, fixed. |
 | **AI** | Claude, OpenAI or your own model: search for films, series and music, group picks, recaps, fixes for problems you describe, log explanations. |
-| **Your home page** | Hide rows, arrange your menu, Suggested for You, Anime, leave out streaming services. |
+| **Your home page** | Hide rows, arrange your menu (each item's ⋯ button), Suggested for You, Anime, leave out streaming services. |
 | **Lists** | Shared watch lists with "up next" per series, activity, import, whole collections, Roulette; playlists from a Spotify or Apple Music link, their songs requested within each person's limit. |
 | **Series and anime** | Request one episode; get new seasons as soon as they're announced; one rule for what's anime. |
 | **Subtitles** | See, replace or transcribe subtitles through Bazarr, with what Bazarr is doing shown as it works. |

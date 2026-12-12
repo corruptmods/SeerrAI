@@ -9,9 +9,16 @@ Press the pencil button at the bottom right of Discover.
 - **Rows**: each row has **Show on my home page**. Your choice is yours alone; **Show All Rows** undoes it.
 - **Admins** get **Customize Discover** to arrange the page for everyone: order, rows on or off, new rows. There, a row's switch is **Shown to everyone**, and the eye hides it for you only. Resetting to default clears what everyone hid.
 - **Your networks**: in the **Networks** row, add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
-- **Your menu**: the sidebar shows a handle, arrows and an eye on each item. Drag or move items into your order, and hide the ones you don't use. On a phone, press **Arrange menu** on the bar at the bottom; the first five items you show go on the bar (**On the bar**), the rest in its menu. **Reset Menu** puts everything back.
 
-Save keeps it all; leaving drops it. Discover and Settings can't be hidden. Items you can't use stay hidden, and new items appear in their usual place.
+Save keeps it all; leaving drops it.
+
+## Your menu
+
+Point at an item in the sidebar to show its handle (left) and its **⋯** button (right). Drag the handle to move the item; drop it where the line shows. **⋯** has **Hide from menu** and **Arrange menu**. Moving and hiding save straight away. **Arrange menu** shows every item, hidden ones too, with a handle, arrows and an eye: drag or move items into your order, show or hide them, then **Save Changes**. **Reset Menu** puts everything back.
+
+On a phone, press **More** on the bar at the bottom, then **Arrange menu**. The first five items you show go on the bar (**On the bar**), the rest in its menu.
+
+Discover and Settings can't be hidden. Items you can't use stay hidden, and new items appear in their usual place.
 
 ### Rows Seerr AI adds
 

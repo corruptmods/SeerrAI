@@ -1,4 +1,6 @@
+import Button from '@app/components/Common/Button';
 import type { NavDraft } from '@app/context/NavLayoutContext';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import {
   ArrowPathIcon,
@@ -209,18 +211,26 @@ interface NavEditorProps {
   items: NavEditorItem[];
   draft: NavDraft;
   onChange: (draft: NavDraft) => void;
+  /** Saves the draft as the menu. */
+  onSave: () => void;
+  /** Drops the draft. */
+  onCancel: () => void;
+  saving?: boolean;
   /** In the phone menu: bigger buttons, and a note about the bar. */
   phone?: boolean;
 }
 
 /*
- * The sidebar or phone menu while customizing the home page: move or hide
- * each item. Changes stay in the draft, saved or dropped with the home page.
+ * The sidebar or phone menu while it is arranged (Arrange menu): move or
+ * hide each item. Changes stay in the draft until saved.
  */
 const NavEditor = ({
   items,
   draft,
   onChange,
+  onSave,
+  onCancel,
+  saving = false,
   phone = false,
 }: NavEditorProps) => {
   const intl = useIntl();
@@ -331,11 +341,7 @@ const NavEditor = ({
   );
 
   return (
-    // In the sidebar, room to scroll the last items clear of the Save bar.
-    <div
-      className={`space-y-3 ${phone ? '' : 'pb-24'}`}
-      data-testid="nav-editor"
-    >
+    <div className="space-y-3" data-testid="nav-editor">
       <div>
         <h2 className="text-sm font-semibold text-strong">
           {intl.formatMessage(messages.arrange)}
@@ -383,6 +389,29 @@ const NavEditor = ({
         <ArrowPathIcon className="h-4 w-4" />
         <span>{intl.formatMessage(messages.reset)}</span>
       </button>
+      <div className="flex gap-2">
+        <Button
+          buttonType="primary"
+          buttonSize="sm"
+          className="flex-1"
+          disabled={saving}
+          onClick={onSave}
+          data-testid="nav-editor-save"
+        >
+          {intl.formatMessage(
+            saving ? globalMessages.saving : globalMessages.save
+          )}
+        </Button>
+        <Button
+          buttonType="ghost"
+          buttonSize="sm"
+          className="flex-1"
+          disabled={saving}
+          onClick={onCancel}
+        >
+          {intl.formatMessage(globalMessages.cancel)}
+        </Button>
+      </div>
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>

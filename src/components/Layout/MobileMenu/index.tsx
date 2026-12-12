@@ -5,6 +5,7 @@ import useClickOutside from '@app/hooks/useClickOutside';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import useStayAtBottom from '@app/hooks/useStayAtBottom';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -90,9 +91,17 @@ const MobileMenu = ({
   const { hasPermission } = useUser();
   const featureIsOn = useFeatureCheck();
   const router = useRouter();
-  const { draft, setDraft, order, hidden } = useNavLayout();
-  // Discover loads it when customizing starts and reports a failure.
-  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => undefined);
+  const { draft, setDraft, order, hidden, save, startArranging } =
+    useNavLayout();
+  const { addToast } = useToasts();
+  const [saving, setSaving] = useState(false);
+  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => {
+    addToast(intl.formatMessage(menuMessages.arrangeFailed), {
+      appearance: 'error',
+      autoDismiss: true,
+    });
+    setDraft(undefined);
+  });
   const editing = !!draft;
   useClickOutside(ref, () => {
     setTimeout(() => {
@@ -237,14 +246,29 @@ const MobileMenu = ({
   );
   const filteredLinks = withoutHiddenNav(usableLinks, hidden);
   // The first shown go on the bar; the menu button appears for the rest.
-  const [barPart, menuPart] = splitAtNavBar(usableLinks, hidden);
+  const [barPart] = splitAtNavBar(usableLinks, hidden);
   const barLinks = withoutHiddenNav(barPart, hidden);
-  const hasMenu = menuPart.length > 0;
 
-  // Close the menu when customizing starts or ends.
+  // Open the editor when arranging starts; close the menu when it ends.
   useEffect(() => {
-    setIsOpen(false);
+    setIsOpen(editing);
   }, [editing]);
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      await save(draft);
+      setDraft(undefined);
+    } catch {
+      addToast(intl.formatMessage(menuMessages.saveFailed), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     // Above Discover's Save bar while arranging the menu.
@@ -279,51 +303,70 @@ const MobileMenu = ({
             }))}
             draft={draft}
             onChange={setDraft}
+            onSave={saveDraft}
+            onCancel={() => setDraft(undefined)}
+            saving={saving}
           />
         ) : (
-          filteredLinks.map((link) => {
-            const isActive = router.pathname.match(link.activeRegExp);
-            return (
-              <Link
-                key={`mobile-menu-link-${link.href}`}
-                href={link.href}
-                className={`flex items-center ${
-                  isActive ? 'text-accent-text' : ''
-                }`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setIsOpen(false);
-                  }
-                }}
-                onClick={() => setIsOpen(false)}
-                role="button"
-                tabIndex={0}
-              >
-                {cloneElement(isActive ? link.svgIconSelected : link.svgIcon, {
-                  className: 'h-5 w-5',
-                })}
-                <span className="ml-2">{link.content}</span>
-                {link.href === '/requests' &&
-                  pendingRequestsCount > 0 &&
-                  hasPermission(Permission.MANAGE_REQUESTS) && (
-                    <div className="ml-auto flex">
-                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
-                        {pendingRequestsCount}
-                      </Badge>
-                    </div>
+          <>
+            {filteredLinks.map((link) => {
+              const isActive = router.pathname.match(link.activeRegExp);
+              return (
+                <Link
+                  key={`mobile-menu-link-${link.href}`}
+                  href={link.href}
+                  className={`flex items-center ${
+                    isActive ? 'text-accent-text' : ''
+                  }`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setIsOpen(false);
+                    }
+                  }}
+                  onClick={() => setIsOpen(false)}
+                  role="button"
+                  tabIndex={0}
+                >
+                  {cloneElement(
+                    isActive ? link.svgIconSelected : link.svgIcon,
+                    {
+                      className: 'h-5 w-5',
+                    }
                   )}
-                {link.href === '/issues' &&
-                  openIssuesCount > 0 &&
-                  hasPermission(Permission.MANAGE_ISSUES) && (
-                    <div className="ml-auto flex">
-                      <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
-                        {openIssuesCount}
-                      </Badge>
-                    </div>
-                  )}
-              </Link>
-            );
-          })
+                  <span className="ml-2">{link.content}</span>
+                  {link.href === '/requests' &&
+                    pendingRequestsCount > 0 &&
+                    hasPermission(Permission.MANAGE_REQUESTS) && (
+                      <div className="ml-auto flex">
+                        <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
+                          {pendingRequestsCount}
+                        </Badge>
+                      </div>
+                    )}
+                  {link.href === '/issues' &&
+                    openIssuesCount > 0 &&
+                    hasPermission(Permission.MANAGE_ISSUES) && (
+                      <div className="ml-auto flex">
+                        <Badge className="rounded-md border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt">
+                          {openIssuesCount}
+                        </Badge>
+                      </div>
+                    )}
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              className="flex items-center text-muted"
+              onClick={startArranging}
+              data-testid="mobile-menu-start-arranging"
+            >
+              <AdjustmentsHorizontalIcon className="h-5 w-5" />
+              <span className="ml-2">
+                {intl.formatMessage(messages.arrangeMenu)}
+              </span>
+            </button>
+          </>
         )}
       </Transition>
       <div
@@ -398,24 +441,22 @@ const MobileMenu = ({
               )}
             </button>
           ) : (
-            hasMenu && (
-              <button
-                className={`space-y-1 flex flex-col items-center ${
-                  isOpen ? 'text-accent-text' : ''
-                }`}
-                onClick={() => toggle()}
-                aria-label={intl.formatMessage(
-                  isOpen ? globalMessages.close : messages.more
-                )}
-                aria-expanded={isOpen}
-              >
-                {isOpen ? (
-                  <XMarkIcon className="h-6 w-6" />
-                ) : (
-                  <EllipsisHorizontalIcon className="h-6 w-6" />
-                )}
-              </button>
-            )
+            <button
+              className={`space-y-1 flex flex-col items-center ${
+                isOpen ? 'text-accent-text' : ''
+              }`}
+              onClick={() => toggle()}
+              aria-label={intl.formatMessage(
+                isOpen ? globalMessages.close : messages.more
+              )}
+              aria-expanded={isOpen}
+            >
+              {isOpen ? (
+                <XMarkIcon className="h-6 w-6" />
+              ) : (
+                <EllipsisHorizontalIcon className="h-6 w-6" />
+              )}
+            </button>
           )}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import Badge from '@app/components/Common/Badge';
+import NavItemMenu from '@app/components/Layout/NavItemMenu';
 import BrandLogo from '@app/components/Layout/Sidebar/BrandLogo';
 import VersionStatus from '@app/components/Layout/VersionStatus';
 import SeasonMark from '@app/components/Seasonal/SeasonMark';
@@ -6,10 +7,12 @@ import { loadNavEditor, useNavLayout } from '@app/context/NavLayoutContext';
 import useClickOutside from '@app/hooks/useClickOutside';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
+import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
 import {
+  Bars2Icon,
   BookmarkIcon,
   CalendarDaysIcon,
   ClockIcon,
@@ -26,10 +29,15 @@ import {
 } from '@heroicons/react/24/outline';
 import type { Feature } from '@server/constants/features';
 import type { NavItem } from '@server/constants/navigation';
-import { sortByNavOrder, withoutHiddenNav } from '@server/constants/navigation';
+import {
+  editableNavLayout,
+  moveNavItem,
+  sortByNavOrder,
+  withoutHiddenNav,
+} from '@server/constants/navigation';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 
 export const menuMessages = defineMessages('components.Layout.Sidebar', {
@@ -46,6 +54,9 @@ export const menuMessages = defineMessages('components.Layout.Sidebar', {
   backfill: 'Backfill',
   settings: 'Settings',
   closeSidebar: 'Close sidebar',
+  arrangeFailed: 'The menu editor couldn’t be opened.',
+  saveFailed: 'Your menu couldn’t be saved.',
+  dragToMove: 'Drag to move',
 });
 
 interface SidebarProps {
@@ -195,9 +206,16 @@ const Sidebar = ({
   const intl = useIntl();
   const { hasPermission } = useUser();
   const featureIsOn = useFeatureCheck();
-  const { draft, setDraft, order, hidden } = useNavLayout();
-  // Discover loads it when customizing starts and reports a failure.
-  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => undefined);
+  const { draft, setDraft, order, hidden, save, saved } = useNavLayout();
+  const { addToast } = useToasts();
+  const [saving, setSaving] = useState(false);
+  const NavEditor = useLazyModule(loadNavEditor, !!draft, () => {
+    addToast(intl.formatMessage(menuMessages.arrangeFailed), {
+      appearance: 'error',
+      autoDismiss: true,
+    });
+    setDraft(undefined);
+  });
   useClickOutside(navRef, () => setClosed());
 
   // Usable items in the person's order. Unusable ones (permission, feature
@@ -213,7 +231,52 @@ const Sidebar = ({
     );
   const links = withoutHiddenNav(usable, hidden);
 
-  // While arranging the menu (from Discover), the editor replaces the links.
+  // Dragging a desktop item by its handle: the item, and where it would go.
+  const [dragging, setDragging] = useState<NavItem>();
+  const [dropAt, setDropAt] = useState<{
+    id: NavItem;
+    side: 'before' | 'after';
+  }>();
+  const endDrag = () => {
+    setDragging(undefined);
+    setDropAt(undefined);
+  };
+  const dropOn = async (
+    id: NavItem,
+    target: NavItem,
+    side: 'before' | 'after'
+  ) => {
+    const layout = editableNavLayout(saved);
+    try {
+      await save({
+        ...layout,
+        order: moveNavItem(layout.order, id, target, side),
+      });
+    } catch {
+      addToast(intl.formatMessage(menuMessages.saveFailed), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    }
+  };
+
+  const saveDraft = async () => {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      await save(draft);
+      setDraft(undefined);
+    } catch {
+      addToast(intl.formatMessage(menuMessages.saveFailed), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // While arranging the menu (Arrange menu), the editor replaces the links.
   const editor =
     draft && NavEditor ? (
       <NavEditor
@@ -224,6 +287,9 @@ const Sidebar = ({
         }))}
         draft={draft}
         onChange={setDraft}
+        onSave={saveDraft}
+        onCancel={() => setDraft(undefined)}
+        saving={saving}
       />
     ) : null;
 
@@ -342,71 +408,131 @@ const Sidebar = ({
               <nav className="space-y-4 mt-8 flex-1 px-4">
                 {editor ??
                   links.map((sidebarLink) => {
+                    const name = intl.formatMessage(
+                      menuMessages[sidebarLink.messagesKey]
+                    );
+                    const dropSide =
+                      dropAt?.id === sidebarLink.id ? dropAt.side : undefined;
                     return (
-                      <Link
+                      <div
                         key={`desktop-${sidebarLink.messagesKey}`}
-                        href={sidebarLink.href}
-                        as={sidebarLink.as}
-                        className={`group flex items-center rounded-md px-2 py-2 text-lg leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
-                          router.pathname.match(sidebarLink.activeRegExp)
-                            ? activeLink
-                            : inactiveLink
-                        } `}
-                        data-testid={sidebarLink.dataTestId}
+                        className={`group relative flex items-center gap-1 ${
+                          dragging === sidebarLink.id ? 'opacity-50' : ''
+                        }`}
+                        data-testid={`sidebar-row-${sidebarLink.id}`}
+                        onDragOver={(e) => {
+                          if (!dragging || dragging === sidebarLink.id) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          const box = e.currentTarget.getBoundingClientRect();
+                          const side =
+                            e.clientY < box.top + box.height / 2
+                              ? 'before'
+                              : 'after';
+                          if (
+                            dropAt?.id !== sidebarLink.id ||
+                            dropAt.side !== side
+                          ) {
+                            setDropAt({ id: sidebarLink.id, side });
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragging && dropSide) {
+                            dropOn(dragging, sidebarLink.id, dropSide);
+                          }
+                          endDrag();
+                        }}
                       >
-                        {sidebarLink.svgIcon}
-                        {intl.formatMessage(
-                          menuMessages[sidebarLink.messagesKey]
+                        {dropSide && (
+                          <div
+                            className={`pointer-events-none absolute right-0 left-0 h-0.5 rounded-full bg-accent ${
+                              dropSide === 'before' ? '-top-2' : '-bottom-2'
+                            }`}
+                          />
                         )}
-                        {sidebarLink.messagesKey === 'requests' &&
-                          pendingRequestsCount > 0 &&
-                          hasPermission(Permission.MANAGE_REQUESTS) && (
-                            <div className="ml-auto flex">
-                              <Badge
-                                badgeType={
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? 'deep'
-                                    : 'default'
-                                }
-                                className={`rounded-md ${
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? ''
-                                    : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
-                                }`}
-                              >
-                                {pendingRequestsCount}
-                              </Badge>
-                            </div>
+                        <span
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', name);
+                            const row = e.currentTarget.parentElement;
+                            if (row) e.dataTransfer.setDragImage(row, 16, 20);
+                            setDragging(sidebarLink.id);
+                          }}
+                          onDragEnd={endDrag}
+                          title={intl.formatMessage(menuMessages.dragToMove)}
+                          aria-hidden="true"
+                          className="absolute top-1/2 -left-4 flex h-8 w-4 -translate-y-1/2 cursor-grab items-center justify-center text-muted opacity-0 group-hover:opacity-100 hover:text-strong active:cursor-grabbing"
+                          data-testid={`sidebar-drag-${sidebarLink.id}`}
+                        >
+                          <Bars2Icon className="h-4 w-4" />
+                        </span>
+                        <Link
+                          href={sidebarLink.href}
+                          as={sidebarLink.as}
+                          className={`flex min-w-0 flex-1 items-center rounded-md px-2 py-2 text-lg leading-6 font-medium transition duration-150 ease-in-out focus:outline-hidden ${
+                            router.pathname.match(sidebarLink.activeRegExp)
+                              ? activeLink
+                              : inactiveLink
+                          } `}
+                          data-testid={sidebarLink.dataTestId}
+                        >
+                          {sidebarLink.svgIcon}
+                          {intl.formatMessage(
+                            menuMessages[sidebarLink.messagesKey]
                           )}
-                        {sidebarLink.messagesKey === 'issues' &&
-                          openIssuesCount > 0 &&
-                          hasPermission(Permission.MANAGE_ISSUES) && (
-                            <div className="ml-auto flex">
-                              <Badge
-                                badgeType={
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? 'deep'
-                                    : 'default'
-                                }
-                                className={`rounded-md ${
-                                  router.pathname.match(
-                                    sidebarLink.activeRegExp
-                                  )
-                                    ? ''
-                                    : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
-                                }`}
-                              >
-                                {openIssuesCount}
-                              </Badge>
-                            </div>
-                          )}
-                      </Link>
+                          {sidebarLink.messagesKey === 'requests' &&
+                            pendingRequestsCount > 0 &&
+                            hasPermission(Permission.MANAGE_REQUESTS) && (
+                              <div className="ml-auto flex">
+                                <Badge
+                                  badgeType={
+                                    router.pathname.match(
+                                      sidebarLink.activeRegExp
+                                    )
+                                      ? 'deep'
+                                      : 'default'
+                                  }
+                                  className={`rounded-md ${
+                                    router.pathname.match(
+                                      sidebarLink.activeRegExp
+                                    )
+                                      ? ''
+                                      : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
+                                  }`}
+                                >
+                                  {pendingRequestsCount}
+                                </Badge>
+                              </div>
+                            )}
+                          {sidebarLink.messagesKey === 'issues' &&
+                            openIssuesCount > 0 &&
+                            hasPermission(Permission.MANAGE_ISSUES) && (
+                              <div className="ml-auto flex">
+                                <Badge
+                                  badgeType={
+                                    router.pathname.match(
+                                      sidebarLink.activeRegExp
+                                    )
+                                      ? 'deep'
+                                      : 'default'
+                                  }
+                                  className={`rounded-md ${
+                                    router.pathname.match(
+                                      sidebarLink.activeRegExp
+                                    )
+                                      ? ''
+                                      : 'border-accent-hover! bg-linear-to-br/srgb from-accent to-accent-alt'
+                                  }`}
+                                >
+                                  {openIssuesCount}
+                                </Badge>
+                              </div>
+                            )}
+                        </Link>
+                        <NavItemMenu id={sidebarLink.id} name={name} />
+                      </div>
                     );
                   })}
               </nav>

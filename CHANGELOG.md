@@ -12,6 +12,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - Clearer, simpler wording across the app: shorter explanations, plain button labels and friendlier messages in Settings, Backfill, sign-in and elsewhere.
 - Buttons, progress messages and search boxes no longer end in “…”.
+- Arranging your menu has moved from Discover's pencil button to the menu itself: drag a sidebar item by its handle to move it, or use its **⋯** button to hide it or arrange the whole menu (where hidden items can be shown again). On a phone, it's **More**, then **Arrange menu**. The pencil button now only edits the Discover page.
 - Backfill's **Approve anyway** is now clearer: the main button says how many files it downloads, and a separate **Add … of lower quality** button adds the files below the quality profile. The buttons stack neatly on phones.
 
 ### Fixed

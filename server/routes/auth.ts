@@ -453,17 +453,19 @@ authRoutes.post('/jellyfin', async (req, res, next) => {
   // Counted until the credentials prove right.
   let counted = true;
 
-  try {
-    const hostname =
-      server.ip !== ''
-        ? hostnameFor(serverKind)
-        : hostnameOf({
-            useSsl: body.useSsl,
-            ip: body.hostname,
-            port: body.port,
-            urlBase: body.urlBase,
-          });
+  // Worked out once, for the sign-in and for its error logs: the setup
+  // fields are only sent while setting up.
+  const hostname =
+    server.ip !== ''
+      ? hostnameFor(serverKind)
+      : hostnameOf({
+          useSsl: body.useSsl,
+          ip: body.hostname,
+          port: body.port,
+          urlBase: body.urlBase,
+        });
 
+  try {
     // Reuse the user's device id, else generate one.
     let user = await userRepository.findOne({
       where: { [USERNAME[serverKind]]: body.username },
@@ -782,12 +784,7 @@ authRoutes.post('/jellyfin', async (req, res, next) => {
             label: 'Auth',
             error: e.errorCode,
             status: e.statusCode,
-            hostname: hostnameOf({
-              useSsl: body.useSsl,
-              ip: body.hostname,
-              port: body.port,
-              urlBase: body.urlBase,
-            }),
+            hostname,
           }
         );
         return next({
@@ -800,12 +797,7 @@ authRoutes.post('/jellyfin', async (req, res, next) => {
           label: 'Auth',
           error: e.errorCode,
           status: e.statusCode,
-          hostname: hostnameOf({
-            useSsl: body.useSsl,
-            ip: body.hostname,
-            port: body.port,
-            urlBase: body.urlBase,
-          }),
+          hostname,
         });
         return next({
           status: e.statusCode,

@@ -11,8 +11,28 @@ there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
 Upstream `develop` has been read through `a60e1da6` (5 December 2026).
-Start the next read from that commit. On 11 December there was nothing new
-on it, so two open pull requests were read instead:
+Start the next read from that commit. On 13 December there was still nothing
+new on it; the open pull requests updated since were read instead:
+- Taken: #3786 (availability sync read any Sonarr or Radarr error whose
+  message held "404" as the title being gone, so a refused connection to a
+  server on a port like 4040 counted as a deletion; and a show's season
+  check could read another series cached under the same server and series
+  id). Widened: `notFound` reads the response status for Sonarr, Radarr and
+  Plex alike (Plex's check also dropped the item's link), and the relink
+  lookup by TVDB or TMDB id no longer takes a message holding "404" for
+  not found; Jellyfin's message checks, which never matched, are gone.
+  #3785 (TheTVDB failing partway no longer errors the page before TMDB's
+  data can be used), #3784 (failed Jellyfin and Emby sign-ins log the
+  server they went to), #3787 (`ApiError` has a message: its code and
+  status).
+- Already here: #3603 (both versions of a multi-version Plex movie), and
+  the dependency updates #3658 (pg 8.23.1), #3660 (TypeORM 1) and #3765
+  (typescript-eslint 8.74).
+- Not taken: #3771 (rewrite of the unsupported Apache subfolder example)
+  and #3731 (upstream's workflows).
+
+On 11 December there was nothing new on it, so two open pull requests were
+read instead:
 - Taken: from #3703, `52bced8e` (a Sonarr request only completes early
   when every requested season is available, not just the series, so a
   season Sonarr never had is still sent). From #3477, its fix for rule tags

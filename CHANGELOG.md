@@ -6,6 +6,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.
+- A show whose season was checked against another show's Sonarr series (two Sonarr servers using the same series id) is no longer kept available on that show's files.
+- A series page no longer errors when TheTVDB fails partway through (with TheTVDB as the metadata source): TMDB's details are shown instead.
+- Failed Jellyfin and Emby sign-ins log the server they went to, instead of a blank address, and errors from Jellyfin and Plex say what went wrong in the logs.
 - A season the library has some or all of no longer shows every episode as **Requested** while Sonarr's episode list hasn't been read since the files came in (just after a request, or a library scan). The season page now reads Sonarr straight away; a season that's all in the library shows every episode as there; and if Sonarr can't say which episodes are there, the season says so instead of guessing.
 
 ## 2026.12.12 (12 December 2026)

@@ -161,6 +161,25 @@ const STALE_MARK_DAYS = 14;
  */
 const LIBRARY_MIN_TITLES = 5;
 
+/**
+ * Whether a request failed because the item isn't there: a 404 answer, read
+ * from the response (axios's own, or the one a Servarr client wraps as its
+ * cause). Never from the message, which for a refused connection holds the
+ * address, and a port such as 4040 holds "404".
+ */
+export const notFound = (ex: unknown): boolean => {
+  let error: unknown = ex;
+  for (let depth = 0; error && depth < 4; depth++) {
+    const status = (error as { response?: { status?: unknown } }).response
+      ?.status;
+    if (typeof status === 'number') {
+      return status === 404;
+    }
+    error = (error as { cause?: unknown }).cause;
+  }
+  return false;
+};
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -220,7 +239,11 @@ class AvailabilitySync {
     itemId: string;
   }[];
 
-  private sonarrSeasonsCache: Record<string, SonarrSeason[]>;
+  /** Each series' seasons, with its TVDB id, by server and series id. */
+  private sonarrSeasonsCache: Record<
+    string,
+    { tvdbId: number; seasons: SonarrSeason[] }
+  >;
   private radarrServers: RadarrSettings[];
   private sonarrServers: SonarrSettings[];
   private enable4kMovie: boolean;
@@ -1389,7 +1412,7 @@ class AvailabilitySync {
           radarr = await radarrAPI
             .getMovie({ id: storedId })
             .catch(async (e: Error) => {
-              if (!e.message.includes('404')) {
+              if (!notFound(e)) {
                 throw e;
               }
               return this.relinked(media, is4k, () =>
@@ -1430,7 +1453,7 @@ class AvailabilitySync {
           }
         }
       } catch (ex) {
-        if (!ex.message.includes('404')) {
+        if (!notFound(ex)) {
           existsInRadarr = true;
           listed = true;
           errored = true;
@@ -1469,9 +1492,10 @@ class AvailabilitySync {
     is4k: boolean,
     lookup: () => Promise<T>
   ): Promise<T | undefined> {
-    // Not found is an answer; any other failure is not.
+    // Not found is an answer ("Series not found", "Movie not found" or a
+    // 404); any other failure, such as a refused connection, is not.
     const found = await lookup().catch((e: Error) => {
-      if (/not found|404/i.test(e.message)) {
+      if (notFound(e) || /not found/i.test(e.message)) {
         return undefined;
       }
       throw e;
@@ -1603,7 +1627,7 @@ class AvailabilitySync {
           sonarr = await sonarrAPI
             .getSeriesById(storedId)
             .catch(async (e: Error) => {
-              if (!e.message.includes('404') || media.tvdbId == null) {
+              if (!notFound(e) || media.tvdbId == null) {
                 throw e;
               }
               const tvdbId = media.tvdbId;
@@ -1633,15 +1657,17 @@ class AvailabilitySync {
           const externalServiceId = is4k
             ? media.externalServiceId4k
             : media.externalServiceId;
-          this.sonarrSeasonsCache[`${server.id}-${externalServiceId}`] =
-            sonarr.seasons;
+          this.sonarrSeasonsCache[`${server.id}-${externalServiceId}`] = {
+            tvdbId: sonarr.tvdbId,
+            seasons: sonarr.seasons,
+          };
 
           if ((sonarr.statistics?.episodeFileCount ?? 0) > 0) {
             existsInSonarr = true;
           }
         }
       } catch (ex) {
-        if (!ex.message.includes('404')) {
+        if (!notFound(ex)) {
           existsInSonarr = true;
           listed = true;
           errored = true;
@@ -1705,17 +1731,28 @@ class AvailabilitySync {
     for (const server of this.sonarrServers.filter(
       (server) => server.is4k === is4k
     )) {
-      let sonarrSeasons: SonarrSeason[] | undefined;
+      let sonarrSeries: { tvdbId: number; seasons: SonarrSeason[] } | undefined;
 
       if (media.externalServiceId && !is4k) {
-        sonarrSeasons =
+        sonarrSeries =
           this.sonarrSeasonsCache[`${server.id}-${media.externalServiceId}`];
       }
 
       if (media.externalServiceId4k && is4k) {
-        sonarrSeasons =
+        sonarrSeries =
           this.sonarrSeasonsCache[`${server.id}-${media.externalServiceId4k}`];
       }
+
+      // Another title may have cached a different series under this server
+      // and id: its id is only this title's on the server it was sent to.
+      if (
+        sonarrSeries &&
+        media.tvdbId != null &&
+        sonarrSeries.tvdbId !== media.tvdbId
+      ) {
+        continue;
+      }
+      const sonarrSeasons = sonarrSeries?.seasons;
 
       const seasonIsAvailable = sonarrSeasons?.find(
         ({ seasonNumber, statistics }) =>
@@ -1921,7 +1958,7 @@ class AvailabilitySync {
         }
         answered.push(ratingKey);
       } catch (ex) {
-        if (ex.message.includes('404')) {
+        if (notFound(ex)) {
           this.countAnswer(library, true);
           notes.push(`404 on item ${ratingKey}`);
           gone ||= ratingKey === stored;
@@ -1985,7 +2022,7 @@ class AvailabilitySync {
             continue;
           }
         } catch (ex) {
-          if (!ex.message.includes('404')) {
+          if (!notFound(ex)) {
             // Can't tell: keep it, as for any Plex error.
             existsInPlex = true;
             preventSeasonSearch = true;
@@ -2533,7 +2570,8 @@ class AvailabilitySync {
         liveId ??= id;
         answered.push(id);
       } catch (ex) {
-        if (ex.message.includes('404') || ex.message.includes('500')) {
+        // A 500 for a deleted item comes back as undefined (getItemData).
+        if (notFound(ex)) {
           this.countAnswer(library, true);
           notes.push(`item ${id} is gone (${ex.message})`);
           gone ||= id === stored;
@@ -2605,7 +2643,7 @@ class AvailabilitySync {
             continue;
           }
         } catch (ex) {
-          if (!ex.message.includes('404') && !ex.message.includes('500')) {
+          if (!notFound(ex)) {
             existsInJellyfin = true;
             preventSeasonSearch = true;
           }

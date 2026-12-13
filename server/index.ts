@@ -43,6 +43,7 @@ import { browserAppsCors } from '@server/middleware/browserApps';
 import clearCookies from '@server/middleware/clearcookies';
 import { csrfWhileOn } from '@server/middleware/csrf';
 import { aiChatBody, jsonBody } from '@server/middleware/jsonBody';
+import { precompressed } from '@server/middleware/precompressed';
 import privateAnswers from '@server/middleware/privateAnswers';
 import secureCookies from '@server/middleware/secureCookies';
 import warmPosters from '@server/middleware/warmPosters';
@@ -281,6 +282,12 @@ app
     server.disable('x-powered-by');
     // Follows Settings → Network as it is saved.
     server.set('trust proxy', liveProxyTrust);
+    // Built scripts and styles already compressed at build time, sent as
+    // they are; the rest goes on to be compressed below.
+    server.use(
+      '/_next/static',
+      precompressed(path.join(process.cwd(), '.next/static'))
+    );
     // Compress text responses (pages, scripts, styles, API JSON). Brotli where
     // accepted: level 5 is about as fast as gzip and much smaller; top levels
     // are too slow per request. Images pass through untouched.

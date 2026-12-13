@@ -39,7 +39,7 @@ import { In } from 'typeorm';
 
 /** Rank of an episode's download stages; the furthest along is shown. */
 /** How long a season page waits for Sonarr when its episodes are unmarked. */
-const TITLE_READ_WAIT_MS = 4_000;
+const TITLE_READ_WAIT_MS = 1_500;
 
 const STAGE_ORDER: Record<DownloadStage, number> = {
   failed: 0,

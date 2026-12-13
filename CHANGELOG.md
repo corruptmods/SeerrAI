@@ -4,6 +4,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### Changed
+
+- Pages start faster: in English, the app no longer downloads a 460 KB file of its own text before starting (the text is built in); scripts and styles are compressed once when Seerr AI is built, at the strongest setting, so they're smaller and the server no longer compresses them for every visit; and when Seerr AI doesn't cache images, the browser connects to TMDB's image server before the first poster is asked for.
+
 ### Fixed
 
 - A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.

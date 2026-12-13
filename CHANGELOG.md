@@ -6,12 +6,15 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
+- A playlist's first tile now shows how many of its requested songs are in your library ("120 of 154 requested", with a bar), instead of only how many were requested.
 - Backfill's **Awaiting approval** card lists what the admin agent is waiting for you to approve, beside the packs, with a **Review** button that opens the proposal; its count includes them. Until now these showed only in the agent's list of runs, as **Needs your answer**.
 - Pages start faster: in English, the app no longer downloads a 460 KB file of its own text before starting (the text is built in); scripts and styles are compressed once when Seerr AI is built, at the strongest setting, so they're smaller and the server no longer compresses them for every visit; and when Seerr AI doesn't cache images, the browser connects to TMDB's image server before the first poster is asked for.
 - The home page's **Recently Added** and **Recent Requests** rows open with their posters: each row now reads all its titles in one request (up to 25), instead of each card asking for its own after the row appears, and the cards don't read their titles again straight after.
 
 ### Fixed
 
+- An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.
+- A playlist song that's in your library now says **Available**, instead of **Here or on its way**.
 - A playlist linked to Apple Music or Spotify no longer squeezes its name into a narrow column on a phone: **Check for New Songs** and **Unlink** sit on their own row below it.
 - A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.
 - A show whose season was checked against another show's Sonarr series (two Sonarr servers using the same series id) is no longer kept available on that show's files.

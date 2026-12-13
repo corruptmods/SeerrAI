@@ -20,6 +20,7 @@ import notificationManager, { Notification } from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
 import playlists, {
   PlaylistLinkError,
+  STALL_RETRY_MS,
   versionFor,
 } from '@server/lib/playlists';
 import {
@@ -509,6 +510,47 @@ describe('a linked playlist', () => {
     assert.equal(requests.length, 1, 'one batch');
     assert.equal(requests[0].status, MediaRequestStatus.PENDING);
     assert.equal(requests[0].songs.length, 2);
+  });
+
+  it('carries on by itself when MusicBrainz stops answering partway through', async () => {
+    playlists.stallRetryMs = 20;
+    let busy = 2;
+    const search = MusicBrainz.prototype.searchRecordings;
+    mock.method(
+      MusicBrainz.prototype,
+      'searchRecordings',
+      async function (this: MusicBrainz, ...args: unknown[]) {
+        if (args[0] === 'Night Swim' && busy > 0) {
+          busy--;
+          throw new Error('MusicBrainz is busy');
+        }
+        return (search as (...a: unknown[]) => unknown).apply(this, args);
+      }
+    );
+    try {
+      const list = await linked();
+      assert.equal((await songsOf(list))['Night Swim'], 'matching');
+      assert.equal(playlists.retryState().waiting, true, 'a retry waits');
+      // Nobody presses Check for New Songs: the retries find the rest.
+      const until = Date.now() + 5_000;
+      while (
+        (await songsOf(list))['Night Swim'] === 'matching' &&
+        Date.now() < until
+      ) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await playlists.settled();
+      assert.equal(busy, 0, 'tried again after each busy answer');
+      assert.notEqual((await songsOf(list))['Night Swim'], 'matching');
+      assert.equal(
+        playlists.retryState().waiting,
+        false,
+        'nothing left to retry'
+      );
+    } finally {
+      playlists.cancelRetry();
+      playlists.stallRetryMs = STALL_RETRY_MS;
+    }
   });
 
   it('keeps a song taken off while it was being found off', async () => {

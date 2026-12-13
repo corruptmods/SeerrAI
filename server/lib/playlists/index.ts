@@ -183,9 +183,21 @@ const fromMediaServerIds = async (
   return { releaseGroupIds: groups.map((group) => group.id) };
 };
 
+/** First wait before matching again after MusicBrainz didn't answer. */
+export const STALL_RETRY_MS = 30_000;
+/** Longest wait between tries while it keeps not answering. */
+export const STALL_RETRY_MAX_MS = 15 * 60_000;
+
 class Playlists {
   private running = false;
   private again = false;
+  /** Next try after a stall, so an import carries on by itself. */
+  private retryTimer: NodeJS.Timeout | undefined;
+  /** First wait after a stall; shorter in tests. */
+  public stallRetryMs = STALL_RETRY_MS;
+  private retryMs = STALL_RETRY_MS;
+  /** A song was matched since the last stall: the next wait starts short. */
+  private progressed = false;
 
   /**
    * Links a Spotify or Apple Music playlist and reads its songs, requested
@@ -551,15 +563,19 @@ class Playlists {
       return;
     }
     this.running = true;
+    this.cancelRetry();
     void (async () => {
+      let stalled: boolean;
       try {
         do {
           this.again = false;
-          const more = await this.matchSome();
+          const pass = await this.matchSome();
           await this.requestWaiting();
-          if (more) this.again = true;
+          if (pass === 'more') this.again = true;
+          stalled = pass === 'stalled';
         } while (this.again);
       } catch (e) {
+        stalled = true;
         logger.warn('Could not get on with playlists', {
           label: LABEL,
           errorMessage: describe(e),
@@ -567,7 +583,44 @@ class Playlists {
       } finally {
         this.running = false;
       }
+      if (stalled) {
+        if (this.progressed) this.retryMs = this.stallRetryMs;
+        this.progressed = false;
+        this.retryLater();
+      } else {
+        this.retryMs = this.stallRetryMs;
+      }
     })();
+  }
+
+  /**
+   * Tries again soon when a pass stopped on an error (MusicBrainz busy or
+   * unreachable), waiting longer each time it fails, instead of leaving
+   * the rest of an import for the hourly sync.
+   */
+  private retryLater(): void {
+    if (this.retryTimer) return;
+    const wait = this.retryMs;
+    this.retryMs = Math.min(this.retryMs * 2, STALL_RETRY_MAX_MS);
+    logger.debug(`Matching playlist songs again in ${wait / 1000}s`, {
+      label: LABEL,
+    });
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      this.kick();
+    }, wait);
+    this.retryTimer.unref?.();
+  }
+
+  /** Drops a waiting retry; for tests, and when a pass starts anyway. */
+  public cancelRetry(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
+  }
+
+  /** For tests: whether a retry is waiting, and how long the next would wait. */
+  public retryState(): { waiting: boolean; nextMs: number } {
+    return { waiting: !!this.retryTimer, nextMs: this.retryMs };
   }
 
   /** For tests: resolves once matching and requesting are idle. */
@@ -575,8 +628,11 @@ class Playlists {
     while (this.running) await new Promise((r) => setTimeout(r, 10));
   }
 
-  /** Matches some songs; true when more are waiting. */
-  private async matchSome(): Promise<boolean> {
+  /**
+   * Matches some songs: 'more' when more are waiting, 'stalled' when
+   * MusicBrainz didn't answer and the rest must wait for a retry.
+   */
+  private async matchSome(): Promise<'more' | 'done' | 'stalled'> {
     const repo = getRepository(MediaListSong);
     const songs = await repo.find({
       where: { state: 'matching' },
@@ -595,9 +651,10 @@ class Playlists {
             label: LABEL,
             errorMessage: describe(e),
           });
-          return false;
+          return 'stalled';
         }
         if (hinted.version) {
+          this.progressed = true;
           await repo.update(
             { id: song.id, state: 'matching' },
             {
@@ -665,7 +722,7 @@ class Playlists {
           label: LABEL,
           errorMessage: describe(e),
         });
-        return false;
+        return 'stalled';
       }
       const version = found ? pick(found) : undefined;
       // Store Deezer's latest answer, when it was asked.
@@ -674,6 +731,7 @@ class Playlists {
           ? {}
           : { isrc: catalog?.isrc ?? null, catalog: catalog ?? null };
       // Only if still matching, so a song removed meanwhile stays removed.
+      this.progressed = true;
       await repo.update(
         { id: song.id, state: 'matching' },
         version
@@ -688,7 +746,7 @@ class Playlists {
           : { state: 'unmatched', problem: null, ...listed }
       );
     }
-    return songs.length > MATCH_PER_PASS;
+    return songs.length > MATCH_PER_PASS ? 'more' : 'done';
   }
 
   /** Requests matched songs per user within their limit and settings. */

@@ -40,7 +40,7 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
     'It will be requested automatically once your song limit allows it.',
   approval: 'Waiting for approval',
   requested: 'Requested',
-  here: 'Here or on its way',
+  here: 'Available',
   declined: 'Declined',
   failed: 'Can’t be requested',
   notGot: 'Couldn’t be downloaded',
@@ -60,6 +60,8 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
   waitingToSearch:
     'Albums with nothing found yet, to be searched again later: {count}',
   searchAgain: 'Search again now',
+  statAvailable: 'Available',
+  statOfTotal: 'of {total} requested',
   statWaiting: 'Waiting',
   statFinding: 'Being found',
   onTheirWay: 'On their way',
@@ -329,12 +331,25 @@ const PlaylistSongs = ({
       bar: 'bg-yellow-500',
     },
   ];
-  const stats = [
+  const requestedCount = count(['requested', 'approval', 'here']);
+  const availableCount = count(['here']);
+  const stats: {
+    key: string;
+    count: number;
+    /** Out of this many, shown beside the count. */
+    of?: number;
+    label: (typeof messages)[keyof typeof messages];
+    tone: string;
+  }[] = [
     {
-      key: 'requested',
-      count: count(['requested', 'approval', 'here']),
-      label: messages.requested,
-      tone: 'text-strong',
+      // How many of the requested songs are in the library.
+      key: 'available',
+      count: availableCount,
+      of: requestedCount,
+      label: messages.statAvailable,
+      tone: availableCount
+        ? 'text-green-400 light:text-success-text'
+        : 'text-strong',
     },
     {
       key: 'waiting',
@@ -456,10 +471,27 @@ const PlaylistSongs = ({
               >
                 <div className={`text-2xl font-bold ${stat.tone}`}>
                   {intl.formatNumber(stat.count)}
+                  {stat.of !== undefined && (
+                    <span className="ml-1.5 text-sm font-medium text-muted">
+                      {intl.formatMessage(messages.statOfTotal, {
+                        total: intl.formatNumber(stat.of),
+                      })}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-muted">
                   {intl.formatMessage(stat.label)}
                 </div>
+                {stat.of ? (
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-700">
+                    <div
+                      className="h-full rounded-full bg-green-500"
+                      style={{
+                        width: `${Math.round((stat.count / stat.of) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

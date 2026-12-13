@@ -19,6 +19,7 @@ import useNearScreen, {
 import usePlayLinks from '@app/hooks/usePlayLinks';
 import useRequestAction from '@app/hooks/useRequestAction';
 import useRetryRequest from '@app/hooks/useRetryRequest';
+import { freshTitle } from '@app/hooks/useTitleBatch';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -253,7 +254,10 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       : `/api/v1/tv/${request.media.tmdbId}`;
 
   const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey);
+  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey, {
+    // A row that just read its titles together needn't read each again.
+    revalidateOnMount: !freshTitle(titleKey),
+  });
   const {
     data: requestData,
     error: requestError,

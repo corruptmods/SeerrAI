@@ -2,6 +2,7 @@ import { getRepository } from '@server/datasource';
 import AgentRun from '@server/entity/AgentRun';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import type {
+  AgentAwaiting,
   AgentOverview,
   AgentRunDetail,
   AgentRunSummary,
@@ -42,6 +43,40 @@ const summaryOf = (run: AgentRun): AgentRunSummary => ({
   finishedAt: iso(run.finishedAt),
 });
 
+/** Runs waiting for approval, newest first, with their titles' posters. */
+const awaitingRuns = async (): Promise<AgentAwaiting[]> => {
+  const runs = await getRepository(AgentRun).find({
+    where: { status: 'waiting' },
+    order: { id: 'DESC' },
+    take: 50,
+  });
+  const proposing = runs
+    .map((run) => ({ run, proposal: proposalOf(run) }))
+    .filter(({ proposal }) => !!proposal?.changes.length);
+  return Promise.all(
+    proposing.map(async ({ run, proposal }) => {
+      const row =
+        run.kind && run.serverId !== null && run.arrId !== null
+          ? await getRepository(BackfillSeries).findOne({
+              where: {
+                kind: run.kind,
+                serverId: run.serverId,
+                arrId: run.arrId,
+              },
+            })
+          : null;
+      return {
+        id: run.id,
+        title: run.title,
+        kind: run.kind,
+        headlines: (proposal?.changes ?? []).map((c) => c.headline),
+        poster: row?.poster ?? null,
+        createdAt: new Date(run.createdAt).toISOString(),
+      };
+    })
+  );
+};
+
 const titleSchema = z.object({
   kind: z.enum(['series', 'movie', 'album']),
   serverId: z.coerce.number().int().min(0),
@@ -68,6 +103,7 @@ agentRoutes.get('/', async (req, res) => {
     finished: await getRepository(AgentRun).count({
       where: { status: In(['done', 'failed']) },
     }),
+    awaiting: title.success ? [] : await awaitingRuns(),
   };
   return res.status(200).json(body);
 });

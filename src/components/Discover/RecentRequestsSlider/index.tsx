@@ -2,6 +2,7 @@ import { sliderTitles } from '@app/components/Discover/constants';
 import RequestCard from '@app/components/RequestCard';
 import PlaylistRequestCard from '@app/components/RequestCard/PlaylistRequestCard';
 import Slider from '@app/components/Slider';
+import useTitleBatch from '@app/hooks/useTitleBatch';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import {
@@ -45,6 +46,10 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
             : 0,
       }
     );
+  // One request for the row's titles, so the cards open with their posters.
+  const titlesReady = useTitleBatch(
+    requests && requests.results.map((request) => request.media)
+  );
 
   if (
     requests &&
@@ -94,9 +99,10 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
 
       <Slider
         sliderKey={music ? 'music-requests' : 'requests'}
-        isLoading={!requests}
+        isLoading={!requests || !titlesReady}
         items={[
-          ...(requests?.results ?? []).map((request) => ({
+          // Cards mount once their titles are in, so they don't each read them.
+          ...(titlesReady ? (requests?.results ?? []) : []).map((request) => ({
             at: new Date(request.createdAt).getTime(),
             card: (
               <RequestCard

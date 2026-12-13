@@ -32,8 +32,9 @@ import mediaForViewer from '@server/lib/mediaForViewer';
 import { Permission } from '@server/lib/permissions';
 import logger from '@server/logger';
 import { mapTvResult } from '@server/models/Search';
-import type { SeasonRequestCoverage } from '@server/models/Tv';
+import type { SeasonRequestCoverage, TvDetails } from '@server/models/Tv';
 import { mapSeasonWithEpisodes, mapTvDetails } from '@server/models/Tv';
+import type { Request } from 'express';
 import { Router } from 'express';
 import { In } from 'typeorm';
 
@@ -56,48 +57,59 @@ const STAGE_ORDER: Record<DownloadStage, number> = {
 
 const tvRoutes = Router();
 
-tvRoutes.get('/:id', async (req, res, next) => {
+/**
+ * A series' page details as the viewer may see them: what GET /tv/:id
+ * answers, and each title of a batch (GET /titles).
+ */
+export const tvDetails = async (
+  req: Request,
+  id: number,
+  language?: string
+): Promise<TvDetails> => {
   const tmdb = new TheMovieDb();
+  const tmdbTv = await tmdb.getTvShow({ tvId: id });
+  const metadataProvider = detectAnime(tmdbTv)
+    ? await getMetadataProvider('anime')
+    : await getMetadataProvider('tv');
+  const tv = await metadataProvider.getTvShow({
+    tvId: id,
+    language: language ?? req.locale,
+  });
+  const media = await Media.getMedia(tv.id, MediaType.TV);
+  await limitToLibraries([media], req.user);
 
-  try {
-    const tmdbTv = await tmdb.getTvShow({
-      tvId: Number(req.params.id),
-    });
-    const metadataProvider = detectAnime(tmdbTv)
-      ? await getMetadataProvider('anime')
-      : await getMetadataProvider('tv');
-    const tv = await metadataProvider.getTvShow({
-      tvId: Number(req.params.id),
-      language: (req.query.language as string) ?? req.locale,
-    });
-    const media = await Media.getMedia(tv.id, MediaType.TV);
-    await limitToLibraries([media], req.user);
-
-    const onUserWatchlist = await getRepository(Watchlist).exists({
-      where: {
-        tmdbId: Number(req.params.id),
-        mediaType: MediaType.TV,
-        requestedBy: {
-          id: req.user?.id,
-        },
+  const onUserWatchlist = await getRepository(Watchlist).exists({
+    where: {
+      tmdbId: id,
+      mediaType: MediaType.TV,
+      requestedBy: {
+        id: req.user?.id,
       },
-    });
+    },
+  });
 
-    const data = mapTvDetails(
-      tv,
-      mediaForViewer(media, req.user),
-      onUserWatchlist
+  const data = mapTvDetails(
+    tv,
+    mediaForViewer(media, req.user),
+    onUserWatchlist
+  );
+
+  // TMDB doesn't fall back to English when the requested locale has no
+  // overview.
+  if (!data.overview) {
+    const tvEnglish = await metadataProvider.getTvShow({ tvId: id });
+    data.overview = tvEnglish.overview;
+  }
+  return data;
+};
+
+tvRoutes.get('/:id', async (req, res, next) => {
+  try {
+    const data = await tvDetails(
+      req,
+      Number(req.params.id),
+      req.query.language as string | undefined
     );
-
-    // TMDB doesn't fall back to English when the requested locale has no
-    // overview.
-    if (!data.overview) {
-      const tvEnglish = await metadataProvider.getTvShow({
-        tvId: Number(req.params.id),
-      });
-      data.overview = tvEnglish.overview;
-    }
-
     return res.status(200).json(data);
   } catch (e) {
     logger.debug('Something went wrong retrieving series', {

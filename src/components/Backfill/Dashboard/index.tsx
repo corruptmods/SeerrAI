@@ -1,4 +1,4 @@
-import { AgentPanel } from '@app/components/Backfill/Agent/parts';
+import { AgentPanel, useAgent } from '@app/components/Backfill/Agent/parts';
 import DownloadCheckPanel from '@app/components/Backfill/DownloadCheck';
 import SearchAllPanel, {
   SearchAllButton,
@@ -67,7 +67,8 @@ const messages = defineMessages('components.Backfill.Dashboard', {
   activeJobs: 'Running',
   noActiveJobs: 'Nothing is downloading.',
   awaitingApproval: 'Awaiting approval',
-  noneAwaiting: 'No packs are waiting for approval.',
+  noneAwaiting: 'Nothing is waiting for approval.',
+  agentProposes: 'Admin agent: {change}',
   review: 'Review',
   open: 'Open',
   tabActive: 'Stuck',
@@ -164,6 +165,10 @@ const BackfillDashboard = () => {
             : 30000,
     }
   );
+
+  // The admin agent's proposals wait here too, beside the packs.
+  const { data: agentData } = useAgent();
+  const agentAwaiting = agentData?.awaiting ?? [];
 
   // Notifications link to #awaiting.
   useScrollToHash(!!data);
@@ -339,7 +344,9 @@ const BackfillDashboard = () => {
             />
             <Stat
               label={intl.formatMessage(messages.awaiting)}
-              value={intl.formatNumber(data.stats.awaiting)}
+              value={intl.formatNumber(
+                data.stats.awaiting + agentAwaiting.length
+              )}
               hint={intl.formatMessage(messages.awaitingHint)}
               icon={<ClockIcon className="h-5 w-5" />}
               tone="bg-indigo-500/15 text-indigo-300 light:text-accent-text"
@@ -428,7 +435,7 @@ const BackfillDashboard = () => {
                 {intl.formatMessage(messages.awaitingApproval)}
               </h3>
               <ul className={`space-y-4 p-5 ${SCROLL_LIST}`}>
-                {!data.awaiting.length && (
+                {!data.awaiting.length && !agentAwaiting.length && (
                   <li className="text-sm text-gray-400">
                     {intl.formatMessage(messages.noneAwaiting)}
                   </li>
@@ -454,6 +461,33 @@ const BackfillDashboard = () => {
                     </div>
                     <Link
                       href={`/backfill/series/${c.seriesId}`}
+                      passHref
+                      legacyBehavior
+                    >
+                      <Button buttonType="primary" buttonSize="sm" as="a">
+                        {intl.formatMessage(messages.review)}
+                      </Button>
+                    </Link>
+                  </li>
+                ))}
+                {agentAwaiting.map((run) => (
+                  <li
+                    key={`agent-${run.id}`}
+                    className="flex items-center gap-3"
+                  >
+                    <SeriesPoster src={run.poster} title={run.title ?? ''} />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold wrap-break-word text-strong">
+                        {run.title}
+                      </div>
+                      <div className="text-xs wrap-break-word text-gray-400">
+                        {intl.formatMessage(messages.agentProposes, {
+                          change: run.headlines.join('; '),
+                        })}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/backfill/agent/${run.id}#review`}
                       passHref
                       legacyBehavior
                     >

@@ -6,7 +6,9 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
+- Backfill's **Awaiting approval** card lists what the admin agent is waiting for you to approve, beside the packs, with a **Review** button that opens the proposal; its count includes them. Until now these showed only in the agent's list of runs, as **Needs your answer**.
 - Pages start faster: in English, the app no longer downloads a 460 KB file of its own text before starting (the text is built in); scripts and styles are compressed once when Seerr AI is built, at the strongest setting, so they're smaller and the server no longer compresses them for every visit; and when Seerr AI doesn't cache images, the browser connects to TMDB's image server before the first poster is asked for.
+- The home page's **Recently Added** and **Recent Requests** rows open with their posters: each row now reads all its titles in one request (up to 25), instead of each card asking for its own after the row appears, and the cards don't read their titles again straight after.
 
 ### Fixed
 

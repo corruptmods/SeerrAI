@@ -61,6 +61,7 @@ import searchRoutes from './search';
 import serviceRoutes from './service';
 import styleRoutes from './style';
 import subtitleRoutes from './subtitles';
+import { titlesBatch } from './titles';
 import tvRoutes from './tv';
 import user from './user';
 
@@ -195,6 +196,7 @@ router.use(
 );
 router.use('/movie', isAuthenticated(), movieRoutes);
 router.use('/tv', isAuthenticated(), tvRoutes);
+router.get('/titles', isAuthenticated(), titlesBatch);
 router.use('/music', isAuthenticated(), musicRoutes);
 router.use('/media', isAuthenticated(), mediaRoutes);
 router.use('/downloads', isAuthenticated(), downloadRoutes);

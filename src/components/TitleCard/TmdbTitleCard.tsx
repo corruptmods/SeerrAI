@@ -1,5 +1,6 @@
 import TitleCard from '@app/components/TitleCard';
 import useNearScreen, { useLoadWhenNear } from '@app/hooks/useNearScreen';
+import { freshTitle } from '@app/hooks/useTitleBatch';
 import { Permission, useUser } from '@app/hooks/useUser';
 import type { MovieDetails } from '@server/models/Movie';
 import type { TvDetails } from '@server/models/Tv';
@@ -36,7 +37,10 @@ const TmdbTitleCard = ({
   const url =
     type === 'movie' ? `/api/v1/movie/${tmdbId}` : `/api/v1/tv/${tmdbId}`;
   const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey);
+  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey, {
+    // A row that just read its titles together needn't read each again.
+    revalidateOnMount: !freshTitle(titleKey),
+  });
 
   if (!title && !error) {
     return (

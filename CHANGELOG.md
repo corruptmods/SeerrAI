@@ -12,6 +12,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- A playlist linked to Apple Music or Spotify no longer squeezes its name into a narrow column on a phone: **Check for New Songs** and **Unlink** sit on their own row below it.
 - A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.
 - A show whose season was checked against another show's Sonarr series (two Sonarr servers using the same series id) is no longer kept available on that show's files.
 - A series page no longer errors when TheTVDB fails partway through (with TheTVDB as the metadata source): TMDB's details are shown instead.

@@ -361,58 +361,65 @@ const PlaylistSongs = ({
   return (
     <div>
       {playlist.sourceUrl ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-subtle bg-surface px-4 py-3">
-          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700/60">
-            <LinkIcon className="h-4 w-4 text-gray-300" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <a
-              href={playlist.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block font-semibold wrap-break-word text-strong hover:underline"
-            >
-              {intl.formatMessage(messages.linkedTo, {
-                name: playlist.sourceName ?? '',
-                service: SERVICE_NAMES[playlist.sourceService ?? ''] ?? '',
-              })}
-            </a>
-            {playlist.sourceReadAt && (
-              <span className="text-xs text-muted">
-                {intl.formatMessage(messages.readAt, {
-                  time: intl.formatRelativeTime(
-                    Math.round(
-                      (new Date(playlist.sourceReadAt).getTime() - Date.now()) /
-                        3_600_000
-                    ),
-                    'hours',
-                    { numeric: 'auto' }
-                  ),
+        // On a phone the buttons take their own row, so the name keeps the
+        // card's width instead of wrapping beside them.
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-subtle bg-surface px-4 py-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700/60">
+              <LinkIcon className="h-4 w-4 text-gray-300" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <a
+                href={playlist.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block font-semibold wrap-break-word text-strong hover:underline"
+              >
+                {intl.formatMessage(messages.linkedTo, {
+                  name: playlist.sourceName ?? '',
+                  service: SERVICE_NAMES[playlist.sourceService ?? ''] ?? '',
                 })}
-              </span>
-            )}
+              </a>
+              {playlist.sourceReadAt && (
+                <span className="block text-xs text-muted">
+                  {intl.formatMessage(messages.readAt, {
+                    time: intl.formatRelativeTime(
+                      Math.round(
+                        (new Date(playlist.sourceReadAt).getTime() -
+                          Date.now()) /
+                          3_600_000
+                      ),
+                      'hours',
+                      { numeric: 'auto' }
+                    ),
+                  })}
+                </span>
+              )}
+            </div>
           </div>
-          {isOwner && canImport && (
-            <Button
-              buttonSize="sm"
-              disabled={isChecking}
-              onClick={async () => {
-                setChecking(true);
-                try {
-                  await onCheckNow();
-                } finally {
-                  setChecking(false);
-                }
-              }}
-            >
-              <ArrowPathIcon className={isChecking ? 'animate-spin' : ''} />
-              <span>{intl.formatMessage(messages.checkNow)}</span>
-            </Button>
-          )}
           {isOwner && (
-            <Button buttonSize="sm" onClick={onUnlink}>
-              {intl.formatMessage(messages.unlink)}
-            </Button>
+            <div className="flex flex-none flex-wrap gap-2">
+              {canImport && (
+                <Button
+                  buttonSize="sm"
+                  disabled={isChecking}
+                  onClick={async () => {
+                    setChecking(true);
+                    try {
+                      await onCheckNow();
+                    } finally {
+                      setChecking(false);
+                    }
+                  }}
+                >
+                  <ArrowPathIcon className={isChecking ? 'animate-spin' : ''} />
+                  <span>{intl.formatMessage(messages.checkNow)}</span>
+                </Button>
+              )}
+              <Button buttonSize="sm" onClick={onUnlink}>
+                {intl.formatMessage(messages.unlink)}
+              </Button>
+            </div>
           )}
         </div>
       ) : (

@@ -81,7 +81,15 @@ export class BlocklistedMediaError extends Error {}
  * Every album or song asked for is already here or requested (a song also when
  * an album containing it is).
  */
-export class NoAlbumsAvailableError extends Error {}
+export class NoAlbumsAvailableError extends Error {
+  constructor(
+    message: string,
+    /** What covers each song asked for, when songs were asked for. */
+    public readonly covered?: Map<string, SongCovered>
+  ) {
+    super(message);
+  }
+}
 /** A music request that can't be made as asked (no albums, too many). */
 export class InvalidMusicRequestError extends Error {}
 
@@ -264,6 +272,24 @@ const savedStatus = new WeakMap<MediaRequest, MediaRequestStatus>();
  * work on their own copy, so the saved object is stale (an auto-approved one
  * still says pending). Reread unless the save removed it.
  */
+/**
+ * What covered the songs a music request left out (here, or on an album
+ * that's here or coming), for a caller that tracks them (playlists). Kept
+ * off the request's JSON.
+ */
+export const songsCoveredBy = new WeakMap<
+  MediaRequest,
+  Map<string, SongCovered>
+>();
+
+const withCovered = (
+  request: MediaRequest,
+  covered: Map<string, SongCovered>
+): MediaRequest => {
+  songsCoveredBy.set(request, covered);
+  return request;
+};
+
 const asSaved = async (request: MediaRequest): Promise<MediaRequest> =>
   (await getRepository(MediaRequest).findOneBy({ id: request.id })) ?? request;
 
@@ -488,7 +514,8 @@ export class MediaRequest {
       throw new NoAlbumsAvailableError(
         asked.length
           ? 'Every album and song asked for is already here or on its way.'
-          : coveredMessage(versions, covered)
+          : coveredMessage(versions, covered),
+        covered
       );
     }
     // A song is fetched via a single or EP containing it, or, when Settings →
@@ -682,7 +709,7 @@ export class MediaRequest {
     });
 
     await requestRepository.save(request);
-    return asSaved(request);
+    return withCovered(await asSaved(request), covered);
   }
 
   private static async createRequest(

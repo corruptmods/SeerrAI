@@ -6,13 +6,20 @@ import type {
   MbRecording,
   MbRecordingRelease,
 } from '@server/api/musicbrainz/interfaces';
-import { MediaRequestStatus } from '@server/constants/media';
+import {
+  MediaRequestStatus,
+  MediaStatus,
+  MediaType,
+} from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import { MediaList, MediaListSong } from '@server/entity/MediaList';
 import {
   InvalidMusicRequestError,
   MediaRequest,
+  NoAlbumsAvailableError,
 } from '@server/entity/MediaRequest';
+import MusicAlbum from '@server/entity/MusicAlbum';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
 import { UserSettings } from '@server/entity/UserSettings';
@@ -551,6 +558,57 @@ describe('a linked playlist', () => {
       playlists.cancelRetry();
       playlists.stallRetryMs = STALL_RETRY_MS;
     }
+  });
+
+  it('shows a song on an album that’s coming as requested until the album is here', async () => {
+    const media = await getRepository(Media).save(
+      new Media({
+        mediaType: MediaType.MUSIC,
+        tmdbId: 0,
+        foreignId: ARTIST,
+        status: MediaStatus.PROCESSING,
+      })
+    );
+    const album = await getRepository(MusicAlbum).save(
+      new MusicAlbum({
+        mediaId: media.id,
+        mbId: LANTERN_SINGLE,
+        title: 'Lantern Song',
+        secondaryTypes: [],
+        status: MediaStatus.PROCESSING,
+      })
+    );
+    // Every song is already covered: Lantern Song by that album, the rest
+    // by nothing this test knows (already here).
+    mock.method(MediaRequest, 'requestMusic', async () => {
+      throw new NoAlbumsAvailableError(
+        'Every song asked for is already here or on its way.',
+        new Map([
+          [
+            LANTERN,
+            {
+              by: 'album' as const,
+              albumMbid: LANTERN_SINGLE,
+              albumTitle: 'Lantern Song',
+              status: MediaStatus.PROCESSING,
+            },
+          ],
+        ])
+      );
+    });
+    const list = await linked();
+    assert.equal((await songsOf(list))['Lantern Song'], 'requested');
+    assert.equal((await songsOf(list))['Night Swim'], 'here');
+    assert.equal(
+      await getRepository(SongRequest).count(),
+      0,
+      'nothing requested twice'
+    );
+
+    await getRepository(MusicAlbum).update(album.id, {
+      status: MediaStatus.AVAILABLE,
+    });
+    assert.equal((await songsOf(list))['Lantern Song'], 'here');
   });
 
   it('keeps a song taken off while it was being found off', async () => {

@@ -14,7 +14,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 ### Fixed
 
 - An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.
-- A playlist song that's in your library now says **Available**, instead of **Here or on its way**.
+- A playlist song that's in your library now says **Available**, instead of **Here or on its way**. A song you already have isn't requested again; one on an album that's requested but not here yet says **Requested** until the album comes, instead of looking available.
 - A playlist linked to Apple Music or Spotify no longer squeezes its name into a narrow column on a phone: **Check for New Songs** and **Unlink** sit on their own row below it.
 - A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.
 - A show whose season was checked against another show's Sonarr series (two Sonarr servers using the same series id) is no longer kept available on that show's files.

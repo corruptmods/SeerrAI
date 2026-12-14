@@ -11,6 +11,7 @@ import {
   NoAlbumsAvailableError,
   QuotaRestrictedError,
   RequestPermissionError,
+  songsCoveredBy,
 } from '@server/entity/MediaRequest';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
@@ -18,6 +19,7 @@ import { featureEnabled } from '@server/lib/features';
 import type { CatalogSong } from '@server/lib/music/catalogSong';
 import { catalogOn, catalogSong } from '@server/lib/music/catalogSong';
 import { plainName, songByIsrc, songNamed } from '@server/lib/music/charts';
+import type { SongCovered } from '@server/lib/music/requestSongs';
 import {
   NotTheArtistsSongError,
   UnrequestableSongError,
@@ -865,7 +867,10 @@ class Playlists {
    * Marks songs already covered: those in another open request follow it
    * (and are re-requested if it's declined); the rest are here.
    */
-  private async markCovered(songs: MediaListSong[]): Promise<void> {
+  private async markCovered(
+    songs: MediaListSong[],
+    covered?: Map<string, SongCovered>
+  ): Promise<void> {
     if (!songs.length) return;
     const open = await getRepository(SongRequest).find({
       select: { id: true, recordingMbid: true, status: true },
@@ -889,7 +894,17 @@ class Playlists {
           by.request.id
         );
       } else {
-        here.push(song);
+        const by = covered?.get(song.recordingMbid as string);
+        if (by?.by === 'album') {
+          // Its page follows that album: on its way until it's here.
+          await getRepository(MediaListSong).update(song.id, {
+            state: 'here',
+            problem: null,
+            albumMbid: by.albumMbid,
+          });
+        } else {
+          here.push(song);
+        }
       }
     }
     await this.mark(here, 'here');
@@ -919,11 +934,12 @@ class Playlists {
       );
       // The rest were already here or requested.
       await this.markCovered(
-        songs.filter((s) => !asked.has(s.recordingMbid as string))
+        songs.filter((s) => !asked.has(s.recordingMbid as string)),
+        songsCoveredBy.get(request)
       );
     } catch (e) {
       if (e instanceof NoAlbumsAvailableError) {
-        await this.markCovered(songs);
+        await this.markCovered(songs, e.covered);
       } else if (e instanceof QuotaRestrictedError) {
         await this.mark(songs, 'waiting', 'limit');
       } else if (e instanceof RequestPermissionError) {

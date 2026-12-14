@@ -100,9 +100,40 @@ export interface MusicRequestOptions {
    * (e.g. a big playlist import).
    */
   needsApproval?: boolean;
+  /**
+   * Made from a playlist import: its approval and arrival aren't announced
+   * one by one; the playlist says once it's done (lib/playlists/doneNotices).
+   */
+  fromPlaylist?: boolean;
 }
 
 export const MAX_SONGS_PER_REQUEST = 50;
+
+/** Per-request notifications a playlist's own requests don't send. */
+const PLAYLIST_QUIET = new Set<Notification>([
+  Notification.MEDIA_APPROVED,
+  Notification.MEDIA_AUTO_APPROVED,
+  Notification.MEDIA_AUTO_REQUESTED,
+  Notification.MEDIA_AVAILABLE,
+]);
+
+/**
+ * Whether a music request was made by a playlist import in its owner's
+ * name. (A playlist song following someone else's request leaves that
+ * request's notifications to them.)
+ */
+const madeForPlaylist = async (request: MediaRequest): Promise<boolean> => {
+  if (request.fromPlaylist) return true;
+  if (!request.id || !request.requestedBy?.id) return false;
+  return (
+    (await getRepository<{ requestId: number; requestForId: number }>(
+      'MediaListSong'
+    ).countBy({
+      requestId: request.id,
+      requestForId: request.requestedBy.id,
+    })) > 0
+  );
+};
 
 /**
  * Season numbers asked for, each once, and only those TMDB lists for the
@@ -346,7 +377,7 @@ export class MediaRequest {
   private static async createMusicRequest(
     requestBody: MusicRequestBody,
     user: User,
-    { needsApproval = false }: MusicRequestOptions
+    { needsApproval = false, fromPlaylist = false }: MusicRequestOptions
   ): Promise<MediaRequest> {
     const mediaRepository = getRepository(Media);
     const requestRepository = getRepository(MediaRequest);
@@ -663,6 +694,7 @@ export class MediaRequest {
       : MediaRequestStatus.PENDING;
 
     const request = new MediaRequest({
+      fromPlaylist,
       type: MediaType.MUSIC,
       media: artist,
       requestedBy: requestUser,
@@ -1283,6 +1315,9 @@ export class MediaRequest {
   @Column({ default: false })
   public requesterMuted: boolean;
 
+  /** Set while a playlist import creates it; not stored (see madeForPlaylist). */
+  public fromPlaylist?: boolean;
+
   /**
    * The decliner's reason, if given. Shown to the requester and admins and sent
    * in the declined notification. Plain text, never markup.
@@ -1610,6 +1645,15 @@ export class MediaRequest {
      */
     watcher?: User
   ): Promise<boolean> {
+    // A playlist's songs are announced together once it's done.
+    if (
+      !watcher &&
+      entity.type === MediaType.MUSIC &&
+      PLAYLIST_QUIET.has(type) &&
+      (await madeForPlaylist(entity).catch(() => false))
+    ) {
+      return true;
+    }
     const tmdb = new TheMovieDb();
 
     try {

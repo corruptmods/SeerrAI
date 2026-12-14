@@ -1709,7 +1709,7 @@
   "components.NotificationTypeSelector.mediarequestedDescription": "When requests need approval.",
   "components.NotificationTypeSelector.notificationTypes": "Notification Types",
   "components.NotificationTypeSelector.playlistUpdate": "Playlist Updates",
-  "components.NotificationTypeSelector.playlistUpdateDescription": "When songs from a playlist you imported can’t be found or downloaded, or the playlist can no longer be read.",
+  "components.NotificationTypeSelector.playlistUpdateDescription": "When a playlist you imported is done, saying how its songs came out, or when the playlist can no longer be read.",
   "components.NotificationTypeSelector.requestFailed": "Request Failed",
   "components.NotificationTypeSelector.requestFailedDescription": "When a request of yours fails.",
   "components.NotificationTypeSelector.turnedOff": "Turned off for everyone in Settings → Notifications.",

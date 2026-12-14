@@ -923,7 +923,7 @@ class Playlists {
           songs: songs.map((s) => s.recordingMbid as string),
         },
         user,
-        { needsApproval }
+        { needsApproval, fromPlaylist: true }
       );
       const asked = new Set((request.songs ?? []).map((s) => s.recordingMbid));
       await this.mark(

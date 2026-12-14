@@ -22,6 +22,7 @@ import {
 import { Notification } from '@server/lib/notifications';
 import type { NotificationEvent } from '@server/lib/notifications/eventTitles';
 import { seriesReadyToWatchEvent } from '@server/lib/notifications/eventTitles';
+import { notifyDonePlaylists } from '@server/lib/playlists/doneNotices';
 import {
   notifyPlaylistFailures,
   playlistOfRequests,
@@ -206,6 +207,8 @@ class NotificationReconciler {
       await this.reconcileFailed();
       await this.reconcileAvailable();
       await this.reconcileCaughtUp();
+      // A playlist import is told once, when it's done.
+      await notifyDonePlaylists();
       // About every half hour: what Maintainerr is about to delete.
       await tellLeavingSoon();
     } catch (e) {

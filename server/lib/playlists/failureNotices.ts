@@ -1,12 +1,13 @@
 import { albumCoverUrl } from '@server/api/coverartarchive';
 import { MediaRequestStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
-import { MediaList, MediaListSong } from '@server/entity/MediaList';
+import { MediaListSong } from '@server/entity/MediaList';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import SongRequest from '@server/entity/SongRequest';
 import { claimDelivery } from '@server/lib/notificationDelivery';
 import notificationManager, { Notification } from '@server/lib/notifications';
 import { mediaEvent } from '@server/lib/notifications/eventTitles';
+import { playlistWorking } from '@server/lib/playlists/doneNotices';
 import logger from '@server/logger';
 import { truncate } from 'lodash';
 import { In } from 'typeorm';
@@ -85,6 +86,8 @@ export const notifyPlaylistFailures = async (
     ) {
       continue;
     }
+    // Held until the playlist is done, so admins hear once, with its owner.
+    if (await playlistWorking(listId)) continue;
     const claimed: MediaRequest[] = [];
     for (const request of failed) {
       if (await claimDelivery(request.id, Notification.MEDIA_FAILED)) {
@@ -137,22 +140,7 @@ export const notifyPlaylistFailures = async (
         actionUrl: `/lists/${listId}`,
         extra: count ? [{ name: 'Failed Songs', value: String(count) }] : [],
       });
-      if (owner) {
-        const list = await getRepository(MediaList).findOne({
-          select: { id: true, name: true },
-          where: { id: listId },
-        });
-        notificationManager.sendNotification(Notification.PLAYLIST_UPDATE, {
-          subject: `${list?.name ?? 'Your playlist'}: ${what} couldn’t be got`,
-          message,
-          image,
-          notifyAdmin: false,
-          notifySystem: false,
-          notifyUser: owner,
-          actionUrl: `/lists/${listId}`,
-          actionUrlTitle: 'View Playlist',
-        });
-      }
+      // The owner hears of these in the playlist's done notice.
     } catch (e) {
       logger.error('Could not tell a playlist’s failed songs', {
         label: 'Notifications',

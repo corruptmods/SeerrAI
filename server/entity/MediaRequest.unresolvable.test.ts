@@ -67,6 +67,8 @@ describe('a series request whose TVDB id cannot be resolved', () => {
     });
     stub(SonarrAPI.prototype, 'getTags', []);
     stub(SonarrAPI.prototype, 'addSeries', { id: 1, seasons: [] });
+    // Sonarr doesn't know a TVDB id for it either.
+    stub(SonarrAPI.prototype, 'findTvdbIdByTmdbId', undefined);
 
     getSettings().sonarr = [
       {

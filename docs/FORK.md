@@ -10,8 +10,19 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `a60e1da6` (5 December 2026).
-Start the next read from that commit. On 13 December there was still nothing
+Upstream `develop` has been read through `c8d804c1` (15 December 2026).
+Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
+(#3792, user notification tokens) landed. Its access check was already
+here (`mayEditUser` on the notification settings route); taken: tokens are
+masked (`maskedToken`) in that route's answers, sent back masked they keep
+the stored value, and the Pushover sound list is asked per user with the
+stored token. Widened: `User.filter` drops the token fields from `settings`
+everywhere, since `/user/:id` showed them to user managers (owner's and
+admins' included) and `/auth/me` to their owner; a form that doesn't send
+`pushoverSound` keeps it, and the Pushover form's sound field is named so
+it saves.
+
+On 13 December there was still nothing
 new on it; the open pull requests updated since were read instead:
 - Taken: #3786 (availability sync read any Sonarr or Radarr error whose
   message held "404" as the title being gone, so a refused connection to a

@@ -3,6 +3,7 @@ import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 
 import JellyfinAPI from '@server/api/jellyfin';
 import PlexTvAPI from '@server/api/plextv';
+import PushoverAPI from '@server/api/pushover';
 import { DiscoverSliderType } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
 import { ApiErrorCode } from '@server/constants/error';
@@ -14,7 +15,7 @@ import {
   typeOfKind,
 } from '@server/constants/server';
 import { SERVER_THEME_DEFAULTS } from '@server/constants/theme';
-import { UserType } from '@server/constants/user';
+import { UserType, maskedToken } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import { User } from '@server/entity/User';
@@ -990,17 +991,118 @@ describe("another admin's account", () => {
       `/user/${regular.id}/settings/notifications`
     );
     assert.strictEqual(theirs.status, 200);
-    assert.strictEqual(
-      theirs.body.pushbulletAccessToken,
-      `token-${regular.id}`
-    );
+    // Shown masked, even to someone who may change them.
+    assert.strictEqual(theirs.body.pushbulletAccessToken, maskedToken);
+
+    // Nor in the user itself, which user managers see with its settings.
+    for (const id of [1, admin.id, regular.id]) {
+      const res = await agent.get(`/user/${id}`);
+      assert.strictEqual(res.status, 200);
+      assert.doesNotMatch(JSON.stringify(res.body), /token-/);
+    }
 
     const owner = await loginAs('admin@seerr.dev', 'test1234');
     const byOwner = await owner.agent.get(
       `/user/${admin.id}/settings/notifications`
     );
     assert.strictEqual(byOwner.status, 200);
-    assert.strictEqual(byOwner.body.pushbulletAccessToken, `token-${admin.id}`);
+    assert.strictEqual(byOwner.body.pushbulletAccessToken, maskedToken);
+    const self = await owner.agent.get('/auth/me');
+    assert.doesNotMatch(JSON.stringify(self.body), /token-/);
+  });
+
+  it('keeps a masked token as it was, and the Pushover sound when another form saves', async () => {
+    const { regular } = await people();
+    const users = getRepository(User);
+    const user = await users.findOneOrFail({
+      where: { id: regular.id },
+      relations: { settings: true },
+    });
+    user.settings = new UserSettings({
+      ...user.settings,
+      user,
+      pushoverApplicationToken: 'a'.repeat(30),
+      pushoverUserKey: 'b'.repeat(30),
+      pushoverSound: 'bugle',
+    });
+    await users.save(user);
+    const { agent } = await loginAs('friend@seerr.dev', 'test1234');
+    const shown = await agent.get(`/user/${regular.id}/settings/notifications`);
+    assert.strictEqual(shown.body.pushoverApplicationToken, maskedToken);
+    assert.strictEqual(shown.body.pushoverSound, 'bugle');
+
+    // Another form sends back what it was shown, without the sound.
+    const saved = await agent
+      .post(`/user/${regular.id}/settings/notifications`)
+      .send({
+        pushoverApplicationToken: maskedToken,
+        pushoverUserKey: maskedToken,
+        notificationTypes: { email: 0 },
+      });
+    assert.strictEqual(saved.status, 200);
+    assert.strictEqual(saved.body.pushoverUserKey, maskedToken);
+    let after = await users.findOneOrFail({
+      where: { id: regular.id },
+      relations: { settings: true },
+    });
+    assert.strictEqual(
+      after.settings?.pushoverApplicationToken,
+      'a'.repeat(30)
+    );
+    assert.strictEqual(after.settings?.pushoverUserKey, 'b'.repeat(30));
+    assert.strictEqual(after.settings?.pushoverSound, 'bugle');
+
+    // A new token and sound are saved.
+    await agent.post(`/user/${regular.id}/settings/notifications`).send({
+      pushoverApplicationToken: 'c'.repeat(30),
+      pushoverUserKey: maskedToken,
+      pushoverSound: 'siren',
+      notificationTypes: {},
+    });
+    after = await users.findOneOrFail({
+      where: { id: regular.id },
+      relations: { settings: true },
+    });
+    assert.strictEqual(
+      after.settings?.pushoverApplicationToken,
+      'c'.repeat(30)
+    );
+    assert.strictEqual(after.settings?.pushoverUserKey, 'b'.repeat(30));
+    assert.strictEqual(after.settings?.pushoverSound, 'siren');
+  });
+
+  it('lists Pushover sounds with the stored token, only for who may edit', async () => {
+    const { admin, regular } = await people();
+    const users = getRepository(User);
+    for (const id of [admin.id, regular.id]) {
+      const user = await users.findOneOrFail({
+        where: { id },
+        relations: { settings: true },
+      });
+      user.settings = new UserSettings({
+        ...user.settings,
+        user,
+        pushoverApplicationToken: `${id}`.padStart(30, 'x'),
+      });
+      await users.save(user);
+    }
+    const asked: string[] = [];
+    mock.method(PushoverAPI.prototype, 'getSounds', async (token: string) => {
+      asked.push(token);
+      return [{ name: 'bugle', description: 'Bugle' }];
+    });
+    const { agent } = await loginAs('friend@seerr.dev', 'test1234');
+    const mine = await agent.get(
+      `/user/${regular.id}/settings/notifications/pushover/sounds`
+    );
+    assert.strictEqual(mine.status, 200);
+    assert.deepEqual(mine.body, [{ name: 'bugle', description: 'Bugle' }]);
+    assert.deepEqual(asked, [`${regular.id}`.padStart(30, 'x')]);
+    const theirs = await agent.get(
+      `/user/${admin.id}/settings/notifications/pushover/sounds`
+    );
+    assert.strictEqual(theirs.status, 403);
+    assert.strictEqual(asked.length, 1);
   });
 
   it('keeps its display preferences from user managers', async () => {

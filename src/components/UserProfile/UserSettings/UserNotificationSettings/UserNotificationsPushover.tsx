@@ -48,9 +48,12 @@ const UserPushoverSettings = () => {
   } = useSWR<UserSettingsNotificationsResponse>(
     user ? `/api/v1/user/${user?.id}/settings/notifications` : null
   );
-  const { data: soundsData } = useSWR<PushoverSound[]>(
+  // Sounds come with the stored token, which the page only sees masked.
+  const { data: soundsData, mutate: revalidateSounds } = useSWR<
+    PushoverSound[]
+  >(
     data?.pushoverApplicationToken
-      ? `/api/v1/settings/notifications/pushover/sounds?token=${data.pushoverApplicationToken}`
+      ? `/api/v1/user/${user?.id}/settings/notifications/pushover/sounds`
       : null
   );
 
@@ -67,7 +70,7 @@ const UserPushoverSettings = () => {
         otherwise: (schema) => schema.nullable(),
       })
       .matches(
-        /^[a-z\d]{30}$/i,
+        /^([a-z\d]{30}|\*{16})$/i, // 30 characters, or the masked token
         intl.formatMessage(messages.validationPushoverApplicationToken)
       ),
     pushoverUserKey: Yup.string()
@@ -80,7 +83,7 @@ const UserPushoverSettings = () => {
         otherwise: (schema) => schema.nullable(),
       })
       .matches(
-        /^[a-z\d]{30}$/i,
+        /^([a-z\d]{30}|\*{16})$/i, // 30 characters, or the masked token
         intl.formatMessage(messages.validationPushoverUserKey)
       ),
   });
@@ -94,6 +97,7 @@ const UserPushoverSettings = () => {
       initialValues={{
         pushoverApplicationToken: data?.pushoverApplicationToken,
         pushoverUserKey: data?.pushoverUserKey,
+        pushoverSound: data?.pushoverSound ?? '',
         types: data?.notificationTypes.pushover ?? 0,
       }}
       validationSchema={UserNotificationsPushoverSchema}
@@ -106,6 +110,7 @@ const UserPushoverSettings = () => {
             pushbulletAccessToken: data?.pushbulletAccessToken,
             pushoverApplicationToken: values.pushoverApplicationToken,
             pushoverUserKey: values.pushoverUserKey,
+            pushoverSound: values.pushoverSound,
             telegramChatId: data?.telegramChatId,
             telegramSendSilently: data?.telegramSendSilently,
             notificationTypes: {
@@ -123,6 +128,7 @@ const UserPushoverSettings = () => {
           });
         } finally {
           revalidate();
+          revalidateSounds();
         }
       }}
     >
@@ -207,15 +213,15 @@ const UserPushoverSettings = () => {
               </div>
             </div>
             <div className="form-row">
-              <label htmlFor="sound" className="text-label">
+              <label htmlFor="pushoverSound" className="text-label">
                 {intl.formatMessage(messages.sound)}
               </label>
               <div className="form-input-area">
                 <div className="form-input-field">
                   <Field
                     as="select"
-                    id="sound"
-                    name="sound"
+                    id="pushoverSound"
+                    name="pushoverSound"
                     disabled={!soundsData?.length}
                   >
                     <option value="">

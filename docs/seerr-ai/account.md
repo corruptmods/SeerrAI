@@ -54,7 +54,7 @@ When an admin allows browser apps, a web app such as Pluet in the browser can us
 
 ## Notifications
 
-**Profile → Settings → Notifications** sets what reaches you and where: **Email**, **Web Push** (your phone or browser) and **Telegram** when an admin has set them up, and **Discord**, **Pushbullet** or **Pushover** with your own details. Tick the kinds you want on each.
+**Profile → Settings → Notifications** sets what reaches you and where: **Email**, **Web Push** (your phone or browser) and **Telegram** when an admin has set them up, and **Discord**, **Pushbullet** or **Pushover** with your own details. Tick the kinds you want on each. Saved Pushbullet and Pushover tokens show as `****************`: leave them so to keep them, or type a new one.
 
 What Seerr AI adds:
 

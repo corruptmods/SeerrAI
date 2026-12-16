@@ -12,8 +12,13 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - Pages start faster: in English, the app no longer downloads a 460 KB file of its own text before starting (the text is built in); scripts and styles are compressed once when Seerr AI is built, at the strongest setting, so they're smaller and the server no longer compresses them for every visit; and when Seerr AI doesn't cache images, the browser connects to TMDB's image server before the first poster is asked for.
 - The home page's **Recently Added** and **Recent Requests** rows open with their posters: each row now reads all its titles in one request (up to 25), instead of each card asking for its own after the row appears, and the cards don't read their titles again straight after.
 
+### Security
+
+- People's Pushbullet and Pushover tokens no longer leave Seerr AI. A user manager could read the owner's or another admin's in that person's account details, though not on their notification settings. The notification settings now show saved tokens masked, even to their owner; leave a masked token as it is to keep it. Pushover's sound list is asked for with the saved token. (Upstream #3792, widened)
+
 ### Fixed
 
+- A Pushover sound chosen in your notification settings is saved now; it wasn't, and saving any other notification settings cleared it.
 - An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.
 - A playlist song that's in your library now says **Available**, instead of **Here or on its way**. A song you already have isn't requested again; one on an album that's requested but not here yet says **Requested** until the album comes, instead of looking available.
 - A playlist linked to Apple Music or Spotify no longer squeezes its name into a narrow column on a phone: **Check for New Songs** and **Unlink** sit on their own row below it.

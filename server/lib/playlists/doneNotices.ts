@@ -5,14 +5,17 @@ import notificationManager, { Notification } from '@server/lib/notifications';
 import type { PlaylistSongView } from '@server/lib/playlists/view';
 import { playlistView } from '@server/lib/playlists/view';
 import logger from '@server/logger';
-import { In, MoreThan } from 'typeorm';
+import { In, IsNull, MoreThan, Not } from 'typeorm';
 
 /*
  * A playlist import requests its songs one artist at a time, and they arrive
  * over hours. Instead of a notification per song, the playlist's owner is
  * told once, when it's done: nothing left being found, requested or on its
  * way. Songs waiting on someone (their limit, an admin) count as done.
- * More songs coming in later are told the same way once they're done.
+ * More songs coming in later are told the same way once they're done, and so
+ * are songs that were waiting and then came (an admin approved them, the
+ * limit freed up): those change their request, not the playlist's rows, so a
+ * playlist told while songs were waiting keeps being looked at until none are.
  */
 
 /** States of a song still being worked on. */
@@ -83,13 +86,34 @@ export const playlistWorking = async (listId: number): Promise<boolean> => {
   return doneCounts((await playlistView(list)).songs) === null;
 };
 
+/** Songs waiting on someone, which can come later without a row changing. */
+const waitingCount = (counts: Record<string, number>) =>
+  (counts.approval ?? 0) + (counts.limit ?? 0);
+
+/** Songs that couldn't be downloaded. */
+const failedCount = (counts: Record<string, number>) =>
+  (counts.failed ?? 0) + (counts.notGot ?? 0);
+
 /** Tells each playlist's owner once its songs are done. */
 export const notifyDonePlaylists = async (now = Date.now()): Promise<void> => {
   const changed = await getRepository(MediaListSong).find({
     select: { listId: true },
     where: { updatedAt: MoreThan(new Date(now - FIRST_LOOK_MS)) },
   });
-  const listIds = [...new Set(changed.map((song) => song.listId))];
+  // Told while songs were waiting (or before that was kept): look again,
+  // however long ago that was.
+  const waiting = (
+    await getRepository(MediaList).find({
+      select: { id: true, doneNotice: true },
+      where: { kind: 'music', doneNotice: Not(IsNull()) },
+    })
+  ).filter((list) => list.doneNotice?.waiting !== 0);
+  const listIds = [
+    ...new Set([
+      ...changed.map((song) => song.listId),
+      ...waiting.map((list) => list.id),
+    ]),
+  ];
   if (!listIds.length) return;
   const lists = await getRepository(MediaList).find({
     where: { id: In(listIds), kind: 'music' },
@@ -98,8 +122,8 @@ export const notifyDonePlaylists = async (now = Date.now()): Promise<void> => {
   for (const list of lists) {
     try {
       const told = list.doneNotice;
-      // Told already, and nothing changed since: skip the work.
-      if (told) {
+      // Told already, nothing waiting and nothing changed since: skip the work.
+      if (told && told.waiting === 0) {
         const since = await getRepository(MediaListSong).count({
           where: {
             listId: list.id,
@@ -113,9 +137,22 @@ export const notifyDonePlaylists = async (now = Date.now()): Promise<void> => {
       if (!counts) continue;
       const here = counts.here ?? 0;
       const total = songs.length;
-      const news = !told || here > told.here || total > told.total;
+      const failed = failedCount(counts);
+      // Something came of the songs: more here, more songs, or more that
+      // couldn't be downloaded (say, approved later and then not found).
+      const news =
+        !told ||
+        here > told.here ||
+        total > told.total ||
+        failed > (told.failed ?? failed);
       await getRepository(MediaList).update(list.id, {
-        doneNotice: { here, total, at: now },
+        doneNotice: {
+          here,
+          total,
+          failed,
+          waiting: waitingCount(counts),
+          at: now,
+        },
       });
       if (!news) continue;
 

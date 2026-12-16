@@ -63,7 +63,15 @@ export class MediaList {
    * when more songs come in.
    */
   @Column({ type: 'simple-json', nullable: true })
-  public doneNotice?: { here: number; total: number; at: number } | null;
+  public doneNotice?: {
+    here: number;
+    total: number;
+    /** Songs that couldn't be downloaded (absent on older notices). */
+    failed?: number;
+    /** Songs waiting for approval or the limit (absent on older notices). */
+    waiting?: number;
+    at: number;
+  } | null;
 
   @ManyToOne(() => User, { eager: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'ownerId' })

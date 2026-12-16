@@ -1063,6 +1063,62 @@ describe('a playlist that’s done', () => {
     await notifyDonePlaylists();
     assert.equal(told.length, 1);
   });
+
+  it('tells its owner again when a song waiting for approval comes later', async () => {
+    const told: { type: Notification; message?: string }[] = [];
+    mock.method(
+      notificationManager,
+      'sendNotification',
+      (type: Notification, payload: { message?: string }) => {
+        told.push({ type, ...payload });
+      }
+    );
+    const list = await linked();
+    const [request] = await getRepository(MediaRequest).find();
+    await getRepository(MediaRequest).update(request.id, {
+      status: MediaRequestStatus.APPROVED,
+    });
+    await getRepository(SongRequest).update(
+      { recordingMbid: LANTERN },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+    // Waiting for an admin.
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.PENDING }
+    );
+    await notifyDonePlaylists();
+    assert.equal(told.length, 1);
+    assert.equal(
+      told[0].message,
+      '1 song available · 1 waiting for approval · 1 not on MusicBrainz'
+    );
+
+    // Approved, much later than songs last changed: the playlist's rows
+    // don't change, only the song's request.
+    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.APPROVED }
+    );
+    await notifyDonePlaylists(later);
+    assert.equal(told.length, 1, 'on its way: nothing yet');
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+    await notifyDonePlaylists(later);
+    assert.equal(told.length, 2);
+    assert.equal(told[1].message, '2 songs available · 1 not on MusicBrainz');
+
+    // Nothing waiting now: once.
+    await notifyDonePlaylists(later + 60_000);
+    assert.equal(told.length, 2);
+    const saved = await getRepository(MediaList).findOneOrFail({
+      where: { id: list.id },
+    });
+    assert.equal(saved.doneNotice?.waiting, 0);
+  });
 });
 
 describe('a linked playlist that can’t be read', () => {

@@ -25,13 +25,17 @@ it saves.
 Open pull requests read on 16 December:
 - Taken: from #3494, the search box no longer decodes a query the router
   already decoded (a literal `%` threw).
-- Worth taking later, in small parts: from #3490, scanners not resetting a
-  title whose request failed to Unknown (it then can't be requested again),
-  the scanner's duplicate-TVDB guard, and storing a picked TVDB id on an
-  existing media row; from #3489, finding a missing TVDB id by TMDB id on
-  TheTVDB and Sonarr.
-- Already here: #3635 (the watchlist request schema; only the response
-  schema's `type` should read `mediaType`). #2261 not taken: missing-episode
+- Taken, from #3490: scanners keep a title whose request failed (it was
+  reset to Unknown, then refused a new request as a duplicate); a request
+  failing as it's first sent moves its title on from Pending; the scanner
+  saves a show without a TVDB id another title holds; a picked TVDB id is
+  stored on a known title that has none. From #3489, Sonarr's `tmdb:`
+  lookup when TMDB has no TVDB id (not its TheTVDB search: the fork's
+  TheTVDB client is for metadata). Widened: the Sonarr sync finds a title
+  by the Sonarr series it was sent to before the TVDB id, the part of
+  #3496's problem that applies here.
+- Already here: #3635 (the watchlist request schema; the response schema's
+  `type` now reads `mediaType`). #2261 not taken: missing-episode
   search already covers only monitored seasons.
 - Not taken: #3493 (a failure-reason column; history events can hold it),
   #3495 and #3496 (season mapping and dropping the unique TVDB id: large,

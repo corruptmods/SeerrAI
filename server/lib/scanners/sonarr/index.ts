@@ -203,9 +203,21 @@ class SonarrScanner
       const processableSeasons: ProcessableSeason[] = [];
       let tvShow: TmdbTvScanDetails | TmdbTvDetails;
 
-      const media = await mediaRepository.findOne({
-        where: { tvdbId: sonarrSeries.tvdbId },
-      });
+      // The title sent to this Sonarr series first: a title saved without
+      // its TVDB id (another title holds it) is only found this way, and the
+      // TVDB id would find that other title instead.
+      const media =
+        (await mediaRepository.findOne({
+          where: {
+            mediaType: MediaType.TV,
+            [server4k ? 'serviceId4k' : 'serviceId']: this.currentServer.id,
+            [server4k ? 'externalServiceId4k' : 'externalServiceId']:
+              sonarrSeries.id,
+          },
+        })) ??
+        (await mediaRepository.findOne({
+          where: { tvdbId: sonarrSeries.tvdbId },
+        }));
 
       if (!media || !media.tmdbId) {
         tvShow = await this.tmdb.getShowByTvdbIdForScan({
@@ -380,7 +392,10 @@ class SonarrScanner
           !this.scannedTvdbIds.has(media.tvdbId) &&
           !this.scannedTmdbIds.has(media.tmdbId)
         ) {
-          if (await this.existsInAnyServer(media.tvdbId, false)) {
+          if (
+            this.hasFailedRequest(media, false) ||
+            (await this.existsInAnyServer(media.tvdbId, false))
+          ) {
             continue;
           }
 
@@ -417,7 +432,10 @@ class SonarrScanner
           !this.scanned4kTvdbIds.has(media.tvdbId) &&
           !this.scanned4kTmdbIds.has(media.tmdbId)
         ) {
-          if (await this.existsInAnyServer(media.tvdbId, true)) {
+          if (
+            this.hasFailedRequest(media, true) ||
+            (await this.existsInAnyServer(media.tvdbId, true))
+          ) {
             continue;
           }
 

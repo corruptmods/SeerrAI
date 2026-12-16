@@ -236,7 +236,10 @@ class RadarrScanner
 
       for (const media of processingMovies) {
         if (!this.scannedTmdbIds.has(media.tmdbId)) {
-          if (await this.existsInAnyServer(media.tmdbId, false)) {
+          if (
+            this.hasFailedRequest(media, false) ||
+            (await this.existsInAnyServer(media.tmdbId, false))
+          ) {
             continue;
           }
 
@@ -267,7 +270,10 @@ class RadarrScanner
 
       for (const media of processing4kMovies) {
         if (!this.scanned4kTmdbIds.has(media.tmdbId)) {
-          if (await this.existsInAnyServer(media.tmdbId, true)) {
+          if (
+            this.hasFailedRequest(media, true) ||
+            (await this.existsInAnyServer(media.tmdbId, true))
+          ) {
             continue;
           }
 

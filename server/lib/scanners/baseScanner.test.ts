@@ -25,10 +25,10 @@ class ProbeScanner extends BaseScanner<unknown> {
     return this.startRun();
   }
 
-  public seeShow(tmdbId: number, ratingKey: string) {
+  public seeShow(tmdbId: number, ratingKey: string, tvdbId?: number) {
     return this.processShow(
       tmdbId,
-      undefined,
+      tvdbId,
       [{ seasonNumber: 1, totalEpisodes: 8, episodes: 7, episodes4k: 0 }],
       { ratingKey, title: `Show ${tmdbId}` }
     );
@@ -78,6 +78,31 @@ describe('a media server scan', () => {
       left.seasons.map((s: Season) => s.status),
       [MediaStatus.UNKNOWN]
     );
+  });
+
+  it('saves a show whose TVDB ID another title holds, without that ID', async () => {
+    const scanner = new ProbeScanner();
+    scanner.begin();
+    // Glasswing (1998) and its remake share one TVDB series.
+    await getRepository(Media).save(
+      new Media({
+        tmdbId: 4100,
+        tvdbId: 81000,
+        mediaType: MediaType.TV,
+        status: MediaStatus.UNKNOWN,
+      })
+    );
+    await scanner.seeShow(4101, '9100', 81000);
+
+    const remake = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 4101, mediaType: MediaType.TV },
+    });
+    assert.equal(remake.status, MediaStatus.PARTIALLY_AVAILABLE);
+    assert.equal(remake.tvdbId, null);
+    const original = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 4100, mediaType: MediaType.TV },
+    });
+    assert.equal(original.tvdbId, 81000);
   });
 
   it('leaves a title Radarr has to the availability sync', async () => {

@@ -1043,8 +1043,9 @@ components:
           example: 1
         ratingKey:
           type: string
-        type:
+        mediaType:
           type: string
+          enum: [movie, tv]
         title:
           type: string
         media:

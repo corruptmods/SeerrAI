@@ -734,6 +734,46 @@ describe('Sonarr Scanner', () => {
     });
   });
 
+  describe('a title saved without its TVDB ID', () => {
+    it('is found by the Sonarr series it was sent to, not by another title holding the ID', async () => {
+      const mediaRepository = getRepository(Media);
+      configureSonarr([{ syncEnabled: true }]);
+      const serverId = getSettings().sonarr[0].id;
+      // Harbour Lights (2004) holds TVDB 700; its remake was requested and
+      // sent to Sonarr as series 42, which Sonarr knows by the same TVDB ID.
+      await mediaRepository.save(
+        new Media({
+          tmdbId: 3000,
+          tvdbId: 700,
+          mediaType: MediaType.TV,
+          status: MediaStatus.UNKNOWN,
+        })
+      );
+      await mediaRepository.save(
+        new Media({
+          tmdbId: 3001,
+          mediaType: MediaType.TV,
+          status: MediaStatus.PROCESSING,
+          serviceId: serverId,
+          externalServiceId: 42,
+        })
+      );
+      getTvShowImpl = async ({ tvId }) => fakeTmdbShow(tvId);
+      getSeriesImpl = async () => [fakeSonarrSeries({ id: 42, tvdbId: 700 })];
+
+      await runWithMockTimers(() => sonarrScanner.run());
+
+      const remake = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 3001 },
+      });
+      assert.strictEqual(remake.status, MediaStatus.AVAILABLE);
+      const original = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 3000 },
+      });
+      assert.strictEqual(original.status, MediaStatus.UNKNOWN);
+    });
+  });
+
   describe('orphaned request handling', () => {
     it('declines the approved request and resets the show to UNKNOWN when orphaned', async () => {
       const mediaRepository = getRepository(Media);
@@ -787,6 +827,56 @@ describe('Sonarr Scanner', () => {
 
       assert.strictEqual(updatedMedia.status, MediaStatus.UNKNOWN);
       assert.strictEqual(updatedRequest.status, MediaRequestStatus.DECLINED);
+    });
+
+    it('keeps a show whose request failed, so the request can be retried', async () => {
+      const mediaRepository = getRepository(Media);
+      const requestRepository = getRepository(MediaRequest);
+      const requestedBy = await getRepository(User).findOneOrFail({
+        where: { id: 1 },
+      });
+      const media = await mediaRepository.save(
+        new Media({
+          tmdbId: 2001,
+          tvdbId: 556,
+          mediaType: MediaType.TV,
+          status: MediaStatus.PROCESSING,
+          seasons: [
+            new Season({
+              seasonNumber: 1,
+              status: MediaStatus.PROCESSING,
+              status4k: MediaStatus.UNKNOWN,
+            }),
+          ],
+        })
+      );
+      const settings = getSettings();
+      settings.sonarr = [];
+      settings.radarr = [];
+      await requestRepository.save(
+        new MediaRequest({
+          type: MediaType.TV,
+          status: MediaRequestStatus.FAILED,
+          media,
+          requestedBy,
+          is4k: false,
+        })
+      );
+
+      configureSonarr([{ syncEnabled: true }]);
+      getSeriesImpl = async () => [fakeSonarrSeries({ tvdbId: 999 })];
+
+      await runWithMockTimers(() => sonarrScanner.run());
+
+      const updatedMedia = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 2001 },
+        relations: { seasons: true },
+      });
+      assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
+      assert.strictEqual(
+        updatedMedia.seasons[0].status,
+        MediaStatus.PROCESSING
+      );
     });
 
     it('does not decline the request when the show still exists in Sonarr', async () => {

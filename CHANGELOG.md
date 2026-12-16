@@ -18,6 +18,11 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- A film or series whose request failed no longer goes back to unrequested at the next Radarr or Sonarr sync. It used to, and then asking for it again was refused as a duplicate of the failed request; now it keeps showing the failed request, which can be retried. (From upstream #3490)
+- A request that fails as soon as it's sent (approved on creation) shows its title as requested, not as waiting for approval. (From upstream #3490)
+- A series in your media server whose TVDB ID another title already holds (a remake and its original, say) is saved without the ID, instead of failing on every scan and never showing as available. (From upstream #3490)
+- Requesting a series TMDB has no TVDB ID for now works when Seerr AI already knew the series (from an earlier request or a watchlist): the TVDB series picked for it is kept. When none was picked, Sonarr is asked for the series by its TMDB ID. Before, the request failed every time. (From upstream #3489 and #3490)
+- Sonarr's sync finds a series by the title that was sent to it, so a title saved without its TVDB ID isn't mistaken for another title holding that ID, and shows as available once Sonarr has it.
 - Searching for something with a % in it ("100% Glasswing") no longer breaks the search box when you open a result and come back. (From upstream #3494)
 - A Pushover sound chosen in your notification settings is saved now; it wasn't, and saving any other notification settings cleared it.
 - An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.

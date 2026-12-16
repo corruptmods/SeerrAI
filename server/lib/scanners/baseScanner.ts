@@ -648,11 +648,26 @@ class BaseScanner<T> {
             (s) => s.status4k === MediaStatus.AVAILABLE
           );
 
+        // tvdbId is unique across titles, but titles are found by tmdbId: a
+        // TVDB id another title holds (two TMDB entries mapped to one TVDB
+        // series) would fail the insert on every scan, so the show would
+        // never show as here. Save it without, as a request does.
+        const tvdbTaken =
+          tvdbId !== undefined &&
+          (await mediaRepository.exists({ where: { tvdbId } }));
+        if (tvdbTaken) {
+          this.log(
+            `Another title already holds TVDB ID ${tvdbId}; saving ${title} without it.`,
+            'warn',
+            { tmdbId, tvdbId }
+          );
+        }
+
         const newMedia = new Media({
           mediaType: MediaType.TV,
           seasons: newSeasons,
           tmdbId,
-          tvdbId,
+          tvdbId: tvdbTaken ? undefined : tvdbId,
           mediaAddedAt,
           serviceId: !is4k ? serviceId : undefined,
           serviceId4k: is4k ? serviceId : undefined,
@@ -793,6 +808,19 @@ class BaseScanner<T> {
    * DECLINED clears the duplicate-request guard so the user can re-request it.
    * Callers must load the requests relation on the media.
    */
+  /**
+   * Whether a request for this title (in this quality) failed. Such a title
+   * keeps its status through cleanup: reset to Unknown, it would offer a new
+   * request that its failed one refuses as a duplicate, instead of the
+   * failed request's Retry.
+   */
+  protected hasFailedRequest(media: Media, is4k: boolean): boolean {
+    return (media.requests ?? []).some(
+      (request) =>
+        request.is4k === is4k && request.status === MediaRequestStatus.FAILED
+    );
+  }
+
   protected async declineOrphanedRequests(
     media: Media,
     is4k: boolean,

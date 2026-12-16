@@ -938,6 +938,19 @@ export class MediaRequest {
         );
       }
 
+      // A known series with no TVDB id (TMDB has none) takes the one the
+      // requester picked, unless another title holds it: otherwise it can
+      // never be sent to Sonarr, however often it's requested.
+      const pickedTvdbId = tmdbMedia.external_ids.tvdb_id ?? requestBody.tvdbId;
+      if (
+        requestBody.mediaType === MediaType.TV &&
+        !media.tvdbId &&
+        pickedTvdbId &&
+        !(await mediaRepository.exists({ where: { tvdbId: pickedTvdbId } }))
+      ) {
+        media.tvdbId = pickedTvdbId;
+      }
+
       if (
         (media.status === MediaStatus.UNKNOWN ||
           media.status === MediaStatus.DELETED) &&

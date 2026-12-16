@@ -18,6 +18,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- Searching for something with a % in it ("100% Glasswing") no longer breaks the search box when you open a result and come back. (From upstream #3494)
 - A Pushover sound chosen in your notification settings is saved now; it wasn't, and saving any other notification settings cleared it.
 - An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.
 - A playlist song that's in your library now says **Available**, instead of **Here or on its way**. A song you already have isn't requested again; one on an album that's requested but not here yet says **Requested** until the album comes, instead of looking available.

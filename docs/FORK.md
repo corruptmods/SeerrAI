@@ -22,6 +22,22 @@ admins' included) and `/auth/me` to their owner; a form that doesn't send
 `pushoverSound` keeps it, and the Pushover form's sound field is named so
 it saves.
 
+Open pull requests read on 16 December:
+- Taken: from #3494, the search box no longer decodes a query the router
+  already decoded (a literal `%` threw).
+- Worth taking later, in small parts: from #3490, scanners not resetting a
+  title whose request failed to Unknown (it then can't be requested again),
+  the scanner's duplicate-TVDB guard, and storing a picked TVDB id on an
+  existing media row; from #3489, finding a missing TVDB id by TMDB id on
+  TheTVDB and Sonarr.
+- Already here: #3635 (the watchlist request schema; only the response
+  schema's `type` should read `mediaType`). #2261 not taken: missing-episode
+  search already covers only monitored seasons.
+- Not taken: #3493 (a failure-reason column; history events can hold it),
+  #3495 and #3496 (season mapping and dropping the unique TVDB id: large,
+  stacked, unmerged), and the features #3621, #2415 (parental controls)
+  and #3570.
+
 On 13 December there was still nothing
 new on it; the open pull requests updated since were read instead:
 - Taken: #3786 (availability sync read any Sonarr or Radarr error whose

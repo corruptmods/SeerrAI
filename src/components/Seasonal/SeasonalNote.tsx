@@ -130,8 +130,11 @@ const SeasonalNote = () => {
         <p className="text-xs text-muted sm:basis-full">
           {intl.formatMessage(messages.forGood, {
             link: (chunks: React.ReactNode) => (
+              // Fetched on hover, not while the note shows: the settings
+              // page brings its form libraries with it.
               <Link
                 href="/profile/settings/appearance"
+                prefetch={false}
                 className="font-semibold text-accent-text underline-offset-2 hover:underline"
               >
                 {chunks}

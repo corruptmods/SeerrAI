@@ -78,21 +78,24 @@ const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
   return (movie as MovieDetails).title !== undefined;
 };
 
-interface ManageSlideOverProps {
+interface CommonProps {
   show?: boolean;
   onClose: () => void;
   revalidate: () => void;
 }
 
-interface ManageSlideOverMovieProps extends ManageSlideOverProps {
+interface ManageSlideOverMovieProps extends CommonProps {
   mediaType: 'movie';
   data: MovieDetails;
 }
 
-interface ManageSlideOverTvProps extends ManageSlideOverProps {
+interface ManageSlideOverTvProps extends CommonProps {
   mediaType: 'tv';
   data: TvDetails;
 }
+
+export type ManageSlideOverProps =
+  ManageSlideOverMovieProps | ManageSlideOverTvProps;
 
 const ManageSlideOver = ({
   show,
@@ -100,7 +103,7 @@ const ManageSlideOver = ({
   onClose,
   data,
   revalidate,
-}: ManageSlideOverMovieProps | ManageSlideOverTvProps) => {
+}: ManageSlideOverProps) => {
   const { user: currentUser, hasPermission } = useUser();
   const intl = useIntl();
   const { addToast } = useToasts();

@@ -5,6 +5,7 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
 import Table from '@app/components/Common/Table';
+import useLazyModule from '@app/hooks/useLazyModule';
 import useLocale from '@app/hooks/useLocale';
 import useMediaQuery from '@app/hooks/useMediaQuery';
 
@@ -27,7 +28,6 @@ import type {
 } from '@server/interfaces/api/settingsInterfaces';
 import type { JobId } from '@server/lib/settings';
 import axios from 'axios';
-import cronstrue from 'cronstrue/i18n';
 import { Fragment, useReducer, useState } from 'react';
 import type { MessageDescriptor } from 'react-intl';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
@@ -222,6 +222,13 @@ const jobModalReducer = (
   }
 };
 
+/*
+ * The schedule in words (every language's, 180 KB) is only shown while
+ * editing one, so it loads then. Until it has, or if it can't, the schedule
+ * itself shows below.
+ */
+const loadCronstrue = () => import('cronstrue/i18n');
+
 const SettingsJobs = () => {
   const intl = useIntl();
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -249,6 +256,11 @@ const SettingsJobs = () => {
     scheduleMinutes: 5,
     scheduleSeconds: 30,
   });
+  const cronstrue = useLazyModule(
+    loadCronstrue,
+    !!jobModalState.isOpen,
+    () => undefined
+  )?.default;
   const [isSaving, setIsSaving] = useState(false);
 
   if (!data && !error) {
@@ -399,7 +411,7 @@ const SettingsJobs = () => {
                 <div className="form-input-area mt-2 mb-1">
                   <div>
                     {jobModalState.job &&
-                      cronstrue.toString(jobModalState.job.cronSchedule, {
+                      cronstrue?.toString(jobModalState.job.cronSchedule, {
                         locale,
                       })}
                   </div>

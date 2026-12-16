@@ -46,6 +46,7 @@ import { aiChatBody, jsonBody } from '@server/middleware/jsonBody';
 import { precompressed } from '@server/middleware/precompressed';
 import privateAnswers from '@server/middleware/privateAnswers';
 import secureCookies from '@server/middleware/secureCookies';
+import serverTiming, { trackDbTime } from '@server/middleware/serverTiming';
 import warmPosters from '@server/middleware/warmPosters';
 import routes from '@server/routes';
 import avatarproxy from '@server/routes/avatarproxy';
@@ -144,6 +145,8 @@ app
       ? dataSource
       : await dataSource.initialize();
     rollBackOnRelease(dbConnection);
+    // Database time per API request, for its Server-Timing header.
+    trackDbTime(dbConnection);
 
     if (process.env.NODE_ENV === 'production') {
       if (isPgsql) {
@@ -282,6 +285,9 @@ app
     server.disable('x-powered-by');
     // Follows Settings → Network as it is saved.
     server.set('trust proxy', liveProxyTrust);
+    // How long each API request took, in its Server-Timing header; slow ones
+    // are logged. First, so the time covers everything after it.
+    server.use('/api', serverTiming);
     // Built scripts and styles already compressed at build time, sent as
     // they are; the rest goes on to be compressed below.
     server.use(

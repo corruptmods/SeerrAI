@@ -24,7 +24,7 @@ import TitleDeclineReason from '@app/components/DeclineReason/TitleDeclineReason
 import { DeletingSoonBadge, KeepButton } from '@app/components/DeletingSoon';
 import ExternalLinkBlock from '@app/components/ExternalLinkBlock';
 import IssueModal from '@app/components/IssueModal';
-import ManageSlideOver from '@app/components/ManageSlideOver';
+import ManageSlideOver from '@app/components/ManageSlideOver/LazyManageSlideOver';
 import MediaSlider from '@app/components/MediaSlider';
 import PersonCard from '@app/components/PersonCard';
 import PlexMatchWarning from '@app/components/PlexMatchWarning';
@@ -73,7 +73,6 @@ import { MediaStatus, MediaType } from '@server/constants/media';
 import { MediaServerType } from '@server/constants/server';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
 import axios from 'axios';
-import uniqBy from 'lodash/uniqBy';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
@@ -274,9 +273,15 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
 
   // TMDB release types: 1 premiere, 2 limited theatrical, 3 theatrical,
   // 4 digital, 5 physical, 6 TV.
-  const filteredReleases = uniqBy(
-    releases?.filter((r) => r.type > 2 && r.type < 6),
-    'type'
+  // The first of each type. Not lodash's uniqBy: it brings 19 KB of lodash
+  // to this page alone.
+  const releaseTypes = new Set<number>();
+  const filteredReleases = (releases ?? []).filter(
+    (r) =>
+      r.type > 2 &&
+      r.type < 6 &&
+      !releaseTypes.has(r.type) &&
+      !!releaseTypes.add(r.type)
   );
 
   const movieAttributes: React.ReactNode[] = [];

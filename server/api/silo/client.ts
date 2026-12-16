@@ -617,7 +617,7 @@ class SiloAPI extends ExternalAPI {
    */
   public pictureAddress(
     reference: string
-  ): { url: string; onSilo: boolean } | undefined {
+  ): { url: string; onSilo: boolean; siloHost: string } | undefined {
     let base: URL;
     try {
       base = new URL(`${this.siloBase}/`);
@@ -639,7 +639,11 @@ class SiloAPI extends ExternalAPI {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       return undefined;
     }
-    return { url: url.toString(), onSilo: url.origin === base.origin };
+    return {
+      url: url.toString(),
+      onSilo: url.origin === base.origin,
+      siloHost: base.hostname,
+    };
   }
 
   /** Ends a sign-in session; failures are ignored. */

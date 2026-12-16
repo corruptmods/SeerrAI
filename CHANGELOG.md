@@ -15,10 +15,15 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - Film and series pages load about 155 KB less script (38 KB compressed): the **Report an Issue** form and its form libraries load the first time you open it, and the **Manage** panel loads the first time an admin opens it, instead of both coming with every title page. Manage no longer asks for plays and the Radarr and Sonarr server lists on every title page an admin opens, only when it's opened.
 - **Settings → Jobs & Cache** loads 190 KB less script: the schedule in words, in every language, loads when you edit a job's schedule.
 - A seasonal note on the home page no longer makes the browser fetch the appearance settings page (and its form libraries) in the background; it's fetched if you point at the link.
-- Each API answer now says how long it took, and how long its database queries took, in a `Server-Timing` header that the browser's developer tools show under Timing. An API request that takes a second or more is logged as a warning with its route (never its query string, or IDs and tokens in its path).
+- Each API answer to an admin now says how long it took, and how long its database queries took, in a `Server-Timing` header that the browser's developer tools show under Timing. An API request that takes a second or more is logged as a warning with its route (never its query string, or IDs and tokens in its path).
 
 ### Security
 
+- Only the owner sees the server's API key in **Settings → General**, and only the owner can regenerate it. The key acts as the owner, so other admins no longer see it; give them a personal API key instead.
+- Signing in with single sign-on now checks, as a password does, that the media server still lets the person in.
+- Permission values must be whole numbers of 0 or more; anything else is refused.
+- A Silo profile picture stored outside Silo is fetched only from a public address or from Silo's own host.
+- Asking for script and style files that don't exist no longer takes up server memory.
 - People's Pushbullet and Pushover tokens no longer leave Seerr AI. A user manager could read the owner's or another admin's in that person's account details, though not on their notification settings. The notification settings now show saved tokens masked, even to their owner; leave a masked token as it is to keep it. Pushover's sound list is asked for with the saved token. (Upstream #3792, widened)
 
 ### Fixed

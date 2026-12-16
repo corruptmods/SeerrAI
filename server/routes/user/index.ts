@@ -38,7 +38,11 @@ import {
 import { musicReady } from '@server/lib/music/access';
 import { attachAlbumStatuses } from '@server/lib/music/albumStatuses';
 import { withNewUserDefaults } from '@server/lib/newUserDefaults';
-import { Permission, hasPermission } from '@server/lib/permissions';
+import {
+  Permission,
+  hasPermission,
+  isPermissionValue,
+} from '@server/lib/permissions';
 import { isPushServiceEndpoint } from '@server/lib/pushEndpoint';
 import { savedWatchlistPage } from '@server/lib/savedWatchlist';
 import { getSettings } from '@server/lib/settings';
@@ -680,6 +684,8 @@ export const canMakePermissionsChange = (
   permissions: number,
   user?: User
 ): boolean =>
+  // A whole number, 0 or more (or left out, where that's allowed).
+  (permissions === undefined || isPermissionValue(permissions)) &&
   // Only the owner may grant admin.
   !(hasPermission(Permission.ADMIN, permissions) && user?.id !== 1);
 

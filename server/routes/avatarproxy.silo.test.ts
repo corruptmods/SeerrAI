@@ -153,6 +153,21 @@ describe('Silo account pictures', () => {
     );
   });
 
+  it('never fetches a picture from another local address', async () => {
+    await getRepository(User).update(2, { siloProfileId: 'p-2' });
+    for (const address of [
+      'http://10.0.0.1/signed/abc.png',
+      'http://[::ffff:192.168.1.20]/x.png',
+      'http://169.254.169.254/latest/meta-data',
+    ]) {
+      silo.accounts[0].profiles![1].avatar_url = address;
+      silo.accounts[0].profiles![1].avatar = `upload:${address}`;
+      const res = await request(app).get(`/avatarproxy/silo/${accountId}`);
+      assert.equal(res.status, 200, address);
+      assert.notEqual(res.headers['content-type'], 'image/png', address);
+    }
+  });
+
   it('reads an account’s profiles once for many requests at once', async () => {
     const answers = await Promise.all(
       Array.from({ length: 5 }, () =>

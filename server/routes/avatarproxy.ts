@@ -27,6 +27,8 @@ import {
   siloProfilesForPicture,
 } from '@server/lib/siloAccounts';
 import logger from '@server/logger';
+import { addressesOf, publicOrAllowed } from '@server/utils/publicHost';
+import type { AxiosRequestConfig } from 'axios';
 import axios from 'axios';
 import type { Request, Response } from 'express';
 import { Router } from 'express';
@@ -279,6 +281,22 @@ const SILO_ACCOUNT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
  * picture, not by that address. The key goes only to Silo itself. Only
  * accounts someone here has; others get the stand-in.
  */
+/**
+ * The fetcher for a Silo picture stored elsewhere (a signed storage address).
+ * This page is public, so the address may lead to a public host or to Silo's
+ * own, never to another address on this machine or the local network.
+ */
+const offSiloPictures = async (
+  url: string,
+  siloHost: string
+): Promise<ImageProxy> => {
+  const allowed = publicOrAllowed(await addressesOf(siloHost));
+  allowed.assertUrl(new URL(url));
+  return new ImageProxy('avatar', '', {
+    lookup: allowed.lookup as AxiosRequestConfig['lookup'],
+  });
+};
+
 router.get('/silo/:accountId', async (req, res, next) => {
   const accountId = req.params.accountId;
   if (!SILO_ACCOUNT_ID.test(accountId)) {
@@ -330,7 +348,7 @@ router.get('/silo/:accountId', async (req, res, next) => {
               Authorization: `Bearer ${getSettings().silo.apiKey}`,
             },
           })
-        : avatarImageCache;
+        : await offSiloPictures(where.url, where.siloHost);
       imageData = await proxy.getImage(where.url, fallbackUrl, {
         cacheAs: `silo:${accountId}:${profile.id}:${profile.avatar ?? ''}`,
       });

@@ -15,7 +15,7 @@ import {
   usableProvider,
 } from '@server/lib/oidc';
 import { getSettings } from '@server/lib/settings';
-import { startSession } from '@server/lib/signIn';
+import { maySignIn, startSession } from '@server/lib/signIn';
 import { SignInLimiter } from '@server/lib/signInLimiter';
 import logger from '@server/logger';
 import { loginUrl, safeRedirect } from '@server/utils/safeRedirect';
@@ -335,6 +335,11 @@ oidcRoutes.get<{ providerId: string }>(
       const result = await accountForSignIn(provider, identity);
       if ('refused' in result) {
         return failed(result.refused);
+      }
+      // The same door as a password: someone the media server owner stopped
+      // sharing with doesn't get back in through the provider.
+      if (!result.created && !(await maySignIn(result.user, 'password'))) {
+        return failed('not-allowed', 'the media server no longer lets them in');
       }
       await startSession(req, result.user.id);
       limiter.clear(req, providerId);

@@ -31,8 +31,10 @@ export const acceptsBrotli = (header: string | undefined): boolean =>
 /** For `/_next/static`: serves `<file>.br` from `root` when it exists. */
 export const precompressed = (root: string) => {
   const base = path.resolve(root);
-  // Built files never change while the server runs: look each up once.
-  const known = new Map<string, boolean>();
+  // Built files never change while the server runs: each one found is
+  // remembered. Misses are not, or anyone could fill memory by asking for
+  // paths that don't exist.
+  const found = new Set<string>();
 
   return (req: Request, res: Response, next: NextFunction): void => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
@@ -50,12 +52,10 @@ export const precompressed = (root: string) => {
     }
     if (!file.startsWith(base + path.sep)) return next();
     const packed = `${file}.br`;
-    let there = known.get(packed);
-    if (there === undefined) {
-      there = existsSync(packed);
-      known.set(packed, there);
+    if (!found.has(packed)) {
+      if (!existsSync(packed)) return next();
+      found.add(packed);
     }
-    if (!there) return next();
 
     res.setHeader('Content-Type', type);
     res.setHeader('Content-Encoding', 'br');
@@ -67,7 +67,7 @@ export const precompressed = (root: string) => {
     }
     createReadStream(packed)
       .on('error', () => {
-        known.set(packed, false);
+        found.delete(packed);
         if (!res.headersSent) {
           res.removeHeader('Content-Encoding');
           next();

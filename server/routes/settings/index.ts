@@ -134,16 +134,16 @@ const libraryUpdateSchema = z.object({
   enabled: z.boolean(),
 });
 
+/**
+ * Main settings as this user may see them. The server API key acts as the
+ * owner (user 1) unless it names someone else, so only the owner sees it:
+ * another admin holding it could do what only the owner may, such as change
+ * another admin's password or make someone an admin.
+ */
 const filteredMainSettings = (
-  user: User,
+  user: User | undefined,
   main: MainSettings
-): Partial<MainSettings> => {
-  if (!user?.hasPermission(Permission.ADMIN)) {
-    return omit(main, 'apiKey');
-  }
-
-  return main;
-};
+): Partial<MainSettings> => (user?.id === 1 ? main : omit(main, 'apiKey'));
 
 settingsRoutes.get('/main', (req, res, next) => {
   const settings = getSettings();
@@ -218,7 +218,7 @@ settingsRoutes.post('/main', async (req, res, next) => {
     ImageProxy.trimToLimit().catch(() => undefined);
   }
 
-  return res.status(200).json(settings.main);
+  return res.status(200).json(filteredMainSettings(req.user, settings.main));
 });
 
 /*
@@ -494,11 +494,18 @@ settingsRoutes.post('/network', async (req, res) => {
 settingsRoutes.post('/main/regenerate', async (req, res, next) => {
   const settings = getSettings();
 
-  const main = await settings.regenerateApiKey();
-
   if (!req.user) {
     return next({ status: 500, message: 'User missing from request.' });
   }
+  // The key acts as the owner, so it is the owner's to replace.
+  if (req.user.id !== 1) {
+    return next({
+      status: 403,
+      message: 'Only the owner can regenerate the API key.',
+    });
+  }
+
+  const main = await settings.regenerateApiKey();
 
   return res.status(200).json(filteredMainSettings(req.user, main));
 });

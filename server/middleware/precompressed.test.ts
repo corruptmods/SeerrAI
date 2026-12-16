@@ -90,6 +90,18 @@ describe('precompressed static files', () => {
     assert.equal((await get('plain.js', 'br')).body.toString(), 'from next');
   });
 
+  it('remembers no path that has no copy', async () => {
+    // Misses aren't kept, so made-up paths can't fill memory: a copy that
+    // turns up later is found.
+    assert.equal((await get('late.js', 'br')).body.toString(), 'from next');
+    writeFileSync(
+      path.join(dir, 'chunks/late.js.br'),
+      zlib.brotliCompressSync(Buffer.from(SCRIPT))
+    );
+    const res = await get('late.js', 'br');
+    assert.equal(res.headers['content-encoding'], 'br');
+  });
+
   it('never reaches outside its folder', async () => {
     const res = await get('..%2Fsecret.txt', 'br');
     assert.equal(res.body.toString(), 'from next');

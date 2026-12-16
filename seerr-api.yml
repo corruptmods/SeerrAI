@@ -1106,7 +1106,8 @@ components:
           example: 1
           readOnly: true
         permissions:
-          type: number
+          type: integer
+          minimum: 0
           example: 0
         avatar:
           type: string
@@ -1360,7 +1361,8 @@ components:
           type: boolean
           example: true
         defaultPermissions:
-          type: number
+          type: integer
+          minimum: 0
           example: 32
         defaultWatchlistSyncMovies:
           type: boolean
@@ -12844,7 +12846,8 @@ paths:
                 username:
                   type: string
                 permissions:
-                  type: number
+                  type: integer
+                  minimum: 0
       responses:
         '201':
           description: The created user
@@ -16066,7 +16069,8 @@ paths:
                 type: object
                 properties:
                   permissions:
-                    type: number
+                    type: integer
+                    minimum: 0
                     example: 2
     post:
       summary: Update permission settings for a user
@@ -16087,7 +16091,8 @@ paths:
               type: object
               properties:
                 permissions:
-                  type: number
+                  type: integer
+                  minimum: 0
               required:
                 - permissions
       responses:
@@ -16099,7 +16104,8 @@ paths:
                 type: object
                 properties:
                   permissions:
-                    type: number
+                    type: integer
+                    minimum: 0
                     example: 2
   /user/{userId}/watch_data:
     get:

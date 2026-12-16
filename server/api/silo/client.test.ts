@@ -284,10 +284,15 @@ describe('the Silo client, for people', () => {
     assert.deepEqual(atBase.pictureAddress('/profile-avatars/fox.svg'), {
       url: 'http://127.0.0.1:8090/silo/profile-avatars/fox.svg',
       onSilo: true,
+      siloHost: '127.0.0.1',
     });
     assert.deepEqual(
       atBase.pictureAddress('https://storage.example.invalid/a.png?sig=1'),
-      { url: 'https://storage.example.invalid/a.png?sig=1', onSilo: false }
+      {
+        url: 'https://storage.example.invalid/a.png?sig=1',
+        onSilo: false,
+        siloHost: '127.0.0.1',
+      }
     );
     assert.equal(atBase.pictureAddress('javascript:alert(1)'), undefined);
   });

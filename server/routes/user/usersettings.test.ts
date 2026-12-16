@@ -1126,6 +1126,25 @@ describe("another admin's account", () => {
     }
   });
 
+  it('takes only whole permission values', async () => {
+    const { regular } = await people();
+    const { agent } = await loginAs('friend@seerr.dev', 'test1234');
+    const before = (
+      await getRepository(User).findOneByOrFail({ id: regular.id })
+    ).permissions;
+    for (const permissions of [32.5, -2]) {
+      const res = await agent
+        .post(`/user/${regular.id}/settings/permissions`)
+        .send({ permissions });
+      assert.ok([400, 403].includes(res.status), String(permissions));
+    }
+    assert.strictEqual(
+      (await getRepository(User).findOneByOrFail({ id: regular.id }))
+        .permissions,
+      before
+    );
+  });
+
   it('cannot be demoted by a user manager', async () => {
     const { admin } = await people();
     const { agent } = await loginAs('friend@seerr.dev', 'test1234');

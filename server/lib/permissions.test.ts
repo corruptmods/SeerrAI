@@ -1,6 +1,11 @@
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
-import { Permission, hasPermission } from '@server/lib/permissions';
+import {
+  Permission,
+  hasPermission,
+  isPermissionValue,
+  permissionsWithin,
+} from '@server/lib/permissions';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -79,6 +84,27 @@ describe('permission checks', () => {
 
   it('treat no permission as always held', () => {
     assert.equal(hasPermission(Permission.NONE, 0), true);
+  });
+});
+
+describe('values that are not permission values', () => {
+  it('are told apart from real ones', () => {
+    assert.equal(isPermissionValue(0), true);
+    assert.equal(isPermissionValue(Permission.REQUEST), true);
+    for (const bad of [32.5, -2, Infinity, NaN, '32']) {
+      assert.equal(isPermissionValue(bad), false, String(bad));
+    }
+  });
+
+  it('end at once and are never within anything', () => {
+    // A fraction used to loop forever here.
+    assert.equal(permissionsWithin(32.5, Permission.ADMIN * 4 - 1), false);
+    assert.equal(permissionsWithin(Infinity, Permission.REQUEST), false);
+    assert.equal(permissionsWithin(-2, Permission.REQUEST), false);
+    assert.equal(
+      permissionsWithin(Permission.REQUEST, Permission.REQUEST),
+      true
+    );
   });
 });
 

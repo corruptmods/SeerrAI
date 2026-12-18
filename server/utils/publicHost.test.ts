@@ -2,6 +2,7 @@ import {
   addressPolicy,
   assertPublicUrl,
   publicLookup,
+  publicOrAllowed,
   publicRedirectGuard,
 } from '@server/utils/publicHost';
 import assert from 'node:assert/strict';
@@ -112,5 +113,39 @@ describe('outbound hosts', () => {
         /local address/
       );
     }
+  });
+});
+
+describe('addresses another service hands over', () => {
+  afterEach(() => mock.restoreAll());
+
+  const silo = publicOrAllowed(new Set(['192.168.1.5']));
+  const lookup = (hostname: string) =>
+    new Promise<LookupAddress[]>((resolve, reject) =>
+      silo.lookup(hostname, { all: true }, (err, addresses) =>
+        err ? reject(err) : resolve(addresses as LookupAddress[])
+      )
+    );
+
+  it('may be public, or that service’s own host, and no other local one', () => {
+    silo.assertUrl(new URL('https://192.0.2.10/a.png'));
+    silo.assertUrl(new URL('http://192.168.1.5:9000/a.png'));
+    for (const address of [
+      'http://127.0.0.1/a.png',
+      'http://192.168.1.6/a.png',
+      'http://[::1]/a.png',
+    ]) {
+      assert.throws(() => silo.assertUrl(new URL(address)), /local address/);
+    }
+  });
+
+  it('connects only to the addresses allowed among those a name gives', async () => {
+    resolvesTo('192.168.1.5', '10.0.0.4');
+    assert.deepEqual(await lookup('storage.example.invalid'), [
+      { address: '192.168.1.5', family: 4 },
+    ]);
+    mock.restoreAll();
+    resolvesTo('10.0.0.4');
+    await assert.rejects(lookup('storage.example.invalid'), /local address/);
   });
 });

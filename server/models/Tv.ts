@@ -74,6 +74,11 @@ interface Season {
 export interface SeasonWithEpisodes extends Omit<Season, 'episodeCount'> {
   episodes: Episode[];
   externalIds: ExternalIds;
+  /**
+   * The media server holds some of the season, but nothing yet says which
+   * episodes (Sonarr doesn't list their files, or hasn't been read yet).
+   */
+  episodesUnknown?: boolean;
 }
 
 interface SpokenLanguage {

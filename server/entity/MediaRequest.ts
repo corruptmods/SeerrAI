@@ -81,7 +81,15 @@ export class BlocklistedMediaError extends Error {}
  * Every album or song asked for is already here or requested (a song also when
  * an album containing it is).
  */
-export class NoAlbumsAvailableError extends Error {}
+export class NoAlbumsAvailableError extends Error {
+  constructor(
+    message: string,
+    /** What covers each song asked for, when songs were asked for. */
+    public readonly covered?: Map<string, SongCovered>
+  ) {
+    super(message);
+  }
+}
 /** A music request that can't be made as asked (no albums, too many). */
 export class InvalidMusicRequestError extends Error {}
 
@@ -92,9 +100,40 @@ export interface MusicRequestOptions {
    * (e.g. a big playlist import).
    */
   needsApproval?: boolean;
+  /**
+   * Made from a playlist import: its approval and arrival aren't announced
+   * one by one; the playlist says once it's done (lib/playlists/doneNotices).
+   */
+  fromPlaylist?: boolean;
 }
 
 export const MAX_SONGS_PER_REQUEST = 50;
+
+/** Per-request notifications a playlist's own requests don't send. */
+const PLAYLIST_QUIET = new Set<Notification>([
+  Notification.MEDIA_APPROVED,
+  Notification.MEDIA_AUTO_APPROVED,
+  Notification.MEDIA_AUTO_REQUESTED,
+  Notification.MEDIA_AVAILABLE,
+]);
+
+/**
+ * Whether a music request was made by a playlist import in its owner's
+ * name. (A playlist song following someone else's request leaves that
+ * request's notifications to them.)
+ */
+const madeForPlaylist = async (request: MediaRequest): Promise<boolean> => {
+  if (request.fromPlaylist) return true;
+  if (!request.id || !request.requestedBy?.id) return false;
+  return (
+    (await getRepository<{ requestId: number; requestForId: number }>(
+      'MediaListSong'
+    ).countBy({
+      requestId: request.id,
+      requestForId: request.requestedBy.id,
+    })) > 0
+  );
+};
 
 /**
  * Season numbers asked for, each once, and only those TMDB lists for the
@@ -264,6 +303,24 @@ const savedStatus = new WeakMap<MediaRequest, MediaRequestStatus>();
  * work on their own copy, so the saved object is stale (an auto-approved one
  * still says pending). Reread unless the save removed it.
  */
+/**
+ * What covered the songs a music request left out (here, or on an album
+ * that's here or coming), for a caller that tracks them (playlists). Kept
+ * off the request's JSON.
+ */
+export const songsCoveredBy = new WeakMap<
+  MediaRequest,
+  Map<string, SongCovered>
+>();
+
+const withCovered = (
+  request: MediaRequest,
+  covered: Map<string, SongCovered>
+): MediaRequest => {
+  songsCoveredBy.set(request, covered);
+  return request;
+};
+
 const asSaved = async (request: MediaRequest): Promise<MediaRequest> =>
   (await getRepository(MediaRequest).findOneBy({ id: request.id })) ?? request;
 
@@ -320,7 +377,7 @@ export class MediaRequest {
   private static async createMusicRequest(
     requestBody: MusicRequestBody,
     user: User,
-    { needsApproval = false }: MusicRequestOptions
+    { needsApproval = false, fromPlaylist = false }: MusicRequestOptions
   ): Promise<MediaRequest> {
     const mediaRepository = getRepository(Media);
     const requestRepository = getRepository(MediaRequest);
@@ -488,7 +545,8 @@ export class MediaRequest {
       throw new NoAlbumsAvailableError(
         asked.length
           ? 'Every album and song asked for is already here or on its way.'
-          : coveredMessage(versions, covered)
+          : coveredMessage(versions, covered),
+        covered
       );
     }
     // A song is fetched via a single or EP containing it, or, when Settings →
@@ -636,6 +694,7 @@ export class MediaRequest {
       : MediaRequestStatus.PENDING;
 
     const request = new MediaRequest({
+      fromPlaylist,
       type: MediaType.MUSIC,
       media: artist,
       requestedBy: requestUser,
@@ -682,7 +741,7 @@ export class MediaRequest {
     });
 
     await requestRepository.save(request);
-    return asSaved(request);
+    return withCovered(await asSaved(request), covered);
   }
 
   private static async createRequest(
@@ -877,6 +936,21 @@ export class MediaRequest {
         throw new DuplicateMediaRequestError(
           'This movie is already available.'
         );
+      }
+
+      // A known series with no TVDB id (TMDB has none) takes the one the
+      // requester picked, unless another title holds it: otherwise it can
+      // never be sent to Sonarr, however often it's requested.
+      const pickedTvdbId =
+        requestBody.mediaType === MediaType.TV
+          ? (tmdbMedia.external_ids?.tvdb_id ?? requestBody.tvdbId)
+          : undefined;
+      if (
+        !media.tvdbId &&
+        pickedTvdbId &&
+        !(await mediaRepository.exists({ where: { tvdbId: pickedTvdbId } }))
+      ) {
+        media.tvdbId = pickedTvdbId;
       }
 
       if (
@@ -1256,6 +1330,9 @@ export class MediaRequest {
   @Column({ default: false })
   public requesterMuted: boolean;
 
+  /** Set while a playlist import creates it; not stored (see madeForPlaylist). */
+  public fromPlaylist?: boolean;
+
   /**
    * The decliner's reason, if given. Shown to the requester and admins and sent
    * in the declined notification. Plain text, never markup.
@@ -1583,6 +1660,15 @@ export class MediaRequest {
      */
     watcher?: User
   ): Promise<boolean> {
+    // A playlist's songs are announced together once it's done.
+    if (
+      !watcher &&
+      entity.type === MediaType.MUSIC &&
+      PLAYLIST_QUIET.has(type) &&
+      (await madeForPlaylist(entity).catch(() => false))
+    ) {
+      return true;
+    }
     const tmdb = new TheMovieDb();
 
     try {

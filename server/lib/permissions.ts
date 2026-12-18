@@ -37,9 +37,20 @@ export enum Permission {
   AUTO_APPROVE_MUSIC = 2147483648,
 }
 
-/** The single bits making up a permission value. */
+/** Whether a value can be a permission value: a whole number, 0 or more. */
+export const isPermissionValue = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+
+/**
+ * The single bits making up a permission value. Anything that isn't one (a
+ * fraction, a negative, Infinity) has none: a fraction's remainder would
+ * never be taken away and the loop would never end.
+ */
 const bitsOf = (value: number): number[] => {
   const bits: number[] = [];
+  if (!isPermissionValue(value)) {
+    return bits;
+  }
   let rest = value;
   for (let bit = 1; rest > 0; bit *= 2) {
     if (Math.floor(rest / bit) % 2 === 1) {
@@ -101,4 +112,4 @@ export const hasPermission = (
  * it). Arithmetic, as for hasPermission; Admin is no wildcard here.
  */
 export const permissionsWithin = (value: number, allowed: number): boolean =>
-  bitsOf(value).every((bit) => holds(allowed, bit));
+  isPermissionValue(value) && bitsOf(value).every((bit) => holds(allowed, bit));

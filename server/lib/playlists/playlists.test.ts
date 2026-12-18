@@ -6,13 +6,20 @@ import type {
   MbRecording,
   MbRecordingRelease,
 } from '@server/api/musicbrainz/interfaces';
-import { MediaRequestStatus } from '@server/constants/media';
+import {
+  MediaRequestStatus,
+  MediaStatus,
+  MediaType,
+} from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import { MediaList, MediaListSong } from '@server/entity/MediaList';
 import {
   InvalidMusicRequestError,
   MediaRequest,
+  NoAlbumsAvailableError,
 } from '@server/entity/MediaRequest';
+import MusicAlbum from '@server/entity/MusicAlbum';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
 import { UserSettings } from '@server/entity/UserSettings';
@@ -20,8 +27,10 @@ import notificationManager, { Notification } from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
 import playlists, {
   PlaylistLinkError,
+  STALL_RETRY_MS,
   versionFor,
 } from '@server/lib/playlists';
+import { notifyDonePlaylists } from '@server/lib/playlists/doneNotices';
 import {
   LONGEST_MS,
   QUIET_MS,
@@ -44,6 +53,7 @@ import { setupTestDb } from '@server/test/db';
 import axios from 'axios';
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { In } from 'typeorm';
 
 /*
  * Linked Spotify and Apple Music playlists: read from public pages, matched
@@ -511,6 +521,98 @@ describe('a linked playlist', () => {
     assert.equal(requests[0].songs.length, 2);
   });
 
+  it('carries on by itself when MusicBrainz stops answering partway through', async () => {
+    playlists.stallRetryMs = 20;
+    let busy = 2;
+    const search = MusicBrainz.prototype.searchRecordings;
+    mock.method(
+      MusicBrainz.prototype,
+      'searchRecordings',
+      async function (this: MusicBrainz, ...args: unknown[]) {
+        if (args[0] === 'Night Swim' && busy > 0) {
+          busy--;
+          throw new Error('MusicBrainz is busy');
+        }
+        return (search as (...a: unknown[]) => unknown).apply(this, args);
+      }
+    );
+    try {
+      const list = await linked();
+      assert.equal((await songsOf(list))['Night Swim'], 'matching');
+      assert.equal(playlists.retryState().waiting, true, 'a retry waits');
+      // Nobody presses Check for New Songs: the retries find the rest.
+      const until = Date.now() + 5_000;
+      while (
+        (await songsOf(list))['Night Swim'] === 'matching' &&
+        Date.now() < until
+      ) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await playlists.settled();
+      assert.equal(busy, 0, 'tried again after each busy answer');
+      assert.notEqual((await songsOf(list))['Night Swim'], 'matching');
+      assert.equal(
+        playlists.retryState().waiting,
+        false,
+        'nothing left to retry'
+      );
+    } finally {
+      playlists.cancelRetry();
+      playlists.stallRetryMs = STALL_RETRY_MS;
+    }
+  });
+
+  it('shows a song on an album that’s coming as requested until the album is here', async () => {
+    const media = await getRepository(Media).save(
+      new Media({
+        mediaType: MediaType.MUSIC,
+        tmdbId: 0,
+        foreignId: ARTIST,
+        status: MediaStatus.PROCESSING,
+      })
+    );
+    const album = await getRepository(MusicAlbum).save(
+      new MusicAlbum({
+        mediaId: media.id,
+        mbId: LANTERN_SINGLE,
+        title: 'Lantern Song',
+        secondaryTypes: [],
+        status: MediaStatus.PROCESSING,
+      })
+    );
+    // Every song is already covered: Lantern Song by that album, the rest
+    // by nothing this test knows (already here).
+    mock.method(MediaRequest, 'requestMusic', async () => {
+      throw new NoAlbumsAvailableError(
+        'Every song asked for is already here or on its way.',
+        new Map([
+          [
+            LANTERN,
+            {
+              by: 'album' as const,
+              albumMbid: LANTERN_SINGLE,
+              albumTitle: 'Lantern Song',
+              status: MediaStatus.PROCESSING,
+            },
+          ],
+        ])
+      );
+    });
+    const list = await linked();
+    assert.equal((await songsOf(list))['Lantern Song'], 'requested');
+    assert.equal((await songsOf(list))['Night Swim'], 'here');
+    assert.equal(
+      await getRepository(SongRequest).count(),
+      0,
+      'nothing requested twice'
+    );
+
+    await getRepository(MusicAlbum).update(album.id, {
+      status: MediaStatus.AVAILABLE,
+    });
+    assert.equal((await songsOf(list))['Lantern Song'], 'here');
+  });
+
   it('keeps a song taken off while it was being found off', async () => {
     const list = await makePlaylist();
     mock.method(
@@ -849,6 +951,11 @@ describe('a playlist’s songs that couldn’t be got', () => {
       { recordingMbid: LANTERN },
       { status: MediaRequestStatus.FAILED }
     );
+    // Night Swim is still on its way.
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.APPROVED }
+    );
     const failed = await getRepository(MediaRequest).find({
       relations: { media: true, requestedBy: true },
     });
@@ -875,25 +982,142 @@ describe('a playlist’s songs that couldn’t be got', () => {
     await notifyPlaylistFailures(failed, listOf, failedAt + 60_000);
     assert.equal(told.length, 0);
 
-    // Settled: one for admins and channels naming the failed song, and one
-    // Playlist Update for the owner.
+    // Settled, but the playlist is still working on its other songs: held
+    // until it's done, so admins hear once, with its owner.
     await notifyPlaylistFailures(failed, listOf, failedAt + QUIET_MS);
-    assert.equal(told.length, 2);
-    const [admins, owner] = told;
+    assert.equal(told.length, 0);
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+
+    // Done: one for admins and channels naming the failed song. The owner
+    // hears of it in the playlist's done notice instead.
+    await notifyPlaylistFailures(failed, listOf, failedAt + QUIET_MS);
+    assert.equal(told.length, 1);
+    const [admins] = told;
     assert.equal(admins.type, Notification.MEDIA_FAILED);
     assert.equal(admins.holdUser, true);
     assert.equal(admins.subject, 'Playlist import — 1 song');
     assert.equal(admins.message, 'Lantern Song (radio edit) — Glasswing');
     assert.equal(admins.actionUrl, `/lists/${list.id}`);
-    assert.equal(owner.type, Notification.PLAYLIST_UPDATE);
-    assert.equal(owner.notifyAdmin, false);
-    assert.equal(owner.subject, `${list.name}: 1 song couldn’t be got`);
-    assert.equal(owner.message, 'Lantern Song (radio edit) — Glasswing');
-    assert.equal(owner.actionUrl, `/lists/${list.id}`);
 
     // Sent only once.
     await notifyPlaylistFailures(failed, listOf, failedAt + LONGEST_MS);
+    assert.equal(told.length, 1);
+  });
+});
+
+describe('a playlist that’s done', () => {
+  it('tells its owner once, with what came of its songs, and not song by song', async () => {
+    const told: { type: Notification; subject?: string; message?: string }[] =
+      [];
+    mock.method(
+      notificationManager,
+      'sendNotification',
+      (type: Notification, payload: { subject?: string; message?: string }) => {
+        told.push({ type, ...payload });
+      }
+    );
+    const sent = mock.method(MediaRequest, 'sendNotification');
+    const list = await linked();
+    const [request] = await getRepository(MediaRequest).find({
+      relations: { media: true, requestedBy: true },
+    });
+    // Approved and on their way.
+    await getRepository(MediaRequest).update(request.id, {
+      status: MediaRequestStatus.APPROVED,
+    });
+    await getRepository(SongRequest).update(
+      { recordingMbid: In([LANTERN, NIGHT_SWIM]) },
+      { status: MediaRequestStatus.APPROVED }
+    );
+    // Its own requests don't announce approval or arrival one by one.
+    sent.mock.restore();
+    for (const type of [
+      Notification.MEDIA_AUTO_APPROVED,
+      Notification.MEDIA_AVAILABLE,
+    ]) {
+      assert.equal(
+        await MediaRequest.sendNotification(request, request.media, type),
+        true
+      );
+    }
+    assert.equal(told.length, 0, 'nothing per song');
+
+    // Still on their way: nothing yet.
+    await notifyDonePlaylists();
+    assert.equal(told.length, 0);
+
+    await getRepository(SongRequest).update(
+      { recordingMbid: In([LANTERN, NIGHT_SWIM]) },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+    await notifyDonePlaylists();
+    assert.equal(told.length, 1);
+    assert.equal(told[0].type, Notification.PLAYLIST_UPDATE);
+    assert.equal(told[0].subject, `${list.name} is done`);
+    assert.equal(told[0].message, '2 songs available · 1 not on MusicBrainz');
+
+    // Once.
+    await notifyDonePlaylists();
+    assert.equal(told.length, 1);
+  });
+
+  it('tells its owner again when a song waiting for approval comes later', async () => {
+    const told: { type: Notification; message?: string }[] = [];
+    mock.method(
+      notificationManager,
+      'sendNotification',
+      (type: Notification, payload: { message?: string }) => {
+        told.push({ type, ...payload });
+      }
+    );
+    const list = await linked();
+    const [request] = await getRepository(MediaRequest).find();
+    await getRepository(MediaRequest).update(request.id, {
+      status: MediaRequestStatus.APPROVED,
+    });
+    await getRepository(SongRequest).update(
+      { recordingMbid: LANTERN },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+    // Waiting for an admin.
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.PENDING }
+    );
+    await notifyDonePlaylists();
+    assert.equal(told.length, 1);
+    assert.equal(
+      told[0].message,
+      '1 song available · 1 waiting for approval · 1 not on MusicBrainz'
+    );
+
+    // Approved, much later than songs last changed: the playlist's rows
+    // don't change, only the song's request.
+    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.APPROVED }
+    );
+    await notifyDonePlaylists(later);
+    assert.equal(told.length, 1, 'on its way: nothing yet');
+    await getRepository(SongRequest).update(
+      { recordingMbid: NIGHT_SWIM },
+      { status: MediaRequestStatus.COMPLETED }
+    );
+    await notifyDonePlaylists(later);
     assert.equal(told.length, 2);
+    assert.equal(told[1].message, '2 songs available · 1 not on MusicBrainz');
+
+    // Nothing waiting now: once.
+    await notifyDonePlaylists(later + 60_000);
+    assert.equal(told.length, 2);
+    const saved = await getRepository(MediaList).findOneOrFail({
+      where: { id: list.id },
+    });
+    assert.equal(saved.doneNotice?.waiting, 0);
   });
 });
 

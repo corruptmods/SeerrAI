@@ -58,6 +58,21 @@ export class MediaList {
   @Column({ type: 'varchar', nullable: true })
   public sourceProblem?: string | null;
 
+  /**
+   * What the playlist last said it was done with, so it says so again only
+   * when more songs come in.
+   */
+  @Column({ type: 'simple-json', nullable: true })
+  public doneNotice?: {
+    here: number;
+    total: number;
+    /** Songs that couldn't be downloaded (absent on older notices). */
+    failed?: number;
+    /** Songs waiting for approval or the limit (absent on older notices). */
+    waiting?: number;
+    at: number;
+  } | null;
+
   @ManyToOne(() => User, { eager: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'ownerId' })
   @Index()

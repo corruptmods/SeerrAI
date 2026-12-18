@@ -218,6 +218,31 @@ class SonarrAPI extends ServarrBase<{
     }
   }
 
+  /**
+   * The TVDB id Sonarr knows for a TMDB series, for one TMDB has none for.
+   * Undefined when Sonarr can't say (older Sonarr has no `tmdb:` lookup).
+   */
+  public async findTvdbIdByTmdbId(tmdbId: number): Promise<number | undefined> {
+    try {
+      const response = await this.axios.get<SonarrSeries[]>('/series/lookup', {
+        params: { term: `tmdb:${tmdbId}` },
+      });
+      // Only a match on the same TMDB id: a lookup can return look-alikes.
+      return (
+        response.data.find(
+          (series) => series.tmdbId === tmdbId && series.tvdbId > 0
+        )?.tvdbId ?? undefined
+      );
+    } catch (e) {
+      logger.debug('Could not look up a series by TMDB ID', {
+        label: 'Sonarr API',
+        errorMessage: e instanceof Error ? e.message : String(e),
+        tmdbId,
+      });
+      return undefined;
+    }
+  }
+
   public async getSeriesByTvdbId(id: number): Promise<SonarrSeries> {
     let response: AxiosResponse<SonarrSeries[]>;
     try {

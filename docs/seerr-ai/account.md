@@ -54,7 +54,7 @@ When an admin allows browser apps, a web app such as Pluet in the browser can us
 
 ## Notifications
 
-**Profile → Settings → Notifications** sets what reaches you and where: **Email**, **Web Push** (your phone or browser) and **Telegram** when an admin has set them up, and **Discord**, **Pushbullet** or **Pushover** with your own details. Tick the kinds you want on each.
+**Profile → Settings → Notifications** sets what reaches you and where: **Email**, **Web Push** (your phone or browser) and **Telegram** when an admin has set them up, and **Discord**, **Pushbullet** or **Pushover** with your own details. Tick the kinds you want on each. Saved Pushbullet and Pushover tokens show as `****************`: leave them so to keep them, or type a new one.
 
 What Seerr AI adds:
 
@@ -64,7 +64,7 @@ What Seerr AI adds:
 - **When it should arrive**: approval notifications say when.
 - **List Activity**: changes on a watch list shared with you.
 - **Request Failed**: one of your own requests failed. Admins choose this apart from **Request Processing Failed**, which is about everyone else's.
-- **Playlist Updates**: songs from a playlist you imported couldn't be got, or the playlist can no longer be read from its service.
+- **Playlist Updates**: a playlist you imported is done (how many of its songs are available, couldn't be downloaded or aren't on MusicBrainz), or the playlist can no longer be read from its service. Songs from a playlist don't send their own notifications.
 - **Leaving Soon**: something you requested is about to be deleted by Maintainerr, with how many days are left. You're told once for each date; a title kept and set to go later is told again.
 - **Followed Series**: a series you follow with **Get New Seasons** had a new season announced (and requested for you), started a season, or ended, after which you no longer follow it. On wherever you had **Request Available**.
 - **Web Push** has every kind. Until you choose, it sends what it always has: availability, failures and what's only yours. Approvals, declines and issues are yours to turn on.

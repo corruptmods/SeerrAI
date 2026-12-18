@@ -1,3 +1,4 @@
+import SonarrAPI from '@server/api/servarr/sonarr';
 import TheMovieDb from '@server/api/themoviedb';
 import {
   MediaRequestStatus,
@@ -16,8 +17,10 @@ import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import cacheManager from '@server/lib/cache';
 import downloadTracker from '@server/lib/downloadtracker';
+import episodeSync from '@server/lib/episodeSync';
 import libraryAccess from '@server/lib/libraryAccess';
 import { Permission } from '@server/lib/permissions';
+import type { SonarrSettings } from '@server/lib/settings';
 import { getSettings, jellyfinDefaults } from '@server/lib/settings';
 import tvRoutes from '@server/routes/tv';
 import { setupTestDb } from '@server/test/db';
@@ -386,5 +389,130 @@ describe('episodes of a series the viewer’s libraries don’t hold', () => {
       })
     );
     assert.deepEqual(await available(), [1, 2]);
+  });
+});
+
+describe('a season the media server holds but no episode is marked in yet', () => {
+  const body = async (n: number) =>
+    new Promise<{
+      episodesUnknown?: boolean;
+      episodes: { episodeNumber: number; available?: boolean }[];
+    }>((resolve, reject) => {
+      http
+        .get(
+          {
+            host: '127.0.0.1',
+            port,
+            path: `/api/v1/tv/${TV_ID}/season/${n}`,
+          },
+          (res) => {
+            let raw = '';
+            res.on('data', (c) => (raw += c));
+            res.on('end', () => resolve(JSON.parse(raw)));
+          }
+        )
+        .on('error', reject);
+    });
+
+  const marks = (eps: { episodeNumber: number; available?: boolean }[]) =>
+    eps.map((e) => `${e.episodeNumber}:${e.available ? 'A' : '-'}`).join(' ');
+
+  const title = async (
+    seasonStatus: MediaStatus,
+    sonarrId?: number,
+    rows: [number, MediaStatus][] = []
+  ) => {
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: TV_ID,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PARTIALLY_AVAILABLE,
+        ...(sonarrId ? { serviceId: 0, externalServiceId: sonarrId } : {}),
+      })
+    );
+    const saved = await getRepository(Season).save(
+      new Season({
+        seasonNumber: 1,
+        status: seasonStatus,
+        media: Promise.resolve(media),
+      } as never)
+    );
+    for (const [episodeNumber, status] of rows) {
+      const row = new Episode({ episodeNumber, status });
+      row.season = Promise.resolve(saved);
+      await getRepository(Episode).save(row);
+    }
+    await request(media, MediaRequestStatus.APPROVED, 1);
+    return media;
+  };
+
+  beforeEach(() => {
+    getSettings().sonarr = [
+      {
+        id: 0,
+        name: 'Sonarr',
+        hostname: '127.0.0.1',
+        port: 8989,
+        apiKey: 'k',
+        useSsl: false,
+        is4k: false,
+        isDefault: true,
+      } as SonarrSettings,
+    ];
+    Reflect.set(episodeSync, 'readAt', new Map());
+  });
+  afterEach(() => {
+    getSettings().sonarr = [];
+    mock.restoreAll();
+  });
+
+  it('reads the title from Sonarr straight away, so the episodes there show as there', async () => {
+    // Just requested: rows made, Sonarr not read since its files went in.
+    await title(MediaStatus.PARTIALLY_AVAILABLE, 88, [
+      [1, MediaStatus.UNKNOWN],
+      [2, MediaStatus.UNKNOWN],
+      [3, MediaStatus.UNKNOWN],
+      [4, MediaStatus.UNKNOWN],
+    ]);
+    const asked = mock.method(SonarrAPI.prototype, 'getEpisodes', async () =>
+      [1, 2, 3, 4].map((episodeNumber) => ({
+        seasonNumber: 1,
+        episodeNumber,
+        hasFile: episodeNumber !== 2,
+      }))
+    );
+    const result = await body(1);
+    assert.equal(asked.mock.callCount(), 1);
+    assert.equal(marks(result.episodes), '1:A 2:- 3:A 4:A');
+    assert.ok(!result.episodesUnknown);
+  });
+
+  it('says it doesn’t know which when Sonarr can’t say', async () => {
+    await title(MediaStatus.PARTIALLY_AVAILABLE);
+    const result = await body(1);
+    assert.equal(result.episodesUnknown, true);
+    assert.equal(marks(result.episodes), '1:- 2:- 3:- 4:-');
+  });
+
+  it('marks every episode of a season that’s all there', async () => {
+    await title(MediaStatus.AVAILABLE);
+    const result = await body(1);
+    assert.ok(!result.episodesUnknown);
+    assert.equal(marks(result.episodes), '1:A 2:A 3:A 4:A');
+  });
+
+  it('leaves a season Sonarr has been read for as it is', async () => {
+    await title(MediaStatus.PARTIALLY_AVAILABLE, 89, [
+      [1, MediaStatus.AVAILABLE],
+      [2, MediaStatus.UNKNOWN],
+    ]);
+    const asked = mock.method(
+      SonarrAPI.prototype,
+      'getEpisodes',
+      async () => []
+    );
+    const result = await body(1);
+    assert.equal(asked.mock.callCount(), 0);
+    assert.equal(marks(result.episodes), '1:A 2:- 3:- 4:-');
   });
 });

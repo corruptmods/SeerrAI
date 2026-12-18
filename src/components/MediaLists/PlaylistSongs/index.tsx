@@ -40,7 +40,7 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
     'It will be requested automatically once your song limit allows it.',
   approval: 'Waiting for approval',
   requested: 'Requested',
-  here: 'Here or on its way',
+  here: 'Available',
   declined: 'Declined',
   failed: 'Can’t be requested',
   notGot: 'Couldn’t be downloaded',
@@ -60,6 +60,8 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
   waitingToSearch:
     'Albums with nothing found yet, to be searched again later: {count}',
   searchAgain: 'Search again now',
+  statAvailable: 'Available',
+  statOfTotal: 'of {total} requested',
   statWaiting: 'Waiting',
   statFinding: 'Being found',
   onTheirWay: 'On their way',
@@ -329,12 +331,25 @@ const PlaylistSongs = ({
       bar: 'bg-yellow-500',
     },
   ];
-  const stats = [
+  const requestedCount = count(['requested', 'approval', 'here']);
+  const availableCount = count(['here']);
+  const stats: {
+    key: string;
+    count: number;
+    /** Out of this many, shown beside the count. */
+    of?: number;
+    label: (typeof messages)[keyof typeof messages];
+    tone: string;
+  }[] = [
     {
-      key: 'requested',
-      count: count(['requested', 'approval', 'here']),
-      label: messages.requested,
-      tone: 'text-strong',
+      // How many of the requested songs are in the library.
+      key: 'available',
+      count: availableCount,
+      of: requestedCount,
+      label: messages.statAvailable,
+      tone: availableCount
+        ? 'text-green-400 light:text-success-text'
+        : 'text-strong',
     },
     {
       key: 'waiting',
@@ -361,58 +376,65 @@ const PlaylistSongs = ({
   return (
     <div>
       {playlist.sourceUrl ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-subtle bg-surface px-4 py-3">
-          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700/60">
-            <LinkIcon className="h-4 w-4 text-gray-300" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <a
-              href={playlist.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="block font-semibold wrap-break-word text-strong hover:underline"
-            >
-              {intl.formatMessage(messages.linkedTo, {
-                name: playlist.sourceName ?? '',
-                service: SERVICE_NAMES[playlist.sourceService ?? ''] ?? '',
-              })}
-            </a>
-            {playlist.sourceReadAt && (
-              <span className="text-xs text-muted">
-                {intl.formatMessage(messages.readAt, {
-                  time: intl.formatRelativeTime(
-                    Math.round(
-                      (new Date(playlist.sourceReadAt).getTime() - Date.now()) /
-                        3_600_000
-                    ),
-                    'hours',
-                    { numeric: 'auto' }
-                  ),
+        // On a phone the buttons take their own row, so the name keeps the
+        // card's width instead of wrapping beside them.
+        <div className="mb-4 flex flex-col gap-3 rounded-lg border border-subtle bg-surface px-4 py-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700/60">
+              <LinkIcon className="h-4 w-4 text-gray-300" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <a
+                href={playlist.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block font-semibold wrap-break-word text-strong hover:underline"
+              >
+                {intl.formatMessage(messages.linkedTo, {
+                  name: playlist.sourceName ?? '',
+                  service: SERVICE_NAMES[playlist.sourceService ?? ''] ?? '',
                 })}
-              </span>
-            )}
+              </a>
+              {playlist.sourceReadAt && (
+                <span className="block text-xs text-muted">
+                  {intl.formatMessage(messages.readAt, {
+                    time: intl.formatRelativeTime(
+                      Math.round(
+                        (new Date(playlist.sourceReadAt).getTime() -
+                          Date.now()) /
+                          3_600_000
+                      ),
+                      'hours',
+                      { numeric: 'auto' }
+                    ),
+                  })}
+                </span>
+              )}
+            </div>
           </div>
-          {isOwner && canImport && (
-            <Button
-              buttonSize="sm"
-              disabled={isChecking}
-              onClick={async () => {
-                setChecking(true);
-                try {
-                  await onCheckNow();
-                } finally {
-                  setChecking(false);
-                }
-              }}
-            >
-              <ArrowPathIcon className={isChecking ? 'animate-spin' : ''} />
-              <span>{intl.formatMessage(messages.checkNow)}</span>
-            </Button>
-          )}
           {isOwner && (
-            <Button buttonSize="sm" onClick={onUnlink}>
-              {intl.formatMessage(messages.unlink)}
-            </Button>
+            <div className="flex flex-none flex-wrap gap-2">
+              {canImport && (
+                <Button
+                  buttonSize="sm"
+                  disabled={isChecking}
+                  onClick={async () => {
+                    setChecking(true);
+                    try {
+                      await onCheckNow();
+                    } finally {
+                      setChecking(false);
+                    }
+                  }}
+                >
+                  <ArrowPathIcon className={isChecking ? 'animate-spin' : ''} />
+                  <span>{intl.formatMessage(messages.checkNow)}</span>
+                </Button>
+              )}
+              <Button buttonSize="sm" onClick={onUnlink}>
+                {intl.formatMessage(messages.unlink)}
+              </Button>
+            </div>
           )}
         </div>
       ) : (
@@ -449,10 +471,27 @@ const PlaylistSongs = ({
               >
                 <div className={`text-2xl font-bold ${stat.tone}`}>
                   {intl.formatNumber(stat.count)}
+                  {stat.of !== undefined && (
+                    <span className="ml-1.5 text-sm font-medium text-muted">
+                      {intl.formatMessage(messages.statOfTotal, {
+                        total: intl.formatNumber(stat.of),
+                      })}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-muted">
                   {intl.formatMessage(stat.label)}
                 </div>
+                {stat.of ? (
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-700">
+                    <div
+                      className="h-full rounded-full bg-green-500"
+                      style={{
+                        width: `${Math.round((stat.count / stat.of) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

@@ -34,7 +34,7 @@ import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import { scheduledJobs } from '@server/job/schedule';
-import availabilitySync from '@server/lib/availabilitySync';
+import availabilitySync, { notFound } from '@server/lib/availabilitySync';
 import { removeServer } from '@server/lib/mediaServerAdmin';
 import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
 import { MetadataProviderType, getSettings } from '@server/lib/settings';
@@ -42,6 +42,12 @@ import { setupTestDb } from '@server/test/db';
 import { ApiError } from '@server/types/error';
 import schedule from 'node-schedule';
 import { IsNull, Not } from 'typeorm';
+
+/** A 404 answer, as axios gives it. */
+const http404 = () =>
+  Object.assign(new Error('Request failed with status code 404'), {
+    response: { status: 404 },
+  });
 
 let getSystemInfoImpl: (
   kind: JellyfinAPI['kind']
@@ -122,7 +128,7 @@ let getMetadataImpl: (
   key: string,
   options?: { includeChildren?: boolean }
 ) => Promise<PlexMetadata> = async () => {
-  throw new Error('404');
+  throw http404();
 };
 let getChildrenMetadataImpl: (
   key: string
@@ -156,7 +162,7 @@ Object.defineProperty(PlexAPI.prototype, 'getChildrenMetadata', {
 });
 
 let getSeriesByIdImpl: (id: number) => Promise<SonarrSeries> = async () => {
-  throw new Error('404');
+  throw http404();
 };
 
 Object.defineProperty(SonarrAPI.prototype, 'getSeriesById', {
@@ -168,7 +174,7 @@ Object.defineProperty(SonarrAPI.prototype, 'getSeriesById', {
 });
 
 let getMovieImpl: (id: number) => Promise<RadarrMovie> = async () => {
-  throw new Error('404');
+  throw http404();
 };
 
 Object.defineProperty(RadarrAPI.prototype, 'getMovie', {
@@ -492,15 +498,15 @@ describe('AvailabilitySync', () => {
     getSeasonsImpl = async () => [];
     getEpisodesImpl = async () => [];
     getMetadataImpl = async () => {
-      throw new Error('404');
+      throw http404();
     };
     getChildrenMetadataImpl = async () => [];
     getStatusImpl = async () => ({});
     getSeriesByIdImpl = async () => {
-      throw new Error('404');
+      throw http404();
     };
     getMovieImpl = async () => {
-      throw new Error('404');
+      throw http404();
     };
     lookupSeriesImpl = async () => {
       throw new Error('Series not found');
@@ -615,7 +621,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(8, { 6: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -697,7 +703,7 @@ describe('AvailabilitySync', () => {
       };
 
       getSeriesByIdImpl = async () => {
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -802,7 +808,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(8, { 6: 21 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -895,7 +901,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(1, { 1: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1000,7 +1006,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(4, { 1: 10, 2: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1049,7 +1055,7 @@ describe('AvailabilitySync', () => {
         if (key === 'plex-house-rk') {
           return fakePlexShow('plex-house-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       // Plex returns all 8 season entries; only season 6 has episode files.
@@ -1085,7 +1091,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(8, { 6: 21 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1153,11 +1159,11 @@ describe('AvailabilitySync', () => {
       let sonarrCall = 0;
       getSeriesByIdImpl = async (id: number) => {
         if (id !== 200) {
-          throw new Error('404');
+          throw http404();
         }
         sonarrCall += 1;
         if (sonarrCall === 1) {
-          throw new Error('404');
+          throw http404();
         }
         return {
           tvdbId: 999999,
@@ -1197,6 +1203,88 @@ describe('AvailabilitySync', () => {
         MediaStatus.DELETED,
         'Show deleted from its origin instance and Plex must not be kept alive by a colliding externalServiceId on another standard instance'
       );
+    });
+
+    it('keeps a show whose Sonarr refuses the connection, though its address holds 404', async () => {
+      configurePlex();
+      configureSonarr([{ syncEnabled: true, port: 4040 }]);
+
+      const media = new Media();
+      media.tmdbId = 3010;
+      media.tvdbId = 73265;
+      media.mediaType = MediaType.TV;
+      media.status = MediaStatus.AVAILABLE;
+      media.ratingKey = 'gone-from-plex-4040';
+      media.externalServiceId = 210;
+      media.serviceId = 0;
+      media.seasons = [
+        new Season({
+          seasonNumber: 1,
+          status: MediaStatus.AVAILABLE,
+          status4k: MediaStatus.UNKNOWN,
+        }),
+      ];
+      await getRepository(Media).save(media);
+
+      // As the Sonarr client wraps it: no answer, so no status.
+      getSeriesByIdImpl = async () => {
+        throw new Error(
+          '[Sonarr] Failed to retrieve series by ID: connect ECONNREFUSED 10.0.0.5:4040',
+          { cause: new Error('connect ECONNREFUSED 10.0.0.5:4040') }
+        );
+      };
+      // Looking it up again by its TVDB id gets no answer either.
+      lookupSeriesImpl = async () => {
+        throw new Error('connect ECONNREFUSED 10.0.0.5:4040');
+      };
+
+      await availabilitySync.run();
+
+      const kept = await getRepository(Media).findOneOrFail({
+        where: { tmdbId: 3010 },
+        relations: { seasons: true },
+      });
+      assert.strictEqual(kept.status, MediaStatus.AVAILABLE);
+      assert.strictEqual(kept.externalServiceId, 210);
+      assert.strictEqual(kept.seasons[0].status, MediaStatus.AVAILABLE);
+    });
+
+    it('reads a 404 the Sonarr client wraps as one', () => {
+      assert.ok(
+        notFound(
+          new Error(
+            '[Sonarr] Failed to retrieve series by ID: Request failed',
+            {
+              cause: http404(),
+            }
+          )
+        )
+      );
+      assert.ok(!notFound(new Error('connect ECONNREFUSED 10.0.0.5:4040')));
+      assert.ok(!notFound(new ApiError(404, ApiErrorCode.Unknown)));
+    });
+
+    it("doesn't take another series' seasons cached under the same server and id", async () => {
+      configureSonarr([{ syncEnabled: true }, { syncEnabled: true }]);
+      Reflect.set(availabilitySync, 'sonarrServers', getSettings().sonarr);
+      // Another title's series, on Sonarr 0 under id 300.
+      Reflect.set(availabilitySync, 'sonarrSeasonsCache', {
+        '0-300': { tvdbId: 1111, seasons: fakeSonarrSeasons(1, { 1: 10 }) },
+      });
+      const seasonExists = (tvdbId: number) => {
+        const media = new Media();
+        media.mediaType = MediaType.TV;
+        media.tvdbId = tvdbId;
+        media.externalServiceId = 300;
+        media.serviceId = 1;
+        return Reflect.apply(
+          Reflect.get(availabilitySync, 'seasonExistsInSonarr'),
+          availabilitySync,
+          [media, new Season({ seasonNumber: 1 }), false]
+        ) as Promise<boolean>;
+      };
+      assert.strictEqual(await seasonExists(2222), false);
+      assert.strictEqual(await seasonExists(1111), true);
     });
 
     describe('a season on its way when the show leaves Sonarr', () => {
@@ -1349,7 +1437,7 @@ describe('AvailabilitySync', () => {
         if (key === 'plex-house2-rk') {
           return fakePlexShow('plex-house2-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       getChildrenMetadataImpl = async (key: string) => {
@@ -1378,7 +1466,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(1, { 1: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1430,7 +1518,7 @@ describe('AvailabilitySync', () => {
         if (key === 'plex-house3-rk') {
           return fakePlexShow('plex-house3-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       getChildrenMetadataImpl = async (key: string) => {
@@ -1447,7 +1535,7 @@ describe('AvailabilitySync', () => {
       };
 
       getSeriesByIdImpl = async () => {
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1513,11 +1601,11 @@ describe('AvailabilitySync', () => {
       let radarrCall = 0;
       getMovieImpl = async (id: number) => {
         if (id !== 300) {
-          throw new Error('404');
+          throw http404();
         }
         radarrCall += 1;
         if (radarrCall === 1) {
-          throw new Error('404');
+          throw http404();
         }
         return {
           id: 300,
@@ -1597,7 +1685,7 @@ describe('AvailabilitySync', () => {
         if (key === 'merged-versions-rk') {
           return fakePlexMovie('merged-versions-rk', [1920, 3840]);
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1640,7 +1728,7 @@ describe('AvailabilitySync', () => {
         if (key === 'stale-4k-rk') {
           return fakePlexMovie('stale-4k-rk', [1920]);
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1682,7 +1770,7 @@ describe('AvailabilitySync', () => {
         if (key === 'pure-4k-rk') {
           return fakePlexMovie('pure-4k-rk', [3840]);
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1716,7 +1804,7 @@ describe('AvailabilitySync', () => {
         if (key === 'analyzing-rk') {
           return fakePlexMovie('analyzing-rk', []);
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1756,7 +1844,7 @@ describe('AvailabilitySync', () => {
         if (key === 'shared-4k-only-rk') {
           return fakePlexMovie('shared-4k-only-rk', [3840]);
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -1967,7 +2055,7 @@ describe('AvailabilitySync', () => {
 
       getMovieImpl = async (id: number) => {
         if (id !== 700) {
-          throw new Error('404');
+          throw http404();
         }
         return {
           id: 700,
@@ -2059,7 +2147,7 @@ describe('AvailabilitySync', () => {
         if (key === 'merged-show-rk') {
           return fakePlexShow('merged-show-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       // Season 1 has a 4K version, season 2 only has a 1080p file left.
@@ -2139,7 +2227,7 @@ describe('AvailabilitySync', () => {
         if (key === 'merged-show2-rk') {
           return fakePlexShow('merged-show2-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       // Season 2's non-4K file was removed; only the 4K version remains.
@@ -2214,7 +2302,7 @@ describe('AvailabilitySync', () => {
         if (key === 'single-4k-show-rk') {
           return fakePlexShow('single-4k-show-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       getChildrenMetadataImpl = async (key: string) => {
@@ -2272,7 +2360,7 @@ describe('AvailabilitySync', () => {
         if (key === 'merged-show3-rk') {
           return fakePlexShow('merged-show3-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       getChildrenMetadataImpl = async (key: string) => {
@@ -2357,7 +2445,7 @@ describe('AvailabilitySync', () => {
           if (key === 'plex-lantern-rk') {
             return fakePlexShow('plex-lantern-rk');
           }
-          throw new Error('404');
+          throw http404();
         };
         getChildrenMetadataImpl = async (key: string) => {
           if (key === 'plex-lantern-rk') {
@@ -2371,7 +2459,7 @@ describe('AvailabilitySync', () => {
           return [];
         };
         getSeriesByIdImpl = async (id: number) => {
-          if (id !== 410) throw new Error('404');
+          if (id !== 410) throw http404();
           return {
             id: 410,
             title: 'The Lantern House',
@@ -2491,7 +2579,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(1, { 1: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -2541,7 +2629,7 @@ describe('AvailabilitySync', () => {
         if (key === 'plex-shogun-rk') {
           return fakePlexShow('plex-shogun-rk');
         }
-        throw new Error('404');
+        throw http404();
       };
 
       getChildrenMetadataImpl = async (key: string) => {
@@ -2573,7 +2661,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(1, { 1: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -2659,7 +2747,7 @@ describe('AvailabilitySync', () => {
             seasons: fakeSonarrSeasons(1, { 1: 10 }),
           } as unknown as SonarrSeries;
         }
-        throw new Error('404');
+        throw http404();
       };
 
       await availabilitySync.run();
@@ -2735,7 +2823,7 @@ describe('AvailabilitySync', () => {
       getSeriesByIdImpl = async () => {
         lookups++;
         if (lookups === 1) await gate;
-        throw new Error('404');
+        throw http404();
       };
 
       const first = availabilitySync.run();
@@ -2811,7 +2899,7 @@ describe('AvailabilitySync', () => {
       await getRepository(Media).save(media);
 
       getSeriesByIdImpl = async (id: number) => {
-        if (id !== 470) throw new Error('404');
+        if (id !== 470) throw http404();
         return {
           tvdbId: 47000,
           id: 470,
@@ -2894,7 +2982,7 @@ describe('AvailabilitySync', () => {
       await saveShow({ ratingKey: 'plex-up-rk' });
       getMetadataImpl = async (key: string) => {
         if (key === 'plex-up-rk') return fakePlexShow('plex-up-rk');
-        throw new Error('404');
+        throw http404();
       };
       getChildrenMetadataImpl = async (key: string) =>
         key === 'plex-up-rk'
@@ -3052,7 +3140,7 @@ describe('AvailabilitySync', () => {
       // Plex has seasons 1 and 2, Jellyfin season 3, nobody season 4.
       getMetadataImpl = async (key) => {
         if (key === 'plex-show-rk') return fakePlexShow(key);
-        throw new Error('404');
+        throw http404();
       };
       getChildrenMetadataImpl = async (key) =>
         key === 'plex-show-rk'
@@ -3180,7 +3268,7 @@ describe('AvailabilitySync', () => {
 
       let removed = false;
       getMetadataImpl = async (key) => {
-        if (key !== 'plex-show-rk') throw new Error('404');
+        if (key !== 'plex-show-rk') throw http404();
         if (!removed) {
           removed = true;
           await removeServer('jellyfin');
@@ -3275,7 +3363,7 @@ describe('AvailabilitySync', () => {
     const plexHas = (items: Record<string, Record<number, number[]>>) => {
       getMetadataImpl = async (key) => {
         if (key in items) return fakePlexShow(key);
-        throw new Error('Request failed with status code 404');
+        throw http404();
       };
       getChildrenMetadataImpl = async (key) => {
         if (key in items) {

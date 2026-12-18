@@ -109,6 +109,54 @@ export const publicLookup = (
   });
 };
 
+/** The addresses a host stands for: itself for an IP address, else looked up. */
+export const addressesOf = async (hostname: string): Promise<Set<string>> => {
+  const ip = ipOf(hostname);
+  if (ip) return new Set([ip]);
+  try {
+    const found = await dns.promises.lookup(hostname, { all: true });
+    return new Set(found.map((a) => a.address));
+  } catch {
+    return new Set();
+  }
+};
+
+/**
+ * For an address another service hands over (a Silo picture's signed storage
+ * address): public hosts, and of local ones only those in `allowed` (that
+ * service's own). Checks the URL's host when it is an IP address, and gives a
+ * lookup that checks the address connected to when it is a name.
+ */
+export const publicOrAllowed = (allowed: ReadonlySet<string>) => {
+  const refused = (address: string) =>
+    addressPolicy.isLocal(address) &&
+    !allowed.has(address.replace(/^\[|\]$/g, ''));
+  return {
+    assertUrl(url: URL): void {
+      const ip = ipOf(url.hostname);
+      if (ip && refused(ip)) {
+        throw new LocalAddressRefused(url.hostname);
+      }
+    },
+    lookup(
+      hostname: string,
+      options: dns.LookupOptions,
+      callback: LookupCallback
+    ): void {
+      dns.lookup(hostname, { ...options, all: true }, (err, found) => {
+        if (err) return callback(err, []);
+        // Only the addresses it may use are handed on to connect to.
+        const addresses = found.filter((a) => !refused(a.address));
+        if (!addresses.length) {
+          return callback(new LocalAddressRefused(hostname), []);
+        }
+        if (options.all) return callback(null, addresses);
+        callback(null, addresses[0].address, addresses[0].family);
+      });
+    },
+  };
+};
+
 /**
  * A redirect check for requests made by full address: a move within the
  * host asked is followed; anywhere else only to a public address.

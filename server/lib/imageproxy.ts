@@ -15,7 +15,7 @@ import logger from '@server/logger';
 import { proxyRequestInterceptor } from '@server/utils/customProxyAgent';
 import { publicRedirectGuard } from '@server/utils/publicHost';
 import { userAgentRequestInterceptor } from '@server/utils/userAgent';
-import axios, { type AxiosInstance } from 'axios';
+import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios';
 import rateLimit, { type rateLimitOptions } from 'axios-rate-limit';
 import { createHash } from 'crypto';
 import { promises } from 'fs';
@@ -564,6 +564,8 @@ class ImageProxy {
        * redirect stays on the host asked or goes to a public address.
        */
       redirectHosts?: readonly string[];
+      /** A DNS lookup for its requests, to keep them off some addresses. */
+      lookup?: AxiosRequestConfig['lookup'];
     } = {}
   ) {
     this.cacheVersion = options.cacheVersion ?? 1;
@@ -575,6 +577,7 @@ class ImageProxy {
       headers: options.headers,
       timeout: UPSTREAM_TIMEOUT_MS,
       maxContentLength: MAX_IMAGE_BYTES,
+      ...(options.lookup ? { lookup: options.lookup } : {}),
       beforeRedirect: baseUrl
         ? redirectGuard(baseUrl, options.redirectHosts)
         : publicRedirectGuard,

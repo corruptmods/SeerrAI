@@ -2,6 +2,48 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## 2026.12.18 (18 December 2026)
+
+### Changed
+
+- A playlist import no longer sends a notification for every song: its owner gets one **Playlist Update** once the playlist is done (nothing still being found, requested or on its way), saying how many songs are available, couldn't be downloaded or aren't on MusicBrainz. Songs added later, or approved later and then downloaded, are told the same way. Admins' notice of the songs that couldn't be downloaded comes at the same time.
+- A playlist's first tile now shows how many of its requested songs are in your library ("120 of 154 requested", with a bar), instead of only how many were requested.
+- Backfill's **Awaiting approval** card lists what the admin agent is waiting for you to approve, beside the packs, with a **Review** button that opens the proposal; its count includes them. Until now these showed only in the agent's list of runs, as **Needs your answer**.
+- Pages start faster: in English, the app no longer downloads a 460 KB file of its own text before starting (the text is built in); scripts and styles are compressed once when Seerr AI is built, at the strongest setting, so they're smaller and the server no longer compresses them for every visit; and when Seerr AI doesn't cache images, the browser connects to TMDB's image server before the first poster is asked for.
+- The home page's **Recently Added** and **Recent Requests** rows open with their posters: each row now reads all its titles in one request (up to 25), instead of each card asking for its own after the row appears, and the cards don't read their titles again straight after.
+- Every page downloads about 50 KB less (240 KB once unpacked) and has one large script less to run as it starts: a fill-in for a part of the browser's language support that current browsers all have was downloaded and run on every visit, because its check asked for newer extras Seerr AI doesn't use. It now loads only on a browser that lacks that support altogether.
+- Film and series pages load about 155 KB less script (38 KB compressed): the **Report an Issue** form and its form libraries load the first time you open it, and the **Manage** panel loads the first time an admin opens it, instead of both coming with every title page. Manage no longer asks for plays and the Radarr and Sonarr server lists on every title page an admin opens, only when it's opened.
+- **Settings → Jobs & Cache** loads 190 KB less script: the schedule in words, in every language, loads when you edit a job's schedule.
+- A seasonal note on the home page no longer makes the browser fetch the appearance settings page (and its form libraries) in the background; it's fetched if you point at the link.
+- Each API answer to an admin now says how long it took, and how long its database queries took, in a `Server-Timing` header that the browser's developer tools show under Timing. An API request that takes a second or more is logged as a warning with its route (never its query string, or IDs and tokens in its path).
+
+### Security
+
+- Only the owner sees the server's API key in **Settings → General**, and only the owner can regenerate it. The key acts as the owner, so other admins no longer see it; give them a personal API key instead.
+- Signing in with single sign-on now checks, as a password does, that the media server still lets the person in.
+- Permission values must be whole numbers of 0 or more; anything else is refused.
+- A Silo profile picture stored outside Silo is fetched only from a public address or from Silo's own host.
+- Asking for script and style files that don't exist no longer takes up server memory.
+- People's Pushbullet and Pushover tokens no longer leave Seerr AI. A user manager could read the owner's or another admin's in that person's account details, though not on their notification settings. The notification settings now show saved tokens masked, even to their owner; leave a masked token as it is to keep it. Pushover's sound list is asked for with the saved token. (Upstream #3792, widened)
+
+### Fixed
+
+- A film or series whose request failed no longer goes back to unrequested at the next Radarr or Sonarr sync. It used to, and then asking for it again was refused as a duplicate of the failed request; now it keeps showing the failed request, which can be retried. (From upstream #3490)
+- A request that fails as soon as it's sent (approved on creation) shows its title as requested, not as waiting for approval. (From upstream #3490)
+- A series in your media server whose TVDB ID another title already holds (a remake and its original, say) is saved without the ID, instead of failing on every scan and never showing as available. (From upstream #3490)
+- Requesting a series TMDB has no TVDB ID for now works when Seerr AI already knew the series (from an earlier request or a watchlist): the TVDB series picked for it is kept. When none was picked, Sonarr is asked for the series by its TMDB ID. Before, the request failed every time. (From upstream #3489 and #3490)
+- Sonarr's sync finds a series by the title that was sent to it, so a title saved without its TVDB ID isn't mistaken for another title holding that ID, and shows as available once Sonarr has it.
+- Searching for something with a % in it ("100% Glasswing") no longer breaks the search box when you open a result and come back. (From upstream #3494)
+- A Pushover sound chosen in your notification settings is saved now; it wasn't, and saving any other notification settings cleared it.
+- An imported playlist no longer stops after its first songs when MusicBrainz is busy or doesn't answer: it tries again by itself after 30 seconds, waiting longer each time it still can't (up to 15 minutes), instead of waiting for the hourly sync or **Check for New Songs**.
+- A playlist song that's in your library now says **Available**, instead of **Here or on its way**. A song you already have isn't requested again; one on an album that's requested but not here yet says **Requested** until the album comes, instead of looking available.
+- A playlist linked to Apple Music or Spotify no longer squeezes its name into a narrow column on a phone: **Check for New Songs** and **Unlink** sit on their own row below it.
+- A Sonarr or Radarr server that can't be reached is no longer taken for one that no longer has a title, when its address happens to contain "404" (such as port 4040): the availability sync would mark its titles deleted and drop their links. Plex is checked the same way now, by the answer it gives rather than the words of the error.
+- A show whose season was checked against another show's Sonarr series (two Sonarr servers using the same series id) is no longer kept available on that show's files.
+- A series page no longer errors when TheTVDB fails partway through (with TheTVDB as the metadata source): TMDB's details are shown instead.
+- Failed Jellyfin and Emby sign-ins log the server they went to, instead of a blank address, and errors from Jellyfin and Plex say what went wrong in the logs.
+- A season the library has some or all of no longer shows every episode as **Requested** while Sonarr's episode list hasn't been read since the files came in (just after a request, or a library scan). The season page now reads Sonarr straight away; a season that's all in the library shows every episode as there; and if Sonarr can't say which episodes are there, the season says so instead of guessing.
+
 ## 2026.12.12 (12 December 2026)
 
 ### New

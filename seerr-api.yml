@@ -1043,8 +1043,9 @@ components:
           example: 1
         ratingKey:
           type: string
-        type:
+        mediaType:
           type: string
+          enum: [movie, tv]
         title:
           type: string
         media:
@@ -1105,7 +1106,8 @@ components:
           example: 1
           readOnly: true
         permissions:
-          type: number
+          type: integer
+          minimum: 0
           example: 0
         avatar:
           type: string
@@ -1359,7 +1361,8 @@ components:
           type: boolean
           example: true
         defaultPermissions:
-          type: number
+          type: integer
+          minimum: 0
           example: 32
         defaultWatchlistSyncMovies:
           type: boolean
@@ -3374,6 +3377,11 @@ components:
     Episode:
       type: object
       properties:
+        available:
+          type: boolean
+          description: In the library
+        available4k:
+          type: boolean
         requested:
           type: boolean
           description: Covered by a pending or approved request, for itself or its season
@@ -3425,6 +3433,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Episode'
+        episodesUnknown:
+          type: boolean
+          description: The media server holds some of the season, but nothing yet says which episodes
     TvDetails:
       type: object
       properties:
@@ -12835,7 +12846,8 @@ paths:
                 username:
                   type: string
                 permissions:
-                  type: number
+                  type: integer
+                  minimum: 0
       responses:
         '201':
           description: The created user
@@ -15958,7 +15970,7 @@ paths:
   /user/{userId}/settings/notifications:
     get:
       summary: Get notification settings for a user
-      description: Returns notification settings for a specific user. Requires `MANAGE_USERS` permission if viewing other users.
+      description: Returns notification settings for a specific user. Requires `MANAGE_USERS` permission if viewing other users, and only the owner sees the owner's or another admin's. Saved Pushbullet and Pushover tokens are shown masked as `****************`.
       tags:
         - users
       parameters:
@@ -15974,9 +15986,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserSettingsNotifications'
+        '403':
+          description: Not allowed to view this user's settings
+        '404':
+          description: User not found
     post:
       summary: Update notification settings for a user
-      description: Updates and returns notification settings for a specific user. Requires `MANAGE_USERS` permission if editing other users.
+      description: Updates and returns notification settings for a specific user. Requires `MANAGE_USERS` permission if editing other users. A token sent as the mask keeps its saved value, and leaving out `pushoverSound` keeps the saved sound.
       tags:
         - users
       parameters:
@@ -15998,6 +16014,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserSettingsNotifications'
+        '403':
+          description: Not allowed to change this user's settings
+        '404':
+          description: User not found
+  /user/{userId}/settings/notifications/pushover/sounds:
+    get:
+      summary: Get Pushover sounds for a user
+      description: Returns Pushover's sounds, asked with the user's saved Pushover application token. Empty when none is saved.
+      tags:
+        - users
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Pushover sounds
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    description:
+                      type: string
+        '403':
+          description: Not allowed to view this user's settings
+        '404':
+          description: User not found
   /user/{userId}/settings/permissions:
     get:
       summary: Get permission settings for a user
@@ -16019,7 +16069,8 @@ paths:
                 type: object
                 properties:
                   permissions:
-                    type: number
+                    type: integer
+                    minimum: 0
                     example: 2
     post:
       summary: Update permission settings for a user
@@ -16040,7 +16091,8 @@ paths:
               type: object
               properties:
                 permissions:
-                  type: number
+                  type: integer
+                  minimum: 0
               required:
                 - permissions
       responses:
@@ -16052,7 +16104,8 @@ paths:
                 type: object
                 properties:
                   permissions:
-                    type: number
+                    type: integer
+                    minimum: 0
                     example: 2
   /user/{userId}/watch_data:
     get:
@@ -19024,6 +19077,48 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaInfo'
+  /titles:
+    get:
+      summary: Several titles' details
+      description: Each title's details exactly as GET /movie/{movieId} or /tv/{tvId} answers them, in one request, for rows of cards. Null for a title that couldn't be read.
+      tags:
+        - media
+      parameters:
+        - in: query
+          name: items
+          required: true
+          description: Up to 25 titles, as movie:<TMDB id> or tv:<TMDB id>, separated by commas.
+          schema:
+            type: string
+            example: movie:603,tv:1399
+        - in: query
+          name: language
+          schema:
+            type: string
+            example: en
+      responses:
+        '200':
+          description: The titles, in the order asked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  titles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mediaType:
+                          type: string
+                          enum: [movie, tv]
+                        tmdbId:
+                          type: number
+                        details:
+                          type: object
+                          nullable: true
+        '400':
+          description: The items aren't a list of up to 25 titles
   /media/history/{mediaType}/{tmdbId}:
     get:
       summary: A title's history

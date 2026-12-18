@@ -1,7 +1,11 @@
 import type { AddSeriesOptions } from '@server/api/servarr/sonarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 import TheMovieDb from '@server/api/themoviedb';
-import { MediaStatus, MediaType } from '@server/constants/media';
+import {
+  MediaRequestStatus,
+  MediaStatus,
+  MediaType,
+} from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
@@ -197,5 +201,90 @@ describe('a series that is available without the requested season', () => {
       added.map((a) => [a.tvdbid, a.seasons]),
       [[78005, [2]]]
     );
+  });
+});
+
+describe('a series TMDB has no TVDB ID for', () => {
+  const noTvdb = (tmdbId: number) => ({
+    ...series(tmdbId, false),
+    external_ids: {},
+  });
+
+  it('is sent with the TVDB ID picked for it, though the title was known', async () => {
+    // Known from an earlier declined request, without a TVDB ID.
+    await getRepository(Media).save(
+      new Media({
+        tmdbId: 77010,
+        mediaType: MediaType.TV,
+        status: MediaStatus.UNKNOWN,
+      })
+    );
+    stub(TheMovieDb.prototype, 'getTvShow', noTvdb(77010));
+    stub(SonarrAPI.prototype, 'findTvdbIdByTmdbId', undefined);
+
+    await MediaRequest.request(
+      {
+        mediaId: 77010,
+        mediaType: MediaType.TV,
+        seasons: [1],
+        is4k: false,
+        tvdbId: 78010,
+      },
+      requester
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    assert.deepEqual(
+      added.map((a) => a.tvdbid),
+      [78010]
+    );
+    const media = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 77010 },
+    });
+    assert.equal(media.tvdbId, 78010);
+  });
+
+  it('is sent with the TVDB ID Sonarr finds by its TMDB ID', async () => {
+    stub(TheMovieDb.prototype, 'getTvShow', noTvdb(77011));
+    const asked: number[] = [];
+    stub(SonarrAPI.prototype, 'findTvdbIdByTmdbId', async (id: number) => {
+      asked.push(id);
+      return 78011;
+    });
+
+    await MediaRequest.request(
+      { mediaId: 77011, mediaType: MediaType.TV, seasons: [1], is4k: false },
+      requester
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    assert.deepEqual(asked, [77011]);
+    assert.deepEqual(
+      added.map((a) => a.tvdbid),
+      [78011]
+    );
+    const media = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 77011 },
+    });
+    assert.equal(media.tvdbId, 78011);
+  });
+
+  it('shows as requested, not pending, when it can’t be sent at all', async () => {
+    stub(TheMovieDb.prototype, 'getTvShow', noTvdb(77012));
+    stub(SonarrAPI.prototype, 'findTvdbIdByTmdbId', undefined);
+
+    await MediaRequest.request(
+      { mediaId: 77012, mediaType: MediaType.TV, seasons: [1], is4k: false },
+      requester
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    assert.deepEqual(added, []);
+    const media = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 77012 },
+      relations: { requests: true },
+    });
+    assert.equal(media.requests[0].status, MediaRequestStatus.FAILED);
+    assert.equal(media.status, MediaStatus.PROCESSING);
   });
 });

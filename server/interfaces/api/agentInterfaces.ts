@@ -47,6 +47,18 @@ export interface AgentRunDetail extends Omit<AgentRunSummary, 'steps'> {
   outputTokens: number;
 }
 
+/** A run waiting for an admin to approve what it proposes. */
+export interface AgentAwaiting {
+  id: number;
+  title: string | null;
+  kind: 'series' | 'movie' | 'album' | null;
+  /** Its proposed changes, one line each. */
+  headlines: string[];
+  /** Its title's poster in Sonarr, Radarr or Lidarr, when known. */
+  poster: string | null;
+  createdAt: string;
+}
+
 export interface AgentOverview {
   /** Why the agent cannot run, or null when it can. */
   problem: string | null;
@@ -56,4 +68,6 @@ export interface AgentOverview {
   total: number;
   /** Total finished runs across all pages. */
   finished: number;
+  /** Every run waiting for approval, whichever page it's on. */
+  awaiting: AgentAwaiting[];
 }

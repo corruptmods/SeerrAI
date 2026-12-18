@@ -1,8 +1,9 @@
-import { MediaRequestStatus } from '@server/constants/media';
+import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import type { MediaList, PlaylistSongState } from '@server/entity/MediaList';
 import { MediaListSong } from '@server/entity/MediaList';
 import { MediaRequest } from '@server/entity/MediaRequest';
+import MusicAlbum from '@server/entity/MusicAlbum';
 import type { User } from '@server/entity/User';
 import { featureEnabled } from '@server/lib/features';
 import { musicReady } from '@server/lib/music/access';
@@ -132,6 +133,38 @@ export const playlistView = async (list: MediaList): Promise<PlaylistView> => {
   };
 };
 
+/**
+ * Albums among these that are requested or downloading and not yet in the
+ * library in any edition.
+ */
+const albumsComing = async (mbIds: string[]): Promise<Set<string>> => {
+  const unique = [...new Set(mbIds)];
+  if (!unique.length) return new Set();
+  const rows = await getRepository(MusicAlbum).find({
+    select: { id: true, mbId: true, status: true },
+    where: { mbId: In(unique) },
+  });
+  const here = new Set(
+    rows
+      .filter(
+        (row) =>
+          row.status === MediaStatus.AVAILABLE ||
+          row.status === MediaStatus.PARTIALLY_AVAILABLE
+      )
+      .map((row) => row.mbId as string)
+  );
+  return new Set(
+    rows
+      .filter(
+        (row) =>
+          (row.status === MediaStatus.PENDING ||
+            row.status === MediaStatus.PROCESSING) &&
+          !here.has(row.mbId as string)
+      )
+      .map((row) => row.mbId as string)
+  );
+};
+
 /** Playlist songs as shown, each following its request. */
 export const songViews = async (
   songs: MediaListSong[]
@@ -178,6 +211,13 @@ export const songViews = async (
   const progress = await songProgress(
     requests.flatMap((request) => request.songs ?? [])
   );
+  // A song left out of a request because its album covers it is here only
+  // once that album is: until then it's on its way with the album.
+  const coming = await albumsComing(
+    songs.flatMap((song) =>
+      song.state === 'here' && song.albumMbid ? [song.albumMbid] : []
+    )
+  );
   return songs.map((song) => ({
     id: song.id,
     title: song.title,
@@ -186,7 +226,10 @@ export const songViews = async (
     artistMbid: song.artistMbid ?? null,
     recordingMbid: song.recordingMbid ?? null,
     albumMbid: song.albumMbid ?? null,
-    state: shownState(song, song.requestId ? statusOf(song) : undefined),
+    state:
+      song.state === 'here' && song.albumMbid && coming.has(song.albumMbid)
+        ? 'requested'
+        : shownState(song, song.requestId ? statusOf(song) : undefined),
     problem:
       song.state === 'failed' ||
       (song.state === 'waiting' && song.problem && song.problem !== 'limit')

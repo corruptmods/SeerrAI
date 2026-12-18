@@ -958,7 +958,18 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           url: SonarrAPI.buildUrl(sonarrSettings, '/api/v3'),
         });
         const series = await tmdb.getTvShow({ tvId: media.tmdbId });
-        const tvdbId = series.external_ids.tvdb_id ?? media.tvdbId;
+        let tvdbId = series.external_ids.tvdb_id ?? media.tvdbId;
+        if (!tvdbId) {
+          // TMDB doesn't know the series' TVDB id: Sonarr may, by TMDB id.
+          tvdbId = await sonarr.findTvdbIdByTmdbId(media.tmdbId);
+          if (
+            tvdbId &&
+            !(await manager.getRepository(Media).exists({ where: { tvdbId } }))
+          ) {
+            await manager.getRepository(Media).update(media.id, { tvdbId });
+            media.tvdbId = tvdbId;
+          }
+        }
 
         if (!tvdbId) {
           // Keep the media row and request and mark the request failed.
@@ -1760,7 +1771,12 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     const blocklisted = media[statusKey] === MediaStatus.BLOCKLISTED;
 
     if (
-      entity.status === MediaRequestStatus.APPROVED &&
+      // A request failing as it's first sent (approved on creation) is saved
+      // failed before this runs; it still moves its title on from Pending,
+      // as one approved and then failing does.
+      (entity.status === MediaRequestStatus.APPROVED ||
+        (entity.status === MediaRequestStatus.FAILED &&
+          media[statusKey] === MediaStatus.PENDING)) &&
       !blocklisted &&
       // Don't downgrade partially available or available media.
       media[statusKey] !== MediaStatus.AVAILABLE &&

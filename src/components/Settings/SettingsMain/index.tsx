@@ -12,7 +12,7 @@ import { availableLanguages } from '@app/context/LanguageContext';
 import { isStatusKey } from '@app/hooks/useAppStatus';
 import useLocale from '@app/hooks/useLocale';
 import useToasts from '@app/hooks/useToasts';
-import { Permission, useUser } from '@app/hooks/useUser';
+import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
@@ -95,7 +95,7 @@ const messages = defineMessages('components.Settings.SettingsMain', {
 
 const SettingsMain = () => {
   const { addToast } = useToasts();
-  const { user: currentUser, hasPermission: userHasPermission } = useUser();
+  const { user: currentUser } = useUser();
   const intl = useIntl();
   const { setLocale } = useLocale();
   const {
@@ -276,7 +276,8 @@ const SettingsMain = () => {
           }) => {
             return (
               <Form className="section" data-testid="settings-main-form">
-                {userHasPermission(Permission.ADMIN) && (
+                {/* The server API key acts as the owner: only theirs to see. */}
+                {currentUser?.id === 1 && (
                   <div className="form-row">
                     <label htmlFor="apiKey" className="text-label">
                       {intl.formatMessage(messages.apikey)}

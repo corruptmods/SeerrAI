@@ -9,47 +9,64 @@ import { Watchlist } from '@server/entity/Watchlist';
 import { limitToLibraries } from '@server/lib/libraryVisibility';
 import mediaForViewer from '@server/lib/mediaForViewer';
 import logger from '@server/logger';
+import type { MovieDetails } from '@server/models/Movie';
 import { mapMovieDetails } from '@server/models/Movie';
 import { mapMovieResult } from '@server/models/Search';
+import type { Request } from 'express';
 import { Router } from 'express';
 
 const movieRoutes = Router();
 
-movieRoutes.get('/:id', async (req, res, next) => {
+/**
+ * A film's page details as the viewer may see them: what GET /movie/:id
+ * answers, and each title of a batch (GET /titles).
+ */
+export const movieDetails = async (
+  req: Request,
+  id: number,
+  language?: string
+): Promise<MovieDetails> => {
   const tmdb = new TheMovieDb();
+  const tmdbMovie = await tmdb.getMovie({
+    movieId: id,
+    language: language ?? req.locale,
+  });
 
-  try {
-    const tmdbMovie = await tmdb.getMovie({
-      movieId: Number(req.params.id),
-      language: (req.query.language as string) ?? req.locale,
-    });
+  const media = await Media.getMedia(tmdbMovie.id, MediaType.MOVIE);
+  await limitToLibraries([media], req.user);
 
-    const media = await Media.getMedia(tmdbMovie.id, MediaType.MOVIE);
-    await limitToLibraries([media], req.user);
-
-    const onUserWatchlist = await getRepository(Watchlist).exists({
-      where: {
-        tmdbId: Number(req.params.id),
-        mediaType: MediaType.MOVIE,
-        requestedBy: {
-          id: req.user?.id,
-        },
+  const onUserWatchlist = await getRepository(Watchlist).exists({
+    where: {
+      tmdbId: id,
+      mediaType: MediaType.MOVIE,
+      requestedBy: {
+        id: req.user?.id,
       },
-    });
+    },
+  });
 
-    const data = mapMovieDetails(
-      tmdbMovie,
-      mediaForViewer(media, req.user),
-      onUserWatchlist
+  const data = mapMovieDetails(
+    tmdbMovie,
+    mediaForViewer(media, req.user),
+    onUserWatchlist
+  );
+
+  // TMDB doesn't fall back to English when the requested locale has no
+  // overview.
+  if (!data.overview) {
+    const tvEnglish = await tmdb.getMovie({ movieId: id });
+    data.overview = tvEnglish.overview;
+  }
+  return data;
+};
+
+movieRoutes.get('/:id', async (req, res, next) => {
+  try {
+    const data = await movieDetails(
+      req,
+      Number(req.params.id),
+      req.query.language as string | undefined
     );
-
-    // TMDB doesn't fall back to English when the requested locale has no
-    // overview.
-    if (!data.overview) {
-      const tvEnglish = await tmdb.getMovie({ movieId: Number(req.params.id) });
-      data.overview = tvEnglish.overview;
-    }
-
     return res.status(200).json(data);
   } catch (e) {
     logger.debug('Something went wrong retrieving movie', {

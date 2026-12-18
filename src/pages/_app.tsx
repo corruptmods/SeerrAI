@@ -119,7 +119,8 @@ const importLocale = (locale: AvailableLocale): Promise<any> => {
     case 'zh-TW':
       return import('../i18n/locale/zh_Hant.json');
     default:
-      return import('../i18n/locale/en.json');
+      // English, the default: its strings are built into the code.
+      return Promise.resolve({});
   }
 };
 
@@ -130,6 +131,12 @@ const importLocale = (locale: AvailableLocale): Promise<any> => {
 const loadLocaleData = async (
   locale: AvailableLocale
 ): Promise<Record<string, string>> => {
+  // English is every message's default, built into the code: nothing to
+  // load (react-intl uses the default without a warning for its default
+  // locale). Saves a 460 KB download before the app starts.
+  if (locale === 'en') {
+    return {};
+  }
   const imported = await importLocale(locale);
   return imported.default ?? imported;
 };
@@ -268,6 +275,11 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
               <InteractionProvider>
                 <Head>
                   <title>{currentSettings.applicationTitle}</title>
+                  {/* Posters come straight from TMDB unless Seerr caches
+                      them: connect before the first one is asked for. */}
+                  {!currentSettings.cacheImages && (
+                    <link rel="preconnect" href="https://image.tmdb.org" />
+                  )}
                   <meta
                     name="viewport"
                     content="initial-scale=1, viewport-fit=cover, width=device-width"

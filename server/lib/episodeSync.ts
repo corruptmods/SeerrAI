@@ -8,6 +8,9 @@ import Season from '@server/entity/Season';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 
+/** How often one title may be read on its own (syncTitle). */
+const TITLE_EVERY_MS = 60_000;
+
 interface SonarrEpisodeState {
   seasonNumber: number;
   episodeNumber: number;
@@ -44,6 +47,68 @@ class EpisodeSync {
 
   /** Each series' fingerprint as of its last successful sync, by title. */
   private synced = new Map<string, string>();
+
+  /** When each title was last read on its own (syncTitle), by media id. */
+  private readAt = new Map<number, number>();
+
+  /** Titles being read on their own, so callers at once share one read. */
+  private reading = new Map<number, Promise<boolean>>();
+
+  /**
+   * Reads one title's episodes from Sonarr now, instead of at the next pass:
+   * for a season page whose media server holds episodes no row marks yet
+   * (just requested, or just scanned in). At most once a minute per title.
+   * Whether its episodes were read.
+   */
+  public syncTitle(mediaId: number, now = Date.now()): Promise<boolean> {
+    const pending = this.reading.get(mediaId);
+    if (pending) {
+      return pending;
+    }
+    const last = this.readAt.get(mediaId);
+    if (last !== undefined && now - last < TITLE_EVERY_MS) {
+      return Promise.resolve(false);
+    }
+    this.readAt.set(mediaId, now);
+    const read = this.readTitle(mediaId)
+      .catch((e) => {
+        logger.debug("Could not read one title's episodes", {
+          label: 'Episode Sync',
+          mediaId,
+          errorMessage: e instanceof Error ? e.message : String(e),
+        });
+        return false;
+      })
+      .finally(() => this.reading.delete(mediaId));
+    this.reading.set(mediaId, read);
+    return read;
+  }
+
+  private async readTitle(mediaId: number): Promise<boolean> {
+    const show = await getRepository(Media).findOne({
+      where: { id: mediaId, mediaType: MediaType.TV },
+      relations: { seasons: true },
+    });
+    if (
+      !show ||
+      show.serviceId === null ||
+      show.serviceId === undefined ||
+      !show.externalServiceId
+    ) {
+      return false;
+    }
+    const server = getSettings().sonarr.find(
+      (s) => s.id === show.serviceId && !s.is4k
+    );
+    if (!server) {
+      return false;
+    }
+    const sonarr = new SonarrAPI({
+      apiKey: server.apiKey,
+      url: SonarrAPI.buildUrl(server, '/api/v3'),
+    });
+    return this.syncShow(sonarr, show, show.externalServiceId);
+  }
 
   public async run(): Promise<void> {
     if (this.running) {

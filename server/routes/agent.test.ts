@@ -156,6 +156,92 @@ describe('the admin agent’s routes', () => {
     assert.equal(detail.body.titlePage, '/tv/4242');
   });
 
+  it('list every run waiting for approval, whichever page it is on', async () => {
+    await getRepository(BackfillSeries).save(
+      new BackfillSeries({
+        kind: 'series',
+        serverId: 0,
+        arrId: 78,
+        tmdbId: 4343,
+        title: 'Static Garden',
+        status: 'stuck',
+        poster: '/poster/static-garden.jpg',
+      })
+    );
+    const waiting = await getRepository(AgentRun).save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'waiting',
+        kind: 'series',
+        serverId: 0,
+        arrId: 78,
+        title: 'Static Garden',
+        question: 'Waiting for approval: Download Static Garden.',
+        memory: {
+          proposal: {
+            id: 'p1',
+            at: '2026-12-13T10:00:00.000Z',
+            changes: [
+              {
+                kind: 'grab',
+                headline: 'Download Static Garden, outside the size limits',
+                details: [],
+                params: {},
+              },
+            ],
+          },
+        },
+        steps: [],
+        actions: [],
+      })
+    );
+    // A question without a proposal is answered, not approved.
+    await getRepository(AgentRun).save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'waiting',
+        title: 'Harbour Lights',
+        question: 'Which season?',
+        steps: [],
+        actions: [],
+      })
+    );
+    // Enough newer runs to push the waiting one off the first page.
+    await getRepository(AgentRun).save(
+      Array.from(
+        { length: 26 },
+        (_, i) =>
+          new AgentRun({
+            trigger: 'auto',
+            status: 'done',
+            title: `Lantern Song ${i}`,
+            steps: [],
+            actions: [],
+          })
+      )
+    );
+    const { body } = await call('GET', '/api/v1/agent');
+    assert.ok(!body.runs.some((r: { id: number }) => r.id === waiting.id));
+    assert.deepEqual(
+      body.awaiting.map(
+        (a: {
+          id: number;
+          title: string;
+          headlines: string[];
+          poster: string;
+        }) => [a.id, a.title, a.headlines, a.poster]
+      ),
+      [
+        [
+          waiting.id,
+          'Static Garden',
+          ['Download Static Garden, outside the size limits'],
+          '/poster/static-garden.jpg',
+        ],
+      ]
+    );
+  });
+
   it('take a request only when the agent can run', async () => {
     assert.equal(
       (await call('POST', '/api/v1/agent/ask', { text: 'x' })).status,

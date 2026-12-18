@@ -32,7 +32,7 @@ const messages = defineMessages('components.NotificationTypeSelector', {
   requestFailedDescription: 'When a request of yours fails.',
   playlistUpdate: 'Playlist Updates',
   playlistUpdateDescription:
-    'When songs from a playlist you imported can’t be found or downloaded, or the playlist can no longer be read.',
+    'When a playlist you imported is done, saying how its songs came out, or when the playlist can no longer be read.',
   leavingSoon: 'Leaving Soon',
   leavingSoonDescription:
     'When something you requested is about to be deleted.',

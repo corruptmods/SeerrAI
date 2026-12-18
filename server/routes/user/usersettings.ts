@@ -1,6 +1,7 @@
 import type { JellyfinLoginResponse } from '@server/api/jellyfin';
 import JellyfinAPI from '@server/api/jellyfin';
 import PlexTvAPI from '@server/api/plextv';
+import PushoverAPI from '@server/api/pushover';
 import type { SiloAccount } from '@server/api/silo/types';
 import type {
   ApiKeyCreatedResponse,
@@ -22,7 +23,7 @@ import {
 } from '@server/constants/navigation';
 import { cleanDefaultProfiles } from '@server/constants/requestDefaults';
 import { cleanAppearance } from '@server/constants/theme';
-import { UserType } from '@server/constants/user';
+import { UserType, maskedToken } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import OidcLink from '@server/entity/OidcLink';
@@ -1329,6 +1330,48 @@ userSettingsRoutes.post<{ secret: string }>(
   }
 );
 
+/** A stored notification token as the API shows it. */
+const masked = (token: string | undefined | null) =>
+  token ? maskedToken : undefined;
+
+/** A token sent back: the mask keeps the stored one. */
+const unmasked = (
+  sent: string | undefined | null,
+  stored?: string | null
+): string | undefined =>
+  sent === maskedToken ? (stored ?? undefined) : (sent ?? undefined);
+
+/** Pushover's sounds, with the user's own stored application token. */
+userSettingsRoutes.get<{ id: string }>(
+  '/notifications/pushover/sounds',
+  isOwnProfileOrAdmin(),
+  async (req, res, next) => {
+    try {
+      const user = await getRepository(User).findOne({
+        where: { id: Number(req.params.id) },
+      });
+      if (!user) {
+        return next({ status: 404, message: 'User not found.' });
+      }
+      if (!mayEditUser(req.user, user)) {
+        return next({
+          status: 403,
+          message: "You do not have permission to view this user's settings.",
+        });
+      }
+      const token = user.settings?.pushoverApplicationToken;
+      if (!token) return res.status(200).json([]);
+      return res.status(200).json(await new PushoverAPI().getSounds(token));
+    } catch (e) {
+      logger.debug('Could not get Pushover sounds', {
+        label: 'API',
+        errorMessage: e instanceof Error ? e.message : String(e),
+      });
+      return next({ status: 500, message: 'Could not get Pushover sounds.' });
+    }
+  }
+);
+
 userSettingsRoutes.get<{ id: string }, UserSettingsNotificationsResponse>(
   '/notifications',
   isOwnProfileOrAdmin(),
@@ -1370,9 +1413,11 @@ userSettingsRoutes.get<{ id: string }, UserSettingsNotificationsResponse>(
           !!settings.discordBot.options.channelId &&
           user.hasPermission(Permission.MANAGE_REQUESTS),
         discordIds: user.settings?.discordIds ?? [],
-        pushbulletAccessToken: user.settings?.pushbulletAccessToken,
-        pushoverApplicationToken: user.settings?.pushoverApplicationToken,
-        pushoverUserKey: user.settings?.pushoverUserKey,
+        pushbulletAccessToken: masked(user.settings?.pushbulletAccessToken),
+        pushoverApplicationToken: masked(
+          user.settings?.pushoverApplicationToken
+        ),
+        pushoverUserKey: masked(user.settings?.pushoverUserKey),
         pushoverSound: user.settings?.pushoverSound,
         telegramEnabled: settings.telegram.enabled,
         telegramBotUsername: settings.telegram.options.botUsername,
@@ -1419,9 +1464,10 @@ userSettingsRoutes.post<{ id: string }, UserSettingsNotificationsResponse>(
           user,
           pgpKey: req.body.pgpKey,
           discordIds,
-          pushbulletAccessToken: req.body.pushbulletAccessToken,
-          pushoverApplicationToken: req.body.pushoverApplicationToken,
-          pushoverUserKey: req.body.pushoverUserKey,
+          pushbulletAccessToken: unmasked(req.body.pushbulletAccessToken),
+          pushoverApplicationToken: unmasked(req.body.pushoverApplicationToken),
+          pushoverUserKey: unmasked(req.body.pushoverUserKey),
+          pushoverSound: req.body.pushoverSound,
           telegramChatId: req.body.telegramChatId,
           telegramMessageThreadId: req.body.telegramMessageThreadId,
           telegramSendSilently: req.body.telegramSendSilently,
@@ -1430,11 +1476,22 @@ userSettingsRoutes.post<{ id: string }, UserSettingsNotificationsResponse>(
       } else {
         user.settings.pgpKey = req.body.pgpKey;
         user.settings.discordIds = discordIds;
-        user.settings.pushbulletAccessToken = req.body.pushbulletAccessToken;
-        user.settings.pushoverApplicationToken =
-          req.body.pushoverApplicationToken;
-        user.settings.pushoverUserKey = req.body.pushoverUserKey;
-        user.settings.pushoverSound = req.body.pushoverSound;
+        user.settings.pushbulletAccessToken = unmasked(
+          req.body.pushbulletAccessToken,
+          user.settings.pushbulletAccessToken
+        );
+        user.settings.pushoverApplicationToken = unmasked(
+          req.body.pushoverApplicationToken,
+          user.settings.pushoverApplicationToken
+        );
+        user.settings.pushoverUserKey = unmasked(
+          req.body.pushoverUserKey,
+          user.settings.pushoverUserKey
+        );
+        // Forms other than Pushover's don't send the sound: keep it.
+        if (req.body.pushoverSound !== undefined) {
+          user.settings.pushoverSound = req.body.pushoverSound;
+        }
         user.settings.telegramChatId = req.body.telegramChatId;
         user.settings.telegramMessageThreadId =
           req.body.telegramMessageThreadId;
@@ -1451,9 +1508,11 @@ userSettingsRoutes.post<{ id: string }, UserSettingsNotificationsResponse>(
       return res.status(200).json({
         pgpKey: user.settings.pgpKey,
         discordIds: user.settings.discordIds ?? [],
-        pushbulletAccessToken: user.settings.pushbulletAccessToken,
-        pushoverApplicationToken: user.settings.pushoverApplicationToken,
-        pushoverUserKey: user.settings.pushoverUserKey,
+        pushbulletAccessToken: masked(user.settings.pushbulletAccessToken),
+        pushoverApplicationToken: masked(
+          user.settings.pushoverApplicationToken
+        ),
+        pushoverUserKey: masked(user.settings.pushoverUserKey),
         pushoverSound: user.settings.pushoverSound,
         telegramChatId: user.settings.telegramChatId,
         telegramMessageThreadId: user.settings.telegramMessageThreadId,

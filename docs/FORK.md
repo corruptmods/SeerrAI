@@ -10,9 +10,60 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `a60e1da6` (5 December 2026).
-Start the next read from that commit. On 11 December there was nothing new
-on it, so two open pull requests were read instead:
+Upstream `develop` has been read through `c8d804c1` (15 December 2026).
+Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
+(#3792, user notification tokens) landed. Its access check was already
+here (`mayEditUser` on the notification settings route); taken: tokens are
+masked (`maskedToken`) in that route's answers, sent back masked they keep
+the stored value, and the Pushover sound list is asked per user with the
+stored token. Widened: `User.filter` drops the token fields from `settings`
+everywhere, since `/user/:id` showed them to user managers (owner's and
+admins' included) and `/auth/me` to their owner; a form that doesn't send
+`pushoverSound` keeps it, and the Pushover form's sound field is named so
+it saves.
+
+Open pull requests read on 16 December:
+- Taken: from #3494, the search box no longer decodes a query the router
+  already decoded (a literal `%` threw).
+- Taken, from #3490: scanners keep a title whose request failed (it was
+  reset to Unknown, then refused a new request as a duplicate); a request
+  failing as it's first sent moves its title on from Pending; the scanner
+  saves a show without a TVDB id another title holds; a picked TVDB id is
+  stored on a known title that has none. From #3489, Sonarr's `tmdb:`
+  lookup when TMDB has no TVDB id (not its TheTVDB search: the fork's
+  TheTVDB client is for metadata). Widened: the Sonarr sync finds a title
+  by the Sonarr series it was sent to before the TVDB id, the part of
+  #3496's problem that applies here.
+- Already here: #3635 (the watchlist request schema; the response schema's
+  `type` now reads `mediaType`). #2261 not taken: missing-episode
+  search already covers only monitored seasons.
+- Not taken: #3493 (a failure-reason column; history events can hold it),
+  #3495 and #3496 (season mapping and dropping the unique TVDB id: large,
+  stacked, unmerged), and the features #3621, #2415 (parental controls)
+  and #3570.
+
+On 13 December there was still nothing
+new on it; the open pull requests updated since were read instead:
+- Taken: #3786 (availability sync read any Sonarr or Radarr error whose
+  message held "404" as the title being gone, so a refused connection to a
+  server on a port like 4040 counted as a deletion; and a show's season
+  check could read another series cached under the same server and series
+  id). Widened: `notFound` reads the response status for Sonarr, Radarr and
+  Plex alike (Plex's check also dropped the item's link), and the relink
+  lookup by TVDB or TMDB id no longer takes a message holding "404" for
+  not found; Jellyfin's message checks, which never matched, are gone.
+  #3785 (TheTVDB failing partway no longer errors the page before TMDB's
+  data can be used), #3784 (failed Jellyfin and Emby sign-ins log the
+  server they went to), #3787 (`ApiError` has a message: its code and
+  status).
+- Already here: #3603 (both versions of a multi-version Plex movie), and
+  the dependency updates #3658 (pg 8.23.1), #3660 (TypeORM 1) and #3765
+  (typescript-eslint 8.74).
+- Not taken: #3771 (rewrite of the unsupported Apache subfolder example)
+  and #3731 (upstream's workflows).
+
+On 11 December there was nothing new on it, so two open pull requests were
+read instead:
 - Taken: from #3703, `52bced8e` (a Sonarr request only completes early
   when every requested season is available, not just the series, so a
   season Sonarr never had is still sent). From #3477, its fix for rule tags

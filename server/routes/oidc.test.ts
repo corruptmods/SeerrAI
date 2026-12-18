@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 
+import PlexTvAPI from '@server/api/plextv';
 import { isStandInEmail, oidcCallbackUrl } from '@server/constants/oidc';
 import { MediaServerType } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
@@ -657,6 +658,39 @@ describe('who can sign in', () => {
 
     assert.equal(destination.pathname, '/');
     assert.equal(await signedInAs(cookies), friend.id);
+  });
+
+  it('turns away someone the media server owner stopped sharing with', async () => {
+    const friend = await linkSub('friend@seerr.dev', ALICE.sub);
+    getSettings().main.mediaServerType = MediaServerType.PLEX;
+    getSettings().plex.machineId = 'machine-1';
+    await getRepository(User).update(1, { plexToken: 'owner-token' });
+    await getRepository(User).update(friend.id, {
+      plexId: 2000,
+      userType: UserType.PLEX,
+    });
+    let shared = false;
+    const users = mock.method(PlexTvAPI.prototype, 'getUsers', async () => ({
+      MediaContainer: {
+        User: [
+          {
+            $: { id: '2000' },
+            Server: shared ? [{ $: { machineIdentifier: 'machine-1' } }] : [],
+          },
+        ],
+      },
+    }));
+    try {
+      const { destination, cookies } = await goThrough(ALICE);
+      assert.ok(refused(destination));
+      assert.equal(await signedInAs(cookies), undefined);
+
+      shared = true;
+      const again = await goThrough(ALICE);
+      assert.equal(await signedInAs(again.cookies), friend.id);
+    } finally {
+      users.mock.restore();
+    }
   });
 
   it('takes the string "true" as true', async () => {

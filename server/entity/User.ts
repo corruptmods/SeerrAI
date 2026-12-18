@@ -317,6 +317,13 @@ export class User {
    * Email, Plex id and Plex sign-in state require Manage Users (User.filter);
    * /auth/me adds back the signed-in user's own.
    */
+  /** Settings fields holding a notification service's token. */
+  static readonly hiddenSettingsFields: string[] = [
+    'pushbulletAccessToken',
+    'pushoverApplicationToken',
+    'pushoverUserKey',
+  ];
+
   static readonly serializationExcludedFields: string[] = [
     'settings',
     'email',
@@ -340,6 +347,19 @@ export class User {
         .filter((k) => showFiltered || !User.filteredFields.includes(k))
         .map((k) => ({ [k]: this[k] }))
     );
+    // Notification service tokens never leave in a user: a user manager
+    // sees settings, but only someone who may edit the user sees (masked)
+    // tokens, on the notification settings route.
+    if (filtered.settings) {
+      filtered.settings = Object.assign(
+        {},
+        ...Object.keys(filtered.settings)
+          .filter((k) => !User.hiddenSettingsFields.includes(k))
+          .map((k) => ({
+            [k]: filtered.settings?.[k as keyof typeof filtered.settings],
+          }))
+      );
+    }
 
     return filtered;
   }

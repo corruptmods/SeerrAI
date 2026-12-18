@@ -67,11 +67,9 @@ const useSearchInput = (): SearchObject => {
   // open on /search.
   useEffect(() => {
     if (router.query.query !== debouncedValue) {
-      setSearchValue(
-        router.query.query
-          ? decodeURIComponent(router.query.query as string)
-          : ''
-      );
+      // Already decoded by the router: decoding again throws on a literal
+      // "%" ("100% Wolf") and turns "a%20b" into "a b".
+      setSearchValue((router.query.query as string | undefined) ?? '');
 
       if (!router.pathname.startsWith('/search') && !router.query.query) {
         setIsOpen(false);

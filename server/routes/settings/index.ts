@@ -527,15 +527,21 @@ settingsRoutes.post('/plex', async (req, res, next) => {
 
     // `connected` and `signIn` are changed only under Settings → Media
     // Servers.
-    Object.assign(settings.plex, omit(req.body, 'connected', 'signIn'));
+    const changes = omit(req.body, 'connected', 'signIn');
 
-    const plexClient = new PlexAPI({ plexToken: admin.plexToken });
+    // Tested before it is used: one that doesn't answer must change nothing.
+    const plexClient = new PlexAPI({
+      plexToken: admin.plexToken,
+      plexSettings: { ...settings.plex, ...changes },
+    });
 
     const result = await plexClient.getStatus();
 
     if (!result?.MediaContainer?.machineIdentifier) {
       throw new Error('Server not found');
     }
+
+    Object.assign(settings.plex, changes);
 
     // Plex numbers every server's libraries 1, 2, 3…, so another server's
     // toggles and last scans would land on this one's libraries.

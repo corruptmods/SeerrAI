@@ -10,7 +10,7 @@ import {
   isMaintainerrConfigured,
 } from '@server/lib/deletingSoon';
 import { featureEnabled } from '@server/lib/features';
-import { claimDelivery } from '@server/lib/notificationDelivery';
+import { claimDelivery, hasDelivery } from '@server/lib/notificationDelivery';
 import notificationManager, { Notification } from '@server/lib/notifications';
 import logger from '@server/logger';
 import { In } from 'typeorm';
@@ -86,6 +86,14 @@ export const tellLeavingSoon = async (now = Date.now()): Promise<void> => {
       let about: { title: string; image?: string } | undefined;
       for (const { user, requestId } of asked.values()) {
         if (
+          await hasDelivery(requestId, Notification.LEAVING_SOON, user.id, day)
+        ) {
+          continue;
+        }
+        // Before claiming it: were TMDB not to answer, a claimed notice would
+        // never be sent.
+        about ??= await titleOf(tmdb, item);
+        if (
           !(await claimDelivery(
             requestId,
             Notification.LEAVING_SOON,
@@ -95,7 +103,6 @@ export const tellLeavingSoon = async (now = Date.now()): Promise<void> => {
         ) {
           continue;
         }
-        about ??= await titleOf(tmdb, item);
         notificationManager.sendNotification(Notification.LEAVING_SOON, {
           subject: `${about.title} is leaving soon`,
           message: `It’s set to be removed ${when(item.deleteAt, now)}.${

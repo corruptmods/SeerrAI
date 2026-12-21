@@ -170,6 +170,9 @@ export interface ArrSearchRelease {
   /** Sonarr v5: every season a pack covers, "S01-S03" as [1, 2, 3]. */
   seasonNumbers?: number[];
   mappedEpisodeNumbers?: number[];
+  /** As its name reads, before Sonarr matches it to the library. */
+  episodeNumbers?: number[];
+  absoluteEpisodeNumbers?: number[];
   mappedSeasonNumber?: number;
   quality?: { quality: { id: number; name: string } };
   languages?: SonarrLanguage[];
@@ -352,6 +355,17 @@ class BackfillSonarr extends SonarrAPI {
       guid: release.guid,
       indexerId: release.indexerId,
     });
+  }
+
+  /** Episodes of a series with a download in Sonarr's queue. */
+  public async getQueuedEpisodes(seriesId: number): Promise<number[]> {
+    const { data } = await this.axios.get<{ episodeId?: number }[]>(
+      '/queue/details',
+      { params: { seriesId } }
+    );
+    return (Array.isArray(data) ? data : []).flatMap((item) =>
+      item.episodeId ? [item.episodeId] : []
+    );
   }
 
   public async getSeriesQueueCount(seriesId: number): Promise<number> {

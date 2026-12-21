@@ -2,6 +2,7 @@ import QBittorrentAPI from '@server/api/downloadclients/qbittorrent';
 import { getRepository } from '@server/datasource';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import DownloadCheck from '@server/entity/DownloadCheck';
+import { whileReplacing } from '@server/lib/autofix/replacing';
 import backfill from '@server/lib/backfill/engine';
 import downloadCheck from '@server/lib/downloadCheck';
 import type {
@@ -1255,6 +1256,48 @@ describe('Download Check', () => {
     await downloadCheck.run();
     const [row] = await rows();
     assert.equal(row.status, 'gone');
+  });
+
+  it('takes up again what was only gone while Sonarr restarted', async () => {
+    setMode('report');
+    const fake = grab({
+      added: new Date(Date.now() - 3 * 24 * HOUR).toISOString(),
+    });
+    fake.episodes[0].airDateUtc = new Date().toISOString();
+    sonarr.queueNow = [fake];
+    await downloadCheck.run();
+    sonarr.queueNow = [];
+    await downloadCheck.run();
+    sonarr.queueNow = [fake];
+    await downloadCheck.run();
+    const [row, ...more] = await rows();
+    assert.equal(row.status, 'would');
+    assert.equal(more.length, 0);
+    setMode('on');
+    await downloadCheck.run();
+    assert.equal((await rows())[0].status, 'done');
+    assert.equal(sonarr.removed.length, 1);
+  });
+
+  it('leaves alone what Auto-fix is replacing a season with', async () => {
+    const chosen = grab({ itemId: 11, customFormatScore: -100 });
+    chosen.episodes[0].hasFile = true;
+    chosen.episodes[0].episodeFileId = 55;
+    sonarr.itemFacts.set(11, {
+      title: 'Show',
+      year: 2020,
+      qualityProfileId: 1,
+    });
+    sonarr.parsed.set(chosen.title, 11);
+    sonarr.held.set(
+      11,
+      new Map([[55, { quality: WEB1080, customFormatScore: 900 }]])
+    );
+    sonarr.seriesEpisodes.set(11, chosen.episodes);
+    sonarr.queueNow = [chosen];
+    await whileReplacing(11, 1, () => downloadCheck.run());
+    assert.deepEqual(await rows(), []);
+    assert.equal(sonarr.removed.length, 0);
   });
 
   it('rejects a movie no better than the one there', async () => {

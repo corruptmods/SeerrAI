@@ -151,7 +151,7 @@ export interface JobView {
   startedAt: string | null;
   finishedAt: string | null;
   files?: (EntryView & {
-    state: 'waiting' | 'importing' | 'imported' | 'failed';
+    state: 'waiting' | 'importing' | 'imported' | 'here' | 'failed';
     note?: string;
   })[];
   log?: LogLine[];

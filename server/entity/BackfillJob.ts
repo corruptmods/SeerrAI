@@ -25,7 +25,9 @@ export type BackfillJobStatus =
   | 'failed'
   | 'cancelled';
 
-export type BackfillFileState = 'waiting' | 'importing' | 'imported' | 'failed';
+/** `here`: the *arr got a file of its own while this one downloaded. */
+export type BackfillFileState =
+  'waiting' | 'importing' | 'imported' | 'here' | 'failed';
 
 export interface BackfillJobFile extends PlanEntry {
   state: BackfillFileState;

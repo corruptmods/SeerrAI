@@ -330,9 +330,8 @@ class JellyfinScanner
       : await getMetadataProvider('tv');
 
     if (!(metadataProvider instanceof TheMovieDb)) {
-      tvShow = await metadataProvider.getTvShow({
-        tvId: Number(tmdbId),
-      });
+      // By the TMDB id just found: the library may only have given a TVDB id.
+      tvShow = await metadataProvider.getTvShow({ tvId: tvShow.id });
     }
 
     return tvShow;

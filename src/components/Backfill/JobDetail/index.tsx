@@ -63,6 +63,7 @@ const messages = defineMessages('components.Backfill.JobDetail', {
   state_waiting: 'Waiting',
   state_importing: 'Importing',
   state_imported: 'Imported',
+  state_here: 'Already there',
   state_failed: 'Not imported',
   activity: 'Activity',
   failed: 'That did not work.',
@@ -72,6 +73,7 @@ const STATE_STYLE = {
   waiting: 'bg-gray-600/40 text-gray-300',
   importing: 'bg-indigo-500/20 text-indigo-200 light:text-accent-text',
   imported: 'bg-green-500/20 text-green-200 light:text-success-text',
+  here: 'bg-gray-600/40 text-gray-300',
   failed: 'bg-red-500/20 text-red-200 light:text-danger-text',
 } as const;
 

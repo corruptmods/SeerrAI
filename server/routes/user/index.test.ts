@@ -829,6 +829,27 @@ describe('people on several media servers', () => {
   });
 });
 
+describe('people from Silo', () => {
+  it('are found and sorted by their Silo name', async () => {
+    await getRepository(User).save(
+      new User({
+        email: 'zed-silo',
+        siloUsername: 'Aardwolf',
+        avatar: '',
+        permissions: Permission.REQUEST,
+      })
+    );
+    const { agent } = await loginAs('admin@seerr.dev');
+    const found = await agent.get('/user').query({ q: 'aardw' });
+    assert.deepEqual(
+      found.body.results.map((u: User) => u.displayName),
+      ['Aardwolf']
+    );
+    const sorted = await agent.get('/user').query({ sort: 'displayname' });
+    assert.equal(sorted.body.results[0].displayName, 'Aardwolf');
+  });
+});
+
 describe("the order of someone's watchlist", () => {
   it('lists it newest added first, or by title, when asked', async () => {
     const { agent, id } = await loginAs('admin@seerr.dev');

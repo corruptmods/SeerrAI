@@ -261,11 +261,12 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     });
   }
 
-  const discoverRegion = user?.settings?.discoverRegion
-    ? user.settings.discoverRegion
-    : settings.currentSettings.discoverRegion
-      ? settings.currentSettings.discoverRegion
-      : 'US';
+  // "All Regions" names none, so it goes by the server's.
+  const ownRegion = user?.settings?.discoverRegion;
+  const discoverRegion =
+    ownRegion && ownRegion !== 'all'
+      ? ownRegion
+      : settings.currentSettings.discoverRegion || 'US';
 
   const releases = data.releases.results.find(
     (r) => r.iso_3166_1 === discoverRegion
@@ -353,6 +354,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           { appearance: 'success', autoDismiss: true }
         );
       }
+      setOnWatchlist(true);
     } catch {
       addToast(intl.formatMessage(messages.watchlistError), {
         appearance: 'error',
@@ -361,7 +363,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     }
 
     setIsUpdating(false);
-    setOnWatchlist(true);
   };
 
   const onClickDeleteWatchlistBtn = async (): Promise<void> => {
@@ -380,6 +381,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         </span>,
         { appearance: 'info', autoDismiss: true }
       );
+      setOnWatchlist(false);
     } catch {
       addToast(intl.formatMessage(messages.watchlistError), {
         appearance: 'error',
@@ -387,7 +389,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
       });
     } finally {
       setIsUpdating(false);
-      setOnWatchlist(false);
     }
   };
 

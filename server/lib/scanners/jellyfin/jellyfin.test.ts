@@ -11,6 +11,7 @@ import type {
   TmdbTvDetails,
   TmdbTvSeasonResult,
 } from '@server/api/themoviedb/interfaces';
+import Tvdb from '@server/api/tvdb';
 import {
   MediaRequestStatus,
   MediaStatus,
@@ -33,7 +34,7 @@ import type {
   RadarrSettings,
   SonarrSettings,
 } from '@server/lib/settings';
-import { getSettings } from '@server/lib/settings';
+import { getSettings, MetadataProviderType } from '@server/lib/settings';
 import logger from '@server/logger';
 import { setupTestDb } from '@server/test/db';
 import { runWithMockTimers } from '@server/test/runWithMockTimers';
@@ -358,6 +359,47 @@ describe('Jellyfin Scanner', () => {
         MediaRequestStatus.APPROVED,
         'A media server scan must not cancel a request Sonarr is still working on'
       );
+    });
+  });
+
+  describe('a series the library only gives a TVDB ID for', () => {
+    it('is looked up at the metadata provider by the TMDB ID found', async (t) => {
+      configureJellyfinWithLibrary();
+      getSettings().sonarr = [];
+      const { tmdb } = jellyfinFullScanner;
+      Object.defineProperty(tmdb, 'getShowByTvdbIdForScan', {
+        value: async () => fakeTmdbShow(6100),
+        configurable: true,
+      });
+      const metadata = getSettings().metadataSettings;
+      const usual = { ...metadata };
+      metadata.tv = MetadataProviderType.TVDB;
+      const asked: number[] = [];
+      const provider = mock.method(Tvdb, 'getInstance', async () => ({
+        getTvShow: async ({ tvId }: { tvId: number }) => {
+          asked.push(tvId);
+          return fakeTmdbShow(tvId);
+        },
+      }));
+      t.after(() => {
+        provider.mock.restore();
+        Object.assign(metadata, usual);
+      });
+      getLibraryContentsImpl = async () => [fakeJellyfinSeriesItem('jf-tvdb')];
+      getItemDataImpl = async () => ({
+        ...fakeJellyfinShowMetadata('jf-tvdb', ''),
+        ProviderIds: { Tvdb: '9100' },
+      });
+      getSeasonsImpl = async () => [fakeJellyfinSeason(1, 'jf-tvdb-s1')];
+      getEpisodesImpl = async () => fakeJellyfinEpisodes(10);
+
+      await runWithMockTimers(() => jellyfinFullScanner.run());
+
+      assert.deepEqual([...new Set(asked)], [6100]);
+      const media = await getRepository(Media).findOneByOrFail({
+        tmdbId: 6100,
+      });
+      assert.equal(media.status, MediaStatus.AVAILABLE);
     });
   });
 

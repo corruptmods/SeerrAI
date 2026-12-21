@@ -24,6 +24,8 @@ import {
 import { songFetchProblem } from '@server/lib/music/songFetchReady';
 import type { SongRelease, SongVersion } from '@server/lib/music/songs';
 import { albumFor, singleFor } from '@server/lib/music/songs';
+import { songSourceWanted } from '@server/lib/music/songSource';
+import { claimDelivery } from '@server/lib/notificationDelivery';
 import notificationManager, { Notification } from '@server/lib/notifications';
 import type { NotificationEvent } from '@server/lib/notifications/eventTitles';
 import { mediaEvent } from '@server/lib/notifications/eventTitles';
@@ -49,6 +51,7 @@ import requestLock, {
   mediaLock,
   userKey,
 } from '@server/utils/requestLock';
+import { episodesAsked, seasonTaken } from '@server/utils/seasonCoverage';
 import { truncate } from 'lodash';
 import {
   AfterInsert,
@@ -677,6 +680,14 @@ export class MediaRequest {
       }
     }
 
+    // Likewise the album a song without a single is taken from.
+    await songSourceWanted(
+      songs.flatMap((song) => {
+        const album = singleFor(song) ? null : albumFor(song);
+        return album ? [album.mbId] : [];
+      })
+    );
+
     // Over quota, approving it is an admin's choice.
     const autoApproved =
       !needsApproval &&
@@ -870,7 +881,7 @@ export class MediaRequest {
         tmdbId: requestBody.mediaId,
         mediaType: requestBody.mediaType,
       },
-      relations: { requests: true },
+      relations: { requests: { seasons: { episodes: true } } },
     });
 
     if (!media) {
@@ -1217,46 +1228,28 @@ export class MediaRequest {
         requestedSeasons = requestedSeasons.filter((sn) => sn > 0);
       }
 
-      let existingSeasons: number[] = [];
-
-      // Drop seasons already requested but still approve the rest; abort if
-      // none remain.
-      if (media.requests) {
-        existingSeasons = media.requests
-          .filter(
-            (request) =>
-              request.is4k === requestBody.is4k &&
-              request.status !== MediaRequestStatus.DECLINED &&
-              request.status !== MediaRequestStatus.COMPLETED
-          )
-          .reduce((seasons, request) => {
-            const combinedSeasons = request.seasons.map(
-              (season) => season.seasonNumber
-            );
-
-            return [...seasons, ...combinedSeasons];
-          }, [] as number[]);
+      // Drop seasons and episodes already here or requested but still take
+      // the rest; abort if none remain.
+      const is4k = !!requestBody.is4k;
+      const others = media.requests ?? [];
+      const askedEpisodes: Record<number, number[]> = {};
+      const finalSeasons: number[] = [];
+      for (const sn of requestedSeasons) {
+        const season = media.seasons?.find((s) => s.seasonNumber === sn);
+        if (
+          seasonTaken(sn, season?.[is4k ? 'status4k' : 'status'], others, is4k)
+        ) {
+          continue;
+        }
+        const wanted = requestBody.episodes?.[sn] ?? [];
+        if (wanted.length) {
+          const asked = episodesAsked(sn, others, is4k);
+          const left = wanted.filter((number) => !asked.has(number));
+          if (!left.length) continue;
+          askedEpisodes[sn] = left;
+        }
+        finalSeasons.push(sn);
       }
-
-      // Also exclude available or partially available seasons without requests.
-      if (media.seasons) {
-        existingSeasons = [
-          ...existingSeasons,
-          ...media.seasons
-            .filter(
-              (season) =>
-                season[requestBody.is4k ? 'status4k' : 'status'] !==
-                  MediaStatus.UNKNOWN &&
-                season[requestBody.is4k ? 'status4k' : 'status'] !==
-                  MediaStatus.DELETED
-            )
-            .map((season) => season.seasonNumber),
-        ];
-      }
-
-      const finalSeasons = requestedSeasons.filter(
-        (rs) => !existingSeasons.includes(rs)
-      );
 
       if (finalSeasons.length === 0) {
         throw new NoSeasonsAvailableError('No seasons available to request');
@@ -1292,7 +1285,7 @@ export class MediaRequest {
           (sn) =>
             new SeasonRequest({
               seasonNumber: sn,
-              episodes: (requestBody.episodes?.[sn] ?? []).map(
+              episodes: (askedEpisodes[sn] ?? []).map(
                 (episodeNumber) => new EpisodeRequest({ episodeNumber })
               ),
               status,
@@ -1573,11 +1566,14 @@ export class MediaRequest {
           'Media is already available. Sending availability notification instead of approval.',
           { label: 'Media Request', requestId: this.id, mediaId: this.media.id }
         );
-        MediaRequest.sendNotification(
-          this,
-          media,
-          Notification.MEDIA_AVAILABLE
-        );
+        // Completing it tells them too; only one of the two may.
+        if (await claimDelivery(this.id, Notification.MEDIA_AVAILABLE)) {
+          MediaRequest.sendNotification(
+            this,
+            media,
+            Notification.MEDIA_AVAILABLE
+          );
+        }
         return;
       }
 

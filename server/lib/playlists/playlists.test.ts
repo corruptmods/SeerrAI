@@ -1121,6 +1121,48 @@ describe('a playlist that’s done', () => {
   });
 });
 
+describe('a song of a finished playlist retried after it failed', () => {
+  it('has its owner told again, even if it only fails again', async () => {
+    let told = 0;
+    mock.method(notificationManager, 'sendNotification', () => {
+      told++;
+    });
+    const list = await linked();
+    const [request] = await getRepository(MediaRequest).find();
+    const fail = async () => {
+      await getRepository(MediaRequest).update(request.id, {
+        status: MediaRequestStatus.FAILED,
+      });
+      await getRepository(SongRequest).update(
+        { recordingMbid: In([LANTERN, NIGHT_SWIM]) },
+        { status: MediaRequestStatus.FAILED }
+      );
+    };
+    await fail();
+    await notifyDonePlaylists();
+    await notifyDonePlaylists();
+    const before = told;
+    assert.equal(before, 1);
+
+    const song = await getRepository(MediaListSong).findOneOrFail({
+      where: { listId: list.id, requestId: request.id },
+    });
+    await getRepository(MediaListSong).update(
+      { listId: list.id },
+      { updatedAt: new Date(Date.now() - 60 * 60_000) }
+    );
+    mock.method(
+      playlists as unknown as { retryRequest: () => Promise<undefined> },
+      'retryRequest',
+      async () => undefined
+    );
+    assert.equal(await playlists.retry(song), undefined);
+    await fail();
+    await notifyDonePlaylists();
+    assert.equal(told, before + 1);
+  });
+});
+
 describe('a linked playlist that can’t be read', () => {
   it('is told to its owner once, as it starts', async () => {
     const list = await linked();

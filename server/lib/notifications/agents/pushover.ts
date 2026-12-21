@@ -239,6 +239,8 @@ class PushoverAgent
     type: Notification,
     payload: NotificationPayload
   ): Promise<boolean> {
+    // One recipient's failure must not keep the others from hearing.
+    let sent = true;
     const settings = this.getSettings();
     const endpoint = 'https://api.pushover.net/1/messages.json';
 
@@ -277,7 +279,7 @@ class PushoverAgent
           response: e.response?.data,
         });
 
-        return false;
+        sent = false;
       }
     }
 
@@ -325,7 +327,7 @@ class PushoverAgent
             response: e.response?.data,
           });
 
-          return false;
+          sent = false;
         }
       }
     }
@@ -380,14 +382,14 @@ class PushoverAgent
                   response: e.response?.data,
                 });
 
-                return false;
+                sent = false;
               }
             }
           })
       );
     }
 
-    return true;
+    return sent;
   }
 }
 

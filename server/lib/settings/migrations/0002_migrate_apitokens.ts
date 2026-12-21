@@ -11,6 +11,15 @@ const migrateApiTokens = async (
   context?: MigrationContext
 ): Promise<AllSettings> => {
   const mediaServerType = settings.main.mediaServerType;
+  // Emby keeps its own settings, with its key, since 0010: the Jellyfin ones
+  // are then empty on purpose, and trying to fill them stopped every start.
+  if (
+    mediaServerType === MediaServerType.EMBY &&
+    Array.isArray(settings.migrations) &&
+    settings.migrations.includes('0010_media_servers')
+  ) {
+    return settings;
+  }
   if (
     !settings.jellyfin?.apiKey &&
     // A key that couldn't be read is still set: making a new one would

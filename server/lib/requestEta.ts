@@ -10,6 +10,7 @@ import { getRepository } from '@server/datasource';
 import type Media from '@server/entity/Media';
 import MediaEvent, { MediaEventType } from '@server/entity/MediaEvent';
 import type { MediaRequest } from '@server/entity/MediaRequest';
+import type { User } from '@server/entity/User';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { In } from 'typeorm';
@@ -112,6 +113,15 @@ export const regionReleases = (
 };
 
 export const defaultRegion = () => getSettings().main.discoverRegion || 'US';
+
+/**
+ * The region whose releases a person sees: theirs, else the server's. "All
+ * Regions" names none.
+ */
+export const regionOf = (user?: User | null): string => {
+  const own = user?.settings?.discoverRegion;
+  return own && own !== 'all' ? own : defaultRegion();
+};
 
 // ---- Radarr and Sonarr lookups, cached briefly ------------------------------
 
@@ -627,7 +637,7 @@ export const expectedOnApproval = (
     // The requester's region, as their title page uses.
     const dates = regionReleases(
       tmdb.release_dates,
-      request.requestedBy?.settings?.discoverRegion || defaultRegion()
+      regionOf(request.requestedBy)
     );
     const known = (
       [

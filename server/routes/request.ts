@@ -59,7 +59,7 @@ import {
   choosesAdvancedOptions,
   editedRequestFolder,
 } from '@server/lib/requestDefaults';
-import { defaultRegion, estimateRequest } from '@server/lib/requestEta';
+import { estimateRequest, regionOf } from '@server/lib/requestEta';
 import { requestMissing } from '@server/lib/requestMissing';
 import {
   CHOSEN_SERVER_MESSAGES,
@@ -777,10 +777,7 @@ requestRoutes.get('/eta', async (req, res, next) => {
       visible.map(async (request) => [
         request.id,
         // Viewer's region, as their title pages use for release dates.
-        await estimateRequest(
-          request,
-          req.user?.settings?.discoverRegion || defaultRegion()
-        ),
+        await estimateRequest(request, regionOf(req.user)),
       ])
     );
 

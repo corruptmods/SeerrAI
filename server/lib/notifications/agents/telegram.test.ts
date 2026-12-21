@@ -4,9 +4,10 @@ import globalMessages from '@server/i18n/globalMessages';
 import { Notification } from '@server/lib/notifications';
 import type { NotificationPayload } from '@server/lib/notifications/agents/agent';
 import TelegramAgent from '@server/lib/notifications/agents/telegram';
+import notificationHttp from '@server/lib/notifications/http';
 import { getSettings } from '@server/lib/settings';
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { after, before, describe, it, mock } from 'node:test';
 
 /**
  * Parses MarkdownV2 as Telegram does, returning visible text and links. Throws
@@ -212,5 +213,43 @@ describe('Telegram messages', () => {
     assert.equal(built.photo, undefined);
     assert.equal(built.caption, undefined);
     assert.ok(readMarkdownV2(built.text!).shown.includes('r.'.repeat(250)));
+  });
+});
+
+describe('Telegram recipients', () => {
+  it('still tells the person when the shared chat can’t be reached', async (t) => {
+    initI18n();
+    const settings = getSettings().notifications.agents.telegram;
+    const saved = structuredClone(settings);
+    const chats: string[] = [];
+    const post = mock.method(
+      notificationHttp,
+      'post',
+      async (_url: string, body: { chat_id: string }) => {
+        chats.push(body.chat_id);
+        if (body.chat_id === 'shared') throw new Error('chat not found');
+        return { data: {} };
+      }
+    );
+    t.after(() => {
+      post.mock.restore();
+      Object.assign(settings, saved);
+    });
+    settings.enabled = true;
+    settings.types = Notification.ISSUE_COMMENT;
+    settings.options = { ...settings.options, botAPI: 'b', chatId: 'shared' };
+
+    const sent = await new TelegramAgent().send(Notification.ISSUE_COMMENT, {
+      subject: 'Glasswing',
+      notifySystem: true,
+      notifyAdmin: false,
+      notifyUser: {
+        displayName: 'friend',
+        settings: { hasNotificationType: () => true, telegramChatId: 'own' },
+      },
+    } as unknown as NotificationPayload);
+
+    assert.deepEqual(chats, ['shared', 'own']);
+    assert.equal(sent, false, 'the failure is still reported');
   });
 });

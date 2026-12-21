@@ -8,6 +8,7 @@ import Issue from '@server/entity/Issue';
 import IssueComment from '@server/entity/IssueComment';
 import { MediaEventType } from '@server/entity/MediaEvent';
 import { User } from '@server/entity/User';
+import { catchOf } from '@server/lib/agent/catch';
 import type { Proposal, ProposedChange } from '@server/lib/agent/changes';
 import { applyChange, applySeasonChange } from '@server/lib/agent/changes';
 import {
@@ -207,7 +208,7 @@ const grabsSince = (runs: Pick<AgentRun, 'actions'>[], since: number) =>
       r.actions.filter(
         (a) => a.type === 'grab' && new Date(a.at).getTime() > since
       ).length,
-    0
+    deleted.grabs.filter((at) => at > since).length
   );
 
 /** The report a run came from, kept with it. */
@@ -291,6 +292,50 @@ const downloading = async (runs: AgentRun[]): Promise<Set<number>> => {
 };
 
 /**
+ * What deleted conversations did in the last day, which still counts toward
+ * the daily limits: clearing the list must not hand out a new day's worth.
+ * Kept in memory, so a restart forgets it.
+ */
+let deleted: { runs: number[]; grabs: number[] } = { runs: [], grabs: [] };
+
+const DELETED_FIELDS = {
+  id: true,
+  actions: true,
+  trigger: true,
+  purpose: true,
+  createdAt: true,
+} as const;
+
+const noteDeleted = (
+  runs: Pick<AgentRun, 'actions' | 'trigger' | 'purpose' | 'createdAt'>[]
+) => {
+  const since = Date.now() - DAY;
+  deleted = {
+    runs: [
+      ...deleted.runs,
+      ...runs.filter(countsToday).map((r) => new Date(r.createdAt).getTime()),
+    ].filter((at) => at > since),
+    grabs: [
+      ...deleted.grabs,
+      ...runs.flatMap((r) =>
+        r.actions
+          .filter((a) => a.type === 'grab')
+          .map((a) => new Date(a.at).getTime())
+      ),
+    ].filter((at) => at > since),
+  };
+};
+
+/** Forgets what deleted conversations did, for tests. */
+export const forgetDeleted = (): void => {
+  deleted = { runs: [], grabs: [] };
+};
+
+const countsToday = (run: Pick<AgentRun, 'trigger' | 'purpose'>): boolean =>
+  (run.trigger === 'auto' || run.trigger === 'report') &&
+  COUNTED.includes(run.purpose);
+
+/**
  * Deletes finished conversations matching `where`, except those with
  * downloads still running: a conversation isn't over until they import or
  * fail.
@@ -300,12 +345,13 @@ const deleteFinished = async (
 ): Promise<number> => {
   const repo = getRepository(AgentRun);
   const finished = await repo.find({
-    select: { id: true, actions: true },
+    select: DELETED_FIELDS,
     where: { ...where, status: In(FINISHED) },
   });
   const keep = await downloading(finished);
   const ids = finished.map((r) => r.id).filter((id) => !keep.has(id));
   if (!ids.length) return 0;
+  noteDeleted(finished.filter((r) => !keep.has(r.id)));
   const result = await repo.delete({ id: In(ids) });
   await stopLooking(ids);
   return result.affected ?? ids.length;
@@ -333,20 +379,6 @@ const triedOn = async (title: {
       where: title,
     })
   )?.agentAutoRunAt;
-
-/** What Catch New Episodes asked of a run, if it started it. */
-export const catchOf = (
-  run: Pick<AgentRun, 'memory'>
-): { episodes: string[]; why: string } | undefined => {
-  const caught = (run.memory as { catchNew?: unknown } | null)?.catchNew as
-    { episodes?: unknown; why?: unknown } | undefined;
-  return caught && Array.isArray(caught.episodes)
-    ? {
-        episodes: caught.episodes.map(String),
-        why: String(caught.why ?? ''),
-      }
-    : undefined;
-};
 
 const reportOf = (run: AgentRun): ReportMemory =>
   ((run.memory ?? {}) as { report?: ReportMemory }).report ?? {};
@@ -963,6 +995,7 @@ class Agent {
       );
     }
     await runs.delete({ id });
+    noteDeleted([run]);
     await stopLooking([id]);
     return true;
   }
@@ -1515,14 +1548,16 @@ class Agent {
    * Runs started in the last day without an admin asking (automatic or for
    * a report). Approval-only runs and followed seasons don't count.
    */
-  private runsToday(): Promise<number> {
-    return getRepository(AgentRun).count({
+  private async runsToday(): Promise<number> {
+    const since = Date.now() - DAY;
+    const kept = await getRepository(AgentRun).count({
       where: {
         trigger: In(['auto', 'report']),
         purpose: In(COUNTED),
-        createdAt: MoreThan(new Date(Date.now() - DAY)),
+        createdAt: MoreThan(new Date(since)),
       },
     });
+    return kept + deleted.runs.filter((at) => at > since).length;
   }
 
   public isBusy(): boolean {
@@ -2268,7 +2303,8 @@ class Agent {
       const due =
         job.followUp === 'limit'
           ? grabsLeft
-          : now.getTime() - (job.finishedAt?.getTime() ?? 0) >= DAY;
+          : grabsLeft &&
+            now.getTime() - (job.finishedAt?.getTime() ?? 0) >= DAY;
       if (!due) continue;
       const row = await getRepository(BackfillSeries).findOne({
         where: { id: job.seriesId },
@@ -2298,7 +2334,13 @@ class Agent {
       const run = await getRepository(AgentRun).findOne({
         where: { id: job.agentRunId },
       });
-      if (!run || !FINISHED.includes(run.status)) continue;
+      // Its conversation is gone, or never started this download: there is
+      // nothing to go on with.
+      if (!run?.actions.some((a) => a.type === 'grab' && a.jobId === job.id)) {
+        await settle();
+        continue;
+      }
+      if (!FINISHED.includes(run.status)) continue;
       if (
         await getRepository(AgentRun).count({
           where: {
@@ -2568,7 +2610,10 @@ class Agent {
         arrId: run.arrId,
       };
       const row = await series.findOne({ where });
-      if (own && over && row && !row.agentAutoRunAt) {
+      // A go that failed before the AI answered once (a rejected key, no
+      // credit) never looked, so it doesn't use up the title's one go.
+      const looked = run.status === 'done' || run.outputTokens > 0;
+      if (own && over && looked && row && !row.agentAutoRunAt) {
         await series.update(row.id, { agentAutoRunAt: new Date() });
       }
       if (!row?.tmdbId) return;

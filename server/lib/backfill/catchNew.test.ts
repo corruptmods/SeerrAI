@@ -20,6 +20,7 @@ import catchNew, {
   learntNames,
   MAX_AI_ROUNDS,
   nextCheckAt,
+  SEARCHES_PER_SHOW,
   searchName,
 } from '@server/lib/backfill/catchNew';
 import backfill from '@server/lib/backfill/engine';
@@ -85,6 +86,47 @@ describe('judgeReleases', () => {
       ]),
       { kind: 'refused', count: 4, reason: 'Quality not wanted in profile' }
     );
+  });
+
+  it('sees nothing out when all it found is other episodes or shows', () => {
+    const fifth = { episodeNumber: 5, absoluteEpisodeNumber: 17 };
+    assert.deepEqual(
+      judgeReleases(
+        [
+          release({ rejections: ['Wrong episode'] }),
+          release({ rejections: ["Episode wasn't requested: 2x04"] }),
+          release({ rejections: ['Unknown Series'], episodeNumbers: [4] }),
+        ],
+        [],
+        fifth
+      ),
+      { kind: 'nothing' }
+    );
+    // The same show under a name Sonarr doesn't know, by either number.
+    for (const numbers of [
+      { episodeNumbers: [5] },
+      { absoluteEpisodeNumbers: [17] },
+      {},
+    ]) {
+      assert.equal(
+        judgeReleases(
+          [release({ rejections: ['Unknown Series'], ...numbers })],
+          [],
+          fifth
+        ).kind,
+        'refused'
+      );
+    }
+  });
+
+  it('never takes the same release twice', () => {
+    const same = release({ guid: 'a', approved: true });
+    assert.equal(judgeReleases([same], ['a']).kind, 'refused');
+    const verdict = judgeReleases(
+      [same, release({ guid: 'b', approved: true })],
+      ['a']
+    );
+    assert.equal(verdict.kind === 'grab' && verdict.release.guid, 'b');
   });
 
   it('finds nothing in an empty search', () => {
@@ -477,6 +519,142 @@ describe('the watcher', () => {
     await catchNew.look(later(2));
     assert.equal(detail.mock.callCount(), 1);
     assert.equal((await followed()).stage, 'downloading');
+  });
+
+  const requestIt = async (status: MediaRequestStatus, is4k = false) => {
+    const settings = getSettings();
+    settings.backfill = {
+      ...settings.backfill,
+      catchNew: { ...settings.backfill.catchNew, shows: 'requested' },
+    };
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: SERIES.tmdbId,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PARTIALLY_AVAILABLE,
+        status4k: MediaStatus.UNKNOWN,
+      })
+    );
+    await getRepository(MediaRequest).save(
+      new MediaRequest({
+        media,
+        type: MediaType.TV,
+        status,
+        requestedBy: await getRepository(User).findOneOrFail({
+          where: { id: 1 },
+        }),
+        is4k,
+      }),
+      { listeners: false }
+    );
+  };
+
+  it('counts a show whose request was delivered as requested', async () => {
+    await requestIt(MediaRequestStatus.COMPLETED);
+    await catchNew.look(now);
+    assert.equal(searches, 1);
+    const state = await catchNew.stateOf(0, SERIES.id, SERIES.tmdbId);
+    assert.equal(state.why, 'Following Settings (on: requested show)');
+  });
+
+  it('leaves declined and 4K requests out on a Sonarr that is not 4K', async () => {
+    await requestIt(MediaRequestStatus.DECLINED);
+    await catchNew.look(now);
+    assert.equal(searches, 0);
+    await getRepository(MediaRequest).createQueryBuilder().delete().execute();
+    await getRepository(Media).createQueryBuilder().delete().execute();
+    await requestIt(MediaRequestStatus.APPROVED, true);
+    await catchNew.look(now);
+    assert.equal(searches, 0);
+  });
+
+  it('keeps what it follows while Sonarr is not answering', async () => {
+    await requestIt(MediaRequestStatus.APPROVED);
+    await catchNew.look(now);
+    const down = async () => {
+      throw new Error('connect ECONNREFUSED');
+    };
+    mock.method(BackfillSonarr.prototype, 'getWanted', down);
+    mock.method(BackfillSonarr.prototype, 'getSeriesDetail', down);
+    await catchNew.look(later(2));
+    assert.equal((await followed()).stage, 'waiting');
+    // Its wanted list answers, the show's own page doesn't.
+    mock.method(BackfillSonarr.prototype, 'getWanted', async () => ({
+      records: [],
+      complete: true,
+    }));
+    await catchNew.look(later(2));
+    assert.equal((await followed()).stage, 'waiting');
+  });
+
+  it('keeps an Off chosen while a round is searching', async () => {
+    mock.method(BackfillSonarr.prototype, 'getReleases', async () => {
+      await catchNew.setMode(0, SERIES.id, 'off', SERIES.title);
+      return [];
+    });
+    // Once for a new show, once for one it already follows.
+    await catchNew.look(now);
+    assert.equal((await catchNew.stateOf(0, SERIES.id)).mode, 'off');
+    await catchNew.setMode(0, SERIES.id, null);
+    await catchNew.look(later(3));
+    const state = await catchNew.stateOf(0, SERIES.id);
+    assert.equal(state.mode, 'off');
+    assert.equal(state.episodes.length, 1);
+  });
+
+  it('goes on with Sonarr when there is no agent to hand it to', async () => {
+    releases = [release({ rejections: ['Not English'] })];
+    agentAnswer = async () => ({ cannot: 'AI is off', later: false });
+    await catchNew.look(now);
+    assert.equal((await followed()).stage, 'waiting');
+    releases = [release({ guid: 'ok', approved: true })];
+    await catchNew.look(later(3));
+    assert.deepEqual(grabbed, ['ok']);
+  });
+
+  it("doesn't grab a release again that went away", async () => {
+    releases = [release({ guid: 'bad', approved: true })];
+    await catchNew.look(now);
+    await catchNew.look(later(2));
+    assert.deepEqual(grabbed, ['bad']);
+    assert.match(handed[0].why, /tried already/);
+  });
+
+  it('leaves a failed download of the agent’s to it until the next day', async () => {
+    releases = [release({ rejections: ['Not English'] })];
+    await catchNew.look(now);
+    const { runId } = await followed();
+    await getRepository(AgentRun).update(runId!, { status: 'done' });
+    queue = [episode.id];
+    await catchNew.look(later(2));
+    assert.equal((await followed()).stage, 'downloading');
+    queue = [];
+    await catchNew.look(later(3));
+    const state = await followed();
+    assert.equal(state.stage, 'waiting');
+    assert.equal(state.nextAt, later(27).toISOString());
+    assert.equal(handed.length, 1);
+  });
+
+  it('works through a whole season out at once over several rounds', async () => {
+    const season = Array.from({ length: 6 }, (_, i) => ({
+      ...episode,
+      id: 600 + i,
+      episodeNumber: i + 1,
+    }));
+    mock.method(
+      BackfillSonarr.prototype,
+      'getSeriesEpisodes',
+      async () => season
+    );
+    mock.method(BackfillSonarr.prototype, 'getWanted', async () => ({
+      records: season.map((ep) => ({ ...wanted(), ...ep, series: SERIES })),
+      complete: true,
+    }));
+    await catchNew.look(now);
+    assert.equal(searches, SEARCHES_PER_SHOW);
+    await catchNew.look(new Date(now.getTime() + 15 * 60_000));
+    assert.equal(searches, 6);
   });
 
   it('does nothing while turned off in Settings', async () => {

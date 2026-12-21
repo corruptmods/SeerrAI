@@ -20,7 +20,7 @@ import Media from '@server/entity/Media';
 import { MediaEvent, MediaEventType } from '@server/entity/MediaEvent';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
-import agent, { NoSuchRun, compact } from '@server/lib/agent';
+import agent, { NoSuchRun, compact, forgetDeleted } from '@server/lib/agent';
 import type { AgentNote } from '@server/lib/agent/notes';
 import { notesOf } from '@server/lib/agent/notes';
 import {
@@ -4779,6 +4779,44 @@ describe('when a download the admin agent started fails', () => {
   });
 });
 
+describe('the admin agent’s daily runs', () => {
+  it('stay used once its finished conversations are cleared', async (t) => {
+    forgetDeleted();
+    t.after(forgetDeleted);
+    const settings = getSettings();
+    settings.backfill = {
+      ...settings.backfill,
+      agent: { ...settings.backfill.agent, maxAutoRunsPerDay: 1 },
+    };
+    const title = { kind: 'series' as const, serverId: 0, arrId: SERIES_ID };
+    const member = await getRepository(User).save(
+      new User({ email: 'agent-day@test.local', permissions: 0, avatar: '' })
+    );
+    await getRepository(AgentRun).save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'done',
+        ...title,
+        arrId: SERIES_ID + 1,
+        title: 'Glasswing',
+        steps: [],
+        actions: [],
+      })
+    );
+    const report = () =>
+      agent.afterReport({
+        ...title,
+        title: 'Wendle the Gentle Lantern',
+        reporter: member,
+      });
+    assert.equal(await report(), null, 'used up');
+    assert.equal(await agent.clearFinished(), 1);
+    assert.equal(await report(), null, 'still used up');
+    forgetDeleted();
+    assert.ok(await report(), 'it was only the limit');
+  });
+});
+
 describe('the admin agent and episode numbering', () => {
   /** A Usenet post in archives: only its name says what it is. */
   const post = (name: string) => ({
@@ -5399,6 +5437,39 @@ describe('what the admin agent takes on its own', () => {
     });
     assert.match(status.text, /Aired in the last 12 hours, left to Sonarr: 1/);
     assert.doesNotMatch(status.text, /S01E01 "Wendle's Picnic/);
+  });
+
+  it('may fetch one that soon when Catch New Episodes handed it over, and no other', async () => {
+    allowDvd();
+    const justAired = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    mock.method(BackfillSonarr.prototype, 'getSeriesEpisodes', async () =>
+      EPISODES.map((e) => (e.id === 501 ? { ...e, airDateUtc: justAired } : e))
+    );
+    const handed = async (label: string) => {
+      const state = await onItsOwn();
+      state.run.memory = { catchNew: { episodes: [label], why: '' } };
+      await runTool(state, 'search_indexers', {
+        query: 'Wendle',
+        kind: 'series',
+      });
+      return state;
+    };
+    const other = await grabFirst(await handed('S01E02'));
+    assert.match(other.text, /aired under 12 hours ago/);
+
+    const state = await handed('S01E01');
+    const status = await runTool(state, 'title_status', {
+      title: `series:0:${SERIES_ID}`,
+    });
+    assert.match(status.text, /S01E01 "Wendle's Picnic/);
+    assert.doesNotMatch(status.text, /left to Sonarr/);
+    // As far as starting it: nothing is downloaded here.
+    const approve = mock.method(backfill, 'approve', async () => {
+      throw new Error('Started, as far as this test goes.');
+    });
+    const grabbed = await grabFirst(state);
+    assert.doesNotMatch(grabbed.text, /aired under 12 hours ago/);
+    assert.equal(approve.mock.callCount(), 1, grabbed.text);
   });
 
   it('counts an episode with no air date as not aired', async () => {

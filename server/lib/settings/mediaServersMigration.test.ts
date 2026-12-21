@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 // Migration 0010 for each install kind: per-server connected flags, and Emby
 // gets its own block.
@@ -178,7 +178,15 @@ describe('settings migrations run at startup', () => {
   const dirs: string[] = [];
   const jellyfinType = process.env.JELLYFIN_TYPE;
 
+  beforeEach(() => {
+    // A failed migration ends the process, which would pass as a quiet end.
+    mock.method(process, 'exit', () => {
+      throw new Error('a migration failed');
+    });
+  });
+
   afterEach(async () => {
+    mock.restoreAll();
     if (jellyfinType === undefined) {
       delete process.env.JELLYFIN_TYPE;
     } else {
@@ -215,6 +223,16 @@ describe('settings migrations run at startup', () => {
     assert.equal(migrated.jellyfin.apiKey, '');
     assert.equal(migrated.pendingEmbySplit, true);
     assert.deepEqual(saved, migrated, 'the migrated settings are saved');
+  });
+
+  it('leaves a migrated Emby install as it is on the next start', async () => {
+    delete process.env.JELLYFIN_TYPE;
+    // Its own Jellyfin settings are empty now, which must stop nothing.
+    const { migrated } = await runAll(install(MediaServerType.EMBY));
+    assert.equal(migrated.emby.apiKey, 'the-api-key');
+    assert.equal(migrated.jellyfin.apiKey, '');
+    const again = await runAll(migrated);
+    assert.deepEqual(again.migrated, migrated);
   });
 
   it('leaves a migrated Plex install as it is on the next start', async () => {

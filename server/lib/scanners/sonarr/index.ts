@@ -97,6 +97,8 @@ class SonarrScanner
         );
       });
 
+      // Servers that didn't answer: nothing is known of what they have.
+      const unread = new Set<(typeof this.servers)[number]>();
       for (const server of this.servers) {
         this.currentServer = server;
         if (server.syncEnabled) {
@@ -110,7 +112,18 @@ class SonarrScanner
             url: SonarrAPI.buildUrl(server, '/api/v3'),
           });
 
-          this.items = await this.sonarrApi.getSeries();
+          try {
+            this.items = await this.sonarrApi.getSeries();
+          } catch (e) {
+            // Only this server is passed over: the others still have news.
+            unread.add(server);
+            this.log(
+              `Could not read Sonarr server ${server.name}. Skipping it.`,
+              'error',
+              { errorMessage: e instanceof Error ? e.message : String(e) }
+            );
+            continue;
+          }
 
           const server4k = this.enable4kShow && server.is4k;
           if (server4k) {
@@ -137,15 +150,16 @@ class SonarrScanner
         }
       }
 
-      // Clean up only if every server of this type syncs; otherwise orphaned
-      // media can't be told from media on an unscanned server (e.g. separate
-      // instances for anime, regional content or languages).
+      // Clean up only if every server of this type syncs and answered;
+      // otherwise orphaned media can’t be told from media on an unscanned
+      // server (e.g. separate instances for anime, regional content or
+      // languages).
       const allStandardScanned = this.servers
         .filter((s) => !this.enable4kShow || !s.is4k)
-        .every((s) => s.syncEnabled);
+        .every((s) => s.syncEnabled && !unread.has(s));
       const all4kScanned = this.servers
         .filter((s) => this.enable4kShow && s.is4k)
-        .every((s) => s.syncEnabled);
+        .every((s) => s.syncEnabled && !unread.has(s));
 
       if (!allStandardScanned) {
         this.didScanStandard = false;

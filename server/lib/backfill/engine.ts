@@ -1108,133 +1108,21 @@ class Backfill {
         : { movie: new Set<number>(), tv: new Set<number>() };
       for (const server of this.distinct(getSettings().sonarr)) {
         if (run.cancelled) return;
-        const sonarr = BackfillSonarr.forServer(server);
-        const missingList = await sonarr.getWanted('missing');
-        const cutoffList = settings.includeCutoffUnmet
-          ? await sonarr.getWanted('cutoff')
-          : { records: [], complete: true };
-        const wanted = missingList.records;
-        const cutoff = cutoffList.records;
-        const known = await repo.find({
-          where: { kind: 'series', serverId: server.id },
-        });
-        const byId = new Map(known.map((row) => [row.arrId, row]));
-        const bySeries = new Map<
-          number,
-          {
-            missing: number;
-            stuck: number;
-            lastSearch?: string;
-            /** Some episode's last search was Backfill's own via Sonarr. */
-            ownSearch?: boolean;
-            belowCutoff: number;
-            series: NonNullable<(typeof wanted)[number]['series']>;
-          }
-        >();
-        const note = (
-          record: (typeof wanted)[number],
-          kind: 'missing' | 'cutoff'
-        ) => {
-          if (!record.series || record.series.monitored === false) return;
-          if (!settings.includeSpecials && record.seasonNumber === 0) return;
-          if (kind === 'missing' && !aired(record)) return;
-          const entry = bySeries.get(record.seriesId) ?? {
-            missing: 0,
-            stuck: 0,
-            belowCutoff: 0,
-            series: record.series,
-          };
-          if (kind === 'missing') {
-            entry.missing++;
-            // Backfill's own search through Sonarr stamps the episode as
-            // searched; that is not Sonarr's own search, and counting it
-            // would keep the episode from looking stuck.
-            const own = isOwnArrSearch(
-              byId.get(record.seriesId)?.ownArrSearch,
-              record.lastSearchTime
-            );
-            if (own) entry.ownSearch = true;
-            const lastSearchTime = own ? undefined : record.lastSearchTime;
-            const searched = lastSearchTime
-              ? new Date(lastSearchTime).getTime()
-              : 0;
-            // Searched a while ago and still missing, or never searched
-            // (added without search) but aired and in Sonarr a while.
-            const after =
-              record.series.tmdbId && freshlyAsked.tv.has(record.series.tmdbId)
-                ? Math.max(stuckBefore, askedBefore)
-                : stuckBefore;
-            if (
-              searched
-                ? searched < after
-                : before(record.airDateUtc, after) &&
-                  before(record.series.added, after)
-            ) {
-              entry.stuck++;
-            }
-            if (
-              lastSearchTime &&
-              (!entry.lastSearch || lastSearchTime > entry.lastSearch)
-            ) {
-              entry.lastSearch = lastSearchTime;
-            }
-          } else {
-            entry.belowCutoff++;
-          }
-          bySeries.set(record.seriesId, entry);
-        };
-        wanted.forEach((r) => note(r, 'missing'));
-        cutoff.forEach((r) => note(r, 'cutoff'));
-
-        for (const [seriesId, entry] of bySeries) {
-          if (run.cancelled) return;
-          const row = byId.get(seriesId);
-          const gap = entry.stuck > 0 || entry.belowCutoff > 0;
-          if (!row && !gap) continue;
-          // Anything queued means Sonarr is still working on it.
-          if (!row && (await sonarr.getSeriesQueueCount(seriesId)) > 0) {
-            continue;
-          }
-          const read = {
-            title: entry.series.title,
-            year: entry.series.year ?? null,
-            tvdbId: entry.series.tvdbId ?? null,
-            tmdbId: entry.series.tmdbId ?? null,
-            seriesType: entry.series.seriesType ?? 'standard',
-            poster: posterOf(entry.series.images) ?? row?.poster ?? null,
-            missing: entry.missing,
-            belowCutoff: entry.belowCutoff,
-            lastArrSearchAt: arrSearchedAt(
-              row,
-              entry.lastSearch ? new Date(entry.lastSearch) : null,
-              !!entry.ownSearch
-            ),
-          };
-          if (!row) {
-            await repo.save(
-              new BackfillSeries({
-                kind: 'series',
-                serverId: server.id,
-                arrId: seriesId,
-                status: 'stuck',
-                searchTerms: [],
-                ...read,
-              })
-            );
-          } else {
-            await this.refresh(row.id, read);
-          }
-        }
-        // Anything no longer missing is done, unless the list was cut short
-        // and may have left it out.
-        if (missingList.complete && cutoffList.complete) {
-          await this.markDone(known.filter((row) => !bySeries.has(row.arrId)));
-        } else {
-          logger.warn(
-            `Sonarr's wanted list is too long to read whole; titles not in the part read are left as they are`,
-            { label: LABEL, server: server.name }
-          );
-        }
+        // One Sonarr down must not block the others, or movies and music.
+        await this.scanSeries(
+          server,
+          (tmdbId) =>
+            tmdbId && freshlyAsked.tv.has(tmdbId)
+              ? Math.max(stuckBefore, askedBefore)
+              : stuckBefore,
+          run
+        ).catch((e) =>
+          logger.error('Backfill could not read Sonarr', {
+            label: LABEL,
+            server: server.name,
+            errorMessage: message(e),
+          })
+        );
       }
       if (settings.includeMovies) {
         for (const server of this.distinct(getSettings().radarr)) {
@@ -1347,8 +1235,9 @@ class Backfill {
   }
 
   /**
-   * Resets titles left "searching" by a restart mid-search to stuck. Runs at
-   * startup and before each scan.
+   * Resets titles left "searching" by a restart mid-search to stuck, and
+   * those left "downloading" with no download going, which nothing would
+   * search again. Runs at startup and before each scan.
    */
   public async unstickSearches(): Promise<void> {
     const repo = getRepository(BackfillSeries);
@@ -1363,6 +1252,37 @@ class Backfill {
         { status: 'stuck' }
       );
     }
+    const loading = await repo.find({
+      where: { status: 'downloading' },
+      select: { id: true },
+    });
+    for (const row of loading) await this.settleStatus(row.id, true);
+  }
+
+  /**
+   * Sets a title's status by what it has: a download going, packs waiting
+   * for an admin, or nothing. Never changes an ignored title, nor, with
+   * `onlyIdle`, one with a download going.
+   */
+  private async settleStatus(id: number, onlyIdle = false): Promise<void> {
+    const busy = await this.othersRunning(id);
+    if (busy && onlyIdle) return;
+    const ready = busy
+      ? 0
+      : await getRepository(BackfillCandidate).count({
+          where: { seriesId: id, status: 'ready' },
+        });
+    await getRepository(BackfillSeries).update(
+      { id, status: onlyIdle ? 'downloading' : Not('ignored') },
+      { status: busy ? 'downloading' : ready ? 'found' : 'none' }
+    );
+  }
+
+  /** Whether an admin has ignored the title since it was read. */
+  private isIgnored(id: number): Promise<boolean> {
+    return getRepository(BackfillSeries).exists({
+      where: { id, status: 'ignored' },
+    });
   }
 
   /**
@@ -1406,6 +1326,144 @@ class Backfill {
       seriesId: In(done.map((row) => row.id)),
       status: 'ready',
     });
+  }
+
+  /**
+   * Tracks series with episodes Sonarr searched for and didn't find before
+   * `stuckBefore`, or whose files are below cutoff, with nothing in Sonarr's
+   * queue.
+   */
+  private async scanSeries(
+    server: SonarrSettings,
+    stuckBeforeFor: (tmdbId?: number | null) => number,
+    run: { cancelled: boolean }
+  ): Promise<void> {
+    const settings = getSettings().backfill;
+    const repo = getRepository(BackfillSeries);
+    const sonarr = BackfillSonarr.forServer(server);
+    const missingList = await sonarr.getWanted('missing');
+    const cutoffList = settings.includeCutoffUnmet
+      ? await sonarr.getWanted('cutoff')
+      : { records: [], complete: true };
+    const wanted = missingList.records;
+    const cutoff = cutoffList.records;
+    const known = await repo.find({
+      where: { kind: 'series', serverId: server.id },
+    });
+    const byId = new Map(known.map((row) => [row.arrId, row]));
+    const bySeries = new Map<
+      number,
+      {
+        missing: number;
+        stuck: number;
+        lastSearch?: string;
+        /** Some episode's last search was Backfill's own via Sonarr. */
+        ownSearch?: boolean;
+        belowCutoff: number;
+        series: NonNullable<(typeof wanted)[number]['series']>;
+      }
+    >();
+    const note = (
+      record: (typeof wanted)[number],
+      kind: 'missing' | 'cutoff'
+    ) => {
+      if (!record.series || record.series.monitored === false) return;
+      if (!settings.includeSpecials && record.seasonNumber === 0) return;
+      if (kind === 'missing' && !aired(record)) return;
+      const entry = bySeries.get(record.seriesId) ?? {
+        missing: 0,
+        stuck: 0,
+        belowCutoff: 0,
+        series: record.series,
+      };
+      if (kind === 'missing') {
+        entry.missing++;
+        // Backfill's own search through Sonarr stamps the episode as
+        // searched; that is not Sonarr's own search, and counting it
+        // would keep the episode from looking stuck.
+        const own = isOwnArrSearch(
+          byId.get(record.seriesId)?.ownArrSearch,
+          record.lastSearchTime
+        );
+        if (own) entry.ownSearch = true;
+        const lastSearchTime = own ? undefined : record.lastSearchTime;
+        const searched = lastSearchTime
+          ? new Date(lastSearchTime).getTime()
+          : 0;
+        // Searched a while ago and still missing, or never searched
+        // (added without search) but aired and in Sonarr a while.
+        const after = stuckBeforeFor(record.series.tmdbId);
+        if (
+          searched
+            ? searched < after
+            : before(record.airDateUtc, after) &&
+              before(record.series.added, after)
+        ) {
+          entry.stuck++;
+        }
+        if (
+          lastSearchTime &&
+          (!entry.lastSearch || lastSearchTime > entry.lastSearch)
+        ) {
+          entry.lastSearch = lastSearchTime;
+        }
+      } else {
+        entry.belowCutoff++;
+      }
+      bySeries.set(record.seriesId, entry);
+    };
+    wanted.forEach((r) => note(r, 'missing'));
+    cutoff.forEach((r) => note(r, 'cutoff'));
+
+    for (const [seriesId, entry] of bySeries) {
+      if (run.cancelled) return;
+      const row = byId.get(seriesId);
+      const gap = entry.stuck > 0 || entry.belowCutoff > 0;
+      if (!row && !gap) continue;
+      // Anything queued means Sonarr is still working on it.
+      if (!row && (await sonarr.getSeriesQueueCount(seriesId)) > 0) {
+        continue;
+      }
+      const read = {
+        title: entry.series.title,
+        year: entry.series.year ?? null,
+        tvdbId: entry.series.tvdbId ?? null,
+        tmdbId: entry.series.tmdbId ?? null,
+        seriesType: entry.series.seriesType ?? 'standard',
+        poster: posterOf(entry.series.images) ?? row?.poster ?? null,
+        missing: entry.missing,
+        belowCutoff: entry.belowCutoff,
+        lastArrSearchAt: arrSearchedAt(
+          row,
+          entry.lastSearch ? new Date(entry.lastSearch) : null,
+          !!entry.ownSearch
+        ),
+      };
+      if (!row) {
+        await repo.save(
+          new BackfillSeries({
+            kind: 'series',
+            serverId: server.id,
+            arrId: seriesId,
+            status: 'stuck',
+            searchTerms: [],
+            ...read,
+          })
+        );
+      } else {
+        await this.refresh(row.id, read);
+      }
+    }
+    // Anything no longer missing is done, unless the list was cut short
+    // and may have left it out.
+    if (missingList.complete && cutoffList.complete) {
+      await this.markDone(known.filter((row) => !bySeries.has(row.arrId)));
+    } else {
+      logger.warn(
+        `Sonarr's wanted list is too long to read whole; titles not in the part read are left as they are`,
+        { label: LABEL, server: server.name }
+      );
+    }
   }
 
   /**
@@ -2435,8 +2493,14 @@ class Backfill {
       const busy = await getRepository(BackfillJob).count({
         where: { seriesId: id, status: In([...ACTIVE, 'paused']) },
       });
+      // Ignored while it was searched: it stays ignored, and nothing is
+      // taken or offered for it.
+      await repo.update(
+        { id, status: Not('ignored') },
+        { status: busy ? 'downloading' : ready.length ? 'found' : 'none' }
+      );
+      const ignored = await this.isIgnored(id);
       await repo.update(id, {
-        status: busy ? 'downloading' : ready.length ? 'found' : 'none',
         missing,
         title: target.title,
         poster: target.poster ?? row.poster,
@@ -2444,7 +2508,7 @@ class Backfill {
         searchError: errors.length ? errors.join('; ').slice(0, 250) : null,
       });
 
-      if (!ready.length && !busy) {
+      if (!ready.length && !busy && !ignored) {
         this.nothingFound(row);
       }
 
@@ -2456,21 +2520,24 @@ class Backfill {
       // Replacing a failed download: the best good pack for its items, even
       // beside other downloads for the title. Never one that recently failed
       // to start.
-      const pick = replacing
-        ? ready.find(
-            (c) =>
-              this.takesItself(c, replacing) &&
-              !multiMustWait(c, ready) &&
-              !startFailed(c)
-          )
-        : best &&
-            !busy &&
-            settings.autoApprove.enabled &&
-            options.autoApprove !== false &&
-            this.takesItself(best) &&
-            !startFailed(best)
-          ? best
-          : undefined;
+      let pick = ignored
+        ? undefined
+        : replacing
+          ? ready.find(
+              (c) =>
+                this.takesItself(c, replacing) &&
+                !multiMustWait(c, ready) &&
+                !startFailed(c)
+            )
+          : best &&
+              !busy &&
+              settings.autoApprove.enabled &&
+              options.autoApprove !== false &&
+              this.takesItself(best) &&
+              !startFailed(best)
+            ? best
+            : undefined;
+      if (pick && (await this.arrIsFetching(row, pick.plan))) pick = undefined;
       let taken = false;
       if (pick) {
         try {
@@ -2509,7 +2576,7 @@ class Backfill {
           url: `/backfill/jobs/${options.failedJob.id}`,
         });
       }
-      if (best && !taken && !busy) {
+      if (best && !taken && !busy && !ignored) {
         await this.notifyFound(
           row,
           results.find((c) => c.guid === best.guid)!,
@@ -2521,9 +2588,24 @@ class Backfill {
         await this.settleFailed(options.failedJob.id, 'none').catch(
           () => undefined
         );
+        const row = await repo.findOne({ where: { id } });
+        backfillNotices.add({
+          kind: 'failed',
+          seriesId: id,
+          title: row?.title ?? options.failedJob.what,
+          poster: row?.poster,
+          what: options.failedJob.what,
+          detail: options.failedJob.reason,
+          url: `/backfill/jobs/${options.failedJob.id}`,
+        });
       }
+      await repo.update(
+        { id, status: 'searching' },
+        { status: previous === 'searching' ? 'stuck' : previous }
+      );
+      // Its download may be over by now, or have ended before this search.
+      if (previous === 'downloading') await this.settleStatus(id, true);
       await repo.update(id, {
-        status: previous === 'searching' ? 'stuck' : previous,
         searchError: message(e).slice(0, 250),
         lastSearchedAt: new Date(),
       });
@@ -4171,7 +4253,16 @@ class Backfill {
       }
     }
 
+    // An album is imported as one edition; Lidarr having files in another by
+    // now means importing would switch to this one and unlink them.
+    const edition =
+      arr instanceof BackfillLidarr && [...fileOf.values()].some(Boolean)
+        ? (await arr.getAlbumDetail(row.arrId)).releases?.find(
+            (r) => r.monitored
+          )?.id
+        : undefined;
     const ready: BackfillJobFile[] = [];
+    let here = 0;
     for (const file of job.files) {
       const path = paths.get(file.index);
       if (!path) {
@@ -4180,6 +4271,21 @@ class Backfill {
         continue;
       }
       file.before = file.episodeIds.map((id) => fileOf.get(id) ?? 0);
+      // Approved to fill a gap that has been filled since: importing it
+      // would replace a file nobody agreed to replace.
+      if (
+        file.action === 'fill' &&
+        !file.replaces &&
+        (file.before.some(Boolean) ||
+          (edition != null &&
+            file.releaseId != null &&
+            file.releaseId !== edition))
+      ) {
+        file.state = 'here';
+        file.note = `${app} got a file for this while it downloaded`;
+        here++;
+        continue;
+      }
       file.state = 'importing';
       ready.push({ ...file, path });
     }
@@ -4224,11 +4330,22 @@ class Backfill {
     job.commandIds = commandIds;
     job.stage = `${app} is importing ${ready.length} file${ready.length === 1 ? '' : 's'}`;
     this.note(job, 'ok', 'Download complete');
-    this.note(
-      job,
-      'info',
-      `Sent ${ready.length} files to ${app}'s manual import`
-    );
+    if (here) {
+      this.note(
+        job,
+        'info',
+        `Left out ${here} file${here === 1 ? '' : 's'}: ${app} got ${
+          here === 1 ? 'one' : 'its own'
+        } for the same while this downloaded`
+      );
+    }
+    if (ready.length) {
+      this.note(
+        job,
+        'info',
+        `Sent ${ready.length} files to ${app}'s manual import`
+      );
+    }
     await getRepository(BackfillJob).save(job);
     if (!ready.length) {
       await this.finish(job, row);
@@ -4277,9 +4394,11 @@ class Backfill {
     let imported = 0;
     let replaced = 0;
     let rejected = 0;
+    let here = 0;
     for (const file of job.files) {
       if (file.state !== 'importing') {
         if (file.state === 'failed') rejected++;
+        if (file.state === 'here') here++;
         continue;
       }
       const landed = file.episodeIds.every((id, i) => {
@@ -4301,7 +4420,7 @@ class Backfill {
     job.rejected = rejected;
     job.commandIds = [];
 
-    if (imported && !rejected) {
+    if ((imported || here) && !rejected) {
       try {
         await this.removeDownload(job);
         this.note(job, 'info', 'Removed the download and what was left of it');
@@ -4317,13 +4436,15 @@ class Backfill {
       );
     }
 
-    job.status = imported ? 'done' : 'failed';
-    job.error = imported ? null : 'Nothing was imported.';
+    // With every file already there by another way, nothing went wrong.
+    const fine = imported > 0 || (here > 0 && !rejected);
+    job.status = fine ? 'done' : 'failed';
+    job.error = fine ? null : 'Nothing was imported.';
     job.stage = null;
     job.finishedAt = new Date();
     this.note(
       job,
-      imported ? 'ok' : 'error',
+      fine ? 'ok' : 'error',
       `Imported ${imported} of ${job.files.length} files${
         replaced ? `, replacing ${replaced}` : ''
       }`
@@ -4340,14 +4461,19 @@ class Backfill {
       await candidates.delete({ seriesId: row.id, status: 'ready' });
     }
     const alsoRunning = await this.othersRunning(row.id, job.id);
+    await getRepository(BackfillSeries).update(
+      { id: row.id, status: Not('ignored') },
+      {
+        status: alsoRunning
+          ? 'downloading'
+          : !missing
+            ? 'done'
+            : others && !stale
+              ? 'found'
+              : 'none',
+      }
+    );
     await getRepository(BackfillSeries).update(row.id, {
-      status: alsoRunning
-        ? 'downloading'
-        : !missing
-          ? 'done'
-          : others && !stale
-            ? 'found'
-            : 'none',
       missing,
       lastSearchedAt: new Date(),
     });
@@ -4535,12 +4661,48 @@ class Backfill {
     };
   }
 
-  /** Count of other active downloads for a title. */
-  private othersRunning(seriesId: number, jobId: number): Promise<number> {
+  /**
+   * Whether the title's *arr is already downloading something the pack would
+   * fill, so Backfill doesn't fetch it a second time on its own. Not being
+   * able to tell counts as yes: an admin can still approve the pack.
+   */
+  private async arrIsFetching(
+    row: BackfillSeries,
+    plan: PlanEntry[]
+  ): Promise<boolean> {
+    try {
+      if (row.kind === 'movie') {
+        return (
+          (await this.radarrFor(row.serverId).getMovieQueueCount(row.arrId)) > 0
+        );
+      }
+      if (row.kind === 'album') {
+        return (
+          (await this.lidarrFor(row.serverId).getAlbumQueueCount(row.arrId)) > 0
+        );
+      }
+      const queued = new Set(
+        await this.sonarrFor(row.serverId).getQueuedEpisodes(row.arrId)
+      );
+      return plan.some(
+        (e) => e.action === 'fill' && e.episodeIds.some((id) => queued.has(id))
+      );
+    } catch (e) {
+      logger.warn('Backfill could not read what is already downloading', {
+        label: LABEL,
+        seriesId: row.id,
+        errorMessage: message(e),
+      });
+      return true;
+    }
+  }
+
+  /** Count of (other) active downloads for a title. */
+  private othersRunning(seriesId: number, jobId?: number): Promise<number> {
     return getRepository(BackfillJob).count({
       where: {
         seriesId,
-        id: Not(jobId),
+        ...(jobId === undefined ? {} : { id: Not(jobId) }),
         status: In([...ACTIVE, 'paused']),
       },
     });
@@ -4585,7 +4747,9 @@ class Backfill {
           finishedAt: MoreThan(new Date(Date.now() - 24 * 60 * 60_000)),
         },
       });
-      if (this.searching.has(row.id)) {
+      if (await this.isIgnored(row.id)) {
+        held = 'The title is ignored, so nothing else is looked for';
+      } else if (this.searching.has(row.id)) {
         // A running search re-judges the packs and offers what it finds.
         held = 'A search for this title is under way';
       } else if (failed >= failedPerDay()) {
@@ -4598,7 +4762,7 @@ class Backfill {
             !multiMustWait(c, ranked) &&
             !notAgain(c)
         );
-        if (pick) {
+        if (pick && !(await this.arrIsFetching(row, pick.plan))) {
           try {
             const next = await this.approve(pick.id, {
               mode: 'missing',
@@ -4630,6 +4794,7 @@ class Backfill {
           // Save first: whatever the agent starts links itself to this job,
           // and nothing here may overwrite that.
           await getRepository(BackfillJob).save(job);
+          await this.settleStatus(row.id);
           await handBack.look();
           return { outcome: 'agent' };
         }
@@ -4640,6 +4805,7 @@ class Backfill {
           this.note(job, 'info', 'Searching again for a replacement');
           job.followUp = 'searching';
           await getRepository(BackfillJob).save(job);
+          await this.settleStatus(row.id);
           this.startSearch(row.id, undefined, {
             replacing: [...wanted],
             failedJob: {
@@ -4654,15 +4820,18 @@ class Backfill {
     }
 
     const next = ranked[0];
-    await getRepository(BackfillSeries).update(row.id, {
-      status: (await this.othersRunning(row.id, job.id))
-        ? 'downloading'
-        : next
-          ? 'found'
-          : 'none',
-    });
+    await getRepository(BackfillSeries).update(
+      { id: row.id, status: Not('ignored') },
+      {
+        status: (await this.othersRunning(row.id, job.id))
+          ? 'downloading'
+          : next
+            ? 'found'
+            : 'none',
+      }
+    );
     if (held) this.note(job, 'warn', held);
-    if (next) {
+    if (next && !(await this.isIgnored(row.id))) {
       const entity = ready.find((c) => c.id === next.id)!;
       this.note(job, 'info', `Offered the next pack: ${entity.title}`);
       await this.notifyFound(row, entity);
@@ -4844,16 +5013,7 @@ class Backfill {
         finishedAt: new Date(),
       });
     });
-    const ready = await getRepository(BackfillCandidate).count({
-      where: { seriesId: job.seriesId, status: 'ready' },
-    });
-    await getRepository(BackfillSeries).update(job.seriesId, {
-      status: (await this.othersRunning(job.seriesId, job.id))
-        ? 'downloading'
-        : ready
-          ? 'found'
-          : 'none',
-    });
+    await this.settleStatus(job.seriesId);
     await this.publishDownloads();
     return job;
   }

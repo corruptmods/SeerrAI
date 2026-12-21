@@ -136,6 +136,7 @@ describe('MediaRequest.request', () => {
       })
     );
     const request = new MediaRequest({
+      id: 4321,
       type: MediaType.MOVIE,
       status: MediaRequestStatus.APPROVED,
       media,

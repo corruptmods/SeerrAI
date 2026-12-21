@@ -106,7 +106,7 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
     'An AI that keeps looking when Backfill finds nothing. Needs AI and Admin Agent on. It never replaces or deletes anything without your approval.',
   agentAutoRun: 'Step in on its own',
   agentAutoRunTip:
-    'Steps in when Backfill finds nothing for a requested or reported title. Off: only when an admin asks.',
+    'Steps in when Backfill finds nothing for a requested or reported title. Off: only when an admin asks, or for Catch New Episodes when that is on.',
   agentMaxAutoRunsPerDay: 'Times it may start on its own in a day',
   agentMaxGrabsPerDay: 'Downloads it may start in a day',
   agentMaxSizeGb: 'Largest download it may start (GB)',

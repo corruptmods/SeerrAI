@@ -1892,8 +1892,13 @@ class Settings {
         browserApps: { enabled: false, origins: [] },
       },
       // New installs already match 0010's result (running it later would
-      // disconnect servers connected at setup) and know Wrong Match (0014).
-      migrations: ['0010_media_servers', '0014_wrong_match_notifications'],
+      // disconnect servers connected at setup), know Wrong Match (0014), and
+      // have no old default to clear for music in All search (0015).
+      migrations: [
+        '0010_media_servers',
+        '0014_wrong_match_notifications',
+        '0015_music_in_all_search',
+      ],
     };
     if (initialSettings) {
       this.data = mergeSettings(this.data, initialSettings);

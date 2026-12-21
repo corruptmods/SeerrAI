@@ -35,6 +35,7 @@ import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
 import { Permission } from '@server/lib/permissions';
 import type { TvDetails } from '@server/models/Tv';
+import { seasonTaken } from '@server/utils/seasonCoverage';
 import axios from 'axios';
 import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -417,35 +418,31 @@ const TvRequestModal = ({
     return allSeasons.map((season) => season.seasonNumber);
   };
 
+  // As the server decides it (seasonTaken), except that a request being
+  // edited doesn't take its own seasons.
   const getAllRequestedSeasons = (): number[] => {
-    const requestedSeasons = (data?.mediaInfo?.requests ?? [])
-      .filter(
-        (request) =>
-          request.is4k === is4k &&
-          request.status !== MediaRequestStatus.DECLINED &&
-          request.status !== MediaRequestStatus.COMPLETED
-      )
-      .reduce((requestedSeasons, request) => {
-        return [
-          ...requestedSeasons,
-          ...request.seasons
-            .filter((season) => !editingSeasons.includes(season.seasonNumber))
-            .map((sr) => sr.seasonNumber),
-        ];
-      }, [] as number[]);
-
-    const availableSeasons = (data?.mediaInfo?.seasons ?? [])
-      .filter(
-        (season) =>
-          (season[is4k ? 'status4k' : 'status'] === MediaStatus.AVAILABLE ||
-            season[is4k ? 'status4k' : 'status'] ===
-              MediaStatus.PARTIALLY_AVAILABLE ||
-            season[is4k ? 'status4k' : 'status'] === MediaStatus.PROCESSING) &&
-          !requestedSeasons.includes(season.seasonNumber)
-      )
-      .map((season) => season.seasonNumber);
-
-    return [...requestedSeasons, ...availableSeasons];
+    const requests = (data?.mediaInfo?.requests ?? []).map((request) => ({
+      ...request,
+      seasons: request.seasons.filter(
+        (season) => !editingSeasons.includes(season.seasonNumber)
+      ),
+    }));
+    const statusOf = (seasonNumber: number) => {
+      const status = data?.mediaInfo?.seasons?.find(
+        (season) => season.seasonNumber === seasonNumber
+      )?.[is4k ? 'status4k' : 'status'];
+      return status === MediaStatus.PENDING ? undefined : status;
+    };
+    return [
+      ...new Set([
+        ...(data?.seasons ?? []).map((season) => season.seasonNumber),
+        ...(data?.mediaInfo?.seasons ?? []).map(
+          (season) => season.seasonNumber
+        ),
+      ]),
+    ].filter((seasonNumber) =>
+      seasonTaken(seasonNumber, statusOf(seasonNumber), requests, is4k)
+    );
   };
 
   const isSelectedSeason = (seasonNumber: number): boolean =>
@@ -864,6 +861,11 @@ const TvRequestModal = ({
                           sn[is4k ? 'status4k' : 'status'] !==
                             MediaStatus.DELETED
                       );
+                      // Can't be asked for again, unlike one that only has
+                      // single episodes here or requested.
+                      const taken = getAllRequestedSeasons().includes(
+                        season.seasonNumber
+                      );
                       return (
                         <Fragment key={`season-${season.id}`}>
                           <tr>
@@ -889,12 +891,7 @@ const TvRequestModal = ({
                                       )
                                 }
                                 aria-checked={
-                                  !!mediaSeason ||
-                                  (!!seasonRequest &&
-                                    !editingSeasons.includes(
-                                      season.seasonNumber
-                                    )) ||
-                                  isSelectedSeason(season.seasonNumber)
+                                  taken || isSelectedSeason(season.seasonNumber)
                                 }
                                 onClick={() =>
                                   toggleSeason(season.seasonNumber)
@@ -906,14 +903,10 @@ const TvRequestModal = ({
                                   }
                                 }}
                                 className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full pt-2 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                                  mediaSeason ||
+                                  taken ||
                                   (limitBlocks &&
                                     currentlyRemaining <= 0 &&
-                                    !isSelectedSeason(season.seasonNumber)) ||
-                                  (!!seasonRequest &&
-                                    !editingSeasons.includes(
-                                      season.seasonNumber
-                                    ))
+                                    !isSelectedSeason(season.seasonNumber))
                                     ? 'opacity-50'
                                     : ''
                                 }`}
@@ -921,11 +914,7 @@ const TvRequestModal = ({
                                 <span
                                   aria-hidden="true"
                                   className={`${
-                                    !!mediaSeason ||
-                                    (!!seasonRequest &&
-                                      !editingSeasons.includes(
-                                        season.seasonNumber
-                                      )) ||
+                                    taken ||
                                     isSelectedSeason(season.seasonNumber)
                                       ? 'bg-indigo-500'
                                       : 'bg-gray-700'
@@ -934,11 +923,7 @@ const TvRequestModal = ({
                                 <span
                                   aria-hidden="true"
                                   className={`${
-                                    !!mediaSeason ||
-                                    (!!seasonRequest &&
-                                      !editingSeasons.includes(
-                                        season.seasonNumber
-                                      )) ||
+                                    taken ||
                                     isSelectedSeason(season.seasonNumber)
                                       ? 'translate-x-5'
                                       : 'translate-x-0'

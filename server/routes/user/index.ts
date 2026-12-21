@@ -128,6 +128,7 @@ router.get('/', async (req, res, next) => {
         'user.plexUsername',
         'user.jellyfinUsername',
         'user.embyUsername',
+        'user.siloUsername',
         ...(req.user?.hasPermission(Permission.MANAGE_USERS)
           ? ['user.email']
           : []),
@@ -156,8 +157,12 @@ router.get('/', async (req, res, next) => {
             `CASE WHEN (user.username IS NULL OR user.username = '') THEN (
                 CASE WHEN (user.plexUsername IS NULL OR user.plexUsername = '') THEN (
                   CASE WHEN (user.jellyfinUsername IS NULL OR user.jellyfinUsername = '') THEN (
-                    CASE WHEN (user.embyUsername IS NULL OR user.embyUsername = '') THEN
-                      LOWER('User #' || user.id)
+                    CASE WHEN (user.embyUsername IS NULL OR user.embyUsername = '') THEN (
+                      CASE WHEN (user.siloUsername IS NULL OR user.siloUsername = '') THEN
+                        LOWER('User #' || user.id)
+                      ELSE
+                        LOWER(user.siloUsername)
+                      END)
                     ELSE
                       LOWER(user.embyUsername)
                     END)

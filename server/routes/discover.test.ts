@@ -134,7 +134,9 @@ beforeEach(async () => {
       permissions: Permission.REQUEST,
       avatar: '/a.png',
       settings: new UserSettings({
-        streamingRegion: 'GB',
+        discoverRegion: 'GB',
+        // Only where to watch; it must not change what is listed.
+        streamingRegion: 'DE',
         originalLanguage: 'ja',
       }),
     })

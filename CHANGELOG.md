@@ -12,6 +12,24 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - The admin agent no longer gives up for good on a download after three failed replacements in a day, or when its daily downloads run out: a day later, or once its downloads free up, it gets another round in the same conversation (2 later rounds a week).
 - How many failed downloads Backfill replaces for a title in a day (6), and how many the admin agent replaces (3), can now be set in Settings → Backfill → Advanced.
+- Clearing or deleting the admin agent's conversations no longer gives it a new day's worth of runs and downloads, and a go that ended because the AI account couldn't be used no longer counts as its one go on its own for a title.
+- When one Sonarr or Radarr server doesn't answer, the library sync carries on with the others instead of stopping. Nothing is reset while a server is unread.
+
+### Fixed
+
+- **Emby as the main media server:** Seerr AI could fail to start after its first restart, asking for a Jellyfin API key.
+- **Requests for single episodes** complete once those episodes are here, instead of waiting for the whole season, and the season's other episodes (or all of it) can be requested meanwhile. For a series Sonarr didn't have yet, only the episodes asked for are searched for and monitored; before, Sonarr could take the whole season.
+- A series request approved after one of its seasons arrived no longer waits for that season to arrive again. Declining a request for a film that's here no longer marks the film as missing. "Do not search" on the default Sonarr is respected for requests that name no server, and removing such a request stops Sonarr monitoring what nobody else asked for.
+- Films and series are sent to Radarr and Sonarr only once their approval is saved, so one that fails at once shows as failed.
+- **Backfill:** a file Sonarr, Radarr or Lidarr got while a pack was downloading is no longer imported over it, and shows as **Already there**. A title no longer stays on **Downloading** or **Searching** with nothing going on, one that's ignored stays ignored, and a scan carries on when one server can't be read.
+- **Season replacement:** Download Check no longer removes the downloads Auto-fix chose to replace a season with, and takes up again a download that only left the queue while Sonarr or Radarr restarted.
+- **Songs:** a song deleted since can be requested and fetched again, and MusicBrainz not answering no longer fails a song that another album has. Retrying a failed playlist song tells the playlist's owner how it ended.
+- **Notifications:** with Telegram, Pushover, Pushbullet and email, one recipient that can't be reached no longer keeps the others from being told. A Leaving Soon notice is sent later when TMDB doesn't answer, instead of never.
+- **Discover:** a region chosen for discovery is used again on the home page and lists (they went by the streaming region), "All Regions" shows release dates for the server's region, and a search row for something with & or # in it works.
+- The watchlist button on a film changes only when the change was saved.
+- **Settings → Plex:** an address that doesn't answer is no longer kept in use after the save fails.
+- Jellyfin and Emby series that only have a TVDB ID are found when TheTVDB is the metadata source.
+- **Users** can be searched and sorted by their Silo name.
 
 ## 2026.12.18 (18 December 2026)
 

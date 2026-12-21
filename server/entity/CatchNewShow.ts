@@ -41,6 +41,8 @@ export interface CatchNewEpisode {
   aiRounds: number;
   /** The agent's conversation for it, until learnt from. */
   runId?: number;
+  /** Releases Sonarr was told to grab for it, by guid: never taken twice. */
+  tried?: string[];
   /** Why it goes to the agent, when the agent couldn't take it yet. */
   handOver?: string;
   /** When the stage last changed, ISO. */

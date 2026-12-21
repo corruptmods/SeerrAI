@@ -276,9 +276,12 @@ backfillSettingsRoutes.put('/', async (req, res, next) => {
     }
   }
   const settings = getSettings();
-  settings.backfill = next_;
+  // Again from the settings as they are now: a release group blocked while
+  // the checks above ran must not be undone.
+  const saved = withKey(parsed.data);
+  settings.backfill = saved;
   await settings.save();
-  return res.status(200).json(shown(next_));
+  return res.status(200).json(shown(saved));
 });
 
 /** Prowlarr's connection for Settings → Services, without its API key. */

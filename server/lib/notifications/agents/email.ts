@@ -330,6 +330,8 @@ class EmailAgent
     type: Notification,
     payload: NotificationPayload
   ): Promise<boolean> {
+    // One recipient's failure must not keep the others from hearing.
+    let sent = true;
     // holdUser: the user's copy goes out later in a digest.
     if (payload.notifyUser && !payload.holdUser) {
       if (
@@ -381,7 +383,7 @@ class EmailAgent
             errorMessage: e.message,
           });
 
-          return false;
+          sent = false;
         }
       }
     }
@@ -442,13 +444,13 @@ class EmailAgent
                 errorMessage: e.message,
               });
 
-              return false;
+              sent = false;
             }
           })
       );
     }
 
-    return true;
+    return sent;
   }
 }
 

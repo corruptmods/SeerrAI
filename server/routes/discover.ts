@@ -49,10 +49,10 @@ export const createTmdbWithRegionLanguage = (user?: User): TheMovieDb => {
   const settings = getSettings();
 
   const discoverRegion =
-    user?.settings?.streamingRegion === 'all'
+    user?.settings?.discoverRegion === 'all'
       ? ''
-      : user?.settings?.streamingRegion
-        ? user?.settings?.streamingRegion
+      : user?.settings?.discoverRegion
+        ? user?.settings?.discoverRegion
         : settings.main.discoverRegion;
 
   const originalLanguage =

@@ -1,5 +1,6 @@
 import { torrentClientFor, usenetClientFor } from '@server/api/downloadclients';
 import { musicBrainz } from '@server/api/musicbrainz';
+import type { MbRecording } from '@server/api/musicbrainz/interfaces';
 import type { FetchedRelease, ProwlarrRelease } from '@server/api/prowlarr';
 import ProwlarrAPI, { AUDIO_CATEGORIES } from '@server/api/prowlarr';
 import type LidarrAPI from '@server/api/servarr/lidarr';
@@ -57,6 +58,7 @@ import singleFallback from '@server/lib/music/singleFallback';
 import { clientFor, songFetchProblem } from '@server/lib/music/songFetchReady';
 import { SEARCHING_SOON } from '@server/lib/music/songFetchWaits';
 import { releaseForSongs } from '@server/lib/music/songRelease';
+import { songSourceWanted } from '@server/lib/music/songSource';
 import type { SongSourceAnswer } from '@server/lib/music/songSources';
 import { aiSongSources } from '@server/lib/music/songSources';
 import {
@@ -370,15 +372,26 @@ class SongFetcher {
     const active = await getRepository(SongFetch).find({
       where: { status: In([...ACTIVE, 'done']) },
     });
-    const taken = new Set(
-      active.flatMap((fetch) =>
-        fetch.recordings.map((id) => `${fetch.albumMbid}:${id}`)
-      )
-    );
+    // When each song was last taken from each album; Infinity while under way.
+    const taken = new Map<string, number>();
+    for (const fetch of active) {
+      const at =
+        fetch.status === 'done'
+          ? (fetch.finishedAt ?? fetch.updatedAt).getTime()
+          : Infinity;
+      for (const id of fetch.recordings) {
+        const key = `${fetch.albumMbid}:${id}`;
+        taken.set(key, Math.max(taken.get(key) ?? 0, at));
+      }
+    }
     const byAlbum = new Map<string, SongRequest[]>();
     for (const song of songs) {
       const key = song.sourceAlbumMbid as string;
-      if (taken.has(`${key}:${song.recordingMbid}`)) continue;
+      // Asked for again since: what was taken then is gone, so fetch it anew.
+      const takenAt = taken.get(`${key}:${song.recordingMbid}`);
+      if (takenAt !== undefined && song.createdAt.getTime() <= takenAt) {
+        continue;
+      }
       byAlbum.set(key, [...(byAlbum.get(key) ?? []), song]);
     }
     for (const [albumMbid, list] of byAlbum) {
@@ -1312,10 +1325,18 @@ class SongFetcher {
     reason: string
   ): Promise<void> {
     const failing: SongRequest[] = [];
+    // All looked up first: MusicBrainz not answering says nothing about other
+    // albums, so it's left to be tried again (see stumbled), with no song
+    // moved yet.
+    const recordings = new Map<number, MbRecording | null>();
     for (const song of songs) {
-      const recording = await musicBrainz()
-        .getRecording(song.recordingMbid, 'background')
-        .catch(() => null);
+      recordings.set(
+        song.id,
+        await musicBrainz().getRecording(song.recordingMbid, 'background')
+      );
+    }
+    for (const song of songs) {
+      const recording = recordings.get(song.id);
       const version = recording ? toVersion(recording) : null;
       const albums = version ? albumsFor(version) : [];
       const single = version ? singleFor(version) : null;
@@ -1333,6 +1354,7 @@ class SongFetcher {
         sourceAlbumMbid: next.mbId,
         sourceAlbumTitle: next.title,
       });
+      await songSourceWanted([next.mbId]);
       fetch.recordings = fetch.recordings.filter(
         (id) => id !== song.recordingMbid
       );

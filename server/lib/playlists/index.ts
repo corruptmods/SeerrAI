@@ -255,7 +255,10 @@ class Playlists {
         this.kick();
         return;
       }
-      return this.retryRequest(song.requestId);
+      const failed = request.status === MediaRequestStatus.FAILED;
+      const problem = await this.retryRequest(song.requestId);
+      if (failed && !problem) await this.retried(song);
+      return problem;
     }
     // Held back by a setting: try again in case it now allows.
     if (song.state === 'waiting') {
@@ -268,6 +271,26 @@ class Playlists {
       problem: null,
     });
     this.kick();
+  }
+
+  /**
+   * Has the playlist told of again once a retried song is here, or has failed
+   * again: it is otherwise left alone until its songs change.
+   */
+  private async retried(song: MediaListSong): Promise<void> {
+    await getRepository(MediaListSong).update(song.id, {
+      updatedAt: new Date(),
+    });
+    const lists = getRepository(MediaList);
+    const list = await lists.findOne({ where: { id: song.listId } });
+    if (list?.doneNotice?.failed) {
+      await lists.update(list.id, {
+        doneNotice: {
+          ...list.doneNotice,
+          failed: list.doneNotice.failed - 1,
+        },
+      });
+    }
   }
 
   /**

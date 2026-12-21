@@ -33,7 +33,7 @@ import {
 } from '@server/lib/mediaHistory';
 import { isConnected } from '@server/lib/mediaServers';
 import { Permission } from '@server/lib/permissions';
-import { defaultRegion, estimateTitle } from '@server/lib/requestEta';
+import { estimateTitle, regionOf } from '@server/lib/requestEta';
 import {
   NotInServiceError,
   NothingMissingError,
@@ -432,7 +432,7 @@ mediaRoutes.get<{ id: string }>('/:id/eta', async (req, res, next) => {
         media,
         // The validator may have made it a boolean already.
         String(req.query.is4k) === 'true',
-        req.user?.settings?.discoverRegion || defaultRegion()
+        regionOf(req.user)
       )
     );
   } catch (e) {

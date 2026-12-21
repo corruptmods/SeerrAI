@@ -1,3 +1,4 @@
+import { MediaRequestStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import AgentRun from '@server/entity/AgentRun';
 import BackfillJob from '@server/entity/BackfillJob';
@@ -8,13 +9,13 @@ import type {
   CatchNewMode,
 } from '@server/entity/CatchNewShow';
 import CatchNewShow from '@server/entity/CatchNewShow';
+import { MediaRequest } from '@server/entity/MediaRequest';
 import agent from '@server/lib/agent';
 import { notesOf } from '@server/lib/agent/notes';
 import { episodeLabel } from '@server/lib/agent/rules';
 import { arrIndexer } from '@server/lib/backfill/arrSearch';
 import backfill from '@server/lib/backfill/engine';
 import { indexerLimits } from '@server/lib/backfill/indexerLimit';
-import { requestedSince } from '@server/lib/backfill/schedule';
 import type {
   ArrSearchRelease,
   SonarrEpisode,
@@ -22,7 +23,8 @@ import type {
 import type { BackfillSettings, SonarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import { In } from 'typeorm';
+import { isAxiosError } from 'axios';
+import { Brackets, In, IsNull } from 'typeorm';
 
 /*
  * Catch New Episodes: a newly aired episode Sonarr hasn't got is searched
@@ -49,6 +51,11 @@ const KEEP_FINISHED_MS = 7 * 24 * HOUR;
 const MAX_TERMS = 10;
 /** Wanted pages read per Sonarr server: newest first, 250 a page. */
 const WANTED_PAGES = 2;
+/**
+ * Sonarr searches for one show in a round, each asking every indexer: a
+ * whole season out at once is worked through over several rounds.
+ */
+export const SEARCHES_PER_SHOW = 4;
 
 const ACTIVE_JOBS = ['queued', 'downloading', 'paused', 'importing'] as const;
 
@@ -61,6 +68,38 @@ const reasonOf = (rejection: string | { reason?: string }): string =>
     .trim()
     .replace(/\.$/, '');
 
+/** Sonarr's words for a release that is some other episode or show. */
+const ANOTHER =
+  /^(wrong (season|episode|series)|episode wasn't requested|full season pack)/i;
+
+/**
+ * Whether a found release isn't this episode at all. Indexers answer a
+ * search for an episode that isn't out with its neighbours and other shows;
+ * those say nothing about this one. A name Sonarr can't place ("Unknown
+ * Series") counts unless its number is another's, since a show Sonarr
+ * doesn't know by that name is one the agent can find.
+ */
+const forAnother = (
+  release: ArrSearchRelease,
+  episode?: { episodeNumber: number; absoluteEpisodeNumber?: number }
+): boolean => {
+  if (release.approved) return false;
+  const reasons = (release.rejections ?? []).map(reasonOf);
+  if (reasons.some((reason) => ANOTHER.test(reason))) return true;
+  if (!episode || !reasons.some((r) => /^unknown series/i.test(r))) {
+    return false;
+  }
+  const read = [
+    ...(release.episodeNumbers ?? []),
+    ...(release.absoluteEpisodeNumbers ?? []),
+  ];
+  return (
+    read.length > 0 &&
+    !read.includes(episode.episodeNumber) &&
+    !read.includes(episode.absoluteEpisodeNumber ?? -1)
+  );
+};
+
 /** What Sonarr's search for an episode came back with. */
 export type ReleaseVerdict =
   | { kind: 'grab'; release: ArrSearchRelease }
@@ -72,15 +111,27 @@ export type ReleaseVerdict =
  * (its list is best first), else how many it turned down and the most
  * common reason, else nothing.
  */
-export const judgeReleases = (releases: ArrSearchRelease[]): ReleaseVerdict => {
+export const judgeReleases = (
+  found: ArrSearchRelease[],
+  /** Guids grabbed for it before, which came to nothing. */
+  tried: string[] = [],
+  episode?: { episodeNumber: number; absoluteEpisodeNumber?: number }
+): ReleaseVerdict => {
+  const releases = found.filter((r) => !forAnother(r, episode));
   const taken = releases.find(
-    (r) => r.approved === true && r.downloadAllowed !== false
+    (r) =>
+      r.approved === true &&
+      r.downloadAllowed !== false &&
+      !tried.includes(r.guid)
   );
   if (taken) return { kind: 'grab', release: taken };
   if (!releases.length) return { kind: 'nothing' };
   const counts = new Map<string, number>();
   for (const release of releases) {
-    for (const reason of new Set((release.rejections ?? []).map(reasonOf))) {
+    const reasons = tried.includes(release.guid)
+      ? ['tried already, and it did not arrive']
+      : (release.rejections ?? []).map(reasonOf);
+    for (const reason of new Set(reasons)) {
       if (reason) counts.set(reason, (counts.get(reason) ?? 0) + 1);
     }
   }
@@ -205,12 +256,58 @@ const iso = (date: Date) => date.toISOString();
 
 const at = (date: Date | null) => (date ? iso(date) : null);
 
+/**
+ * Which of these shows have a request that was approved, delivered or not:
+ * a show whose first season arrived has a completed request, and its new
+ * season is wanted all the same. A 4K Sonarr's shows go by 4K requests.
+ */
+const requestedShows = async (
+  shows: { tmdbId?: number; tvdbId?: number }[],
+  is4k: boolean
+): Promise<{ tmdb: Set<number>; tvdb: Set<number> }> => {
+  const tmdb = new Set<number>();
+  const tvdb = new Set<number>();
+  const tmdbIds = shows.flatMap((s) => (s.tmdbId ? [s.tmdbId] : []));
+  const tvdbIds = shows.flatMap((s) => (s.tvdbId ? [s.tvdbId] : []));
+  if (!tmdbIds.length && !tvdbIds.length) return { tmdb, tvdb };
+  const rows = await getRepository(MediaRequest)
+    .createQueryBuilder('request')
+    .innerJoin('request.media', 'media')
+    .select('media.tmdbId', 'tmdbId')
+    .addSelect('media.tvdbId', 'tvdbId')
+    .where('request.status IN (:...statuses)', {
+      statuses: [MediaRequestStatus.APPROVED, MediaRequestStatus.COMPLETED],
+    })
+    .andWhere('request.is4k = :is4k', { is4k })
+    .andWhere('media.mediaType = :type', { type: MediaType.TV })
+    .andWhere(
+      new Brackets((either) => {
+        if (tmdbIds.length) {
+          either.orWhere('media.tmdbId IN (:...tmdbIds)', { tmdbIds });
+        }
+        if (tvdbIds.length) {
+          either.orWhere('media.tvdbId IN (:...tvdbIds)', { tvdbIds });
+        }
+      })
+    )
+    .distinct(true)
+    .getRawMany<{ tmdbId: number | string; tvdbId: number | string | null }>();
+  for (const row of rows) {
+    tmdb.add(Number(row.tmdbId));
+    if (row.tvdbId) tvdb.add(Number(row.tvdbId));
+  }
+  // No id at all matches nothing.
+  tmdb.delete(0);
+  return { tmdb, tvdb };
+};
+
 /** A Sonarr series with episodes to look at this round. */
 interface ShowWork {
   server: SonarrSettings;
   arrId: number;
   title: string;
   tmdbId?: number;
+  tvdbId?: number;
   /** New episodes Sonarr says are missing, by id. */
   fresh: Map<number, { label: string; airedAt: Date }>;
 }
@@ -247,6 +344,8 @@ class CatchNew {
     const known = await repo.find();
     const byKey = new Map(known.map((s) => [`${s.serverId}:${s.arrId}`, s]));
     const work = new Map<string, ShowWork>();
+    // A server that doesn't answer says nothing about its shows: they wait.
+    const silent = new Set<number>();
     // Episodes aired since then are new; older ones are Backfill's.
     const window =
       Math.max(catchNew.aiAfterHours, catchNew.firstCheckHours) * HOUR +
@@ -264,6 +363,7 @@ class CatchNew {
           server: server.name,
           errorMessage: e instanceof Error ? e.message : String(e),
         });
+        silent.add(server.id);
         continue;
       }
       for (const record of records) {
@@ -277,6 +377,7 @@ class CatchNew {
           arrId: record.seriesId,
           title: record.series?.title ?? `Series ${record.seriesId}`,
           tmdbId: record.series?.tmdbId,
+          tvdbId: record.series?.tvdbId,
           fresh: new Map(),
         };
         show.fresh.set(record.id, {
@@ -290,7 +391,7 @@ class CatchNew {
     // wanted list no longer has them: they may have arrived.
     for (const show of known) {
       const key = `${show.serverId}:${show.arrId}`;
-      if (work.has(key)) continue;
+      if (work.has(key) || silent.has(show.serverId)) continue;
       if (!show.episodes.some((e) => !['done', 'stopped'].includes(e.stage))) {
         continue;
       }
@@ -304,25 +405,32 @@ class CatchNew {
       });
     }
 
-    // Shows looked at only for episodes followed already have no TMDB id
-    // from the wanted list; whether they're requested needs it.
+    // Shows looked at only for episodes followed already have no ids from
+    // the wanted list; whether they're requested needs them.
     if (catchNew.shows === 'requested') {
-      for (const show of work.values()) {
-        if (show.tmdbId || byKey.get(`${show.server.id}:${show.arrId}`)?.mode) {
-          continue;
-        }
+      for (const [key, show] of work) {
+        if (show.tmdbId || show.tvdbId || byKey.get(key)?.mode) continue;
         try {
-          show.tmdbId = (
-            await backfill.sonarrFor(show.server.id).getSeriesDetail(show.arrId)
-          ).tmdbId;
-        } catch {
-          // Gone from Sonarr: its episodes stop below.
+          const detail = await backfill
+            .sonarrFor(show.server.id)
+            .getSeriesDetail(show.arrId);
+          show.tmdbId = detail.tmdbId;
+          show.tvdbId = detail.tvdbId;
+        } catch (e) {
+          // Gone from Sonarr: its episodes stop below. Anything else is
+          // Sonarr not answering, and is left for the next round.
+          if (!isAxiosError(e) || e.response?.status !== 404) work.delete(key);
         }
       }
     }
     const requested = await this.requested([...work.values()]);
     for (const [key, show] of work) {
-      const row = byKey.get(key);
+      // Read again: earlier shows' searches take minutes, and an admin may
+      // have changed it since.
+      const row =
+        (await repo.findOne({
+          where: { serverId: show.server.id, arrId: show.arrId },
+        })) ?? undefined;
       const applies = appliesTo(row?.mode, catchNew.shows, requested.has(key));
       const caught = applies.on;
       const following = row?.episodes.some(
@@ -342,23 +450,19 @@ class CatchNew {
     await this.prune(now);
   }
 
-  /** Shows with an approved request, as "serverId:arrId". */
+  /** Shows someone requested, as "serverId:arrId". */
   private async requested(shows: ShowWork[]): Promise<Set<string>> {
-    const rows = shows
-      .map((show, i) => ({ show, i }))
-      .filter(({ show }) => show.tmdbId);
-    if (!rows.length) return new Set();
-    const since = await requestedSince(
-      rows.map(
-        ({ show, i }) =>
-          ({ id: i + 1, kind: 'series', tmdbId: show.tmdbId }) as BackfillSeries
-      )
-    );
-    return new Set(
-      rows
-        .filter(({ i }) => since.has(i + 1))
-        .map(({ show }) => `${show.server.id}:${show.arrId}`)
-    );
+    const keys = new Set<string>();
+    for (const is4k of [false, true]) {
+      const of = shows.filter((show) => !!show.server.is4k === is4k);
+      const { tmdb, tvdb } = await requestedShows(of, is4k);
+      for (const show of of) {
+        if (tmdb.has(show.tmdbId ?? 0) || tvdb.has(show.tvdbId ?? 0)) {
+          keys.add(`${show.server.id}:${show.arrId}`);
+        }
+      }
+    }
+    return keys;
   }
 
   private async lookAtShow(
@@ -413,7 +517,12 @@ class CatchNew {
     row.episodes = [...episodes.values()].sort((a, b) =>
       a.airedAt.localeCompare(b.airedAt)
     );
-    if (existing || row.episodes.length) await repo.save(row);
+    // Only what this round decides: On or Off may have been chosen meanwhile.
+    const saved = await repo.update(
+      { serverId: row.serverId, arrId: row.arrId },
+      { title: row.title, episodes: row.episodes }
+    );
+    if (!saved.affected && row.episodes.length) await repo.save(row);
   }
 
   /** Moves each open episode along. */
@@ -424,11 +533,14 @@ class CatchNew {
   ): Promise<void> {
     const settings = getSettings().backfill.catchNew;
     const sonarr = backfill.sonarrFor(show.server.id);
+    // Downloads before files: one imported in between then shows its file,
+    // rather than neither.
+    const queued = new Set(await sonarr.getSeriesQueueEpisodes(show.arrId));
+    const jobs = await this.backfillDownloading(show);
     const library = new Map<number, SonarrEpisode>(
       (await sonarr.getSeriesEpisodes(show.arrId)).map((e) => [e.id, e])
     );
-    const queued = new Set(await sonarr.getSeriesQueueEpisodes(show.arrId));
-    const jobs = await this.backfillDownloading(show);
+    let searches = 0;
     const toAgent: { episode: CatchNewEpisode; why: string }[] = [];
 
     for (const episode of open) {
@@ -466,8 +578,20 @@ class CatchNew {
         if (now.getTime() - Date.parse(episode.changedAt) < GRAB_GRACE_MS) {
           continue;
         }
-        this.move(episode, 'waiting', 'The download went away', now);
-        episode.nextAt = iso(now);
+        // The agent looks again by itself after a failed download, so one it
+        // had waits a day; one of Sonarr's is looked for again now.
+        const later = episode.aiRounds > 0;
+        this.move(
+          episode,
+          'waiting',
+          later
+            ? 'The download failed; trying again tomorrow'
+            : 'The download went away',
+          now
+        );
+        episode.nextAt = iso(
+          later ? new Date(now.getTime() + NEXT_ROUND_MS) : now
+        );
       }
       if (episode.stage === 'agent') {
         await this.afterAgent(show, episode, now);
@@ -481,6 +605,9 @@ class CatchNew {
         toAgent.push({ episode, why: episode.handOver });
         continue;
       }
+      // The rest are due next round.
+      if (searches >= SEARCHES_PER_SHOW) continue;
+      searches += 1;
       const aired = new Date(episode.airedAt);
       let verdict: ReleaseVerdict;
       try {
@@ -488,8 +615,20 @@ class CatchNew {
           await indexerLimits.guard(
             arrIndexer('Sonarr', show.server),
             'search',
-            () => sonarr.getReleases({ episodeId: episode.episodeId })
-          )
+            // Sonarr stamps it as its own search; Backfill's scans must not
+            // take it for one.
+            () =>
+              backfill.withOwnArrSearch(
+                {
+                  kind: 'series',
+                  serverId: show.server.id,
+                  arrId: show.arrId,
+                },
+                () => sonarr.getReleases({ episodeId: episode.episodeId })
+              )
+          ),
+          episode.tried,
+          found
         );
       } catch (e) {
         episode.note = `Sonarr's search failed: ${
@@ -502,6 +641,7 @@ class CatchNew {
       if (verdict.kind === 'grab') {
         try {
           await sonarr.grabRelease(verdict.release);
+          episode.tried = [...(episode.tried ?? []), verdict.release.guid];
           this.move(
             episode,
             'downloading',
@@ -557,9 +697,21 @@ class CatchNew {
   /** Hands a show's due episodes to the admin agent in one go. */
   private async handOver(
     show: ShowWork,
-    due: { episode: CatchNewEpisode; why: string }[],
+    all: { episode: CatchNewEpisode; why: string }[],
     now: Date
   ): Promise<void> {
+    for (const { episode } of all) {
+      if (episode.aiRounds < MAX_AI_ROUNDS) continue;
+      this.move(
+        episode,
+        'stopped',
+        `The AI tried ${episode.aiRounds} times without getting it`,
+        now
+      );
+    }
+    const due = all.filter(({ episode }) => episode.stage !== 'stopped');
+    if (!due.length) return;
+    const settings = getSettings().backfill.catchNew;
     const whys = [...new Set(due.map((d) => d.why))];
     try {
       await backfill.track('series', show.server.id, show.arrId);
@@ -581,6 +733,17 @@ class CatchNew {
           episode.handOver = why;
           episode.note = `${why} · ${answer.cannot}; trying again soon`;
           episode.nextAt = iso(new Date(now.getTime() + HANDOVER_AGAIN_MS));
+          continue;
+        }
+        // No agent to hand it to: Sonarr's own searches still go on.
+        const next = nextCheckAt(
+          new Date(episode.airedAt),
+          episode.checks,
+          settings
+        );
+        if (next) {
+          episode.note = `${why} · ${answer.cannot}`;
+          episode.nextAt = iso(next);
         } else {
           this.move(episode, 'stopped', `${why} · ${answer.cannot}`, now);
         }
@@ -697,6 +860,7 @@ class CatchNew {
   /** Drops finished episodes a week after airing, and empty rows. */
   private async prune(now: Date): Promise<void> {
     const repo = getRepository(CatchNewShow);
+    // A row an admin turns on or off meanwhile is left as they set it.
     for (const row of await repo.find()) {
       const kept = row.episodes.filter(
         (e) =>
@@ -704,10 +868,9 @@ class CatchNew {
           now.getTime() - Date.parse(e.airedAt) < KEEP_FINISHED_MS
       );
       if (!kept.length && !row.mode) {
-        await repo.delete(row.id);
+        await repo.delete({ id: row.id, mode: IsNull() });
       } else if (kept.length !== row.episodes.length) {
-        row.episodes = kept;
-        await repo.save(row);
+        await repo.update(row.id, { episodes: kept });
       }
     }
   }
@@ -720,12 +883,9 @@ class CatchNew {
     const row = await getRepository(CatchNewShow).findOne({
       where: { serverId, arrId },
     });
+    const is4k = !!getSettings().sonarr.find((s) => s.id === serverId)?.is4k;
     const requested = tmdbId
-      ? (
-          await requestedSince([
-            { id: 1, kind: 'series', tmdbId } as BackfillSeries,
-          ])
-        ).has(1)
+      ? (await requestedShows([{ tmdbId }], is4k)).tmdb.has(tmdbId)
       : false;
     const applies = appliesTo(row?.mode, settings.catchNew.shows, requested);
     return {
@@ -753,27 +913,24 @@ class CatchNew {
     title?: string
   ): Promise<void> {
     const repo = getRepository(CatchNewShow);
-    const row = await repo.findOne({ where: { serverId, arrId } });
-    if (row) {
-      row.mode = mode;
-      if (title) row.title = title;
-      if (!mode && !row.episodes.length) {
-        await repo.delete(row.id);
-      } else {
-        await repo.save(row);
-      }
-      return;
-    }
-    if (mode) {
-      await repo.save(
+    const change = { mode, ...(title ? { title } : {}) };
+    // The choice alone: a round under way may be saving its episodes. A row
+    // left with neither is cleared by the next round.
+    const set = () => repo.update({ serverId, arrId }, change);
+    if ((await set()).affected || !mode) return;
+    try {
+      await repo.insert(
         new CatchNewShow({
           serverId,
           arrId,
-          title: title ?? null,
-          mode,
+          title: null,
+          ...change,
           episodes: [],
         })
       );
+    } catch (e) {
+      // A round added the show in between.
+      if (!(await set()).affected) throw e;
     }
   }
 }

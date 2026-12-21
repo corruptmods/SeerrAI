@@ -221,6 +221,12 @@ export interface Progress {
   stage?: string;
 }
 
+/** The most the database's integer column holds (Postgres refuses more). */
+const MAX_SECONDS = 2 ** 31 - 1;
+
+const secondsOrNull = (seconds: number | null | undefined): number | null =>
+  seconds == null ? null : Math.min(seconds, MAX_SECONDS);
+
 /** A torrent's progress over the chosen files only. */
 export const measureTorrent = (
   job: BackfillJob,
@@ -241,9 +247,10 @@ export const measureTorrent = (
     progress: size ? Math.floor((have / size) * 100) : 0,
     speed,
     // The client's estimate, else what's left at the current speed.
-    secondsLeft:
+    secondsLeft: secondsOrNull(
       torrent.secondsLeft ??
-      (speed > 0 && sizeLeft > 0 ? Math.round(sizeLeft / speed) : null),
+        (speed > 0 && sizeLeft > 0 ? Math.round(sizeLeft / speed) : null)
+    ),
   };
 };
 
@@ -258,5 +265,5 @@ export const measureNzb = (nzbJob: {
   sizeLeft: nzbJob.sizeLeft,
   progress: Math.floor(nzbJob.percentage),
   speed: nzbJob.speed ?? 0,
-  secondsLeft: nzbJob.secondsLeft ?? null,
+  secondsLeft: secondsOrNull(nzbJob.secondsLeft),
 });

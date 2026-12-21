@@ -87,6 +87,7 @@ import {
 import { MediaServerType } from '@server/constants/server';
 import type { TvDetails as TvDetailsType } from '@server/models/Tv';
 import type { Crew } from '@server/models/common';
+import { seasonTaken } from '@server/utils/seasonCoverage';
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -277,11 +278,12 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
     });
   }
 
-  const discoverRegion = user?.settings?.discoverRegion
-    ? user.settings.discoverRegion
-    : settings.currentSettings.discoverRegion
-      ? settings.currentSettings.discoverRegion
-      : 'US';
+  // "All Regions" names none, so it goes by the server's.
+  const ownRegion = user?.settings?.discoverRegion;
+  const discoverRegion =
+    ownRegion && ownRegion !== 'all'
+      ? ownRegion
+      : settings.currentSettings.discoverRegion || 'US';
   const seriesAttributes: React.ReactNode[] = [];
 
   const contentRating = data.contentRatings.results.find(
@@ -521,34 +523,24 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
 
   /*
    * Seasons that get per-season and per-episode Request buttons. Matches the
-   * server: a season with any status or in a request that isn't declined or
-   * completed is taken and would be dropped from a new request, so a button
-   * there would silently do nothing. None for blocklisted titles or while
-   * partial requests are off (a request then covers every wanted season).
+   * server (seasonTaken): a season that is taken would be dropped from a new
+   * request, so a button there would silently do nothing. None for
+   * blocklisted titles or while partial requests are off (a request then
+   * covers every wanted season).
    */
-  const takenSeasons = new Set<number>([
-    ...(data.mediaInfo?.requests ?? [])
-      .filter(
-        (r) =>
-          !r.is4k &&
-          r.status !== MediaRequestStatus.DECLINED &&
-          r.status !== MediaRequestStatus.COMPLETED
-      )
-      .flatMap((r) => r.seasons.map((s) => s.seasonNumber)),
-    ...(data.mediaInfo?.seasons ?? [])
-      .filter(
-        (s) =>
-          s.status !== MediaStatus.UNKNOWN && s.status !== MediaStatus.DELETED
-      )
-      .map((s) => s.seasonNumber),
-  ]);
   const seasonRequestable = (seasonNumber: number) =>
     settings.currentSettings.partialRequestsEnabled &&
     data.mediaInfo?.status !== MediaStatus.BLOCKLISTED &&
     hasPermission([Permission.REQUEST, Permission.REQUEST_TV], {
       type: 'or',
     }) &&
-    !takenSeasons.has(seasonNumber);
+    !seasonTaken(
+      seasonNumber,
+      data.mediaInfo?.seasons?.find((s) => s.seasonNumber === seasonNumber)
+        ?.status,
+      data.mediaInfo?.requests ?? [],
+      false
+    );
 
   return (
     <div

@@ -14,6 +14,7 @@ import {
   pickReplacement,
   sameTitle,
 } from '@server/lib/autofix/releases';
+import { whileReplacing } from '@server/lib/autofix/replacing';
 import { blockedGroupOf } from '@server/lib/blockedGroups';
 import logger from '@server/logger';
 
@@ -469,7 +470,13 @@ export const planDetails = (plan: SeasonPlan): string[] => {
  * failed and removes old files. Re-monitors unmonitored episodes so Sonarr
  * keeps wanting them.
  */
-export const carryOutSeason = async (
+export const carryOutSeason = (
+  api: FixSonarr,
+  plan: SeasonPlan
+): Promise<SeasonOutcome> =>
+  whileReplacing(plan.seriesId, plan.seasonNumber, () => carryOut(api, plan));
+
+const carryOut = async (
   api: FixSonarr,
   plan: SeasonPlan
 ): Promise<SeasonOutcome> => {

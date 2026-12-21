@@ -2,6 +2,7 @@ import { getRepository } from '@server/datasource';
 import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
 import type BackfillSeries from '@server/entity/BackfillSeries';
+import { wasHanded } from '@server/lib/agent/catch';
 import type { ProposedChange } from '@server/lib/agent/changes';
 import { episodeByTitle } from '@server/lib/agent/numbering';
 import {
@@ -49,7 +50,10 @@ import {
 } from '@server/lib/backfill/plan';
 import type { RadarrMovieDetail } from '@server/lib/backfill/radarr';
 import { sizeNote } from '@server/lib/backfill/sizeLimits';
-import type { SonarrQualityProfile } from '@server/lib/backfill/sonarr';
+import type {
+  SonarrEpisode,
+  SonarrQualityProfile,
+} from '@server/lib/backfill/sonarr';
 import { blockedGroupOf } from '@server/lib/blockedGroups';
 import { getSettings } from '@server/lib/settings';
 import { In } from 'typeorm';
@@ -65,13 +69,22 @@ import { z } from 'zod';
  * title's quality profile takes, as Backfill's own searches do. A release
  * Sonarr or Radarr would turn down for its quality is left for an admin.
  */
-/** On its own, an episode Sonarr still has its first hours with. */
+/**
+ * On its own, an episode Sonarr still has its first hours with, unless
+ * Catch New Episodes handed it over.
+ */
 const tooNew = (
   state: AgentState,
-  episodes: { hasFile: boolean; airDateUtc?: string }[]
+  title: { serverId: number; arrId: number },
+  episodes: Pick<
+    SonarrEpisode,
+    'hasFile' | 'airDateUtc' | 'seasonNumber' | 'episodeNumber'
+  >[]
 ): boolean =>
   !adminPresent(state.run) &&
-  episodes.some((ep) => !ep.hasFile && !airedAWhile(ep));
+  episodes.some(
+    (ep) => !ep.hasFile && !airedAWhile(ep) && !wasHanded(state.run, title, ep)
+  );
 
 /**
  * On its own, a film Radarr still has its first hours out with, or that
@@ -418,7 +431,7 @@ const prepareWhole = async (
       parsed.customFormatScore ?? 0
     );
     const full = seriesCtx.episodes.find((e) => e.id === episode.id);
-    if (full && tooNew(state, [full])) {
+    if (full && tooNew(state, title, [full])) {
       throw new Refused(
         `That episode ${airedUnder().toLowerCase()}: Sonarr gets new episodes first.`
       );
@@ -833,7 +846,7 @@ const prepareGrab = async (
         parsed?.parsedEpisodeInfo?.quality ?? UNKNOWN_QUALITY,
         parsed?.customFormatScore ?? 0
       );
-      if (tooNew(state, episodes)) {
+      if (tooNew(state, title, episodes)) {
         throw new Refused(
           `File #${file.index} is for an episode that ${airedUnder().toLowerCase()}: Sonarr gets new episodes first. Leave it out.`
         );

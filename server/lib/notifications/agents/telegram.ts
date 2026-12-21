@@ -256,6 +256,8 @@ class TelegramAgent
     type: Notification,
     payload: NotificationPayload
   ): Promise<boolean> {
+    // One recipient's failure must not keep the others from hearing.
+    let sent = true;
     const settings = this.getSettings();
     const endpoint = (
       built: Partial<TelegramMessagePayload | TelegramPhotoPayload>
@@ -295,7 +297,7 @@ class TelegramAgent
           response: e?.response?.data,
         });
 
-        return false;
+        sent = false;
       }
     }
 
@@ -341,7 +343,7 @@ class TelegramAgent
             response: e?.response?.data,
           });
 
-          return false;
+          sent = false;
         }
       }
     }
@@ -399,14 +401,14 @@ class TelegramAgent
                   response: e?.response?.data,
                 });
 
-                return false;
+                sent = false;
               }
             }
           })
       );
     }
 
-    return true;
+    return sent;
   }
 }
 

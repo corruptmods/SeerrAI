@@ -236,6 +236,7 @@ beforeEach(async () => {
     qualityProfileId: 13,
     path: '/anime/Kitsuraga',
   }));
+  mock.method(BackfillSonarr.prototype, 'getQueuedEpisodes', async () => []);
   mock.method(BackfillSonarr.prototype, 'getRootFoldersNow', async () => [
     { path: '/anime', freeSpace: 10 * 1024 ** 4 },
   ]);
@@ -748,6 +749,73 @@ describe('Backfill routes', () => {
     assert.ok(report);
     assert.equal(report.payload.actionUrl, `/backfill/jobs/${job.id}`);
     assert.equal(report.payload.notifyAdmin, true);
+  });
+
+  it('leave a file alone that Sonarr got itself while the pack downloaded', async () => {
+    const { series, candidate } = await seed();
+    const res = await call(
+      'POST',
+      `/api/v1/backfill/candidates/${candidate.id}/approve`,
+      { mode: 'missing' }
+    );
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    episodes = [ep(101, true, 777), ep(102, true, 500)];
+    torrentDone = true;
+    await backfill.tick();
+    await backfill.tick();
+    assert.deepEqual(imports, [], 'nothing is imported over it');
+    const job = await getRepository(BackfillJob).findOneOrFail({
+      where: { id: res.body.id },
+    });
+    assert.equal(job.status, 'done');
+    assert.equal(job.error, null);
+    assert.equal(job.replaced, 0);
+    assert.equal(job.files[0].state, 'here');
+    assert.deepEqual(deleted, [HASH], 'the download is not needed');
+    const row = await getRepository(BackfillSeries).findOneOrFail({
+      where: { id: series.id },
+    });
+    assert.equal(row.status, 'done');
+  });
+
+  it('keep a title ignored when its download ends', async () => {
+    const { series, candidate } = await seed();
+    const res = await call(
+      'POST',
+      `/api/v1/backfill/candidates/${candidate.id}/approve`,
+      { mode: 'missing' }
+    );
+    assert.equal(res.status, 200);
+    await call('PUT', `/api/v1/backfill/series/${series.id}`, {
+      ignored: true,
+    });
+    torrentDone = true;
+    await backfill.tick();
+    episodes = [ep(101, true, 900), ep(102, true, 500)];
+    await backfill.tick();
+    const job = await getRepository(BackfillJob).findOneOrFail({
+      where: { id: res.body.id },
+    });
+    assert.equal(job.status, 'done');
+    const row = await getRepository(BackfillSeries).findOneOrFail({
+      where: { id: series.id },
+    });
+    assert.equal(row.status, 'ignored');
+    assert.equal(row.missing, 0);
+  });
+
+  it('repair a title left downloading with no download going', async () => {
+    const { series, candidate } = await seed();
+    const rows = getRepository(BackfillSeries);
+    const status = async () =>
+      (await rows.findOneOrFail({ where: { id: series.id } })).status;
+    await rows.update(series.id, { status: 'downloading' });
+    await backfill.unstickSearches();
+    assert.equal(await status(), 'found', 'its pack still waits');
+    await rows.update(series.id, { status: 'downloading' });
+    await getRepository(BackfillCandidate).delete({ id: candidate.id });
+    await backfill.unstickSearches();
+    assert.equal(await status(), 'none');
   });
 
   it('stop listing a title as awaiting approval once its backfill starts', async () => {
@@ -1302,6 +1370,66 @@ describe('Backfill: stalled downloads, and the AI second opinion end to end', ()
     now += 13 * 60 * 60_000;
     await backfill.tick();
     assert.equal(await status(), 'failed', 'stalled while meant to download');
+  });
+
+  it('does not take a pack for episodes Sonarr is already downloading', async () => {
+    const { series, candidate } = await seed();
+    await getRepository(BackfillCandidate).save(
+      new BackfillCandidate({
+        seriesId: series.id,
+        guid: 'https://indexer/2',
+        title: '[Other] Kitsuraga 101-102 [1080p]',
+        indexer: 'Nyaa',
+        indexerId: 3,
+        protocol: 'torrent',
+        size: 700,
+        seeders: 40,
+        status: 'ready',
+        plan: [entry(0, 'n.mkv', 101, 'fill', 0)],
+        summary: {
+          fill: 1,
+          upgrade: 0,
+          skip: 0,
+          reject: 0,
+          covered: 1,
+          bytes: 400,
+          fillBytes: 400,
+          replaces: 0,
+          quality: 'Bluray-1080p',
+          score: 700,
+        },
+      })
+    );
+    const res = await call(
+      'POST',
+      `/api/v1/backfill/candidates/${candidate.id}/approve`,
+      { mode: 'missing' }
+    );
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    mock.method(BackfillSonarr.prototype, 'getQueuedEpisodes', async () => [
+      101,
+    ]);
+    // The replacement search fails too: the title must not stay downloading.
+    let statusAtSearch = '';
+    mock.method(backfill, 'startSearch', async () => {
+      statusAtSearch = (
+        await getRepository(BackfillSeries).findOneOrFail({
+          where: { id: series.id },
+        })
+      ).status;
+    });
+    let now = Date.now();
+    mock.method(Date, 'now', () => now);
+    await backfill.tick();
+    now += 13 * 60 * 60_000;
+    await backfill.tick();
+    assert.equal(await getRepository(BackfillJob).count(), 1);
+    const failed = await getRepository(BackfillJob).findOneOrFail({
+      where: { id: res.body.id },
+    });
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.followUp, 'searching');
+    assert.equal(statusAtSearch, 'found', 'no longer downloading');
   });
 
   it('downloads the next good pack in place of one that stalled', async () => {

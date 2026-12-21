@@ -152,7 +152,7 @@ class Media {
     try {
       const media = await mediaRepository.findOne({
         where: { tmdbId: id, mediaType: mediaType },
-        relations: { requests: true, issues: true },
+        relations: { requests: { seasons: { episodes: true } }, issues: true },
       });
 
       return media ?? undefined;

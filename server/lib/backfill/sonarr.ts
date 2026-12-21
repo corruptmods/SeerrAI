@@ -161,6 +161,8 @@ export interface ArrSearchRelease {
   magnetUrl?: string;
   infoHash?: string;
   approved?: boolean;
+  /** False when the release can't be sent to a download client. */
+  downloadAllowed?: boolean;
   rejections?: (string | { reason?: string })[];
   fullSeason?: boolean;
   /** Undefined when the name has no season (see `seasonOrNone`). */
@@ -337,6 +339,19 @@ class BackfillSonarr extends SonarrAPI {
           seasonNumber: seasonOrNone(release.seasonNumber),
         }))
       : [];
+  }
+
+  /**
+   * Has Sonarr grab one of its search's releases, as its Interactive Search
+   * does: it sends it to its own download client and imports it itself.
+   */
+  public async grabRelease(
+    release: Pick<ArrSearchRelease, 'guid' | 'indexerId'>
+  ): Promise<void> {
+    await this.axios.post('/release', {
+      guid: release.guid,
+      indexerId: release.indexerId,
+    });
   }
 
   public async getSeriesQueueCount(seriesId: number): Promise<number> {

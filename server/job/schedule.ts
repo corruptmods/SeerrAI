@@ -1,6 +1,8 @@
 import blocklistedTagsProcessor from '@server/job/blocklistedTagsProcessor';
+import agent from '@server/lib/agent';
 import animeCheck, { animeCheckEnabled } from '@server/lib/animeCheck';
 import availabilitySync from '@server/lib/availabilitySync';
+import catchNew from '@server/lib/backfill/catchNew';
 import backfill from '@server/lib/backfill/engine';
 import { maintenanceStatus, runDbMaintenance } from '@server/lib/dbMaintenance';
 import downloadCheck from '@server/lib/downloadCheck';
@@ -669,6 +671,21 @@ export const startJobs = (): void => {
           backfill.tick(),
           songFetcher.tick(),
         ]);
+        // Catch New Episodes paces itself (every 15 minutes) and logs its
+        // own trouble; it never holds up the downloads.
+        void catchNew.tick().catch((e) =>
+          logger.warn('Catch New Episodes could not look', {
+            label: 'Catch New Episodes',
+            errorMessage: e instanceof Error ? e.message : String(e),
+          })
+        );
+        // Downloads the admin agent gave up on get a later round (hourly).
+        void agent.retryGaveUp().catch((e) =>
+          logger.warn('Could not give the admin agent a later round', {
+            label: 'Jobs',
+            errorMessage: e instanceof Error ? e.message : String(e),
+          })
+        );
         // Throw only when both fail.
         if (series.status === 'rejected' && songs.status === 'rejected') {
           logger.error('Songs taken from albums could not move along', {

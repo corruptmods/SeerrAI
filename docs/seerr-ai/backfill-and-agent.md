@@ -45,7 +45,7 @@ With music set up, Backfill follows albums too: those someone requested that Lid
 - **Searching**: **Search with** Prowlarr, Sonarr, Radarr and Lidarr, or both (see above). Prowlarr finds more for stuck titles; the *arrs search by their own ids and say what each release is; both does both and uses more of your indexers' daily searches. Prowlarr's address and API key are set in **Settings → Services**; it is needed only when the choice includes it. Servers from before this setting keep Prowlarr if it was set up, and otherwise search the *arrs; new servers start on the *arrs.
 - **Downloads**: the client for torrent packs (qBittorrent, Transmission, Deluge or rTorrent) and for Usenet packs (SABnzbd or NZBGet), from **Settings → Services → Download Clients**, and the **category** Backfill uses, kept apart so Sonarr, Radarr and Lidarr don't import on their own.
 - **When a title is stuck**: hours since the last search, movies too, music too, and whether files below the cutoff count as gaps (packs that fill gaps still show their upgrades either way).
-- **Approval**: approve some packs automatically (only ones that fill what is missing and replace nothing on disk, score at least 700 and are at most 25 GB, by default), and **Replace failed downloads** (on by default): when a download fails or stalls, the next good pack is taken, searching again if need be until none is left; anything outside the limits waits for you.
+- **Approval**: approve some packs automatically (only ones that fill what is missing and replace nothing on disk, score at least 700 and are at most 25 GB, by default), and **Replace failed downloads** (on by default): when a download fails or stalls, the next good pack is taken, searching again if need be until none is left; anything outside the limits waits for you. After 6 failed downloads for a title in a day (**Failed downloads per title in a day**, under Advanced), the next is left for you.
 - **Advanced**: titles per scan, days before searching again, specials, downloads at once, space to keep free, when to give up on a stalled torrent (also when nobody sharing it has had a complete copy for that long, so it can't finish), and on one too slow (by default, one that would take more than 72 hours at its speed over the last four; time paused, queued or "checking" doesn't count; either is then replaced or offered like a failed one), how long to keep history (removed by the nightly **Database Maintenance** job, with the packs it came from), and the agent's limits. The defaults suit most servers.
 
 ### The Backfill pages
@@ -133,7 +133,7 @@ An AI with tools that looks further when Backfill finds nothing usable for a req
 
 **It can't, on its own:** take a release the title's quality profile turns down (it leaves that for you); fetch an episode or film out more recently than that wait; replace or touch a file already on disk; download a language other than English or the title's original language; go past its size or daily limits.
 
-- **On its own** (on by default; **Step in on its own** in Settings → Backfill): when Backfill finds nothing for a requested title, or someone reports a title missing and Sonarr, Radarr and Backfill find nothing. Once per title; after that Sonarr, Radarr and Backfill keep searching without it.
+- **On its own** (on by default; **Step in on its own** in Settings → Backfill): when Backfill finds nothing for a requested title, or someone reports a title missing and Sonarr, Radarr and Backfill find nothing. Once per title; after that Sonarr, Radarr and Backfill keep searching without it. [Catch New Episodes](#catch-new-episodes), if on, can also hand it a show's new episodes, each time some are missing.
 - **When asked:** from **Backfill → Agent**, or **Get it with AI** on a title's Backfill page.
 - **While it looks**, the title's request card, the requests list and its Backfill box show **AI searching** in place of the status. For admins it opens the conversation, which links back to the title's page.
 - **Limits** (Settings → Backfill → Advanced): 12 runs a day on its own, 10 downloads a day, 40 GB at most, 30 steps per go (searches run at once count as one), carrying on by itself with a fresh go up to 3 times, as long as its last go started a download. A change waiting for your approval, a replaced season being followed, and looking again after a failed download (below) aren't runs of its own: they don't count towards the 12, and don't keep it from looking into a title someone reports.
@@ -152,9 +152,31 @@ What it does shows in each title's history and in Backfill notifications.
 Backfill first takes a good pack it already found for the same episodes. If there's none, the agent gets the failure in the same conversation ("Download #63 failed … Find another release for S06E03; do not pick the same release or group again") and looks again, with the same say as before: a missing episode is just downloaded, while replacing a file still on disk waits for you. A release that failed is never taken again for that title.
 
 - If the conversation is busy or waiting on you, it hears once that go is over.
-- It stops after three failed replacements for the same episodes in a day, or when its daily downloads are used up, and sends a Backfill notification.
+- It stops after three failed replacements for the same episodes in a day (**Failed downloads it replaces for a title in a day**, under Advanced), or when its daily downloads are used up, and sends a Backfill notification.
+- It isn't left there: a day after it stopped, or once its daily downloads free up, it gets a later round in the same conversation, told of the download it gave up on. A title gets 2 later rounds a week; after that Backfill's own scans carry on. A title with nothing missing any more is left alone.
 - If it finds nothing, you're told.
 - With **Replace failed downloads** off, nothing is replaced: the next pack is offered to you.
+
+### Catch New Episodes
+
+For newly aired episodes Sonarr doesn't grab by itself. Off to start: **Settings → Backfill → Catch New Episodes**.
+
+When a new episode airs, Seerr asks Sonarr to search for it. If Sonarr refuses what it finds, or nothing has arrived after 12 hours, the AI fetches it.
+
+1. **1 hour after it airs**, Seerr gets Sonarr's list of releases for the episode (as Interactive Search shows it, with the reasons for each refusal).
+   - Sonarr accepts one: Sonarr grabs it, as if you'd clicked it in Interactive Search. No AI.
+   - Releases exist but Sonarr refuses them all: the admin agent is handed the episode at once, told how many Sonarr refused and why ("Sonarr refused 4 releases (Not English)").
+   - Nothing is out yet: it looks again at **3 hours** and **6 hours**.
+2. **12 hours after it airs**, still missing: the agent is handed it anyway.
+3. An episode already downloading (in Sonarr's queue, or a Backfill download) is left alone. Once it's in the library, it's done.
+
+A show's new episodes go to the agent together, in one conversation that's told to get just those and leave the rest of the series alone. Unlike the agent's other automatic runs, it can look into the same show again for each new batch of episodes, within its daily runs. When it's busy or its runs for the day are used up, it's tried again 15 minutes later. If the agent doesn't get an episode, it tries again the next day, up to 3 times; after that Backfill's own scans keep looking.
+
+When the agent finds an episode under another name (its original name, a fansub's spelling), that name is added to the show's **Search names** in Backfill, so Backfill searches for it too.
+
+**Which shows**: **Requested shows** (the default; ones with an approved request), **All monitored shows**, or **Only shows ticked**. Each show's page has a **Catch new episodes** box for admins: **Follow Settings**, **On** or **Off**. It says what applies ("Following Settings (on: requested show)") and lists the episodes it's following, such as "S03E07: Sonarr refused 4 releases (quality) · AI fetching". **Off** always wins, even with **All monitored shows**.
+
+**Timing** (under Advanced): the first check (1 hour), the checks after it (3 and 6 hours) and when the AI steps in (12 hours), all counted from when the episode aired. Episodes aired more than about a day and a half ago aren't taken on; they're Backfill's. Specials are left out. Each Sonarr search counts against the indexer limits Backfill keeps for Sonarr. It needs Backfill on, and Admin Agent for the AI part; without the agent, Sonarr's part still runs.
 
 ### Changes you approve
 

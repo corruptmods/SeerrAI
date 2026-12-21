@@ -60,6 +60,42 @@ servers:
 
 components:
   schemas:
+    CatchNewState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: Catch New Episodes and Backfill are both on in Settings.
+        mode:
+          type: string
+          enum: ['on', 'off', null]
+          nullable: true
+        on:
+          type: boolean
+        why:
+          type: string
+        episodes:
+          type: array
+          items:
+            type: object
+            properties:
+              episodeId:
+                type: number
+              label:
+                type: string
+              airedAt:
+                type: string
+              stage:
+                type: string
+                enum: [waiting, downloading, agent, done, stopped]
+              note:
+                type: string
+              nextAt:
+                type: string
+                nullable: true
+              runId:
+                type: number
+                nullable: true
     MatchFix:
       type: object
       description: A wrong Plex match fixed from Seerr AI, kept so it can be undone.
@@ -310,6 +346,11 @@ components:
           type: number
         replaceFailed:
           type: boolean
+        failedPerDay:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Downloads of one title that may fail in a day before the next is left for an admin. 6 by default.
         historyDays:
           type: number
         blockedGroups:
@@ -336,6 +377,31 @@ components:
               type: integer
               minimum: 7
               maximum: 365
+        catchNew:
+          type: object
+          description: Catch New Episodes. A newly aired episode is searched through Sonarr soon after it airs; when Sonarr refuses everything it finds, or nothing has come in time, the admin agent fetches it. Off by default; kept as it is when left out. Each show can be turned on or off through /backfill/catch-new/{serverId}/{seriesId}.
+          properties:
+            enabled:
+              type: boolean
+            shows:
+              type: string
+              enum: [requested, all, ticked]
+              description: Shows followed unless a show says otherwise.
+            firstCheckHours:
+              type: number
+              minimum: 0
+              maximum: 48
+            recheckHours:
+              type: array
+              maxItems: 6
+              items:
+                type: number
+                minimum: 0
+                maximum: 168
+            aiAfterHours:
+              type: number
+              minimum: 1
+              maximum: 168
         archiveOrg:
           type: object
           description: The Internet Archive (archive.org) as a fallback source. When nothing usable is found for a title, archive.org is searched and what it has is offered for an admin to approve, with its licence and collection; it is never downloaded on its own. Needs a torrent client other than rTorrent. Off by default; kept as it is when left out.
@@ -8229,6 +8295,63 @@ paths:
                     agent:
                       type: boolean
                       description: The admin agent (an AI) is looking for it right now
+  /backfill/catch-new/{serverId}/{seriesId}:
+    parameters:
+      - in: path
+        name: serverId
+        required: true
+        schema:
+          type: number
+      - in: path
+        name: seriesId
+        required: true
+        schema:
+          type: number
+    get:
+      summary: "A show's Catch New Episodes choice and the new episodes it follows"
+      tags:
+        - backfill
+      parameters:
+        - in: query
+          name: tmdbId
+          required: false
+          schema:
+            type: number
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatchNewState'
+    put:
+      summary: 'Turn Catch New Episodes on or off for a show, or follow Settings (null)'
+      tags:
+        - backfill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mode
+              properties:
+                mode:
+                  type: string
+                  enum: ['on', 'off', null]
+                  nullable: true
+                title:
+                  type: string
+                tmdbId:
+                  type: number
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatchNewState'
   /backfill/series/{id}:
     parameters:
       - in: path

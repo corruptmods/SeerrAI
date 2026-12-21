@@ -467,10 +467,11 @@ export const jobEpisodes = (job: Pick<BackfillJob, 'files'>): number[] => [
 
 /**
  * Failed downloads of one title per day before Backfill stops replacing
- * them automatically: past this, something besides the releases is likely
- * wrong.
+ * them automatically (Settings → Backfill, 6 by default): past this,
+ * something besides the releases is likely wrong.
  */
-export const MAX_FAILED_PER_DAY = 6;
+export const failedPerDay = (): number =>
+  Math.max(1, getSettings().backfill.failedPerDay);
 
 /** Whether an arr date is set and earlier than `when`. */
 const before = (date: string | undefined, when: number) =>
@@ -4549,7 +4550,7 @@ class Backfill {
    * After a failure, marks the release dead and auto-takes a good pack for
    * the same episodes (see takesItself), from the last search or a new one.
    * Repeats until no good pack is left, when the best is offered to an
-   * admin, or until MAX_FAILED_PER_DAY fail in a day.
+   * admin, or until failedPerDay() fail in a day.
    */
   private async offerNext(
     row: BackfillSeries,
@@ -4587,7 +4588,7 @@ class Backfill {
       if (this.searching.has(row.id)) {
         // A running search re-judges the packs and offers what it finds.
         held = 'A search for this title is under way';
-      } else if (failed >= MAX_FAILED_PER_DAY) {
+      } else if (failed >= failedPerDay()) {
         held = `${failed} downloads for this title failed in the last day, so the next is left for an admin`;
       } else {
         const notAgain = await this.startFailures(row.id);

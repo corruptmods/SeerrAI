@@ -15,7 +15,7 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import type { SearchOptions } from '@server/lib/backfill/engine';
-import backfill, { MAX_FAILED_PER_DAY } from '@server/lib/backfill/engine';
+import backfill, { failedPerDay } from '@server/lib/backfill/engine';
 import { forgetFilmDates } from '@server/lib/backfill/filmDates';
 import { mentionsShow, sameShow } from '@server/lib/backfill/matcher';
 import type { MovieContext } from '@server/lib/backfill/movies';
@@ -935,7 +935,7 @@ describe('Backfill for movies: from Radarr’s wanted list to the library', () =
     getSettings().backfill = { ...getSettings().backfill, replaceFailed: true };
     await jobs.save(
       Array.from(
-        { length: MAX_FAILED_PER_DAY - 1 },
+        { length: failedPerDay() - 1 },
         () =>
           new BackfillJob({
             ...job,
@@ -963,7 +963,7 @@ describe('Backfill for movies: from Radarr’s wanted list to the library', () =
       /7 downloads for this title failed in the last day/
     );
     assert.equal(searches, 1);
-    assert.equal(await jobs.count(), MAX_FAILED_PER_DAY + 1);
+    assert.equal(await jobs.count(), failedPerDay() + 1);
   });
 
   it('searches the movie through Radarr alone when set to, and plans what it returns', async () => {

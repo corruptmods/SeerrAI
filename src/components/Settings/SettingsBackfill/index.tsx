@@ -122,6 +122,27 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
     'Standing rules in your words, such as “prefer usenet” or “nothing under 720p”.',
   agentMaxStepsTip:
     'Each decision it makes is one step. Fewer steps cost less.',
+  agentFailedReplacementsPerDay:
+    'Failed downloads it replaces for a title in a day',
+  agentFailedReplacementsPerDayTip:
+    'After that it stops for the day and tries again on a later round.',
+  failedPerDay: 'Failed downloads per title in a day',
+  failedPerDayTip:
+    'Past this, Backfill stops replacing a title’s failed downloads until the next day.',
+  catchNew: 'Catch New Episodes',
+  catchNewEnabled: 'Catch New Episodes',
+  catchNewTip:
+    'When a new episode airs, Seerr asks Sonarr to search for it. If Sonarr refuses what it finds, or nothing has arrived after {hours} hours, the AI fetches it.',
+  catchNewShows: 'Which shows',
+  catchNewShowsTip:
+    'A show’s own Backfill box can turn it on or off; off always wins.',
+  catchNewRequested: 'Requested shows',
+  catchNewAll: 'All monitored shows',
+  catchNewTicked: 'Only shows ticked',
+  catchNewFirstCheckHours: 'First check, hours after airing',
+  catchNewRecheckHours: 'Check again if nothing is found, hours after airing',
+  catchNewRecheckHoursTip: 'Separate with commas, such as 3, 6.',
+  catchNewAiAfterHours: 'AI steps in after, hours',
 });
 
 interface Shown extends Omit<BackfillSettings, 'prowlarr'> {
@@ -177,6 +198,7 @@ const SettingsBackfill = () => {
           ...data,
           torrentClientId: chosen(data.torrentClientId, data.torrentClients),
           usenetClientId: chosen(data.usenetClientId, data.usenetClients),
+          catchNewRecheck: data.catchNew.recheckHours.join(', '),
         }}
         enableReinitialize
         onSubmit={async (values) => {
@@ -225,6 +247,17 @@ const SettingsBackfill = () => {
                 music: values.archiveOrg.music,
               },
               historyDays: Number(values.historyDays),
+              failedPerDay: Number(values.failedPerDay),
+              catchNew: {
+                enabled: values.catchNew.enabled,
+                shows: values.catchNew.shows,
+                firstCheckHours: Number(values.catchNew.firstCheckHours),
+                recheckHours: values.catchNewRecheck
+                  .split(/[\s,]+/)
+                  .filter(Boolean)
+                  .map(Number),
+                aiAfterHours: Number(values.catchNew.aiAfterHours),
+              },
               agent: {
                 autoRun: values.agent.autoRun,
                 maxAutoRunsPerDay: Number(values.agent.maxAutoRunsPerDay),
@@ -234,6 +267,9 @@ const SettingsBackfill = () => {
                 autoContinue: Number(values.agent.autoContinue),
                 instructions: values.agent.instructions ?? '',
                 keepDays: Number(values.agent.keepDays),
+                failedReplacementsPerDay: Number(
+                  values.agent.failedReplacementsPerDay
+                ),
               },
             });
             addToast(intl.formatMessage(messages.saved), {
@@ -628,7 +664,95 @@ const SettingsBackfill = () => {
                 </div>
               </div>
 
+              <h4 className="mt-8 text-lg font-semibold text-gray-200">
+                {intl.formatMessage(messages.catchNew)}
+              </h4>
+              <div className="form-row">
+                <label htmlFor="catchNew.enabled" className="checkbox-label">
+                  {intl.formatMessage(messages.catchNewEnabled)}
+                  <span className="label-tip">
+                    {intl.formatMessage(messages.catchNewTip, {
+                      hours: values.catchNew.aiAfterHours,
+                    })}
+                  </span>
+                </label>
+                <div className="form-input-area">
+                  {checkbox('catchNew.enabled', values.catchNew.enabled)}
+                </div>
+              </div>
+              {values.catchNew.enabled && (
+                <div className="form-row">
+                  <label htmlFor="catchNew.shows" className="text-label">
+                    {intl.formatMessage(messages.catchNewShows)}
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.catchNewShowsTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <Field
+                      as="select"
+                      id="catchNew.shows"
+                      name="catchNew.shows"
+                    >
+                      <option value="requested">
+                        {intl.formatMessage(messages.catchNewRequested)}
+                      </option>
+                      <option value="all">
+                        {intl.formatMessage(messages.catchNewAll)}
+                      </option>
+                      <option value="ticked">
+                        {intl.formatMessage(messages.catchNewTicked)}
+                      </option>
+                    </Field>
+                  </div>
+                </div>
+              )}
+
               <AdvancedSection>
+                <h4 className="mt-6 text-base font-semibold text-gray-300">
+                  {intl.formatMessage(messages.catchNew)}
+                </h4>
+                {(
+                  [
+                    [
+                      'catchNew.firstCheckHours',
+                      messages.catchNewFirstCheckHours,
+                      undefined,
+                    ],
+                    [
+                      'catchNewRecheck',
+                      messages.catchNewRecheckHours,
+                      messages.catchNewRecheckHoursTip,
+                    ],
+                    [
+                      'catchNew.aiAfterHours',
+                      messages.catchNewAiAfterHours,
+                      undefined,
+                    ],
+                  ] as const
+                ).map(([name, label, tip]) => (
+                  <div className="form-row" key={name}>
+                    <label htmlFor={name} className="text-label">
+                      {intl.formatMessage(label)}
+                      {tip && (
+                        <span className="label-tip">
+                          {intl.formatMessage(tip)}
+                        </span>
+                      )}
+                    </label>
+                    <div className="form-input-area">
+                      <Field
+                        id={name}
+                        name={name}
+                        type="text"
+                        inputMode={
+                          name === 'catchNewRecheck' ? 'text' : 'numeric'
+                        }
+                        className="short"
+                      />
+                    </div>
+                  </div>
+                ))}
                 <h4 className="mt-6 text-base font-semibold text-gray-300">
                   {intl.formatMessage(messages.when)}
                 </h4>
@@ -685,6 +809,11 @@ const SettingsBackfill = () => {
                     ['stallHours', messages.stallHours, messages.stallHoursTip],
                     ['slowHours', messages.slowHours, messages.slowHoursTip],
                     [
+                      'failedPerDay',
+                      messages.failedPerDay,
+                      messages.failedPerDayTip,
+                    ],
+                    [
                       'historyDays',
                       messages.historyDays,
                       messages.historyDaysTip,
@@ -736,6 +865,11 @@ const SettingsBackfill = () => {
                       'agent.autoContinue',
                       messages.agentAutoContinue,
                       messages.agentAutoContinueTip,
+                    ],
+                    [
+                      'agent.failedReplacementsPerDay',
+                      messages.agentFailedReplacementsPerDay,
+                      messages.agentFailedReplacementsPerDayTip,
                     ],
                     [
                       'agent.keepDays',

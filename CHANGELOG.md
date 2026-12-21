@@ -2,6 +2,17 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Added
+
+- **Catch New Episodes** (Settings → Backfill, off to start): when a new episode airs, Seerr asks Sonarr to search for it. If Sonarr refuses what it finds, or nothing has arrived after 12 hours, the AI fetches it. Sonarr's own picks are grabbed by Sonarr; when nothing is out yet, it looks again at 3 and 6 hours. It covers requested shows, all monitored shows or only shows you tick, and each show's page has a **Catch new episodes** box to turn it on or off for that show (off always wins), with a line for each episode it's following. A name the AI finds an episode under is added to the show's search names. The timing can be changed under Advanced.
+
+### Changed
+
+- The admin agent no longer gives up for good on a download after three failed replacements in a day, or when its daily downloads run out: a day later, or once its downloads free up, it gets another round in the same conversation (2 later rounds a week).
+- How many failed downloads Backfill replaces for a title in a day (6), and how many the admin agent replaces (3), can now be set in Settings → Backfill → Advanced.
+
 ## 2026.12.18 (18 December 2026)
 
 ### Changed

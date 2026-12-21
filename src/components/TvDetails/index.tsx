@@ -8,6 +8,7 @@ import TmdbLogo from '@app/assets/tmdb_logo.svg';
 import AddToList from '@app/components/AddToList';
 import CatchMeUp from '@app/components/Ai/CatchMeUp';
 import AlternativeTitles from '@app/components/AlternativeTitles';
+import CatchNewForShow from '@app/components/Backfill/CatchNew';
 import BackfillForTitle from '@app/components/Backfill/ForTitle';
 import BackfillTitleButton from '@app/components/Backfill/TitleButton';
 import BlocklistModal from '@app/components/BlocklistModal';
@@ -1275,14 +1276,22 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
           {hasPermission(Permission.ADMIN) &&
             data.mediaInfo?.externalServiceId != null &&
             data.mediaInfo.serviceId != null && (
-              <BackfillForTitle
-                id={data.id}
-                target={{
-                  kind: 'series',
-                  serverId: data.mediaInfo.serviceId,
-                  arrId: data.mediaInfo.externalServiceId,
-                }}
-              />
+              <>
+                <BackfillForTitle
+                  id={data.id}
+                  target={{
+                    kind: 'series',
+                    serverId: data.mediaInfo.serviceId,
+                    arrId: data.mediaInfo.externalServiceId,
+                  }}
+                />
+                <CatchNewForShow
+                  serverId={data.mediaInfo.serviceId}
+                  seriesId={data.mediaInfo.externalServiceId}
+                  tmdbId={data.id}
+                  title={data.name}
+                />
+              </>
             )}
           <div className="media-facts">
             {(!!data.voteCount ||

@@ -299,6 +299,9 @@ export type DownloadCheckMode = 'off' | 'report' | 'on';
  */
 export type BackfillSearchWith = 'prowlarr' | 'arrs' | 'both';
 
+/** Which shows Catch New Episodes follows, unless a show says otherwise. */
+export type CatchNewShows = 'requested' | 'all' | 'ticked';
+
 export interface BackfillSettings {
   enabled: boolean;
   /** Where to search; installs from before it get one by migration 0019. */
@@ -381,6 +384,28 @@ export interface BackfillSettings {
     /** report: log what it would do; on: do it. */
     mode: DownloadCheckMode;
   };
+  /**
+   * How many downloads of one title may fail in a day before the next is
+   * left for an admin.
+   */
+  failedPerDay: number;
+  /**
+   * Catch New Episodes (lib/backfill/catchNew): a newly aired episode is
+   * searched through Sonarr soon after it airs, and handed to the admin
+   * agent when Sonarr refuses what it finds or nothing has come in time.
+   * Off by default. Each show can be turned on or off on its page.
+   */
+  catchNew: {
+    enabled: boolean;
+    /** Shows it applies to unless a show says otherwise. */
+    shows: CatchNewShows;
+    /** Hours after airing of Sonarr's first search. */
+    firstCheckHours: number;
+    /** Hours after airing of further searches while nothing is out. */
+    recheckHours: number[];
+    /** Hours after airing when the admin agent takes over anyway. */
+    aiAfterHours: number;
+  };
   /** Admin agent: AI that digs further when Backfill finds nothing, or on ask. */
   agent: {
     /** Auto-start for requested titles Backfill found nothing for. */
@@ -389,6 +414,11 @@ export interface BackfillSettings {
     maxAutoRunsPerDay: number;
     /** Max downloads per day, auto or asked. */
     maxGrabsPerDay: number;
+    /**
+     * Replacements of one failed download (same episodes) that may fail in a
+     * day before it stops looking.
+     */
+    failedReplacementsPerDay: number;
     /** Max tool calls per run. */
     maxSteps: number;
     /**
@@ -456,13 +486,22 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
   stallHours: 12,
   slowHours: 72,
   replaceFailed: true,
+  failedPerDay: 6,
   historyDays: 90,
   blockedGroups: [],
   downloadCheck: { mode: 'off' },
+  catchNew: {
+    enabled: false,
+    shows: 'requested',
+    firstCheckHours: 1,
+    recheckHours: [3, 6],
+    aiAfterHours: 12,
+  },
   agent: {
     autoRun: true,
     maxAutoRunsPerDay: 12,
     maxGrabsPerDay: 10,
+    failedReplacementsPerDay: 3,
     maxSteps: 30,
     autoContinue: 3,
     maxSizeGb: 40,

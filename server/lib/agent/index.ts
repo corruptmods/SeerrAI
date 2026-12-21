@@ -74,7 +74,7 @@ import { isAxiosError } from 'axios';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FindOptionsWhere } from 'typeorm';
-import { In, LessThan, MoreThan } from 'typeorm';
+import { In, IsNull, LessThan, MoreThan, Not } from 'typeorm';
 
 /*
  * The admin agent: a model with an admin's tools for getting a stuck title
@@ -163,15 +163,12 @@ const withoutOutage = (run: AgentRun): AgentRun['memory'] => {
 };
 
 /**
- * How many replacements of a failed download (same episodes) may fail in a
- * day before the agent stops and tells admins.
- */
-const MAX_FAILED_REPLACEMENTS = 3;
-/**
  * Purposes that count toward the runs it starts in a day. A run continued
  * after a failed download is still the same run.
  */
 const COUNTED: AgentRun['purpose'][] = ['work', 'retry'];
+/** Later rounds a week for downloads it gave up on (retryGaveUp). */
+export const LATER_ROUNDS = 2;
 const SEARCH_COMMANDS = new Set([
   'EpisodeSearch',
   'SeasonSearch',
@@ -336,6 +333,20 @@ const triedOn = async (title: {
       where: title,
     })
   )?.agentAutoRunAt;
+
+/** What Catch New Episodes asked of a run, if it started it. */
+export const catchOf = (
+  run: Pick<AgentRun, 'memory'>
+): { episodes: string[]; why: string } | undefined => {
+  const caught = (run.memory as { catchNew?: unknown } | null)?.catchNew as
+    { episodes?: unknown; why?: unknown } | undefined;
+  return caught && Array.isArray(caught.episodes)
+    ? {
+        episodes: caught.episodes.map(String),
+        why: String(caught.why ?? ''),
+      }
+    : undefined;
+};
 
 const reportOf = (run: AgentRun): ReportMemory =>
   ((run.memory ?? {}) as { report?: ReportMemory }).report ?? {};
@@ -1449,6 +1460,58 @@ class Agent {
   }
 
   /**
+   * Catch New Episodes hands it newly aired episodes Sonarr hasn't got. Unlike
+   * afterEmptySearch, it may run for a title more than once, a go per batch
+   * of new episodes, within the same daily runs. Returns the run, or why it
+   * can't look now.
+   */
+  public async catchEpisodes(
+    title: { serverId: number; arrId: number; name: string },
+    episodes: string[],
+    why: string
+  ): Promise<AgentRun | { cannot: string; later: boolean }> {
+    const settings = getSettings().backfill;
+    const problem = this.problem(await owner());
+    if (problem) return { cannot: problem, later: false };
+    const key: AgentTitle = {
+      kind: 'series',
+      serverId: title.serverId,
+      arrId: title.arrId,
+    };
+    const runs = getRepository(AgentRun);
+    if (
+      await runs.count({
+        where: { ...sameTitle(key), status: In(UNFINISHED) },
+      })
+    ) {
+      return {
+        cannot: 'The admin agent is already busy with this show',
+        later: true,
+      };
+    }
+    if ((await this.runsToday()) >= settings.agent.maxAutoRunsPerDay) {
+      return {
+        cannot: `The admin agent's ${settings.agent.maxAutoRunsPerDay} runs for today are used up`,
+        later: true,
+      };
+    }
+    const run = await runs.save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'queued',
+        ...key,
+        title: title.name,
+        memory: { catchNew: { episodes, why } },
+        steps: [],
+        actions: [],
+      })
+    );
+    this.queue.push(run.id);
+    void this.pump();
+    return run;
+  }
+
+  /**
    * Runs started in the last day without an admin asking (automatic or for
    * a report). Approval-only runs and followed seasons don't count.
    */
@@ -1556,6 +1619,10 @@ class Agent {
       }. ${
         run.kind === 'movie' ? 'Radarr' : 'Sonarr'
       } searched again and found nothing usable, and neither did ${backfillSearch()}. Find out what is missing and get it if you can.`;
+    }
+    const caught = catchOf(run);
+    if (caught) {
+      return `New episodes of ${run.title} (${ref}) are out and Sonarr hasn't got them: ${caught.episodes.join(', ')}. ${caught.why}. Find and download just these episodes if you can, and leave the rest of the series alone. If nothing usable exists yet, say so and what you tried.`;
     }
     return `Someone requested ${run.title} (${ref}). ${
       run.kind === 'album' ? 'Lidarr' : 'Sonarr or Radarr'
@@ -2120,7 +2187,8 @@ class Agent {
    * A download it started failed for its release (Backfill found no good
    * pack to replace it). It looks again in the same conversation, with the
    * same permissions, unless replacements for those episodes failed
-   * MAX_FAILED_REPLACEMENTS times today or today's downloads are used up.
+   * as many times today as Settings → Backfill allows (3 by default), or
+   * today's downloads are used up.
    * Null when it can't look: the conversation is gone or it can't work.
    */
   public async afterFailedDownload(job: BackfillJob): Promise<AgentHandBack> {
@@ -2148,7 +2216,10 @@ class Agent {
     );
     // The first was the original download; the rest were replacements.
     const replacements = failed.length - 1;
-    if (replacements >= MAX_FAILED_REPLACEMENTS) {
+    if (
+      replacements >=
+      Math.max(1, getSettings().backfill.agent.failedReplacementsPerDay)
+    ) {
       return {
         stopped: 'gaveUp',
         why: `${replacements} replacements for these episodes failed today, so the admin agent stopped looking`,
@@ -2162,6 +2233,101 @@ class Agent {
       };
     }
     return { look: () => this.followFailures(run.id) };
+  }
+
+  /** When retryGaveUp last looked. */
+  private lastRetryLook = 0;
+
+  /**
+   * A later round for downloads it gave up on: once a day has passed since
+   * it stopped after too many failed replacements, or once its daily
+   * downloads free up, it is handed the failed download again. A title gets
+   * LATER_ROUNDS such rounds a week; Backfill's own scans go on after that.
+   */
+  public async retryGaveUp(now = new Date()): Promise<number> {
+    if (now.getTime() - this.lastRetryLook < 60 * 60_000) return 0;
+    this.lastRetryLook = now.getTime();
+    const settings = getSettings().backfill;
+    if (!settings.enabled || this.problem(await owner())) return 0;
+    const jobs = getRepository(BackfillJob);
+    const week = new Date(now.getTime() - 7 * DAY);
+    const stopped = await jobs.find({
+      where: {
+        status: 'failed',
+        followUp: In(['gaveUp', 'limit']),
+        finishedAt: MoreThan(week),
+      },
+      order: { id: 'ASC' },
+    });
+    const grabsLeft = settings.agent.maxGrabsPerDay > (await this.grabsToday());
+    const perRound = Math.max(1, settings.agent.failedReplacementsPerDay) + 1;
+    const handed = new Set<number>();
+    let count = 0;
+    for (const job of stopped) {
+      if (handed.has(job.seriesId) || !job.agentRunId) continue;
+      const due =
+        job.followUp === 'limit'
+          ? grabsLeft
+          : now.getTime() - (job.finishedAt?.getTime() ?? 0) >= DAY;
+      if (!due) continue;
+      const row = await getRepository(BackfillSeries).findOne({
+        where: { id: job.seriesId },
+      });
+      // Left to Backfill's own scans from here.
+      const settle = () =>
+        jobs.update(
+          { id: job.id, followUp: job.followUp! },
+          { followUp: 'none' }
+        );
+      if (!row || ['done', 'ignored'].includes(row.status) || !row.missing) {
+        await settle();
+        continue;
+      }
+      const failedThisWeek = await jobs.count({
+        where: {
+          seriesId: job.seriesId,
+          status: 'failed',
+          agentRunId: Not(IsNull()),
+          finishedAt: MoreThan(week),
+        },
+      });
+      if (failedThisWeek >= perRound * (LATER_ROUNDS + 1)) {
+        await settle();
+        continue;
+      }
+      const run = await getRepository(AgentRun).findOne({
+        where: { id: job.agentRunId },
+      });
+      if (!run || !FINISHED.includes(run.status)) continue;
+      if (
+        await getRepository(AgentRun).count({
+          where: {
+            ...sameTitle({
+              kind: row.kind,
+              serverId: row.serverId,
+              arrId: row.arrId,
+            }),
+            status: In(UNFINISHED),
+          },
+        })
+      ) {
+        continue;
+      }
+      const moved = await jobs.update(
+        { id: job.id, followUp: job.followUp! },
+        { followUp: 'agent' }
+      );
+      if (!moved.affected) continue;
+      handed.add(job.seriesId);
+      count += 1;
+      logger.info('Handing a download it gave up on back to the admin agent', {
+        label: LABEL,
+        jobId: job.id,
+        runId: run.id,
+      });
+      await this.followFailures(run.id);
+    }
+    return count;
   }
 
   /** The conversation that started a download. */
@@ -2387,8 +2553,10 @@ class Agent {
     if (!over && !actions.length) return;
     // A change proposed on someone's behalf isn't the agent acting on its
     // own.
+    // Catch New Episodes may come back for each new episode, so its goes
+    // don't use up the title's one go of its own.
     const own =
-      run.trigger === 'auto' ||
+      (run.trigger === 'auto' && !catchOf(run)) ||
       (run.trigger === 'report' &&
         !reportOf(run).byAdmin &&
         !(run.memory as DirectMemory).direct);

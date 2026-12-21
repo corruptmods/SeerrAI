@@ -109,6 +109,7 @@ const ben = (value: unknown): Buffer => {
 };
 
 const MB = 1024 * 1024;
+const HOUR = 60 * 60 * 1000;
 const FOLDER = 'Wendle the Gentle Lantern (Complete collection in MP4 format)';
 const INFO = {
   name: FOLDER,
@@ -4621,6 +4622,28 @@ describe('when a download the admin agent started fails', () => {
       sent[0].message ?? '',
       /3 replacements for these episodes failed today, so the admin agent stopped looking/
     );
+
+    // Not before a day has passed.
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 2 * HOUR)), 0);
+    // A day on, it gets a later round, told of the download it gave up on.
+    script = [() => say('Nothing else is out for S01E02 yet.')];
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 25 * HOUR)), 1);
+    assert.equal((await waitForRun(run.id)).status, 'done');
+    assert.ok(bodies.length > asked, 'it looked again');
+    assert.match(
+      lastSaid(bodies[asked]),
+      new RegExp(`Download #${failedId} failed`)
+    );
+    // Once only.
+    assert.equal(
+      (
+        await getRepository(BackfillJob).findOneOrFail({
+          where: { id: failedId },
+        })
+      ).followUp,
+      'none'
+    );
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 27 * HOUR)), 0);
   });
 
   it('looks again once a conversation waiting on an admin goes on, if it found nothing then', async () => {

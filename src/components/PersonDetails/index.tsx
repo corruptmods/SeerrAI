@@ -13,10 +13,14 @@ import { mergeCredits } from '@app/utils/creditHelpers';
 import defineMessages from '@app/utils/defineMessages';
 import { CircleStackIcon } from '@heroicons/react/24/solid';
 import type { PersonCombinedCreditsResponse } from '@server/interfaces/api/personInterfaces';
-import type { PersonDetails as PersonDetailsType } from '@server/models/Person';
+import type {
+  PersonCreditCast,
+  PersonCreditCrew,
+  PersonDetails as PersonDetailsType,
+} from '@server/models/Person';
 import uniqBy from 'lodash/uniqBy';
 import { useRouter } from 'next/router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 import TruncateMarkup from 'react-truncate-markup';
 import useSWR from 'swr';
@@ -143,112 +147,78 @@ const PersonDetails = () => {
     </div>
   );
 
-  const cast = (sortedCast ?? []).length > 0 && (
-    <>
-      <div className="slider-header">
-        <div className="slider-title">
-          <span>{intl.formatMessage(messages.appearsin)}</span>
+  const titleList = <T extends PersonCreditCast | PersonCreditCrew>(
+    list: 'cast' | 'crew',
+    heading: string,
+    credits: T[],
+    captionOf: (media: T) => string | undefined
+  ) =>
+    credits.length > 0 && (
+      <Fragment key={list}>
+        <div className="slider-header">
+          <div className="slider-title">
+            <span>{heading}</span>
+          </div>
         </div>
-      </div>
-      <ul className="cards-vertical">
-        {sortedCast?.map((media, index) => {
-          return (
-            <li key={`list-cast-item-${media.id}-${index}`}>
-              {pick(
-                bulkKey(media.mediaType, media.id),
-                media.mediaType,
-                statusOf(
-                  bulkKey(media.mediaType, media.id),
-                  media.mediaInfo?.status
-                ),
-                <TitleCard
-                  key={media.id}
-                  id={media.id}
-                  title={media.mediaType === 'movie' ? media.title : media.name}
-                  userScore={media.voteAverage}
-                  year={
-                    media.mediaType === 'movie'
-                      ? media.releaseDate
-                      : media.firstAirDate
-                  }
-                  image={media.posterPath}
-                  backdrop={media.backdropPath}
-                  summary={media.overview}
-                  mediaType={media.mediaType as 'movie' | 'tv'}
-                  status={statusOf(
-                    bulkKey(media.mediaType, media.id),
-                    media.mediaInfo?.status
-                  )}
-                  outsideLibraries={media.mediaInfo?.outsideLibraries}
-                  canExpand
-                />,
-                media.mediaType === 'movie' ? media.title : media.name
-              )}
-              {media.character && (
-                <div className="mt-2 w-full text-center text-xs wrap-break-word text-default">
-                  {intl.formatMessage(messages.ascharacter, {
-                    character: media.character,
-                  })}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </>
+        <ul className="cards-vertical">
+          {credits.map((media, index) => {
+            const key = bulkKey(media.mediaType, media.id);
+            const title =
+              media.mediaType === 'movie' ? media.title : media.name;
+            const status = statusOf(key, media.mediaInfo?.status);
+            const caption = captionOf(media);
+            return (
+              <li key={`list-${list}-item-${media.id}-${index}`}>
+                {pick(
+                  key,
+                  media.mediaType,
+                  status,
+                  <TitleCard
+                    key={media.id}
+                    id={media.id}
+                    title={title}
+                    userScore={media.voteAverage}
+                    year={
+                      media.mediaType === 'movie'
+                        ? media.releaseDate
+                        : media.firstAirDate
+                    }
+                    image={media.posterPath}
+                    backdrop={media.backdropPath}
+                    summary={media.overview}
+                    mediaType={media.mediaType as 'movie' | 'tv'}
+                    status={status}
+                    outsideLibraries={media.mediaInfo?.outsideLibraries}
+                    canExpand
+                  />,
+                  title
+                )}
+                {caption && (
+                  <div className="mt-2 w-full text-center text-xs wrap-break-word text-default">
+                    {caption}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Fragment>
+    );
+
+  const cast = titleList(
+    'cast',
+    intl.formatMessage(messages.appearsin),
+    sortedCast,
+    (media) =>
+      media.character &&
+      intl.formatMessage(messages.ascharacter, { character: media.character })
   );
 
-  const crew = (sortedCrew ?? []).length > 0 && (
-    <>
-      <div className="slider-header">
-        <div className="slider-title">
-          <span>{intl.formatMessage(messages.crewmember)}</span>
-        </div>
-      </div>
-      <ul className="cards-vertical">
-        {sortedCrew?.map((media, index) => {
-          return (
-            <li key={`list-crew-item-${media.id}-${index}`}>
-              {pick(
-                bulkKey(media.mediaType, media.id),
-                media.mediaType,
-                statusOf(
-                  bulkKey(media.mediaType, media.id),
-                  media.mediaInfo?.status
-                ),
-                <TitleCard
-                  key={media.id}
-                  id={media.id}
-                  title={media.mediaType === 'movie' ? media.title : media.name}
-                  userScore={media.voteAverage}
-                  year={
-                    media.mediaType === 'movie'
-                      ? media.releaseDate
-                      : media.firstAirDate
-                  }
-                  image={media.posterPath}
-                  backdrop={media.backdropPath}
-                  summary={media.overview}
-                  mediaType={media.mediaType as 'movie' | 'tv'}
-                  status={statusOf(
-                    bulkKey(media.mediaType, media.id),
-                    media.mediaInfo?.status
-                  )}
-                  outsideLibraries={media.mediaInfo?.outsideLibraries}
-                  canExpand
-                />,
-                media.mediaType === 'movie' ? media.title : media.name
-              )}
-              {media.job && (
-                <div className="mt-2 w-full text-center text-xs wrap-break-word text-default">
-                  {media.job}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </>
+  const crew = titleList(
+    'crew',
+    intl.formatMessage(messages.crewmember),
+    sortedCrew,
+    (media) => media.job
   );
 
   return (
@@ -258,7 +228,7 @@ const PersonDetails = () => {
         <div className="absolute top-0 right-0 left-0 z-0 h-96">
           <ImageFader
             isDarker
-            backgroundImages={[...(sortedCast ?? []), ...(sortedCrew ?? [])]
+            backgroundImages={[...sortedCast, ...sortedCrew]
               .filter((media) => media.backdropPath)
               .map(
                 (media) =>
@@ -341,7 +311,7 @@ const PersonDetails = () => {
       </div>
       {isLoading && <LoadingSpinner />}
       {bar(
-        uniqBy([...(sortedCast ?? []), ...(sortedCrew ?? [])], (media) =>
+        uniqBy([...sortedCast, ...sortedCrew], (media) =>
           bulkKey(media.mediaType, media.id)
         ).map((media) => [
           bulkKey(media.mediaType, media.id),

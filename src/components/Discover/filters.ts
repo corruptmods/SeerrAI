@@ -11,6 +11,7 @@ import type { ParsedUrlQuery } from 'querystring';
  * optional string and these pages are the most opened.
  */
 
+/** In the order they go into the API request. */
 const TEXT_FILTERS = [
   'sortBy',
   'primaryReleaseDateGte',
@@ -19,6 +20,7 @@ const TEXT_FILTERS = [
   'firstAirDateLte',
   'studio',
   'genre',
+  'status',
   'keywords',
   'excludeKeywords',
   'language',
@@ -26,12 +28,11 @@ const TEXT_FILTERS = [
   'withRuntimeLte',
   'voteAverageGte',
   'voteAverageLte',
-  'voteCountLte',
   'voteCountGte',
-  'watchRegion',
+  'voteCountLte',
   'watchProviders',
   'excludeWatchProviders',
-  'status',
+  'watchRegion',
   'certification',
   'certificationGte',
   'certificationLte',
@@ -53,121 +54,23 @@ export const prepareFilterValues = (
 ): FilterOptions => {
   const filterValues: FilterOptions = {};
 
-  const values: FilterOptions = {};
   for (const name of TEXT_FILTERS) {
-    values[name] = textOf(inputValues[name]);
+    let value = textOf(inputValues[name]);
+    if (name === 'excludeWatchProviders') {
+      // Drop invalid or also-included IDs so a mistyped link still opens.
+      value = leftOutServices(filterValues.watchProviders, value).join('|');
+    }
+    if (value) {
+      filterValues[name] = value;
+    }
   }
+
   const mode = textOf(inputValues.certificationMode);
   if (mode === 'exact' || mode === 'range') {
-    values.certificationMode = mode;
-  }
-
-  if (values.sortBy) {
-    filterValues.sortBy = values.sortBy;
-  }
-
-  if (values.primaryReleaseDateGte) {
-    filterValues.primaryReleaseDateGte = values.primaryReleaseDateGte;
-  }
-
-  if (values.primaryReleaseDateLte) {
-    filterValues.primaryReleaseDateLte = values.primaryReleaseDateLte;
-  }
-
-  if (values.firstAirDateGte) {
-    filterValues.firstAirDateGte = values.firstAirDateGte;
-  }
-
-  if (values.firstAirDateLte) {
-    filterValues.firstAirDateLte = values.firstAirDateLte;
-  }
-
-  if (values.studio) {
-    filterValues.studio = values.studio;
-  }
-
-  if (values.genre) {
-    filterValues.genre = values.genre;
-  }
-
-  if (values.status) {
-    filterValues.status = values.status;
-  }
-
-  if (values.keywords) {
-    filterValues.keywords = values.keywords;
-  }
-
-  if (values.excludeKeywords) {
-    filterValues.excludeKeywords = values.excludeKeywords;
-  }
-
-  if (values.language) {
-    filterValues.language = values.language;
-  }
-
-  if (values.withRuntimeGte) {
-    filterValues.withRuntimeGte = values.withRuntimeGte;
-  }
-
-  if (values.withRuntimeLte) {
-    filterValues.withRuntimeLte = values.withRuntimeLte;
-  }
-
-  if (values.voteAverageGte) {
-    filterValues.voteAverageGte = values.voteAverageGte;
-  }
-
-  if (values.voteAverageLte) {
-    filterValues.voteAverageLte = values.voteAverageLte;
-  }
-
-  if (values.voteCountGte) {
-    filterValues.voteCountGte = values.voteCountGte;
-  }
-
-  if (values.voteCountLte) {
-    filterValues.voteCountLte = values.voteCountLte;
-  }
-
-  if (values.watchProviders) {
-    filterValues.watchProviders = values.watchProviders;
-  }
-
-  // Drop invalid or also-included IDs so a mistyped link still opens.
-  const leftOut = leftOutServices(
-    values.watchProviders,
-    values.excludeWatchProviders
-  );
-  if (leftOut.length) {
-    filterValues.excludeWatchProviders = leftOut.join('|');
-  }
-
-  if (values.watchRegion) {
-    filterValues.watchRegion = values.watchRegion;
-  }
-
-  if (values.certification) {
-    filterValues.certification = values.certification;
-  }
-
-  if (values.certificationGte) {
-    filterValues.certificationGte = values.certificationGte;
-  }
-
-  if (values.certificationLte) {
-    filterValues.certificationLte = values.certificationLte;
-  }
-
-  if (values.certificationCountry) {
-    filterValues.certificationCountry = values.certificationCountry;
-  }
-
-  if (values.certificationMode) {
-    filterValues.certificationMode = values.certificationMode;
-  } else if (values.certification) {
+    filterValues.certificationMode = mode;
+  } else if (filterValues.certification) {
     filterValues.certificationMode = 'exact';
-  } else if (values.certificationGte || values.certificationLte) {
+  } else if (filterValues.certificationGte || filterValues.certificationLte) {
     filterValues.certificationMode = 'range';
   }
 

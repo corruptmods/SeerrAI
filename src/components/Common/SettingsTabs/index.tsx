@@ -91,6 +91,17 @@ const SettingsTabs = ({
   // dropdown label needs its own id.
   const selectId = useId();
 
+  const visibleRoutes = settingsRoutes.filter(
+    (route) =>
+      !route.hidden &&
+      (!route.requiredPermission ||
+        hasPermission(
+          route.requiredPermission,
+          currentUser?.permissions ?? 0,
+          route.permissionType
+        ))
+  );
+
   /*
    * Prefetch the other visible sections' code once this one settles (over
    * half a megabyte for Services). Links prefetch themselves, but on a phone
@@ -98,29 +109,16 @@ const SettingsTabs = ({
    * keeps it across restarts, so this costs once per update. One page at a
    * time after a pause; stops on unmount.
    */
-  const visibleRoutes = settingsRoutes
-    .filter(
-      (route) =>
-        !route.hidden &&
-        (route.requiredPermission
-          ? hasPermission(
-              route.requiredPermission,
-              currentUser?.permissions ?? 0,
-              route.permissionType
-            )
-          : true)
-    )
-    .map((route) => route.route)
-    .join('|');
+  const visiblePaths = visibleRoutes.map((route) => route.route).join('|');
 
   useEffect(() => {
-    if (!visibleRoutes) {
+    if (!visiblePaths) {
       return;
     }
 
     let cancelled = false;
     const timer = window.setTimeout(async () => {
-      for (const route of visibleRoutes.split('|')) {
+      for (const route of visiblePaths.split('|')) {
         if (cancelled) {
           return;
         }
@@ -138,7 +136,7 @@ const SettingsTabs = ({
     };
     // The router object changes on every navigation; the list does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleRoutes]);
+  }, [visiblePaths]);
 
   return (
     <>
@@ -159,31 +157,19 @@ const SettingsTabs = ({
               ?.route
           }
         >
-          {settingsRoutes
-            .filter(
-              (route) =>
-                !route.hidden &&
-                (route.requiredPermission
-                  ? hasPermission(
-                      route.requiredPermission,
-                      currentUser?.permissions ?? 0,
-                      route.permissionType
-                    )
-                  : true)
-            )
-            .map((route, index) => (
-              <SettingsLink
-                tabType={tabType}
-                currentPath={router.pathname}
-                route={route.route}
-                regex={route.regex}
-                hidden={route.hidden ?? false}
-                isMobile
-                key={`mobile-settings-link-${index}`}
-              >
-                {route.text}
-              </SettingsLink>
-            ))}
+          {visibleRoutes.map((route, index) => (
+            <SettingsLink
+              tabType={tabType}
+              currentPath={router.pathname}
+              route={route.route}
+              regex={route.regex}
+              hidden={route.hidden ?? false}
+              isMobile
+              key={`mobile-settings-link-${index}`}
+            >
+              {route.text}
+            </SettingsLink>
+          ))}
         </select>
       </div>
       {tabType === 'button' ? (
@@ -209,29 +195,17 @@ const SettingsTabs = ({
       ) : (
         <div className="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block">
           <nav className="flex" data-testid="settings-nav-desktop">
-            {settingsRoutes
-              .filter(
-                (route) =>
-                  !route.hidden &&
-                  (route.requiredPermission
-                    ? hasPermission(
-                        route.requiredPermission,
-                        currentUser?.permissions ?? 0,
-                        route.permissionType
-                      )
-                    : true)
-              )
-              .map((route, index) => (
-                <SettingsLink
-                  tabType={tabType}
-                  currentPath={router.pathname}
-                  route={route.route}
-                  regex={route.regex}
-                  key={`standard-settings-link-${index}`}
-                >
-                  {route.text}
-                </SettingsLink>
-              ))}
+            {visibleRoutes.map((route, index) => (
+              <SettingsLink
+                tabType={tabType}
+                currentPath={router.pathname}
+                route={route.route}
+                regex={route.regex}
+                key={`standard-settings-link-${index}`}
+              >
+                {route.text}
+              </SettingsLink>
+            ))}
           </nav>
         </div>
       )}

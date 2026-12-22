@@ -3,12 +3,15 @@ import TautulliAPI from '@server/api/tautulli';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TraktWatched } from '@server/api/trakt';
 import TraktAPI, { TraktError } from '@server/api/trakt';
-import { MediaType } from '@server/constants/media';
+import { IssueType } from '@server/constants/issue';
+import { MediaStatus, MediaType } from '@server/constants/media';
 import { MediaServerType } from '@server/constants/server';
 import { getRepository } from '@server/datasource';
 import type AgentRun from '@server/entity/AgentRun';
 import AiSpend from '@server/entity/AiSpend';
 import AiUsage from '@server/entity/AiUsage';
+import Issue from '@server/entity/Issue';
+import IssueComment from '@server/entity/IssueComment';
 import Media from '@server/entity/Media';
 import { MediaList, MediaListMember } from '@server/entity/MediaList';
 import { User } from '@server/entity/User';
@@ -634,6 +637,50 @@ describe('the AI chat', () => {
     });
     assert.equal(bad.status, 502);
     assert.match(bad.body.message, /did not answer in a form/);
+  });
+
+  it('keeps the titles it can read when one is malformed', async () => {
+    const film = '{"t":"Hedgehog Morning","y":"1993","k":"movie"}';
+    answers = [
+      `{"r":"ok","titles":[${film},{"t":"Glasswing","k":"play"},{"t":"Lantern Song","y":12,"k":"movie"}]}`,
+      `{"r":"ok","titles":[${Array(21).fill(film).join(',')}]}`,
+      '{"r":"ok","titles":null}',
+    ];
+    const ids = async (message: string) => {
+      const { status, body } = await call<{ results: { id: number }[] }>(
+        'POST',
+        '/api/v1/ai/chat',
+        { message }
+      );
+      assert.equal(status, 200);
+      return body.results.map((r) => r.id);
+    };
+    assert.deepEqual(await ids('one'), [137]);
+    assert.ok((await ids('two')).includes(137));
+    assert.deepEqual(await ids('three'), []);
+    assert.equal(calls.length, 3, 'never asked twice');
+
+    calls = [];
+    answers = [
+      '{"r":"ok","titles":[{"title":"Hedgehog Morning"}]}',
+      `{"r":"ok","titles":[${film}]}`,
+    ];
+    assert.deepEqual(await ids('four'), [137]);
+    assert.equal(calls.length, 2, 'asked again when none could be read');
+  });
+
+  it('sets nothing up when none of the titles named could be found', async () => {
+    answers = [
+      '{"r":"I will request that.","titles":[{"t":"Made Up Film","y":2001,"k":"movie"}],"do":"request"}',
+    ];
+    const { body } = await call<{
+      reply: string;
+      results: unknown[];
+      action?: unknown;
+    }>('POST', '/api/v1/ai/chat', { message: 'request made up film' });
+    assert.deepEqual(body.results, []);
+    assert.equal(body.action, undefined);
+    assert.match(body.reply, /None of those titles turned up/);
   });
 
   it('knows what it said, and never shows an offered title again', async () => {
@@ -1359,6 +1406,22 @@ describe('the AI chat', () => {
       );
       assert.deepEqual(body.results, []);
       assert.match(body.reply, /TMDB has nothing for “Nonexistent Saga”/);
+    });
+
+    it('does not say so when TMDB did not answer', async () => {
+      stub('searchCollection', async () => {
+        throw new Error('timeout');
+      });
+      answers = [
+        '{"r":"Here.","titles":[],"src":{"k":"collection","q":"Lantern Song"}}',
+      ];
+      const { body } = await call<{ reply: string; results: unknown[] }>(
+        'POST',
+        '/api/v1/ai/chat',
+        { message: 'all lantern song films' }
+      );
+      assert.deepEqual(body.results, []);
+      assert.match(body.reply, /TMDB did not answer/);
     });
   });
 
@@ -2482,6 +2545,33 @@ describe('picking for a room from Silo’s history', () => {
     const offered = calls[0].prompt.split('Titles:')[1];
     assert.match(offered, /Harbour Lights/);
     assert.doesNotMatch(offered, /Lantern Song/);
+  });
+});
+
+describe('a likely fix for a reported problem', () => {
+  it('names the artist of a music issue, not a series', async () => {
+    const artist = await getRepository(Media).save(
+      new Media({
+        tmdbId: 0,
+        mediaType: MediaType.MUSIC,
+        foreignId: '5b11f4ce-a62d-471e-81fc-a69a8278c7da',
+        foreignTitle: 'Glasswing',
+        status: MediaStatus.AVAILABLE,
+      })
+    );
+    const issue = await getRepository(Issue).save(
+      new Issue({
+        issueType: IssueType.AUDIO,
+        media: artist,
+        createdBy: member,
+        comments: [new IssueComment({ user: member, message: 'It skips' })],
+      })
+    );
+    actingAs = admin;
+    answers = ['Try another copy.'];
+    const { status } = await call('GET', `/api/v1/ai/issue/${issue.id}`);
+    assert.equal(status, 200);
+    assert.match(calls[0].prompt, /^Music by Glasswing: Audio problem/i);
   });
 });
 

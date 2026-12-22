@@ -45,6 +45,54 @@ const tvdbWithFailingLogin = (): Tvdb => {
   return tvdb;
 };
 
+describe('a season from TheTVDB', () => {
+  afterEach(() => mock.restoreAll());
+
+  it('keeps its own number, not its count of episodes', async () => {
+    const official = { type: 'official' };
+    const episodes = [1, 2, 3].map((number) => ({
+      id: number,
+      name: `Part ${number}`,
+      number,
+      seasonNumber: 2,
+      aired: '2026-01-01',
+    }));
+    mock.method(
+      ExternalAPI.prototype as unknown as { post: ApiMethod },
+      'post',
+      async () => ({
+        data: { token: `x.${btoa(JSON.stringify({ exp: 9e9 }))}.x` },
+      })
+    );
+    let nameTranslations = ['eng'];
+    mock.method(
+      ExternalAPI.prototype as unknown as { get: ApiMethod },
+      'get',
+      async (path: unknown) =>
+        String(path).includes('meta=episodes')
+          ? {
+              data: {
+                id: 184871,
+                seasons: [
+                  { id: 20, number: 2, type: official, nameTranslations },
+                ],
+                episodes,
+              },
+            }
+          : { data: { id: 20, episodes } }
+    );
+    const tvdb = new Tvdb();
+    const tmdb = (tvdb as unknown as { tmdb: TheMovieDb }).tmdb;
+    mock.method(tmdb, 'getTvShow', async () => tmdbShow);
+    for (const translated of [['eng'], []]) {
+      nameTranslations = translated;
+      const season = await tvdb.getTvSeason({ tvId: 87012, seasonNumber: 2 });
+      assert.equal(season.episodes.length, 3);
+      assert.equal(season.season_number, 2);
+    }
+  });
+});
+
 describe('TheTVDB falling back to TMDB', () => {
   afterEach(() => mock.restoreAll());
 

@@ -194,6 +194,7 @@ const fromTmdb = async (
  * A set's titles, oldest first, with library status. Null when TMDB has
  * nothing by that name.
  */
+/** The set; null when TMDB has none, undefined when it did not answer. */
 export const titlesFromSource = async (
   user: User,
   source: TitleSource,
@@ -228,6 +229,6 @@ export const titlesFromSource = async (
       kind: source.k,
       errorMessage: e instanceof Error ? e.message : String(e),
     });
-    return null;
+    return undefined;
   }
 };

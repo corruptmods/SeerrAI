@@ -966,8 +966,11 @@ discoverRoutes.get('/trending', async (req, res, next) => {
       totalPages: data.total_pages,
       totalResults: data.total_results,
       results: data.results.map((result) => {
+        // A film and a series can share an id.
+        const resultType =
+          type ?? (isMovie(result) ? MediaType.MOVIE : MediaType.TV);
         const selectedMedia = media.find(
-          (med) => med.tmdbId === result.id && (!type || med.mediaType === type)
+          (med) => med.tmdbId === result.id && med.mediaType === resultType
         );
 
         return mapper(result, selectedMedia);

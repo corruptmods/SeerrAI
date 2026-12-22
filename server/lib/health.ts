@@ -1245,9 +1245,10 @@ const stuckProcessing = async (
     const verdicts = await Promise.all(
       flags.map(async (is4k) => ({ is4k, verdict: await judge(media, is4k) }))
     );
-    const bad = verdicts.find((v) => v.verdict.stuck);
-    if (bad) {
-      stuck.push({ media, verdict: bad.verdict, is4k: bad.is4k });
+    for (const { is4k, verdict } of verdicts) {
+      if (verdict.stuck) {
+        stuck.push({ media, verdict, is4k });
+      }
     }
   }
 
@@ -1261,7 +1262,7 @@ const stuckProcessing = async (
       LOOKUP_CONCURRENCY,
       async ({ media, verdict, is4k }) => ({
         title: lookupTitles ? await titleOf(media) : `TMDB ${media.tmdbId}`,
-        detail: `${verdict.why} · last changed ${ago(media.updatedAt)}`,
+        detail: `${is4k ? '4K · ' : ''}${verdict.why} · last changed ${ago(media.updatedAt)}`,
         href: mediaHref(media),
         searchable: verdict.searchable
           ? { mediaId: media.id, is4k, mediaType: media.mediaType }
@@ -1843,7 +1844,7 @@ const qualityChecks = async (): Promise<HealthCheck[]> => {
       detail: items.length
         ? `${managed.length} managed`
         : `${managed.length} managed, in step`,
-      items: items.slice(0, ITEM_LIMIT),
+      items,
     },
   ];
 };
@@ -2054,7 +2055,7 @@ export const secretsChecks = async (): Promise<HealthCheck[]> => {
       status: state === 'unreadable' ? 'error' : 'ok',
       count,
       ...(state === 'unreadable' ? { detail: unreadableReason(keys) } : {}),
-      items: items.slice(0, ITEM_LIMIT),
+      items,
       secrets: { state, ...(keys.current ? { keyId: keys.current.id } : {}) },
     },
   ];

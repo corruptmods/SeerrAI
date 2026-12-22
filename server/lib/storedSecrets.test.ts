@@ -305,6 +305,14 @@ describe('Settings → Health', () => {
     assert.ok(!shown.includes('glasswing'));
     assert.match(check.detail ?? '', /isn't the key/);
   });
+
+  it('lists every secret it cannot read', async (t) => {
+    t.mock.method(getSettings(), 'unreadableSecrets', () =>
+      Array.from({ length: 12 }, (_, i) => `radarr.${i}.apiKey`)
+    );
+    const [check] = await secretsChecks();
+    assert.deepEqual([check.count, check.items.length], [12, 12]);
+  });
 });
 
 describe('API answers with secrets encrypted', () => {

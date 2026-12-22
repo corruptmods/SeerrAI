@@ -832,6 +832,25 @@ describe('searching, downloading and deleting', () => {
     ]);
   });
 
+  it('says so when Bazarr does not answer about an episode', async () => {
+    getSettings().bazarr = { ...getSettings().bazarr, port: 1 };
+    const episodePath = '/tv/318472/season/4/episode/18';
+    for (const [who, method, url, sent] of [
+      [manager, 'GET', `${episodePath}/search`],
+      [
+        manager,
+        'POST',
+        `${episodePath}/download`,
+        { provider: 'opensubtitlescom', subtitle: 'f5039fa8' },
+      ],
+      [admin, 'DELETE', `${episodePath}/subtitle/918`],
+    ] as const) {
+      actingAs = who;
+      const { status, body } = await call(method, url, sent);
+      assert.deepEqual([status, body.code], [502, 'bazarrFailed'], method);
+    }
+  });
+
   it('downloads only a result Bazarr offered for that title', async () => {
     // Bazarr unpickles what it's sent back: a forged one runs as code.
     actingAs = manager;

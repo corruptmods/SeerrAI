@@ -170,6 +170,46 @@ describe('studio and network pages', () => {
   });
 });
 
+describe('Trending', () => {
+  it('gives a film and a series with one id each its own status', async () => {
+    stub('getAllTrending', async () => ({
+      ...emptyPage,
+      results: [
+        { id: 77, media_type: 'movie', title: 'Glasswing' },
+        { id: 77, media_type: 'tv', name: 'Harbour Lights' },
+        { id: 78, media_type: 'tv', name: 'Static Garden' },
+      ],
+    }));
+    await getRepository(Media).save([
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.TV,
+        status: MediaStatus.AVAILABLE,
+      }),
+      new Media({
+        tmdbId: 78,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PENDING,
+      }),
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PROCESSING,
+      }),
+    ]);
+    const res = await fetch(
+      `http://127.0.0.1:${port}/api/v1/discover/trending?page=1`
+    );
+    const body = (await res.json()) as {
+      results: { mediaInfo?: { status: number } }[];
+    };
+    assert.deepEqual(
+      body.results.map((r) => r.mediaInfo?.status),
+      [MediaStatus.PROCESSING, MediaStatus.AVAILABLE, MediaStatus.PENDING]
+    );
+  });
+});
+
 describe('the Anime pages', () => {
   const series = (
     id: number,

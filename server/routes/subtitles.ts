@@ -163,10 +163,16 @@ const episodeOf = async (params: EpisodeParams, next: NextFunction) => {
   }
   const season = Number(params.seasonNumber);
   const number = Number(params.episodeNumber);
-  const episode =
-    Number.isInteger(season) && Number.isInteger(number)
-      ? await findEpisode(seriesId, season, number)
-      : undefined;
+  let episode: Awaited<ReturnType<typeof findEpisode>>;
+  try {
+    episode =
+      Number.isInteger(season) && Number.isInteger(number)
+        ? await findEpisode(seriesId, season, number)
+        : undefined;
+  } catch (e) {
+    bazarrFailed(next, e, 'find an episode');
+    return undefined;
+  }
   if (!episode) {
     next(notFound('notInBazarr', 'Bazarr does not have this episode.'));
     return undefined;

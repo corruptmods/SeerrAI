@@ -30,7 +30,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Security
 
-- Two packages with security advisories are updated: parse5, which reads Seerr AI's own emails when styling them, and cron-parser, which reads the job schedules.
+- Three packages with security advisories are updated: parse5 and domutils, which read Seerr AI's own emails when styling them, and cron-parser, which reads the job schedules.
 
 ### Fixed
 

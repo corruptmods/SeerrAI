@@ -33,9 +33,10 @@ overrides:
   'cheerio>undici': '>=6.29.1 <7'
   'css-what': '>=8.1.0 <9'
   'parse5@7': '8.1.1'
+  'domutils': '4.1.2'
   'node-schedule>cron-parser': '5.10.7'
   'node-gyp>undici': '>=6.29.1 <7'
-  'postcss-selector-parser': '>=6.1.5 <7'
+  'postcss-selector-parser': '>=6.1.6 <7'
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1 <12'
   'execa>cross-spawn': '>=7.1.0 <8'
   'nodemon>minimatch': '>=11.0.8 <12'
@@ -43,6 +44,7 @@ overrides:
 patchedDependencies:
   'deepmerge@4.3.1': 'patches/deepmerge@4.3.1.patch'
   'deepmerge@2.2.1': 'patches/deepmerge@2.2.1.patch'
+  'domutils@4.1.2': 'patches/domutils@4.1.2.patch'
   'typeorm@1.1.4': 'patches/typeorm@1.1.4.patch'
   'node-schedule@2.1.2': 'patches/node-schedule@2.1.2.patch'
 

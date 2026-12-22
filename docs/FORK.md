@@ -523,6 +523,7 @@ below it on its own (`pnpm why <package>`).
 | `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
 | `css-what` `>=8.1.0 <9` | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) | Through email-templates' juice and cheerio, which only parse Seerr AI's own email styles. cheerio-select still asks for 6; 8 is ESM-only, which Node.js 26 loads from CommonJS, and both juice versions inline styles as before |
 | `parse5@7` `8.1.1` | [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) | Through email-templates' juice and cheerio, which only parse Seerr AI's own emails. They ask for 7, which has no fix; 8 is ESM-only, which Node.js 26 loads from CommonJS, and every email template comes out the same |
+| `domutils` `4.1.2` | [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and four more on deeply nested documents | Through email-templates, which only reads Seerr AI's own emails. Its packages ask for 2 and 3, which have no fix; 4 leaves out six small checks they call, which a patch puts back (below), and every email comes out the same |
 | `node-schedule>cron-parser` `5.10.7` | [GHSA-r9w7-75q6-r884](https://github.com/advisories/GHSA-r9w7-75q6-r884) | Reads every job's schedule. node-schedule asks for 4, which has no fix, and is patched for 5's names (below) |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
@@ -538,6 +539,10 @@ through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix.
 
+domutils is patched (`patches/domutils@4.1.2.patch`) to export domhandler's
+`isTag`, `hasChildren` and four like them again, as 3 did: css-select and
+cheerio call them there, and without them no email is sent. Drop it once
+email-templates' packages use domutils 4.
 node-schedule is patched too (`patches/node-schedule@2.1.2.patch`): it
 calls cron-parser 5 by its new names. It also tells a repeating job
 from a one-time one by its schedule's class: node-schedule looks at a field

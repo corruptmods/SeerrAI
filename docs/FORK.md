@@ -538,7 +538,9 @@ audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix.
 
 node-schedule is patched too (`patches/node-schedule@2.1.2.patch`): it
-calls cron-parser 5 by its new names. Schedules run at the same times as with
+calls cron-parser 5 by its new names. It also tells a repeating job
+from a one-time one by its schedule's class: node-schedule looks at a field
+cron-parser 5 hides, and without this every job runs only once. Schedules run at the same times as with
 4; only a list that names a value twice (`1,1,2`) is now refused. Drop the
 patch and the override once node-schedule moves to cron-parser 5.
 

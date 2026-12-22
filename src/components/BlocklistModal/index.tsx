@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import useOpenedOnce from '@app/hooks/useOpenedOnce';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
@@ -78,6 +79,11 @@ const BlocklistModal = ({
     })();
   }, [show, tmdbId, type]);
 
+  const opened = useOpenedOnce(show);
+  if (!opened) {
+    return null;
+  }
+
   return (
     <Transition
       as="div"
@@ -88,6 +94,7 @@ const BlocklistModal = ({
       leaveFrom="opacity-100"
       leaveTo="opacity-0"
       show={show}
+      appear
     >
       <Modal
         loading={!data && !error}

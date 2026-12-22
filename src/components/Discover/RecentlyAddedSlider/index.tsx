@@ -1,3 +1,4 @@
+import { RECENTLY_ADDED_URL } from '@app/components/Discover/homeRows';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import useTitleBatch from '@app/hooks/useTitleBatch';
@@ -16,7 +17,7 @@ const RecentlyAddedSlider = () => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { data: media, error: mediaError } = useSWR<MediaResultsResponse>(
-    '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded',
+    RECENTLY_ADDED_URL,
     { revalidateOnMount: true }
   );
   // One request for the row's titles, so the cards open with their posters.

@@ -1,3 +1,4 @@
+import { rowPageUrl } from '@app/components/MediaSlider/rowPageUrl';
 import ShowMoreCard from '@app/components/MediaSlider/ShowMoreCard';
 import PersonCard from '@app/components/PersonCard';
 import Slider from '@app/components/Slider';
@@ -48,8 +49,7 @@ const MediaSlider = ({
 }: MediaSliderProps) => {
   const settings = useSettings();
   const { hasPermission } = useUser();
-  const pageUrl = (page: number) =>
-    `${url}?page=${page}${extraParams ? `&${extraParams}` : ''}`;
+  const pageUrl = (page: number) => rowPageUrl({ url, extraParams }, page);
   // Fetch once near the screen, so top rows aren't queued behind lower ones.
   // Cached rows (e.g. going back) show at once.
   const { ref: rowRef, near } = useNearObserver();

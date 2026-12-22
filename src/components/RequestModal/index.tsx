@@ -1,5 +1,6 @@
 import type { RequestPreselect } from '@app/components/RequestModal/TvRequestModal';
 import useLazyModule, { preloadModule } from '@app/hooks/useLazyModule';
+import useOpenedOnce from '@app/hooks/useOpenedOnce';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
@@ -70,6 +71,11 @@ const RequestModal = (props: RequestModalProps) => {
     onCancel?.();
   });
 
+  const opened = useOpenedOnce(show);
+  if (!opened) {
+    return null;
+  }
+
   return (
     <Transition
       as="div"
@@ -80,6 +86,7 @@ const RequestModal = (props: RequestModalProps) => {
       leaveFrom="opacity-100"
       leaveTo="opacity-0"
       show={show}
+      appear
     >
       {!!dialog &&
         (props.type === 'music' ? (

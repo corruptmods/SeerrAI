@@ -12,8 +12,8 @@ import RecentRequestsSlider from '@app/components/Discover/RecentRequestsSlider'
 import RecentlyAddedSlider from '@app/components/Discover/RecentlyAddedSlider';
 import StudioSlider from '@app/components/Discover/StudioSlider';
 import TvGenreSlider from '@app/components/Discover/TvGenreSlider';
-import { animeQuery } from '@app/components/Discover/animeChoices';
 import { sliderTitles } from '@app/components/Discover/constants';
+import { firstRowUrls, posterRow } from '@app/components/Discover/homeRows';
 import MediaSlider from '@app/components/MediaSlider';
 import MusicSlider from '@app/components/Music/MusicSlider';
 import {
@@ -21,7 +21,6 @@ import {
   musicRowLink,
   musicRowUrl,
 } from '@app/components/Music/musicRows';
-import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import usePageReturn from '@app/hooks/usePageReturn';
@@ -40,12 +39,10 @@ import {
 import { DiscoverSliderType } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
 import { ApiErrorCode } from '@server/constants/error';
-import {
-  readStreamingRow,
-  streamingServiceQuery,
-} from '@server/constants/streamingServices';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
+import { localDay } from '@server/lib/seasons';
 import axios from 'axios';
+import Head from 'next/head';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
@@ -109,8 +106,17 @@ const mergeRefreshedSliders = (
   return [...added, ...kept];
 };
 
-const Discover = () => {
+interface DiscoverProps {
+  /** Sent with the page on a direct visit, so it arrives with its rows. */
+  firstRows?: { sliders: DiscoverSlider[]; today: string };
+}
+
+const Discover = ({ firstRows }: DiscoverProps) => {
   const intl = useIntl();
+  // The server's day until the page has started, so both draw the same.
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(true), []);
+  const today = firstRows && !started ? firstRows.today : localDay(new Date());
   const featureIsOn = useFeatureCheck();
   const { user, hasPermission, revalidate: revalidateUser } = useUser();
   const isAdmin = hasPermission(Permission.ADMIN);
@@ -125,7 +131,9 @@ const Discover = () => {
     data: discoverData,
     error: discoverError,
     mutate,
-  } = useSWR<DiscoverSlider[]>('/api/v1/settings/discover');
+  } = useSWR<DiscoverSlider[]>('/api/v1/settings/discover', {
+    fallbackData: firstRows?.sliders,
+  });
   // Rows from the cache on the first render, so a step back has the page's
   // height before the browser puts its scroll back.
   const [sliders, setSliders] = useState<Partial<DiscoverSlider>[]>(
@@ -247,13 +255,6 @@ const Discover = () => {
     }
   };
 
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const upcomingDate = new Date(now.getTime() - offset * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
-  const animeThisSeason = animeQuery('this');
-
   if (!discoverData && !discoverError) {
     return <SliderRowsSkeleton />;
   }
@@ -261,6 +262,32 @@ const Discover = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.discover)} />
+      {firstRows && (
+        <Head>
+          {firstRowUrls(
+            firstRows.sliders.filter(
+              (slider) => slider.enabled && !savedHidden.includes(slider.id)
+            ),
+            {
+              today: firstRows.today,
+              music: featureIsOn('music'),
+              suggested: featureIsOn('suggestedForYou'),
+              recentlyAdded: hasPermission(
+                [Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW],
+                { type: 'or' }
+              ),
+            }
+          ).map((url) => (
+            <link
+              key={url}
+              rel="preload"
+              as="fetch"
+              crossOrigin="anonymous"
+              href={url}
+            />
+          ))}
+        </Head>
+      )}
       {user && (
         <>
           {isAdmin && isEditing && CreateSlider && (
@@ -401,93 +428,14 @@ const Discover = () => {
           case DiscoverSliderType.PLEX_WATCHLIST:
             sliderComponent = <PlexWatchlistSlider />;
             break;
-          case DiscoverSliderType.SUGGESTED:
-            // Per-user; hidden when off or empty, but kept while editing so
-            // it can be moved.
-            if (!isEditing && !featureIsOn('suggestedForYou')) {
-              break;
-            }
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="suggested"
-                title={intl.formatMessage(sliderTitles.suggested)}
-                url="/api/v1/discover/suggested"
-                linkUrl="/discover/suggested"
-                hideWhenEmpty
-              />
-            );
-            break;
-          case DiscoverSliderType.TRENDING:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="trending"
-                title={intl.formatMessage(sliderTitles.trending)}
-                url="/api/v1/discover/trending"
-                linkUrl="/discover/trending"
-              />
-            );
-            break;
-          case DiscoverSliderType.POPULAR_MOVIES:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="popular-movies"
-                title={intl.formatMessage(sliderTitles.popularmovies)}
-                url="/api/v1/discover/movies"
-                linkUrl="/discover/movies"
-              />
-            );
-            break;
           case DiscoverSliderType.MOVIE_GENRES:
             sliderComponent = <MovieGenreSlider />;
-            break;
-          case DiscoverSliderType.UPCOMING_MOVIES:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="upcoming"
-                title={intl.formatMessage(sliderTitles.upcoming)}
-                linkUrl={`/discover/movies?primaryReleaseDateGte=${upcomingDate}`}
-                url="/api/v1/discover/movies"
-                extraParams={`primaryReleaseDateGte=${upcomingDate}`}
-              />
-            );
             break;
           case DiscoverSliderType.STUDIOS:
             sliderComponent = <StudioSlider />;
             break;
-          case DiscoverSliderType.POPULAR_TV:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="popular-tv"
-                title={intl.formatMessage(sliderTitles.populartv)}
-                url="/api/v1/discover/tv"
-                linkUrl="/discover/tv"
-              />
-            );
-            break;
           case DiscoverSliderType.TV_GENRES:
             sliderComponent = <TvGenreSlider />;
-            break;
-          case DiscoverSliderType.UPCOMING_TV:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="upcoming-tv"
-                title={intl.formatMessage(sliderTitles.upcomingtv)}
-                linkUrl={`/discover/tv?firstAirDateGte=${upcomingDate}`}
-                url="/api/v1/discover/tv"
-                extraParams={`firstAirDateGte=${upcomingDate}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.ANIME:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey="anime"
-                title={intl.formatMessage(sliderTitles.anime)}
-                url="/api/v1/discover/anime"
-                extraParams={`show=${animeThisSeason.show}&season=${animeThisSeason.season}`}
-                linkUrl="/discover/anime"
-              />
-            );
             break;
           case DiscoverSliderType.NETWORKS:
             sliderComponent = (
@@ -499,119 +447,29 @@ const Discover = () => {
               />
             );
             break;
-          case DiscoverSliderType.TMDB_MOVIE_KEYWORD:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url="/api/v1/discover/movies"
-                extraParams={
-                  slider.data
-                    ? `keywords=${encodeURIExtraParams(slider.data)}`
-                    : ''
-                }
-                linkUrl={`/discover/movies?keywords=${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_TV_KEYWORD:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url="/api/v1/discover/tv"
-                extraParams={
-                  slider.data
-                    ? `keywords=${encodeURIExtraParams(slider.data)}`
-                    : ''
-                }
-                linkUrl={`/discover/tv?keywords=${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_MOVIE_GENRE:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url={`/api/v1/discover/movies`}
-                extraParams={`genre=${slider.data}`}
-                linkUrl={`/discover/movies?genre=${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_TV_GENRE:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url={`/api/v1/discover/tv`}
-                extraParams={`genre=${slider.data}`}
-                linkUrl={`/discover/tv?genre=${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_STUDIO:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url={`/api/v1/discover/movies/studio/${slider.data}`}
-                linkUrl={`/discover/movies/studio/${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_NETWORK:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url={`/api/v1/discover/tv/network/${slider.data}`}
-                linkUrl={`/discover/tv/network/${slider.data}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_SEARCH:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url="/api/v1/search"
-                extraParams={`query=${encodeURIExtraParams(slider.data ?? '')}`}
-                linkUrl={`/search?query=${encodeURIExtraParams(slider.data ?? '')}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url="/api/v1/discover/movies"
-                extraParams={streamingServiceQuery(
-                  readStreamingRow(slider.data)
-                )}
-                linkUrl={`/discover/movies?${streamingServiceQuery(
-                  readStreamingRow(slider.data)
-                )}`}
-              />
-            );
-            break;
-          case DiscoverSliderType.TMDB_TV_STREAMING_SERVICES:
-            sliderComponent = (
-              <MediaSlider
-                sliderKey={`custom-slider-${slider.id}`}
-                title={slider.title ?? ''}
-                url="/api/v1/discover/tv"
-                extraParams={streamingServiceQuery(
-                  readStreamingRow(slider.data)
-                )}
-                linkUrl={`/discover/tv?${streamingServiceQuery(
-                  readStreamingRow(slider.data)
-                )}`}
-              />
-            );
-            break;
+          default: {
+            const row = posterRow(slider, today);
+            // Suggested is per user; hidden when off or empty, but kept while
+            // editing so it can be moved.
+            if (
+              row &&
+              (slider.type !== DiscoverSliderType.SUGGESTED ||
+                isEditing ||
+                featureIsOn('suggestedForYou'))
+            ) {
+              const { title, ...rest } = row;
+              sliderComponent = (
+                <MediaSlider
+                  {...rest}
+                  title={
+                    title
+                      ? intl.formatMessage(sliderTitles[title])
+                      : (slider.title ?? '')
+                  }
+                />
+              );
+            }
+          }
         }
 
         if (isEditing) {

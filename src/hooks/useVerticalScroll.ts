@@ -1,7 +1,5 @@
 import throttle from 'lodash/throttle';
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-const IS_SCROLLING_CHECK_THROTTLE = 200;
+import { useEffect, useMemo, useRef } from 'react';
 
 /** Screen heights before the bottom to request the next page, so fast scrolls don't outrun it. */
 const BUFFER_SCREENS = 2;
@@ -13,17 +11,12 @@ const CHECK_EVERY_MS = 100;
  * Infinite scroll.
  *
  * @param callback Called near the bottom of the page
- * @param shouldFetch Disables callback if true
+ * @param shouldFetch Whether there is a next page to ask for
  */
 const useVerticalScroll = (
   callback: () => void,
   shouldFetch: boolean
-): boolean => {
-  const [isScrolling, setScrolling] = useState(false);
-  const scrollingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-
+): void => {
   // Latest callback and state, for a check that outlives renders.
   const latest = useRef({ callback, shouldFetch });
   latest.current = { callback, shouldFetch };
@@ -56,33 +49,15 @@ const useVerticalScroll = (
   });
 
   useEffect(() => {
-    const onScroll = () => {
-      if (scrollingTimer.current !== undefined) {
-        clearTimeout(scrollingTimer.current);
-      }
-      setScrolling(true);
-
-      scrollingTimer.current = setTimeout(() => {
-        setScrolling(false);
-      }, IS_SCROLLING_CHECK_THROTTLE);
-      check();
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', check, { passive: true });
     window.addEventListener('resize', check, { passive: true });
 
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', check);
       window.removeEventListener('resize', check);
       check.cancel();
-
-      if (scrollingTimer.current !== undefined) {
-        clearTimeout(scrollingTimer.current);
-      }
     };
   }, [check]);
-
-  return isScrolling;
 };
 
 export default useVerticalScroll;

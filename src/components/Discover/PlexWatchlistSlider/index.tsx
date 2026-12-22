@@ -1,5 +1,7 @@
+import { WATCHLIST_URL } from '@app/components/Discover/homeRows';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
+import useTitleBatch from '@app/hooks/useTitleBatch';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
@@ -25,9 +27,11 @@ const PlexWatchlistSlider = () => {
     totalPages: number;
     totalResults: number;
     results: WatchlistItem[];
-  }>('/api/v1/discover/watchlist', {
+  }>(WATCHLIST_URL, {
     revalidateOnMount: true,
   });
+  // One request for the row's titles, so the cards open with their posters.
+  const titlesReady = useTitleBatch(watchlistItems?.results);
 
   if (
     (watchlistItems &&
@@ -49,7 +53,7 @@ const PlexWatchlistSlider = () => {
       </div>
       <Slider
         sliderKey="watchlist"
-        isLoading={!watchlistItems}
+        isLoading={!watchlistItems || !titlesReady}
         isEmpty={!!watchlistItems && watchlistItems.results.length === 0}
         emptyMessage={
           // Plex users see their Plex watchlist; others the local one.
@@ -68,15 +72,17 @@ const PlexWatchlistSlider = () => {
               })
             : intl.formatMessage(messages.emptywatchlistSeerr)
         }
-        items={watchlistItems?.results.map((item) => (
-          <TmdbTitleCard
-            id={item.tmdbId}
-            key={`watchlist-slider-item-${item.ratingKey}`}
-            tmdbId={item.tmdbId}
-            type={item.mediaType}
-            isAddedToWatchlist={true}
-          />
-        ))}
+        items={(titlesReady ? (watchlistItems?.results ?? []) : []).map(
+          (item) => (
+            <TmdbTitleCard
+              id={item.tmdbId}
+              key={`watchlist-slider-item-${item.ratingKey}`}
+              tmdbId={item.tmdbId}
+              type={item.mediaType}
+              isAddedToWatchlist={true}
+            />
+          )
+        )}
       />
     </>
   );

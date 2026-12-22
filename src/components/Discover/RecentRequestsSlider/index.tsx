@@ -1,4 +1,5 @@
 import { sliderTitles } from '@app/components/Discover/constants';
+import { recentRequestsUrl } from '@app/components/Discover/homeRows';
 import RequestCard from '@app/components/RequestCard';
 import PlaylistRequestCard from '@app/components/RequestCard/PlaylistRequestCard';
 import Slider from '@app/components/Slider';
@@ -26,26 +27,18 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { data: requests, error: requestError } =
-    useSWR<RequestResultsResponse>(
-      // The API rejects an unencoded comma.
-      `/api/v1/request?filter=all&take=10&sort=added&skip=0&${
-        music
-          ? 'mediaType=music&playlists=group'
-          : `mediaType=${encodeURIComponent('movie,tv')}`
-      }`,
-      {
-        revalidateOnMount: true,
-        // Poll while a playlist has songs pending; request cards poll
-        // themselves.
-        refreshInterval: (latest) =>
-          music &&
-          latest?.playlists?.some(
-            (group) => group.onTheWay + group.approval + group.waiting > 0
-          )
-            ? 15_000
-            : 0,
-      }
-    );
+    useSWR<RequestResultsResponse>(recentRequestsUrl(music), {
+      revalidateOnMount: true,
+      // Poll while a playlist has songs pending; request cards poll
+      // themselves.
+      refreshInterval: (latest) =>
+        music &&
+        latest?.playlists?.some(
+          (group) => group.onTheWay + group.approval + group.waiting > 0
+        )
+          ? 15_000
+          : 0,
+    });
   // One request for the row's titles, so the cards open with their posters.
   const titlesReady = useTitleBatch(
     requests && requests.results.map((request) => request.media)

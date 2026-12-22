@@ -1,4 +1,5 @@
 import useFeature from '@app/hooks/useFeature';
+import { derivedFrom } from '@app/utils/derived';
 import axios from 'axios';
 import useSWR from 'swr';
 
@@ -26,6 +27,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const daysUntil = (deleteAt: Date): number =>
   Math.max(0, Math.ceil((deleteAt.getTime() - Date.now()) / DAY_MS));
 
+const dueOf = derivedFrom((data: DeletingResponse | undefined) => {
+  const items = data?.items ?? [];
+  const byKey = new Map(
+    items.map((item) => [`${item.mediaType}:${item.tmdbId}`, item])
+  );
+  return {
+    /** Titles for the home page row. */
+    rowItems: items.filter((item) => item.showInRow),
+    find: (tmdbId: number, mediaType: string): DeletingItem | undefined =>
+      byKey.get(`${mediaType}:${tmdbId}`),
+  };
+});
+
 /** What Maintainerr is about to delete; one shared request for all posters. */
 export const useDeletingSoon = () => {
   // Off: no fetch, so no row, badge or Keep button.
@@ -35,16 +49,8 @@ export const useDeletingSoon = () => {
     refreshInterval: 15 * 60 * 1000,
   });
 
-  const items = data?.items ?? [];
-  const byKey = new Map(
-    items.map((item) => [`${item.mediaType}:${item.tmdbId}`, item])
-  );
-
   return {
-    /** Titles for the home page row. */
-    rowItems: items.filter((item) => item.showInRow),
-    find: (tmdbId: number, mediaType: string): DeletingItem | undefined =>
-      byKey.get(`${mediaType}:${tmdbId}`),
+    ...dueOf(data),
     keep: async (tmdbId: number, mediaType: string) => {
       await axios.post('/api/v1/maintainerr/keep', { tmdbId, mediaType });
       await mutate();

@@ -28,16 +28,18 @@ const ImageFader: ForwardRefRenderFunction<HTMLDivElement, ImageFaderProps> = (
   const [activeIndex, setIndex] = useState(0);
   const [rotated, setRotated] = useState(false);
 
+  // Counted, not compared: a new array each render would restart the timer.
+  const imageCount = backgroundImages.length;
   useEffect(() => {
     const interval = setInterval(() => {
-      setIndex((ai) => nextImage(ai, backgroundImages.length));
+      setIndex((ai) => nextImage(ai, imageCount));
       setRotated(true);
     }, rotationSpeed);
 
     return () => {
       clearInterval(interval);
     };
-  }, [backgroundImages, rotationSpeed]);
+  }, [imageCount, rotationSpeed]);
 
   // Both follow the theme (globals.css); the darker one fades into the page
   // like a title page's backdrop.

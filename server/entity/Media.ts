@@ -143,6 +143,37 @@ class Media {
     }
   }
 
+  /**
+   * A new title's TVDB id, or undefined when another title holds it. It's
+   * unique across media, and two TMDB entries can share one TVDB id (typically
+   * a remake and its original), which would fail the insert. It only helps to
+   * find the series in Sonarr, so the title does without it.
+   */
+  public static async freeTvdbId(
+    tvdbId: number | null | undefined,
+    tmdbId: number
+  ): Promise<number | undefined> {
+    if (!tvdbId) {
+      return undefined;
+    }
+    const conflicting = await getRepository(Media).findOne({
+      where: { tvdbId },
+    });
+    if (!conflicting) {
+      return tvdbId;
+    }
+    logger.warn(
+      'Another title already holds this TVDB ID; creating without it',
+      {
+        label: 'Media',
+        tmdbId,
+        tvdbId,
+        conflictingTmdbId: conflicting.tmdbId,
+      }
+    );
+    return undefined;
+  }
+
   public static async getMedia(
     id: number,
     mediaType: MediaType

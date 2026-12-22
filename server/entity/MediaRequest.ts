@@ -31,19 +31,21 @@ import type { NotificationEvent } from '@server/lib/notifications/eventTitles';
 import { mediaEvent } from '@server/lib/notifications/eventTitles';
 import overrideRules from '@server/lib/overrideRules';
 import { Permission } from '@server/lib/permissions';
-import { radarrRouting } from '@server/lib/radarrRouting';
 import { removedTitleRule } from '@server/lib/removedTitles';
-import { savedProfileFor } from '@server/lib/requestDefaults';
+import type { RequestOptions } from '@server/lib/requestDefaults';
+import {
+  sentDefaults,
+  targetServerFor,
+  withoutDefaults,
+} from '@server/lib/requestDefaults';
 import { expectedOnApproval } from '@server/lib/requestEta';
 import type { RequestServerIssue } from '@server/lib/requestServers';
 import {
   chosenServerFor,
-  defaultServerFor,
   requestServerIssue,
 } from '@server/lib/requestServers';
-import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
+import { requestableSeasons, shownSeasons } from '@server/lib/seriesMetadata';
 import { getSettings } from '@server/lib/settings';
-import { sonarrRouting } from '@server/lib/sonarrRouting';
 import logger from '@server/logger';
 import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
 import requestLock, {
@@ -139,16 +141,15 @@ const madeForPlaylist = async (request: MediaRequest): Promise<boolean> => {
 };
 
 /**
- * Season numbers asked for, each once, and only those TMDB lists for the
- * series (all of them when TMDB lists none).
+ * Season numbers asked for, each once, and only those the series has (all of
+ * them when its seasons aren't known).
  */
 export const listedSeasons = (
   asked: number[],
-  show: { seasons?: { season_number: number }[] }
+  seasons?: { season_number: number }[]
 ): number[] => {
-  const listed = Array.isArray(show.seasons)
-    ? new Set(show.seasons.map((season) => season.season_number))
-    : undefined;
+  const listed =
+    seasons && new Set(seasons.map((season) => season.season_number));
   return [...new Set(asked)].filter(
     (sn) => Number.isInteger(sn) && (!listed || listed.has(sn))
   );
@@ -885,34 +886,12 @@ export class MediaRequest {
     });
 
     if (!media) {
-      // tvdbId is unique across media, but media is looked up by tmdbId, so a
-      // TVDB id already on another title (Plex mapping two TMDB entries,
-      // typically a remake and its original, to one TVDB id) fails the insert
-      // and loses the request. The id is only used to find the series in
-      // Sonarr, so drop it and warn about the collision instead.
       // TMDB's own TVDB id first; the one asked with only when it has none
       // (picked by the requester when TMDB doesn't know the series there).
-      let tvdbId = tmdbMedia.external_ids.tvdb_id ?? requestBody.tvdbId;
-
-      if (tvdbId) {
-        const conflicting = await mediaRepository.findOne({
-          where: { tvdbId },
-        });
-
-        if (conflicting) {
-          logger.warn(
-            'Another title already holds this TVDB ID; creating without it',
-            {
-              label: 'Media Request',
-              tmdbId: tmdbMedia.id,
-              tvdbId,
-              conflictingTmdbId: conflicting.tmdbId,
-            }
-          );
-
-          tvdbId = undefined;
-        }
-      }
+      const tvdbId = await Media.freeTvdbId(
+        tmdbMedia.external_ids.tvdb_id ?? requestBody.tvdbId,
+        tmdbMedia.id
+      );
 
       media = new Media({
         tmdbId: tmdbMedia.id,
@@ -1032,9 +1011,9 @@ export class MediaRequest {
       }
     }
 
-    let rootFolder = requestBody.rootFolder;
-    let profileId = requestBody.profileId;
-    let tags = requestBody.tags;
+    let rootFolder: RequestOptions['rootFolder'] = requestBody.rootFolder;
+    let profileId: RequestOptions['profileId'] = requestBody.profileId;
+    let tags: RequestOptions['tags'] = requestBody.tags;
 
     // The requester's anime choice overrides the title's setting, rules and
     // detection. While anime is off, anime or not isn't anyone's choice: only
@@ -1107,49 +1086,37 @@ export class MediaRequest {
     const managerFolder =
       !!requestBody.rootFolder &&
       user.hasPermission(Permission.MANAGE_REQUESTS);
-    const targetServer = (chosenServerFor(
-      {
+    const targetServer = targetServerFor({
+      type: requestBody.mediaType,
+      serverId: requestBody.serverId,
+      is4k: requestBody.is4k,
+    });
+    let languageProfileId: RequestOptions['languageProfileId'] =
+      requestBody.languageProfileId;
+    if (targetServer) {
+      const title = {
         type: requestBody.mediaType,
-        serverId: requestBody.serverId,
-        is4k: requestBody.is4k,
-      },
-      settings
-    ) ??
-      defaultServerFor(
-        { type: requestBody.mediaType, is4k: requestBody.is4k },
-        settings
-      )) as RadarrSettings | SonarrSettings | undefined;
-    if (targetServer && !managerFolder && (profileId || rootFolder)) {
-      // A folder without a profile goes with the profile it will be sent
-      // with: the requester's saved one, else the server's.
-      const sentProfile = () => {
-        const routing =
-          requestBody.mediaType === MediaType.MOVIE
-            ? radarrRouting(
-                tmdbMedia,
-                targetServer as RadarrSettings,
-                seriesType,
-                media.animeSetting
-              )
-            : sonarrRouting(
-                tmdbMedia,
-                targetServer as SonarrSettings,
-                seriesType,
-                media.animeSetting
-              );
-        return (
-          savedProfileFor(
-            requestUser,
-            requestBody.mediaType === MediaType.MOVIE ? 'radarr' : 'sonarr',
-            targetServer,
-            routing.anime
-          ) ?? routing.qualityProfile
-        );
+        server: targetServer,
+        tmdbMedia,
+        requester: requestUser,
+        seriesType,
+        animeSetting: media.animeSetting,
       };
-      const mapped = mappedFolder(targetServer, profileId ?? sentProfile());
-      if (mapped) {
-        rootFolder = mapped;
+      if (!managerFolder && (profileId || rootFolder)) {
+        // A folder without a profile goes with the profile it will be sent
+        // with: the requester's saved one, else the server's.
+        rootFolder =
+          mappedFolder(
+            targetServer,
+            profileId ?? sentDefaults(title).profileId
+          ) ?? rootFolder;
       }
+      ({ profileId, rootFolder, languageProfileId, tags } = withoutDefaults(
+        { profileId, rootFolder, languageProfileId, tags },
+        title,
+        ruleResult,
+        requestBody.tags
+      ));
     }
     if (
       overrideRulesResult.rootFolder ||
@@ -1199,9 +1166,9 @@ export class MediaRequest {
         modifiedBy: autoApproved ? user : undefined,
         is4k: requestBody.is4k,
         serverId: requestBody.serverId,
-        profileId: profileId,
-        rootFolder: rootFolder,
-        tags: tags,
+        profileId: profileId ?? undefined,
+        rootFolder: rootFolder ?? undefined,
+        tags: tags ?? undefined,
         seriesType,
         isAutoRequest: options.isAutoRequest ?? false,
         ignoreQuota,
@@ -1217,13 +1184,16 @@ export class MediaRequest {
       >;
       let requestedSeasons =
         requestBody.seasons === 'all'
-          ? tmdbMediaShow.seasons
+          ? (await shownSeasons(tmdbMediaShow))
               .filter(
                 (season) =>
                   season.season_number !== 0 && season.episode_count > 0
               )
               .map((season) => season.season_number)
-          : listedSeasons(requestBody.seasons as number[], tmdbMediaShow);
+          : listedSeasons(
+              requestBody.seasons as number[],
+              await requestableSeasons(tmdbMediaShow)
+            );
       if (!settings.main.enableSpecialEpisodes) {
         requestedSeasons = requestedSeasons.filter((sn) => sn > 0);
       }
@@ -1276,10 +1246,10 @@ export class MediaRequest {
         modifiedBy: autoApproved ? user : undefined,
         is4k: requestBody.is4k,
         serverId: requestBody.serverId,
-        profileId: profileId,
-        rootFolder: rootFolder,
-        languageProfileId: requestBody.languageProfileId,
-        tags: tags,
+        profileId: profileId ?? undefined,
+        rootFolder: rootFolder ?? undefined,
+        languageProfileId: languageProfileId ?? undefined,
+        tags: tags ?? undefined,
         seriesType,
         seasons: finalSeasons.map(
           (sn) =>

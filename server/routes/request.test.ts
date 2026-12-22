@@ -2877,6 +2877,19 @@ describe('default quality profiles and folders by profile', () => {
     assert.deepStrictEqual(sent(), [[GLASSWING, 5, '/ultra']]);
   });
 
+  /** Approves a request as an admin, which sends it. */
+  const approve = async (id: number) => {
+    const admin = await loginAs('admin@seerr.dev', 'test1234');
+    assert.strictEqual(
+      (await admin.post(`/request/${id}/approve`)).status,
+      200
+    );
+    // On Postgres it can still be sending after the reply.
+    for (let i = 0; i < 100 && !added.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+
   it('puts a mapped profile in its folder over the one someone else picked', async () => {
     getSettings().radarr[0].profileFolders = [
       { profileId: 5, rootFolder: '/ultra' },
@@ -2891,7 +2904,7 @@ describe('default quality profiles and folders by profile', () => {
       rootFolder: '/movies',
     });
     assert.strictEqual(res.status, 201);
-    assert.strictEqual(res.body.rootFolder, '/ultra');
+    assert.notStrictEqual(res.body.rootFolder, '/movies');
 
     // Edited back to another folder, it stays in the mapped one.
     res = await agent.put(`/request/${res.body.id}`).send({
@@ -2900,23 +2913,165 @@ describe('default quality profiles and folders by profile', () => {
       rootFolder: '/movies',
     });
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.rootFolder, '/ultra');
+    assert.notStrictEqual(res.body.rootFolder, '/movies');
+
+    await approve(res.body.id);
+    assert.deepStrictEqual(sent(), [[GLASSWING, 5, '/ultra']]);
   });
 
   it('follows the mapping for a folder picked without a profile', async () => {
     getSettings().radarr[0].profileFolders = [
       { profileId: 1, rootFolder: '/standard' },
     ];
-    const agent = await friendWith(
-      Permission.REQUEST | Permission.REQUEST_ADVANCED
-    );
+    const agent = await friendWith(advanced);
     const res = await agent.post('/request').send({
       mediaType: MediaType.MOVIE,
       mediaId: GLASSWING,
       rootFolder: '/movies',
     });
     assert.strictEqual(res.status, 201);
-    assert.strictEqual(res.body.rootFolder, '/standard');
+    assert.deepStrictEqual(sent(), [[GLASSWING, 1, '/standard']]);
+  });
+
+  describe('left as the request window filled them in', () => {
+    const untouched = {
+      mediaType: MediaType.MOVIE,
+      mediaId: GLASSWING,
+      serverId: 0,
+      profileId: 1,
+      rootFolder: '/movies',
+      tags: [],
+    };
+    const optionsOf = ({
+      profileId,
+      rootFolder,
+      tags,
+    }: Pick<MediaRequest, 'profileId' | 'rootFolder' | 'tags'>) => ({
+      profileId,
+      rootFolder,
+      tags,
+    });
+    const none = { profileId: null, rootFolder: null, tags: null };
+
+    it('follow the title being set as anime before it is sent', async () => {
+      const agent = await friendWith(
+        Permission.REQUEST | Permission.REQUEST_ADVANCED
+      );
+      const res = await agent.post('/request').send(untouched);
+      assert.strictEqual(res.status, 201);
+      assert.deepStrictEqual(optionsOf(res.body), none);
+
+      await getRepository(Media).update(res.body.media.id, {
+        animeSetting: true,
+      });
+      await approve(res.body.id);
+      assert.deepStrictEqual(sent(), [[GLASSWING, 9, '/anime-movies']]);
+    });
+
+    it('follow a change of the server’s defaults, after an edit too', async () => {
+      const agent = await friendWith(
+        Permission.REQUEST | Permission.REQUEST_ADVANCED
+      );
+      const { body } = await agent
+        .post('/request')
+        .send({ ...untouched, profileId: 5 });
+      assert.strictEqual(body.profileId, 5);
+
+      const res = await agent.put(`/request/${body.id}`).send(untouched);
+      assert.strictEqual(res.status, 200);
+      assert.deepStrictEqual(optionsOf(res.body), none);
+
+      Object.assign(getSettings().radarr[0], {
+        activeProfileId: 5,
+        activeDirectory: '/new-movies',
+      });
+      await approve(body.id);
+      assert.deepStrictEqual(sent(), [[GLASSWING, 5, '/new-movies']]);
+    });
+
+    it('stay when they were picked over a rule, or by one', async () => {
+      const agent = await friendWith(
+        Permission.REQUEST | Permission.REQUEST_ADVANCED
+      );
+      await getRepository(OverrideRule).save(
+        new OverrideRule({
+          radarrServiceId: 0,
+          genre: '99',
+          profileId: 5,
+          rootFolder: '/documentaries',
+          tags: '3',
+        })
+      );
+      const { body } = await agent
+        .post('/request')
+        .send({ ...untouched, mediaId: HARBOUR_LIGHTS });
+      const { profileId, rootFolder, tags } = untouched;
+      assert.deepStrictEqual(optionsOf(body), { profileId, rootFolder, tags });
+
+      const res = await agent
+        .put(`/request/${body.id}`)
+        .send({ ...untouched, profileId: 5, tags: [3] });
+      assert.deepStrictEqual(optionsOf(res.body), {
+        profileId: 5,
+        rootFolder,
+        tags: [3],
+      });
+    });
+
+    it('leave a folder a manager picked, when the requester edits', async () => {
+      configureSonarr([
+        {
+          id: 0,
+          isDefault: true,
+          is4k: false,
+          profileFolders: [{ profileId: 5, rootFolder: '/ultra' }],
+        },
+      ]);
+      const agent = await friendWith(Permission.REQUEST);
+      const { id } = await seedTvRequest(
+        await getRepository(User).findOneByOrFail({
+          email: 'friend@seerr.dev',
+        }),
+        [1]
+      );
+      await getRepository(MediaRequest).update(id, {
+        profileId: 5,
+        rootFolder: '/picked',
+      });
+
+      const res = await agent
+        .put(`/request/${id}`)
+        .send({ mediaType: MediaType.TV, seasons: [1, 2] });
+      assert.strictEqual(res.status, 200);
+      assert.strictEqual(res.body.rootFolder, '/picked');
+    });
+
+    it('keep what an edit leaves out', async () => {
+      configureRadarr([
+        { id: 0, isDefault: true, is4k: false },
+        {
+          id: 1,
+          isDefault: false,
+          is4k: false,
+          profileFolders: [{ profileId: 5, rootFolder: '/second' }],
+        },
+      ]);
+      const agent = await friendWith(
+        Permission.REQUEST | Permission.REQUEST_ADVANCED
+      );
+      const { body } = await agent
+        .post('/request')
+        .send({ ...untouched, serverId: 1, profileId: 5, tags: [7] });
+
+      const res = await agent
+        .put(`/request/${body.id}`)
+        .send({ mediaType: MediaType.MOVIE, rootFolder: '/elsewhere' });
+      assert.strictEqual(res.body.serverId, 1);
+      assert.strictEqual(res.body.profileId, 5);
+      assert.deepStrictEqual(res.body.tags, [7]);
+      // Its own server's mapping holds, not the default server's.
+      assert.strictEqual(res.body.rootFolder, null);
+    });
   });
 
   it("keeps a request manager's own folder, but not a rule's for a mapped profile", async () => {
@@ -2966,8 +3121,9 @@ describe('default quality profiles and folders by profile', () => {
       rootFolder: '/movies',
     });
     assert.strictEqual(res.status, 201);
-    assert.strictEqual(res.body.rootFolder, '/movies');
     assert.strictEqual(res.body.profileId, 5);
+    await approve(res.body.id);
+    assert.deepStrictEqual(sent(), [[GLASSWING, 5, '/movies']]);
   });
 });
 

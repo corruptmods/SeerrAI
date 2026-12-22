@@ -125,7 +125,10 @@ export class Watchlist implements WatchlistItem {
     if (!media) {
       media = new Media({
         tmdbId: tmdbMedia.id,
-        tvdbId: tmdbMedia.external_ids.tvdb_id,
+        tvdbId: await Media.freeTvdbId(
+          tmdbMedia.external_ids.tvdb_id,
+          tmdbMedia.id
+        ),
         mediaType: watchlistRequest.mediaType,
       });
     }

@@ -354,6 +354,42 @@ describe('scheduled jobs', () => {
     );
   });
 
+  it('runs a job by its default schedule when the saved one can’t be read', (t) => {
+    connect('plex');
+    stubEveryJob();
+    const errors = mock.method(logger, 'error');
+    const jobs = getSettings().jobs;
+    const defaults = structuredClone(jobs);
+    t.after(() => {
+      for (const id of Object.keys(defaults) as (keyof typeof defaults)[]) {
+        jobs[id].schedule = defaults[id].schedule;
+      }
+    });
+    const broken = {
+      'plex-full-scan': '0 0 1,1,2 * * *',
+      'radarr-scan': 'every night',
+      'sonarr-scan': '',
+    } as const;
+    for (const [id, saved] of Object.entries(broken)) {
+      jobs[id as keyof typeof broken].schedule = saved;
+    }
+
+    startJobs();
+    // Registered again, as when a server is added.
+    refreshMediaServerJobs();
+
+    for (const id of Object.keys(broken) as (keyof typeof broken)[]) {
+      const job = scheduledJobs.find((j) => j.id === id);
+      assert.equal(job?.cronSchedule, defaults[id].schedule);
+      assert.ok(job.job.nextInvocation(), `${id} never runs`);
+      assert.ok(
+        errors.mock.calls.some((c) =>
+          String(c.arguments[0]).includes(`schedule for ${job.name}`)
+        )
+      );
+    }
+  });
+
   it('scans every connected server once downloads are imported', async () => {
     connect('plex', 'jellyfin', 'emby');
     stubEveryJob();

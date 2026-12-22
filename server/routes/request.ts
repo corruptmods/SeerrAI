@@ -2,6 +2,10 @@ import { MusicBrainzBusyError } from '@server/api/musicbrainz';
 import RadarrAPI from '@server/api/servarr/radarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 import TheMovieDb from '@server/api/themoviedb';
+import type {
+  TmdbMovieDetails,
+  TmdbTvDetails,
+} from '@server/api/themoviedb/interfaces';
 import { REQUEST_BATCH_LIMIT } from '@server/constants/lists';
 import {
   DECLINE_REASON_MAX_LENGTH,
@@ -47,17 +51,22 @@ import {
   NotTheArtistsSongError,
   UnrequestableSongError,
 } from '@server/lib/music/requestSongs';
+import { lidarrTargets } from '@server/lib/music/requestTargets';
 import { getNotificationChannels } from '@server/lib/notificationChannels';
 import { releaseDelivery } from '@server/lib/notificationDelivery';
 import { Notification } from '@server/lib/notifications';
+import overrideRules from '@server/lib/overrideRules';
 import { Permission } from '@server/lib/permissions';
 import {
   playlistRequestGroups,
   withoutPlaylistRequests,
 } from '@server/lib/playlists/requestGroups';
+import type { RequestOptions } from '@server/lib/requestDefaults';
 import {
   choosesAdvancedOptions,
   editedRequestFolder,
+  targetServerFor,
+  withoutDefaults,
 } from '@server/lib/requestDefaults';
 import { estimateRequest, regionOf } from '@server/lib/requestEta';
 import { requestMissing } from '@server/lib/requestMissing';
@@ -72,6 +81,7 @@ import {
   changeRequestStatus,
   titleBlocklisted,
 } from '@server/lib/requestStatusChange';
+import { requestableSeasons } from '@server/lib/seriesMetadata';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
@@ -1156,8 +1166,12 @@ const editMusicRequest = async (
     where: { mediaId: media.id },
   });
   const currentIds = current.map((album) => album.albumMbid);
+  // A song asked for counts as its single.
+  const heldElsewhere = others.flatMap((other) =>
+    lidarrTargets(other).map((target) => target.mbId)
+  );
   const taken = new Set([
-    ...others.flatMap((other) => other.albums.map((a) => a.albumMbid)),
+    ...heldElsewhere,
     ...knownAlbums
       .filter(
         (album) =>
@@ -1220,9 +1234,10 @@ const editMusicRequest = async (
   if (dropped.length) {
     await albumRequestRepository.delete(dropped.map((album) => album.id));
     // An album nobody else wants is no longer pending.
-    const stillWanted = new Set(
-      others.flatMap((other) => other.albums.map((a) => a.albumMbid))
-    );
+    const stillWanted = new Set([
+      ...heldElsewhere,
+      ...songs.map((song) => song.singleMbid),
+    ]);
     for (const album of dropped) {
       const row = knownAlbums.find((known) => known.mbId === album.albumMbid);
       if (
@@ -1321,7 +1336,8 @@ requestRoutes.put<{ requestId: string }>(
 
         // Without advanced permission, keep the request's existing server,
         // profile, folder and tags.
-        if (!mayChooseAdvancedOptions(req.user)) {
+        const advanced = mayChooseAdvancedOptions(req.user);
+        if (!advanced) {
           req.body.serverId = request.serverId;
           req.body.profileId = request.profileId;
           req.body.rootFolder = request.rootFolder;
@@ -1390,15 +1406,70 @@ requestRoutes.put<{ requestId: string }>(
         // charged in full, not as a delta.
         const ownerChanging = requestUser.id !== previousOwnerId;
 
-        const editedFolder = () =>
-          editedRequestFolder({
-            editor: req.user,
+        // What's left out stays as it is.
+        const asked = <T>(given: T | undefined, current: T): T =>
+          given === undefined ? current : given;
+        const serverId = asked(req.body.serverId, request.serverId);
+
+        // As when a request is made, an option that only repeats the default
+        // isn't saved as chosen (withoutDefaults).
+        const setOptions = async (
+          tmdbMedia?: TmdbMovieDetails | TmdbTvDetails
+        ) => {
+          const profileId = asked(req.body.profileId, request.profileId);
+          let options: RequestOptions = {
+            profileId,
+            // Only someone changing options has the folder worked out again;
+            // a requester's season edit leaves a manager's pick alone.
+            rootFolder: advanced
+              ? editedRequestFolder({
+                  editor: req.user,
+                  type: request.type,
+                  serverId,
+                  is4k: request.is4k,
+                  profileId,
+                  rootFolder: asked(req.body.rootFolder, request.rootFolder),
+                })
+              : request.rootFolder,
+            languageProfileId: asked(
+              req.body.languageProfileId,
+              request.languageProfileId
+            ),
+            tags: asked(req.body.tags, request.tags),
+          };
+          const server = targetServerFor({
             type: request.type,
-            serverId: req.body.serverId,
+            serverId,
             is4k: request.is4k,
-            profileId: req.body.profileId,
-            rootFolder: req.body.rootFolder,
           });
+          if (tmdbMedia && server && advanced) {
+            const { animeSetting } = request.media;
+            const rule = await overrideRules({
+              mediaType: request.type,
+              is4k: request.is4k,
+              serviceId: server.id,
+              tmdbMedia,
+              requestUser,
+              tags: options.tags,
+              animeSetting: request.seriesType
+                ? request.seriesType === 'anime'
+                : animeSetting,
+            });
+            options = withoutDefaults(
+              options,
+              {
+                type: request.type,
+                server,
+                tmdbMedia,
+                requester: requestUser,
+                seriesType: request.seriesType,
+                animeSetting,
+              },
+              rule
+            );
+          }
+          Object.assign(request, { serverId, ...options });
+        };
 
         // Anime flag from the request dialog: omitted keeps the current value,
         // null reverts to the title's setting and detection. While anime is
@@ -1461,22 +1532,18 @@ requestRoutes.put<{ requestId: string }>(
               }
             }
 
-            request.serverId = req.body.serverId;
-            request.profileId = req.body.profileId;
-            request.rootFolder = editedFolder() as string;
-            request.tags = req.body.tags;
             setChosenSeriesType();
+            await setOptions(
+              await new TheMovieDb()
+                .getMovie({ movieId: request.media.tmdbId })
+                .catch(() => undefined)
+            );
             request.requestedBy = requestUser as User;
 
             await requestRepository.save(request);
             request.noteServerIssue();
           } else if (req.body.mediaType === MediaType.TV) {
             const mediaRepository = getRepository(Media);
-            request.serverId = req.body.serverId;
-            request.profileId = req.body.profileId;
-            request.rootFolder = editedFolder() as string;
-            request.languageProfileId = req.body.languageProfileId;
-            request.tags = req.body.tags;
             setChosenSeriesType();
             request.requestedBy = requestUser as User;
 
@@ -1490,12 +1557,14 @@ requestRoutes.put<{ requestId: string }>(
               });
             }
 
+            const show = await new TheMovieDb()
+              .getTvShow({ tvId: request.media.tmdbId })
+              .catch(() => undefined);
+            await setOptions(show);
             // Seasons the series has; with TMDB unreachable, each one once.
             const requestedSeasons = listedSeasons(
               askedSeasons,
-              await new TheMovieDb()
-                .getTvShow({ tvId: request.media.tmdbId })
-                .catch(() => ({}))
+              show && (await requestableSeasons(show))
             );
 
             // Same key as create, so an edit can't claim a season a new request

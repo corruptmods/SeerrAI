@@ -1,10 +1,38 @@
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { Blocklist } from '@server/entity/Blocklist';
+import Issue from '@server/entity/Issue';
 import Media from '@server/entity/Media';
+import { MediaRequest } from '@server/entity/MediaRequest';
 import { removeFromArr } from '@server/lib/arrRemoval';
 import { recordMediaDeletion } from '@server/lib/mediaDeletions';
 import logger from '@server/logger';
+import type { EntityManager } from 'typeorm';
+
+/**
+ * Release a title from the blocklist. Media that exists only because of the
+ * blocklist is removed; media with requests or issues is reset instead, since
+ * removing it would cascade-delete that history.
+ */
+export const releaseBlocklistedMedia = async (
+  mediaItem: Media,
+  manager: EntityManager = getRepository(Media).manager
+): Promise<void> => {
+  const media = { id: mediaItem.id };
+  const [requests, issues] = await Promise.all([
+    manager.getRepository(MediaRequest).countBy({ media }),
+    manager.getRepository(Issue).countBy({ media }),
+  ]);
+
+  if (requests || issues) {
+    await manager.getRepository(Media).update(mediaItem.id, {
+      status: MediaStatus.UNKNOWN,
+      status4k: MediaStatus.UNKNOWN,
+    });
+  } else {
+    await manager.getRepository(Media).remove(mediaItem);
+  }
+};
 
 export interface BlocklistRemovalResult {
   /** The servers it was removed from, e.g. "Radarr" or "4K Sonarr". */

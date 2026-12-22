@@ -9,8 +9,10 @@ import { getRepository } from '@server/datasource';
 import { Blocklist } from '@server/entity/Blocklist';
 import Media from '@server/entity/Media';
 import MediaDeletion from '@server/entity/MediaDeletion';
+import MediaEvent from '@server/entity/MediaEvent';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
+import { MediaEventType } from '@server/lib/mediaHistory';
 import { Permission } from '@server/lib/permissions';
 import BaseScanner from '@server/lib/scanners/baseScanner';
 import { getSettings } from '@server/lib/settings';
@@ -456,6 +458,22 @@ describe('a reason for blocklisting', () => {
     );
   });
 
+  it('finds a title whatever its capitals, on either engine', async () => {
+    await call('POST', '/api/v1/blocklist', {
+      tmdbId: 713,
+      mediaType: 'movie',
+      title: 'Static Garden',
+    });
+    const { body } = await call<{ results: { tmdbId: number }[] }>(
+      'GET',
+      '/api/v1/blocklist?search=static'
+    );
+    assert.deepEqual(
+      body.results.map((item) => item.tmdbId),
+      [713]
+    );
+  });
+
   it('pages the list at a hundred at most, and refuses a bad filter', async () => {
     const { status, body } = await call<{ pageInfo: { pageSize: number } }>(
       'GET',
@@ -646,6 +664,33 @@ describe('removing something from the blocklist', () => {
     assert.equal(await getRepository(MediaRequest).count(), 1);
     assert.equal(await getRepository(Media).countBy({ tmdbId: 802 }), 0);
     assert.equal(await getRepository(Blocklist).count(), 0);
+  });
+
+  it('records nothing when a collection could not come off the blocklist', async (t) => {
+    await call('POST', '/api/v1/blocklist/collection/5', {});
+    const original = Repository.prototype.remove;
+    const remove = t.mock.method(
+      Repository.prototype,
+      'remove',
+      async function (this: Repository<ObjectLiteral>, item: ObjectLiteral) {
+        if (item instanceof Media) {
+          throw new Error('disk full');
+        }
+        return original.call(this, item);
+      }
+    );
+
+    const { status } = await call('DELETE', '/api/v1/blocklist/collection/5');
+    remove.mock.restore();
+
+    assert.equal(status, 500);
+    assert.equal(await getRepository(Blocklist).count(), 2);
+    assert.equal(
+      await getRepository(MediaEvent).countBy({
+        type: MediaEventType.UNBLOCKLISTED,
+      }),
+      0
+    );
   });
 
   it('removes a title that only existed because it was blocklisted', async () => {

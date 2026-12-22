@@ -15,6 +15,7 @@ import {
 import dataSource from '@server/datasource';
 import { Blocklist } from '@server/entity/Blocklist';
 import Media from '@server/entity/Media';
+import { releaseBlocklistedMedia } from '@server/lib/blocklistRemoval';
 import type {
   RunnableScanner,
   StatusBase,
@@ -33,12 +34,19 @@ const keyOf = (mediaType: string, tmdbId: number) => `${mediaType}:${tmdbId}`;
 /** Already in the library: tags only keep new titles out. */
 const IN_LIBRARY = [MediaStatus.AVAILABLE, MediaStatus.PARTIALLY_AVAILABLE];
 
+interface FoundTitle {
+  mediaType: VideoMediaType;
+  tmdbId: number;
+  title: string;
+  tags: Set<string>;
+}
+
 class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
   private running = false;
   private progress = 0;
   private total = 0;
-  /** Titles this run found under each tag, by keyOf. */
-  private found = new Map<string, Set<string>>();
+  /** Titles this run found and the tags they're under, by keyOf. */
+  private found = new Map<string, FoundTitle>();
   /** A TMDB lookup failed, so not finding a title proves nothing. */
   private incomplete = false;
 
@@ -48,6 +56,11 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
     this.incomplete = false;
 
     try {
+      // TMDB is read before the transaction opens. SQLite has one connection
+      // for everyone, so whatever is saved while a transaction is open is
+      // undone with it when the job is cancelled or fails.
+      await this.findTitles();
+
       // Titles still matched keep their rows; only entries no tag matches
       // any more are removed, so titles aren't recreated (and shown as newly
       // added) on every run.
@@ -86,7 +99,7 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
     this.cancel();
   }
 
-  private async createBlocklistEntries(em: EntityManager) {
+  private async findTitles() {
     const tmdb = createTmdbWithBlocklistSettings();
 
     const settings = getSettings();
@@ -123,7 +136,6 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
       await this.processTagForType(
         MediaType.MOVIE,
         tag,
-        em,
         tmdb.getDiscoverMovies,
         MovieSortOptionsIterable,
         pageLimit
@@ -131,7 +143,6 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
       await this.processTagForType(
         MediaType.TV,
         tag,
-        em,
         tmdb.getDiscoverTv,
         TvSortOptionsIterable,
         pageLimit
@@ -160,7 +171,6 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
   private async processTagForType<S extends string>(
     type: VideoMediaType,
     tag: string,
-    em: EntityManager,
     getDiscover: (options: {
       page: number;
       sortBy?: S;
@@ -187,7 +197,7 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
       try {
         const response = await getDiscover({ page, sortBy, keywords: tag });
 
-        await this.processResults(response, tag, type, em);
+        this.noteResults(response, tag, type);
         await new Promise((res) => setTimeout(res, TMDB_API_DELAY_MS));
 
         this.progress++;
@@ -210,56 +220,62 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
     }
   }
 
-  private async processResults(
+  private noteResults(
     response: TmdbSearchMovieResponse | TmdbSearchTvResponse,
-    keywordId: string,
-    mediaType: VideoMediaType,
-    em: EntityManager
+    tag: string,
+    mediaType: VideoMediaType
   ) {
-    const blocklistRepository = em.getRepository(Blocklist);
-    const mediaRepository = em.getRepository(Media);
-
     for (const entry of response.results) {
       const key = keyOf(mediaType, entry.id);
-      const blocklistEntry = await blocklistRepository.findOne({
-        where: { tmdbId: entry.id, mediaType },
-      });
+      const title = this.found.get(key) ?? {
+        mediaType,
+        tmdbId: entry.id,
+        title: 'title' in entry ? entry.title : entry.name,
+        tags: new Set<string>(),
+      };
+      title.tags.add(tag);
+      this.found.set(key, title);
+    }
+  }
 
-      if (!blocklistEntry) {
-        const media = await mediaRepository.findOne({
-          where: { tmdbId: entry.id, mediaType },
-        });
-        if (media && IN_LIBRARY.includes(media.status)) {
-          continue;
-        }
-      }
-      this.found.set(key, (this.found.get(key) ?? new Set()).add(keywordId));
+  private async createBlocklistEntries(em: EntityManager) {
+    const blocklistRepository = em.getRepository(Blocklist);
 
-      if (blocklistEntry) {
-        // Skip manual blocklists; add this tag to the entry if it isn't there
-        // yet.
-        if (
-          blocklistEntry.blocklistedTags &&
-          !blocklistEntry.blocklistedTags.includes(`,${keywordId},`)
-        ) {
-          await blocklistRepository.update(blocklistEntry.id, {
-            blocklistedTags: `${blocklistEntry.blocklistedTags}${keywordId},`,
+    for (const { mediaType, tmdbId, title, tags } of this.found.values()) {
+      const where = { tmdbId, mediaType };
+      const entry = await blocklistRepository.findOne({ where });
+
+      if (entry) {
+        // Skip manual blocklists; add the tags the entry doesn't have yet.
+        const current = entry.blocklistedTags;
+        const added = [...tags].filter((tag) => !current?.includes(`,${tag},`));
+        if (current && added.length) {
+          await blocklistRepository.update(entry.id, {
+            blocklistedTags: `${current}${added.join(',')},`,
           });
         }
-      } else {
-        // Not blocklisted yet: add it.
-        await Blocklist.addToBlocklist(
-          {
-            blocklistRequest: {
-              mediaType,
-              title: 'title' in entry ? entry.title : entry.name,
-              tmdbId: entry.id,
-              blocklistedTags: `,${keywordId},`,
-            },
-          },
-          em
-        );
+        continue;
       }
+
+      const media = await em.getRepository(Media).findOne({ where });
+      if (
+        media &&
+        (IN_LIBRARY.includes(media.status) ||
+          IN_LIBRARY.includes(media.status4k))
+      ) {
+        continue;
+      }
+      await Blocklist.addToBlocklist(
+        {
+          blocklistRequest: {
+            mediaType,
+            title,
+            tmdbId,
+            blocklistedTags: `,${[...tags].join(',')},`,
+          },
+        },
+        em
+      );
     }
   }
 
@@ -288,7 +304,7 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
 
     const stale: Blocklist[] = [];
     for (const entry of tagged) {
-      const tags = this.found.get(keyOf(entry.mediaType, entry.tmdbId));
+      const tags = this.found.get(keyOf(entry.mediaType, entry.tmdbId))?.tags;
       if (!tags) {
         stale.push(entry);
         continue;
@@ -309,7 +325,7 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
       count: stale.length,
     });
     // Batched to keep queries small. Removing a title cascades to its
-    // blocklist entry; an entry left without a title is removed after.
+    // blocklist entry; one whose title stays or is missing is removed after.
     for (let i = 0; i < stale.length; i += 200) {
       const batch = stale.slice(i, i + 200);
       const media = await mediaRepository.find({
@@ -318,7 +334,9 @@ class BlocklistedTagProcessor implements RunnableScanner<StatusBase> {
           mediaType: entry.mediaType,
         })),
       });
-      await mediaRepository.remove(media);
+      for (const item of media) {
+        await releaseBlocklistedMedia(item, em);
+      }
       await blocklistRepository.delete({
         id: In(batch.map((entry) => entry.id)),
       });

@@ -195,7 +195,12 @@ export const X265_HD = named('x265-hd', 'x265 at 1080p or below', [
 ]);
 
 export const UPSCALED = named('upscaled', 'Upscaled', [
-  title('Upscaled', '\\b(upscal(e|ed|ing)|ai[ ._-]?upscaled?|regraded?)\\b'),
+  title(
+    'Upscaled',
+    '\\b(upscal(e|ed|er|ing)|(upscale)?re-?graded?|uprez|ai[ ._-]?(enhanced?|remaster(ed)?))\\b'
+  ),
+  // The tags AI upscalers put on their releases, as TRaSH Guides has them.
+  title('AI upscale tag', '\\b(AIU(P|S|PS))\\b'),
 ]);
 
 /** Releases whose name shows an unwanted language. */

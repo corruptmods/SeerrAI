@@ -511,6 +511,8 @@ below it on its own (`pnpm why <package>`).
 | `fast-uri >=3.1.9 <4` | [GHSA-w74x-v6f9-j3xg](https://github.com/advisories/GHSA-w74x-v6f9-j3xg), [GHSA-wjr9-j795-jxcr](https://github.com/advisories/GHSA-wjr9-j795-jxcr), [GHSA-xhq7-xmqj-769h](https://github.com/advisories/GHSA-xhq7-xmqj-769h), [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) | Through express-openapi-validator's ajv, which checks addresses in API requests; ajv wants 3.x |
 | `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
 | `css-what` `>=8.1.0 <9` | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) | Through email-templates' juice and cheerio, which only parse Seerr AI's own email styles. cheerio-select still asks for 6; 8 is ESM-only, which Node.js 26 loads from CommonJS, and both juice versions inline styles as before |
+| `parse5@7` `8.1.1` | [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) | Through email-templates' juice and cheerio, which only parse Seerr AI's own emails. They ask for 7, which has no fix; 8 is ESM-only, which Node.js 26 loads from CommonJS, and every email template comes out the same |
+| `node-schedule>cron-parser` `5.10.7` | [GHSA-r9w7-75q6-r884](https://github.com/advisories/GHSA-r9w7-75q6-r884) | Reads every job's schedule. node-schedule asks for 4, which has no fix, and is patched for 5's names (below) |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
 `compression` is a direct dependency, held at 1.8.2 for
@@ -524,6 +526,11 @@ merged sets the result's prototype). Seerr AI patches it instead
 through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix.
+
+node-schedule is patched too (`patches/node-schedule@2.1.2.patch`): it
+calls cron-parser 5 by its new names. Schedules run at the same times as with
+4; only a list that names a value twice (`1,1,2`) is now refused. Drop the
+patch and the override once node-schedule moves to cron-parser 5.
 
 TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
 query runner runs one query at a time on its connection

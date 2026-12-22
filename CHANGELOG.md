@@ -14,6 +14,11 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - How many failed downloads Backfill replaces for a title in a day (6), and how many the admin agent replaces (3), can now be set in Settings → Backfill → Advanced.
 - Clearing or deleting the admin agent's conversations no longer gives it a new day's worth of runs and downloads, and a go that ended because the AI account couldn't be used no longer counts as its one go on its own for a title.
 - When one Sonarr or Radarr server doesn't answer, the library sync carries on with the others instead of stopping. Nothing is reset while a server is unread.
+- **Quality presets:** the format that avoids upscaled releases also knows the tags AI upscalers use (AIUS, AIUP, AIUPS), and "upscaler", "re-graded", "uprez" and "AI enhanced" or "AI remastered" in a name, following TRaSH Guides.
+
+### Security
+
+- Two packages with security advisories are updated: parse5, which reads Seerr AI's own emails when styling them, and cron-parser, which reads the job schedules.
 
 ### Fixed
 

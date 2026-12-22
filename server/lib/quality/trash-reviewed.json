@@ -1,6 +1,6 @@
 {
-  "commit": "d24f13ceea5e82ccc20d08b7814fca93840e4046",
-  "date": "2026-10-28T04:27:32Z",
+  "commit": "246d7a82c141eb7bbeebed5adb1c5918d4877e61",
+  "date": "2026-12-21T21:47:36Z",
   "facts": {
     "radarr": {
       "profiles": {
@@ -118,7 +118,7 @@
         "Repack/Proper": "659626840809f596",
         "HDR": "dcecc629a4914e96",
         "x265 (HD)": "5fd56b316fd22aa9",
-        "Upscaled": "626ca9049fcab0eb",
+        "Upscaled": "554dfade8f8b5e88",
         "AV1": "c6c2339ce391a013",
         "Language: Not English": "9c5f4808cf47931c",
         "Language: Not Original": "cba4a160632d984d",
@@ -280,7 +280,7 @@
         "Repack/Proper": "659626840809f596",
         "HDR": "dcecc629a4914e96",
         "x265 (HD)": "5fd56b316fd22aa9",
-        "Upscaled": "864ade7eeeaf6e9d",
+        "Upscaled": "90a3fe425d883e67",
         "AV1": "c6c2339ce391a013",
         "Language: Not English": "9c5f4808cf47931c",
         "Language: Not Original": "cba4a160632d984d",

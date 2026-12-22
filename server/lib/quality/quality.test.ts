@@ -34,7 +34,7 @@ import {
   undo,
 } from '@server/lib/quality/engine';
 import { noteGrab } from '@server/lib/quality/notes';
-import { LAST_RESORT, NEVER } from '@server/lib/quality/presets';
+import { LAST_RESORT, NEVER, UPSCALED } from '@server/lib/quality/presets';
 import { runStepDown } from '@server/lib/quality/stepDown';
 import type { TrashData } from '@server/lib/quality/trash';
 import * as trashModule from '@server/lib/quality/trash';
@@ -433,6 +433,36 @@ describe("Seerr AI's own presets", () => {
       anime?.formats.find((f) => f.key === 'seerr:dual-audio')?.score,
       1000
     );
+  });
+
+  it('know an upscaled release by its words or its tag', () => {
+    const patterns = (UPSCALED.format.specifications ?? []).map(
+      (spec) =>
+        new RegExp(String((spec.fields as { value: unknown }[])[0].value), 'i')
+    );
+    const upscaled = (name: string) => patterns.some((p) => p.test(name));
+    for (const name of [
+      'Glasswing.2024.2160p.Upscaled.x265-GRP',
+      'Glasswing.2024.2160p.AI.Upscale.x265-GRP',
+      'Glasswing.2024.2160p.The.Upscaler.x265-GRP',
+      'Glasswing.2024.2160p.Re-graded.x265-GRP',
+      'Glasswing.2024.2160p.UpscaleRegrade.x265-GRP',
+      'Glasswing.2024.2160p.UpRez.x265-GRP',
+      'Glasswing.2024.2160p.AI-Enhanced.x265-GRP',
+      'Glasswing.2024.2160p.x265-AIUS',
+      'Glasswing.2024.2160p.AIUP.x265-GRP',
+      'Glasswing.2024.2160p.AIUPS.x265-GRP',
+    ]) {
+      assert.ok(upscaled(name), name);
+    }
+    for (const name of [
+      'Glasswing.2024.2160p.WEB-DL.x265-GRP',
+      'Harbour.Lights.S01E01.Degraded.1080p.WEB.h264-GRP',
+      'Harbour.Lights.2024.Remastered.1080p.BluRay-GRP',
+      'The.Upgrade.2024.1080p.WEB.h264-GRP',
+    ]) {
+      assert.ok(!upscaled(name), name);
+    }
   });
 
   it('keep exact scores with no usenet preference, and follow the other choices', () => {

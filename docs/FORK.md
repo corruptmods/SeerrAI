@@ -306,8 +306,8 @@ any failing test exits with 1.
 `.github/workflows/ci.yml` runs on every push and pull request to `dev` and
 `main`: lint, formatting, types, translations in sync with the code
 (`node bin/check-i18n.js`), a build, and the whole suite on SQLite. On
-pushes it also runs the suite on Postgres, one file at a time, which takes
-about an hour. A red cross on a commit links to the log of what failed.
+pushes it also runs the suite on Postgres, one file at a time, split into
+three jobs side by side (`pnpm test --shard 1/3` runs the first third). A red cross on a commit links to the log of what failed.
 
 `real-clients.yml` runs alongside it: the download client code against the
 real clients, not stand-ins (Deluge, qBittorrent, Transmission, SABnzbd and

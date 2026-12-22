@@ -17,6 +17,7 @@ import type { VideoMediaType } from '@server/constants/media';
 import type { WatchlistResponse } from '@server/interfaces/api/discoverInterfaces';
 import type {
   QuotaResponse,
+  QuotaStatus,
   UserRequestsResponse,
   UserWatchDataResponse,
 } from '@server/interfaces/api/userInterfaces';
@@ -46,6 +47,66 @@ const messages = defineMessages('components.UserProfile', {
 });
 
 type MediaTitle = MovieDetails | TvDetails;
+
+/** A request limit: how much of it is left, or that there is none. */
+const QuotaTile = ({ quota, label }: { quota: QuotaStatus; label: string }) => {
+  const intl = useIntl();
+  return (
+    <div
+      className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
+        quota.restricted
+          ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
+          : 'ring-gray-700'
+      } sm:p-6`}
+    >
+      <dt
+        className={`text-sm font-bold wrap-break-word ${
+          quota.restricted ? 'text-red-500' : 'text-gray-300'
+        }`}
+      >
+        {quota.limit
+          ? intl.formatMessage(messages.pastdays, {
+              type: label,
+              days: quota.days,
+            })
+          : label}
+      </dt>
+      <dd
+        className={`mt-1 flex items-center text-sm ${
+          quota.restricted ? 'text-danger-text' : 'text-strong'
+        }`}
+      >
+        {quota.limit ? (
+          <>
+            <ProgressCircle
+              progress={Math.round(
+                ((quota.remaining ?? 0) / (quota.limit ?? 1)) * 100
+              )}
+              useHeatLevel
+              className="mr-2 h-8 w-8"
+            />
+            <div>
+              {intl.formatMessage(messages.requestsperdays, {
+                limit: (
+                  <span className="text-3xl font-semibold">
+                    {intl.formatMessage(messages.limit, {
+                      remaining: quota.remaining,
+                      limit: quota.limit,
+                    })}
+                  </span>
+                ),
+              })}
+            </div>
+          </>
+        ) : (
+          <span className="text-3xl font-semibold">
+            {intl.formatMessage(messages.unlimited)}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+};
 
 const UserProfile = () => {
   const intl = useIntl();
@@ -190,174 +251,19 @@ const UserProfile = () => {
                   </Link>
                 </dd>
               </div>
-              <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                  quota.movie.restricted
-                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                    : 'ring-gray-700'
-                } sm:p-6`}
-              >
-                <dt
-                  className={`text-sm font-bold wrap-break-word ${
-                    quota.movie.restricted ? 'text-red-500' : 'text-gray-300'
-                  }`}
-                >
-                  {quota.movie.limit
-                    ? intl.formatMessage(messages.pastdays, {
-                        type: intl.formatMessage(messages.movierequests),
-                        days: quota?.movie.days,
-                      })
-                    : intl.formatMessage(messages.movierequests)}
-                </dt>
-                <dd
-                  className={`mt-1 flex items-center text-sm ${
-                    quota.movie.restricted ? 'text-danger-text' : 'text-strong'
-                  }`}
-                >
-                  {quota.movie.limit ? (
-                    <>
-                      <ProgressCircle
-                        progress={Math.round(
-                          ((quota?.movie.remaining ?? 0) /
-                            (quota?.movie.limit ?? 1)) *
-                            100
-                        )}
-                        useHeatLevel
-                        className="mr-2 h-8 w-8"
-                      />
-                      <div>
-                        {intl.formatMessage(messages.requestsperdays, {
-                          limit: (
-                            <span className="text-3xl font-semibold">
-                              {intl.formatMessage(messages.limit, {
-                                remaining: quota.movie.remaining,
-                                limit: quota.movie.limit,
-                              })}
-                            </span>
-                          ),
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-3xl font-semibold">
-                      {intl.formatMessage(messages.unlimited)}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                  quota.tv.restricted
-                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                    : 'ring-gray-700'
-                } sm:p-6`}
-              >
-                <dt
-                  className={`text-sm font-bold wrap-break-word ${
-                    quota.tv.restricted ? 'text-red-500' : 'text-gray-300'
-                  }`}
-                >
-                  {quota.tv.limit
-                    ? intl.formatMessage(messages.pastdays, {
-                        type: intl.formatMessage(messages.seriesrequest),
-                        days: quota?.tv.days,
-                      })
-                    : intl.formatMessage(messages.seriesrequest)}
-                </dt>
-                <dd
-                  className={`mt-1 flex items-center text-sm ${
-                    quota.tv.restricted ? 'text-danger-text' : 'text-strong'
-                  }`}
-                >
-                  {quota.tv.limit ? (
-                    <>
-                      <ProgressCircle
-                        progress={Math.round(
-                          ((quota?.tv.remaining ?? 0) /
-                            (quota?.tv.limit ?? 1)) *
-                            100
-                        )}
-                        useHeatLevel
-                        className="mr-2 h-8 w-8"
-                      />
-                      <div>
-                        {intl.formatMessage(messages.requestsperdays, {
-                          limit: (
-                            <span className="text-3xl font-semibold">
-                              {intl.formatMessage(messages.limit, {
-                                remaining: quota.tv.remaining,
-                                limit: quota.tv.limit,
-                              })}
-                            </span>
-                          ),
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-3xl font-semibold">
-                      {intl.formatMessage(messages.unlimited)}
-                    </span>
-                  )}
-                </dd>
-              </div>
+              <QuotaTile
+                quota={quota.movie}
+                label={intl.formatMessage(messages.movierequests)}
+              />
+              <QuotaTile
+                quota={quota.tv}
+                label={intl.formatMessage(messages.seriesrequest)}
+              />
               {showMusic && (
-                <div
-                  className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                    quota.music.restricted
-                      ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                      : 'ring-gray-700'
-                  } sm:p-6`}
-                >
-                  <dt
-                    className={`text-sm font-bold wrap-break-word ${
-                      quota.music.restricted ? 'text-red-500' : 'text-gray-300'
-                    }`}
-                  >
-                    {quota.music.limit
-                      ? intl.formatMessage(messages.pastdays, {
-                          type: intl.formatMessage(messages.musicrequests),
-                          days: quota?.music.days,
-                        })
-                      : intl.formatMessage(messages.musicrequests)}
-                  </dt>
-                  <dd
-                    className={`mt-1 flex items-center text-sm ${
-                      quota.music.restricted
-                        ? 'text-danger-text'
-                        : 'text-strong'
-                    }`}
-                  >
-                    {quota.music.limit ? (
-                      <>
-                        <ProgressCircle
-                          progress={Math.round(
-                            ((quota?.music.remaining ?? 0) /
-                              (quota?.music.limit ?? 1)) *
-                              100
-                          )}
-                          useHeatLevel
-                          className="mr-2 h-8 w-8"
-                        />
-                        <div>
-                          {intl.formatMessage(messages.requestsperdays, {
-                            limit: (
-                              <span className="text-3xl font-semibold">
-                                {intl.formatMessage(messages.limit, {
-                                  remaining: quota.music.remaining,
-                                  limit: quota.music.limit,
-                                })}
-                              </span>
-                            ),
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <span className="text-3xl font-semibold">
-                        {intl.formatMessage(messages.unlimited)}
-                      </span>
-                    )}
-                  </dd>
-                </div>
+                <QuotaTile
+                  quota={quota.music}
+                  label={intl.formatMessage(messages.musicrequests)}
+                />
               )}
             </dl>
           </div>

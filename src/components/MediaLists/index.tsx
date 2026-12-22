@@ -11,6 +11,7 @@ import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import {
   FilmIcon,
   MusicalNoteIcon,
@@ -86,12 +87,10 @@ const MediaLists = () => {
       setSharing({ id: data.id, name: data.name });
     } catch (e) {
       // Report failures, or the button appears to do nothing.
-      const detail =
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-        (e instanceof Error ? e.message : String(e));
-
       addToast(
-        <span>{intl.formatMessage(messages.createfailed, { detail })}</span>,
+        <span>
+          {intl.formatMessage(messages.createfailed, { detail: detailOf(e) })}
+        </span>,
         {
           appearance: 'error',
           autoDismiss: true,

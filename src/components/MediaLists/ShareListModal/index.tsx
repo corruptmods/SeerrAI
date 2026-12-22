@@ -4,6 +4,7 @@ import useAi from '@app/hooks/useAi';
 import useDebouncedState from '@app/hooks/useDebouncedState';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
@@ -98,10 +99,7 @@ const ShareListModal = ({
       });
       onComplete();
     } catch (e) {
-      setError(
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-          (e instanceof Error ? e.message : String(e))
-      );
+      setError(detailOf(e));
     } finally {
       setSaving(false);
     }
@@ -120,10 +118,7 @@ const ShareListModal = ({
       });
       onComplete();
     } catch (e) {
-      setError(
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-          (e instanceof Error ? e.message : String(e))
-      );
+      setError(detailOf(e));
     } finally {
       setSaving(false);
     }

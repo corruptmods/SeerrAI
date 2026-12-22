@@ -8,6 +8,7 @@ import { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { BookmarkIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { BookmarkIcon as BookmarkFilledIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
@@ -86,11 +87,10 @@ const AddCollectionToList = ({
   const wholeOnSome = [...onList.values()].some((films) => films.size >= total);
 
   const reportError = (e: unknown) => {
-    const detail =
-      (axios.isAxiosError(e) && e.response?.data?.message) ||
-      (e instanceof Error ? e.message : String(e));
     addToast(
-      <span>{intl.formatMessage(listMessages.failed, { detail })}</span>,
+      <span>
+        {intl.formatMessage(listMessages.failed, { detail: detailOf(e) })}
+      </span>,
       { appearance: 'error', autoDismiss: true }
     );
   };

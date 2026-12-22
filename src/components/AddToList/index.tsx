@@ -6,6 +6,7 @@ import useClickOutside from '@app/hooks/useClickOutside';
 import { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import { BookmarkIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { BookmarkIcon as BookmarkFilledIcon } from '@heroicons/react/24/solid';
@@ -88,14 +89,15 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
   const isInAnyList = containing.size > 0;
 
   const reportError = (e: unknown) => {
-    const detail =
-      (axios.isAxiosError(e) && e.response?.data?.message) ||
-      (e instanceof Error ? e.message : String(e));
-
-    addToast(<span>{intl.formatMessage(messages.failed, { detail })}</span>, {
-      appearance: 'error',
-      autoDismiss: true,
-    });
+    addToast(
+      <span>
+        {intl.formatMessage(messages.failed, { detail: detailOf(e) })}
+      </span>,
+      {
+        appearance: 'error',
+        autoDismiss: true,
+      }
+    );
   };
 
   /** Says whether the add requested the title, or why it couldn't. */

@@ -8,6 +8,7 @@ import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import type { MediaServerKind } from '@server/constants/server';
 import type {
@@ -38,10 +39,6 @@ const messages = defineMessages(
     noAccounts: 'They have no account on a connected media server.',
   }
 );
-
-const errorOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
 
 type Choices = Partial<Record<MediaServerKind, AccessSet>>;
 
@@ -119,7 +116,7 @@ const UserLibrarySettings = () => {
         addToast(
           intl.formatMessage(messages.saveFailed, {
             server: SERVER_NAMES[kind],
-            detail: errorOf(e),
+            detail: detailOf(e),
           }),
           { appearance: 'error', autoDismiss: true }
         );
@@ -152,7 +149,7 @@ const UserLibrarySettings = () => {
           })}
         </p>
       </div>
-      {error && <Alert type="error" title={errorOf(error)} />}
+      {error && <Alert type="error" title={detailOf(error)} />}
       {data && !data.length && (
         <p className="text-sm text-gray-400">
           {intl.formatMessage(messages.noAccounts)}

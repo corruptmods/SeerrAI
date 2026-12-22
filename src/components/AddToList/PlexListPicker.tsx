@@ -3,12 +3,12 @@ import type {
   PlexListSummary,
 } from '@app/components/MediaLists/PlexLists';
 import {
-  detailOf,
   MAX_PLEX_LIST_NAME,
   messages as plexMessages,
 } from '@app/components/MediaLists/PlexLists';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { PlusIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { useState } from 'react';

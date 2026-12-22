@@ -1,5 +1,6 @@
 import Modal from '@app/components/Common/Modal';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
@@ -42,9 +43,7 @@ const PlaylistLinkModal = ({
     } catch (e) {
       setError(
         intl.formatMessage(messages.failed, {
-          detail:
-            (axios.isAxiosError(e) && e.response?.data?.message) ||
-            (e instanceof Error ? e.message : String(e)),
+          detail: detailOf(e),
         })
       );
     } finally {

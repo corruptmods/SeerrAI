@@ -98,6 +98,123 @@ interface ManageSlideOverTvProps extends CommonProps {
 export type ManageSlideOverProps =
   ManageSlideOverMovieProps | ManageSlideOverTvProps;
 
+/** How often the title was played and by whom, with its Tautulli page. */
+const WatchStats = ({
+  stats,
+  tautulliUrl,
+}: {
+  stats: MediaWatchDataResponse['data'];
+  tautulliUrl?: string;
+}) => {
+  const intl = useIntl();
+  const { user: currentUser } = useUser();
+
+  const styledPlayCount = (playCount: number): JSX.Element => {
+    return (
+      <>
+        {intl.formatMessage(messages.plays, {
+          playCount,
+          strong: (msg: React.ReactNode) => (
+            <strong className="text-2xl font-semibold">{msg}</strong>
+          ),
+        })}
+      </>
+    );
+  };
+
+  if (!stats && !tautulliUrl) {
+    return null;
+  }
+
+  return (
+    <div>
+      {stats && (
+        <div
+          className={`grid grid-cols-1 divide-y divide-gray-700 overflow-hidden border-gray-700 text-sm text-gray-300 shadow-sm ${
+            tautulliUrl ? 'rounded-t-md border-x border-t' : 'rounded-md border'
+          }`}
+        >
+          <div className="grid grid-cols-3 divide-x divide-gray-700">
+            <div className="px-4 py-3">
+              <div className="font-bold">
+                {intl.formatMessage(messages.pastdays, {
+                  days: 7,
+                })}
+              </div>
+              <div className="text-strong">
+                {styledPlayCount(stats.playCount7Days)}
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="font-bold">
+                {intl.formatMessage(messages.pastdays, {
+                  days: 30,
+                })}
+              </div>
+              <div className="text-strong">
+                {styledPlayCount(stats.playCount30Days)}
+              </div>
+            </div>
+            <div className="px-4 py-3">
+              <div className="font-bold">
+                {intl.formatMessage(messages.alltime)}
+              </div>
+              <div className="text-strong">
+                {styledPlayCount(stats.playCount)}
+              </div>
+            </div>
+          </div>
+          {!!stats.users.length && (
+            <div className="space-x-2 flex flex-row px-4 pt-3 pb-2">
+              <span className="shrink-0 leading-8 font-bold">
+                {intl.formatMessage(messages.playedby)}
+              </span>
+              <span className="flex flex-row flex-wrap">
+                {stats.users.map((user) => (
+                  <Link
+                    href={
+                      currentUser?.id === user.id
+                        ? '/profile'
+                        : `/users/${user.id}`
+                    }
+                    key={`watch-user-${user.id}`}
+                    className="z-0 -mr-2 mb-1 shrink-0 hover:z-50"
+                  >
+                    <Tooltip
+                      key={`watch-user-${user.id}`}
+                      content={user.displayName}
+                    >
+                      <CachedImage
+                        type="avatar"
+                        src={user.avatar}
+                        alt={user.displayName}
+                        className="h-8 w-8 scale-100 transform-gpu rounded-full object-cover ring-1 ring-gray-500 transition duration-300 hover:scale-105"
+                        width={32}
+                        height={32}
+                      />
+                    </Tooltip>
+                  </Link>
+                ))}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      {tautulliUrl && (
+        <a href={tautulliUrl} target="_blank" rel="noreferrer">
+          <Button
+            buttonType="ghost"
+            className={`w-full ${stats ? 'rounded-t-none' : ''}`}
+          >
+            <Bars4Icon />
+            <span>{intl.formatMessage(messages.opentautulli)}</span>
+          </Button>
+        </a>
+      )}
+    </div>
+  );
+};
+
 const ManageSlideOver = ({
   show,
   mediaType,
@@ -105,7 +222,7 @@ const ManageSlideOver = ({
   data,
   revalidate,
 }: ManageSlideOverProps) => {
-  const { user: currentUser, hasPermission } = useUser();
+  const { hasPermission } = useUser();
   const intl = useIntl();
   const { addToast } = useToasts();
   const { run, isBusy } = useRequestAction();
@@ -163,50 +280,15 @@ const ManageSlideOver = ({
     }
   };
 
-  const isDefaultService = () => {
-    if (data.mediaInfo) {
-      if (data.mediaInfo.mediaType === MediaType.MOVIE) {
-        return (
-          radarrData?.find(
-            (radarr) =>
-              radarr.isDefault && radarr.id === data.mediaInfo?.serviceId
-          ) !== undefined
-        );
-      } else {
-        return (
-          sonarrData?.find(
-            (sonarr) =>
-              sonarr.isDefault && sonarr.id === data.mediaInfo?.serviceId
-          ) !== undefined
-        );
-      }
-    }
-    return false;
-  };
-
-  const isDefault4kService = () => {
-    if (data.mediaInfo) {
-      if (data.mediaInfo.mediaType === MediaType.MOVIE) {
-        return (
-          radarrData?.find(
-            (radarr) =>
-              radarr.isDefault &&
-              radarr.is4k &&
-              radarr.id === data.mediaInfo?.serviceId4k
-          ) !== undefined
-        );
-      } else {
-        return (
-          sonarrData?.find(
-            (sonarr) =>
-              sonarr.isDefault &&
-              sonarr.is4k &&
-              sonarr.id === data.mediaInfo?.serviceId4k
-          ) !== undefined
-        );
-      }
-    }
-    return false;
+  /** Whether the title is on the default server, the one it can be removed from. */
+  const isDefaultService = (is4k = false) => {
+    const serviceId = data.mediaInfo?.[is4k ? 'serviceId4k' : 'serviceId'];
+    const servers: (RadarrSettings | SonarrSettings)[] | undefined =
+      data.mediaInfo?.mediaType === MediaType.MOVIE ? radarrData : sonarrData;
+    return !!servers?.some(
+      (server) =>
+        server.isDefault && (!is4k || server.is4k) && server.id === serviceId
+    );
   };
 
   const markAvailable = async (is4k = false) => {
@@ -232,19 +314,6 @@ const ManageSlideOver = ({
     data.mediaInfo?.issues?.filter(
       (issue) => issue.status === IssueStatus.OPEN
     ) ?? [];
-
-  const styledPlayCount = (playCount: number): JSX.Element => {
-    return (
-      <>
-        {intl.formatMessage(messages.plays, {
-          playCount,
-          strong: (msg: React.ReactNode) => (
-            <strong className="text-2xl font-semibold">{msg}</strong>
-          ),
-        })}
-      </>
-    );
-  };
 
   return (
     <SlideOver
@@ -382,103 +451,10 @@ const ManageSlideOver = ({
                 {intl.formatMessage(messages.manageModalMedia)}
               </h3>
               <div className="space-y-2">
-                {(watchData?.data || data.mediaInfo?.tautulliUrl) && (
-                  <div>
-                    {!!watchData?.data && (
-                      <div
-                        className={`grid grid-cols-1 divide-y divide-gray-700 overflow-hidden border-gray-700 text-sm text-gray-300 shadow-sm ${
-                          data.mediaInfo?.tautulliUrl
-                            ? 'rounded-t-md border-x border-t'
-                            : 'rounded-md border'
-                        }`}
-                      >
-                        <div className="grid grid-cols-3 divide-x divide-gray-700">
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.pastdays, {
-                                days: 7,
-                              })}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(watchData.data.playCount7Days)}
-                            </div>
-                          </div>
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.pastdays, {
-                                days: 30,
-                              })}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(watchData.data.playCount30Days)}
-                            </div>
-                          </div>
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.alltime)}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(watchData.data.playCount)}
-                            </div>
-                          </div>
-                        </div>
-                        {!!watchData.data.users.length && (
-                          <div className="space-x-2 flex flex-row px-4 pt-3 pb-2">
-                            <span className="shrink-0 leading-8 font-bold">
-                              {intl.formatMessage(messages.playedby)}
-                            </span>
-                            <span className="flex flex-row flex-wrap">
-                              {watchData.data.users.map((user) => (
-                                <Link
-                                  href={
-                                    currentUser?.id === user.id
-                                      ? '/profile'
-                                      : `/users/${user.id}`
-                                  }
-                                  key={`watch-user-${user.id}`}
-                                  className="z-0 -mr-2 mb-1 shrink-0 hover:z-50"
-                                >
-                                  <Tooltip
-                                    key={`watch-user-${user.id}`}
-                                    content={user.displayName}
-                                  >
-                                    <CachedImage
-                                      type="avatar"
-                                      src={user.avatar}
-                                      alt={user.displayName}
-                                      className="h-8 w-8 scale-100 transform-gpu rounded-full object-cover ring-1 ring-gray-500 transition duration-300 hover:scale-105"
-                                      width={32}
-                                      height={32}
-                                    />
-                                  </Tooltip>
-                                </Link>
-                              ))}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {data.mediaInfo?.tautulliUrl && (
-                      <a
-                        href={data.mediaInfo.tautulliUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Button
-                          buttonType="ghost"
-                          className={`w-full ${
-                            watchData?.data ? 'rounded-t-none' : ''
-                          }`}
-                        >
-                          <Bars4Icon />
-                          <span>
-                            {intl.formatMessage(messages.opentautulli)}
-                          </span>
-                        </Button>
-                      </a>
-                    )}
-                  </div>
-                )}
+                <WatchStats
+                  stats={watchData?.data}
+                  tautulliUrl={data.mediaInfo?.tautulliUrl}
+                />
                 {data.mediaInfo?.serviceUrl && (
                   <a
                     href={data?.mediaInfo?.serviceUrl}
@@ -542,105 +518,10 @@ const ManageSlideOver = ({
                 {intl.formatMessage(messages.manageModalMedia4k)}
               </h3>
               <div className="space-y-2">
-                {(watchData?.data4k || data.mediaInfo?.tautulliUrl4k) && (
-                  <div>
-                    {watchData?.data4k && (
-                      <div
-                        className={`grid grid-cols-1 divide-y divide-gray-700 overflow-hidden border-gray-700 text-sm text-gray-300 shadow-sm ${
-                          data.mediaInfo?.tautulliUrl4k
-                            ? 'rounded-t-md border-x border-t'
-                            : 'rounded-md border'
-                        }`}
-                      >
-                        <div className="grid grid-cols-3 divide-x divide-gray-700">
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.pastdays, {
-                                days: 7,
-                              })}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(watchData.data4k.playCount7Days)}
-                            </div>
-                          </div>
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.pastdays, {
-                                days: 30,
-                              })}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(
-                                watchData.data4k.playCount30Days
-                              )}
-                            </div>
-                          </div>
-                          <div className="px-4 py-3">
-                            <div className="font-bold">
-                              {intl.formatMessage(messages.alltime)}
-                            </div>
-                            <div className="text-strong">
-                              {styledPlayCount(watchData.data4k.playCount)}
-                            </div>
-                          </div>
-                        </div>
-                        {!!watchData.data4k.users.length && (
-                          <div className="space-x-2 flex flex-row px-4 pt-3 pb-2">
-                            <span className="shrink-0 leading-8 font-bold">
-                              {intl.formatMessage(messages.playedby)}
-                            </span>
-                            <span className="flex flex-row flex-wrap">
-                              {watchData.data4k.users.map((user) => (
-                                <Link
-                                  href={
-                                    currentUser?.id === user.id
-                                      ? '/profile'
-                                      : `/users/${user.id}`
-                                  }
-                                  key={`watch-user-${user.id}`}
-                                  className="z-0 -mr-2 mb-1 shrink-0 hover:z-50"
-                                >
-                                  <Tooltip
-                                    key={`watch-user-${user.id}`}
-                                    content={user.displayName}
-                                  >
-                                    <CachedImage
-                                      type="avatar"
-                                      src={user.avatar}
-                                      alt={user.displayName}
-                                      className="h-8 w-8 scale-100 transform-gpu rounded-full object-cover ring-1 ring-gray-500 transition duration-300 hover:scale-105"
-                                      width={32}
-                                      height={32}
-                                    />
-                                  </Tooltip>
-                                </Link>
-                              ))}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {data.mediaInfo?.tautulliUrl4k && (
-                      <a
-                        href={data.mediaInfo.tautulliUrl4k}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Button
-                          buttonType="ghost"
-                          className={`w-full ${
-                            watchData?.data4k ? 'rounded-t-none' : ''
-                          }`}
-                        >
-                          <Bars4Icon />
-                          <span>
-                            {intl.formatMessage(messages.opentautulli)}
-                          </span>
-                        </Button>
-                      </a>
-                    )}
-                  </div>
-                )}
+                <WatchStats
+                  stats={watchData?.data4k}
+                  tautulliUrl={data.mediaInfo?.tautulliUrl4k}
+                />
                 {data?.mediaInfo?.serviceUrl4k && (
                   <>
                     <a
@@ -658,7 +539,7 @@ const ManageSlideOver = ({
                         </span>
                       </Button>
                     </a>
-                    {isDefault4kService() && (
+                    {isDefaultService(true) && (
                       <div>
                         <ConfirmButton
                           onClick={() => deleteMediaFile(true)}

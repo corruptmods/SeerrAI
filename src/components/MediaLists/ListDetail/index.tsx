@@ -16,6 +16,7 @@ import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import type { ListSort } from '@app/utils/listSort';
 import {
   DEFAULT_LIST_SORT,
@@ -158,14 +159,13 @@ const ListDetail = () => {
 
   // Reports the error and reloads, so the page shows what is saved.
   const showFailure = (e: unknown) => {
-    const detail =
-      (axios.isAxiosError(e) && e.response?.data?.message) ||
-      (e instanceof Error ? e.message : String(e));
-
-    addToast(intl.formatMessage(messages.actionfailed, { detail }), {
-      appearance: 'error',
-      autoDismiss: true,
-    });
+    addToast(
+      intl.formatMessage(messages.actionfailed, { detail: detailOf(e) }),
+      {
+        appearance: 'error',
+        autoDismiss: true,
+      }
+    );
     mutate();
   };
 

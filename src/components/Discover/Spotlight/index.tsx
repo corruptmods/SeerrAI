@@ -3,6 +3,7 @@ import CachedImage from '@app/components/Common/CachedImage';
 import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useSettings from '@app/hooks/useSettings';
+import useSwipe from '@app/hooks/useSwipe';
 import useTitleRequested from '@app/hooks/useTitleRequested';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -19,6 +20,7 @@ import type {
   TvResult,
 } from '@server/models/Search';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { useEffect, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 import { useIntl } from 'react-intl';
@@ -39,7 +41,7 @@ const titleSize = (name: string) =>
       : 'text-3xl sm:text-4xl';
 
 /** How long each title stays before the next. */
-const TURN_MS = 9_000;
+const TURN_MS = 6_000;
 
 const FRAME =
   'relative mt-2 h-[20.5rem] overflow-hidden rounded-2xl ring-1 ring-subtle sm:h-[18.75rem]';
@@ -58,58 +60,20 @@ const useGenre = (title: Title | undefined) => {
   return data?.find((genre) => genre.id === title?.genreIds?.[0])?.name;
 };
 
-/**
- * A few trending titles shown large at the top of the home page, one at a
- * time. Each person can switch it off, like any row.
- */
-const Spotlight = () => {
+interface SlideProps {
+  title: Title;
+  /** The one showing; the others wait beside it for a swipe. */
+  current: boolean;
+  /** Which side it comes in from: 1 the next, -1 the one before. */
+  side: string;
+  priority: boolean;
+  onRequest: () => void;
+}
+
+const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
   const intl = useIntl();
-  const { currentSettings } = useSettings();
   const { hasPermission } = useUser();
-  const titleRequested = useTitleRequested();
-  const { data, error } = useSWR<{ results: (Title | PersonResult)[] }>(
-    SPOTLIGHT_URL,
-    { revalidateOnFocus: false }
-  );
-  const titles = spotlightTitles(data?.results ?? [], currentSettings);
-
-  const [position, setPosition] = useState(0);
-  // Someone who picks a title, or points at one, is reading it.
-  const [picked, setPicked] = useState(false);
-  const [held, setHeld] = useState(false);
-  const [requesting, setRequesting] = useState(false);
-  const { ref, inView } = useInView();
-  const current = titles.length ? position % titles.length : 0;
-  const title: Title | undefined = titles[current];
   const genre = useGenre(title);
-
-  const turning =
-    titles.length > 1 && inView && !picked && !held && !requesting;
-  useEffect(() => {
-    if (
-      !turning ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        setPosition((now) => now + 1);
-      }
-    }, TURN_MS);
-    return () => clearInterval(timer);
-  }, [turning]);
-
-  if (!title) {
-    // Its place is kept while loading, so the rows below don't move.
-    return data || error ? null : (
-      <div
-        className={`${FRAME} animate-pulse bg-surface`}
-        aria-busy="true"
-        data-testid="spotlight-loading"
-      />
-    );
-  }
 
   const name = nameOf(title);
   const date =
@@ -136,54 +100,30 @@ const Spotlight = () => {
   const downloads = title.mediaInfo?.downloadStatus ?? [];
 
   return (
-    <section
-      ref={ref}
-      className={`${FRAME} bg-page`}
-      aria-label={intl.formatMessage(messages.trendingNow)}
-      data-testid="spotlight"
-      onMouseEnter={() => setHeld(true)}
-      onMouseLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+    <div
+      className={`spotlight-slide absolute inset-0 transition-opacity duration-700 ${
+        current ? 'z-10 opacity-100' : 'opacity-0'
+      }`}
+      style={{ '--side': side } as CSSProperties}
+      inert={!current}
+      data-testid={current ? 'spotlight-current' : undefined}
     >
-      <RequestModal
-        tmdbId={title.id}
-        type={title.mediaType}
-        show={requesting}
-        onCancel={() => setRequesting(false)}
-        onComplete={() => {
-          setRequesting(false);
-          titleRequested(title.id, title.mediaType);
+      <CachedImage
+        type="tmdb"
+        alt=""
+        src={titleBackdrop(title.backdropPath as string)}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          objectPosition: 'center 25%',
         }}
+        fill
+        priority={priority}
+        draggable={false}
       />
-      {titles.map((item, index) =>
-        // This one and the next, so it is there when its turn comes.
-        index === current || index === (current + 1) % titles.length ? (
-          <div
-            key={`${item.mediaType}-${item.id}`}
-            className={`absolute inset-0 transition-opacity duration-700 ${
-              index === current ? 'opacity-100' : 'opacity-0'
-            }`}
-            aria-hidden="true"
-          >
-            <CachedImage
-              type="tmdb"
-              alt=""
-              src={titleBackdrop(item.backdropPath as string)}
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                objectPosition: 'center 25%',
-              }}
-              fill
-              priority={index === current && position === 0}
-            />
-          </div>
-        ) : null
-      )}
       <div className="spotlight-shade absolute inset-0" aria-hidden="true" />
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 sm:p-8">
+      <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
         <div className="max-w-xl min-w-0">
           <p className="text-xs font-semibold tracking-wider text-default uppercase">
             {intl.formatMessage(messages.trendingNow)}
@@ -212,7 +152,7 @@ const Spotlight = () => {
           )}
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             {requestable ? (
-              <Button buttonType="primary" onClick={() => setRequesting(true)}>
+              <Button buttonType="primary" onClick={onRequest}>
                 <ArrowDownTrayIcon />
                 <span>{intl.formatMessage(globalMessages.request)}</span>
               </Button>
@@ -237,8 +177,112 @@ const Spotlight = () => {
             </Link>
           </div>
         </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * A few trending titles shown large at the top of the home page, one at a
+ * time. Each person can switch it off, like any row.
+ */
+const Spotlight = () => {
+  const intl = useIntl();
+  const { currentSettings } = useSettings();
+  const titleRequested = useTitleRequested();
+  const { data, error } = useSWR<{ results: (Title | PersonResult)[] }>(
+    SPOTLIGHT_URL,
+    { revalidateOnFocus: false }
+  );
+  const titles = spotlightTitles(data?.results ?? [], currentSettings);
+
+  const [position, setPosition] = useState(0);
+  // Someone who points at a title, or is on it with the keyboard, is reading
+  // it. A touch doesn't count: it has no end that says they are done.
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const { ref, inView } = useInView();
+  const count = titles.length;
+  const current = count ? ((position % count) + count) % count : 0;
+  const title: Title | undefined = titles[current];
+  const { touched, swiping, swipe } = useSwipe(
+    (step) => setPosition((now) => now + step),
+    count > 1
+  );
+
+  const turning =
+    count > 1 && inView && !pointed && !focused && !swiping && !requesting;
+  useEffect(() => {
+    if (
+      !turning ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        setPosition((now) => now + 1);
+      }
+    }, TURN_MS);
+    return () => clearInterval(timer);
+    // Anew after each title, so one picked or swiped to stays its full time.
+  }, [turning, position]);
+
+  if (!title) {
+    // Its place is kept while loading, so the rows below don't move.
+    return data || error ? null : (
+      <div
+        className={`${FRAME} animate-pulse bg-surface`}
+        aria-busy="true"
+        data-testid="spotlight-loading"
+      />
+    );
+  }
+
+  return (
+    <>
+      {/* Outside the section: touches in the window aren't swipes on it. */}
+      <RequestModal
+        tmdbId={title.id}
+        type={title.mediaType}
+        show={requesting}
+        onCancel={() => setRequesting(false)}
+        onComplete={() => {
+          setRequesting(false);
+          titleRequested(title.id, title.mediaType);
+        }}
+      />
+      <section
+        ref={ref}
+        className={`spotlight ${FRAME} bg-page`}
+        aria-label={intl.formatMessage(messages.trendingNow)}
+        data-testid="spotlight"
+        {...swipe}
+        onPointerEnter={(e) => setPointed(e.pointerType === 'mouse')}
+        onPointerLeave={() => setPointed(false)}
+        onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
+      >
+        {titles.map((item, index) => {
+          const next = index === (current + 1) % count;
+          const before = index === (current - 1 + count) % count;
+          // This one and the next, so it is there when its turn comes; the one
+          // before too, once someone touches it.
+          return index === current || next || (before && touched) ? (
+            <Slide
+              key={`${item.mediaType}-${item.id}`}
+              title={item}
+              current={index === current}
+              // Of two titles, the other comes in from either side.
+              side={count === 2 ? 'var(--toward)' : next ? '1' : '-1'}
+              priority={index === current && position === 0}
+              onRequest={() => setRequesting(true)}
+            />
+          ) : null;
+        })}
         {titles.length > 1 && (
-          <div className="absolute right-5 bottom-5 flex sm:static sm:flex-none">
+          <div className="spotlight-dots absolute right-5 bottom-5 z-20 flex transition-opacity sm:right-8 sm:bottom-8">
             {titles.map((item, index) => (
               <button
                 key={`${item.mediaType}-${item.id}`}
@@ -248,10 +292,7 @@ const Spotlight = () => {
                   title: nameOf(item),
                 })}
                 aria-current={index === current}
-                onClick={() => {
-                  setPicked(true);
-                  setPosition(index);
-                }}
+                onClick={() => setPosition(index)}
               >
                 <span
                   className={`block h-[7px] rounded-full bg-gray-100 transition-all group-focus-visible:ring-2 group-focus-visible:ring-indigo-500 sm:bg-white sm:shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${
@@ -264,8 +305,8 @@ const Spotlight = () => {
             ))}
           </div>
         )}
-      </div>
-    </section>
+      </section>
+    </>
   );
 };
 

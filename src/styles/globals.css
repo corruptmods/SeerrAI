@@ -672,6 +672,31 @@ ul.cards-horizontal {
 
 /* Behind the words on the home page's big title: from the side, or from below
  * on a phone. */
+/* Swiped sideways between titles (useSwipe); up and down still scrolls. */
+.spotlight {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* While a finger moves them, the slides sit side by side and follow it. */
+.spotlight[data-swiping] .spotlight-slide {
+  opacity: 1;
+  transform: translateX(calc(var(--drag, 0px) + var(--place, 0) * 100%));
+  transition: none;
+}
+
+.spotlight[data-swiping] .spotlight-slide[inert] {
+  --place: var(--side);
+}
+
+/* The buttons passing by would be under them. */
+.spotlight[data-swiping] .spotlight-dots {
+  opacity: 0;
+}
+
+.spotlight[data-settling] .spotlight-slide {
+  transition: transform 250ms ease-out;
+}
+
 .spotlight-shade {
   background: linear-gradient(
     0deg,

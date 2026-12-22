@@ -6,7 +6,7 @@
 
 Press **Customize this page** at the bottom of Discover.
 
-- **Big trending title**: the large picture at the top, taking turns between five trending titles. Switch it off if you'd rather start with the rows.
+- **Big trending title**: the large picture at the top, taking turns between five trending titles, six seconds each. Swipe it, or tap a dot, for another; it waits while the mouse is over it, and stays put if your device is set to reduce motion. Switch it off if you'd rather start with the rows.
 - **Rows**: each has a switch. Your choice is yours alone; **Show All Rows** undoes it.
 - **Admins** also arrange the page for everyone: drag rows or use their arrows, add rows of your own under **Add a row**, and choose **Hide from everyone** in a row's **⋯**. The switch still changes only your own page, except that switching on a row hidden from everyone shows it to everyone. Resetting to default clears what everyone hid.
 - **Your networks**: press **Choose** in the **Networks** row to add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.

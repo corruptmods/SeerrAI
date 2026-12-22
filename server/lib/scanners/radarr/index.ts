@@ -240,71 +240,40 @@ class RadarrScanner
   }
 
   private async cleanupOrphanedMovies(): Promise<void> {
-    const mediaRepository = getRepository(Media);
-
-    if (this.didScanStandard) {
-      const processingMovies = await mediaRepository.find({
-        where: { mediaType: MediaType.MOVIE, status: MediaStatus.PROCESSING },
-        relations: { requests: true },
-      });
-
-      for (const media of processingMovies) {
-        if (!this.scannedTmdbIds.has(media.tmdbId)) {
-          if (
-            this.hasFailedRequest(media, false) ||
-            (await this.existsInAnyServer(media.tmdbId, false))
-          ) {
-            continue;
-          }
-
-          if (!(await this.resetOrphan(media.id, false))) {
-            continue;
-          }
+    for (const is4k of [false, true]) {
+      if (!(is4k ? this.didScan4k : this.didScanStandard)) {
+        if (!is4k || this.enable4kMovie) {
           this.log(
-            `Movie ${media.tmdbId} not found in any Radarr server. Status reset to UNKNOWN.`,
+            is4k
+              ? 'Skipping orphaned 4K movie cleanup: no 4K Radarr servers were scanned.'
+              : 'Skipping orphaned movie cleanup: no standard Radarr servers were scanned.',
             'info'
           );
         }
+        continue;
       }
-    } else {
-      this.log(
-        'Skipping orphaned movie cleanup: no standard Radarr servers were scanned.',
-        'info'
-      );
-    }
-
-    if (this.didScan4k) {
-      const processing4kMovies = await mediaRepository.find({
+      const scanned = is4k ? this.scanned4kTmdbIds : this.scannedTmdbIds;
+      const processing = await getRepository(Media).find({
         where: {
           mediaType: MediaType.MOVIE,
-          status4k: MediaStatus.PROCESSING,
+          [is4k ? 'status4k' : 'status']: MediaStatus.PROCESSING,
         },
         relations: { requests: true },
       });
 
-      for (const media of processing4kMovies) {
-        if (!this.scanned4kTmdbIds.has(media.tmdbId)) {
-          if (
-            this.hasFailedRequest(media, true) ||
-            (await this.existsInAnyServer(media.tmdbId, true))
-          ) {
-            continue;
-          }
-
-          if (!(await this.resetOrphan(media.id, true))) {
-            continue;
-          }
+      for (const media of processing) {
+        if (
+          !scanned.has(media.tmdbId) &&
+          !this.hasFailedRequest(media, is4k) &&
+          !(await this.existsInAnyServer(media.tmdbId, is4k)) &&
+          (await this.resetOrphan(media.id, is4k))
+        ) {
           this.log(
-            `Movie ${media.tmdbId} not found in any 4K Radarr server. 4K status reset to UNKNOWN.`,
+            `Movie ${media.tmdbId} not found in any ${is4k ? '4K ' : ''}Radarr server. ${is4k ? '4K status' : 'Status'} reset to UNKNOWN.`,
             'info'
           );
         }
       }
-    } else if (this.enable4kMovie) {
-      this.log(
-        'Skipping orphaned 4K movie cleanup: no 4K Radarr servers were scanned.',
-        'info'
-      );
     }
   }
 }

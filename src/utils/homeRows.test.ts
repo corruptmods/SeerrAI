@@ -84,4 +84,21 @@ describe('home page rows', () => {
       [recentRequestsUrl(), '/api/v1/discover/trending?page=1']
     );
   });
+
+  it('asks once for the big title and the Trending row', () => {
+    assert.deepEqual(
+      firstRowUrls(
+        [
+          row(DiscoverSliderType.SPOTLIGHT),
+          row(DiscoverSliderType.TRENDING),
+          row(DiscoverSliderType.RECENTLY_ADDED),
+        ],
+        sees
+      ),
+      [
+        rowPageUrl(posterRow(row(DiscoverSliderType.TRENDING), TODAY)!, 1),
+        RECENTLY_ADDED_URL,
+      ]
+    );
+  });
 });

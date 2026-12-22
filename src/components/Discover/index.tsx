@@ -3,6 +3,7 @@ import ConfirmButton from '@app/components/Common/ConfirmButton';
 import { SliderRowsSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import RowBoundary from '@app/components/Common/RowBoundary';
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import Tooltip from '@app/components/Common/Tooltip';
 import DeletingSoonSlider from '@app/components/Discover/DeletingSoonSlider';
 import MovieGenreSlider from '@app/components/Discover/MovieGenreSlider';
@@ -10,9 +11,14 @@ import NetworkSlider from '@app/components/Discover/NetworkSlider';
 import PlexWatchlistSlider from '@app/components/Discover/PlexWatchlistSlider';
 import RecentRequestsSlider from '@app/components/Discover/RecentRequestsSlider';
 import RecentlyAddedSlider from '@app/components/Discover/RecentlyAddedSlider';
+import Spotlight from '@app/components/Discover/Spotlight';
 import StudioSlider from '@app/components/Discover/StudioSlider';
 import TvGenreSlider from '@app/components/Discover/TvGenreSlider';
 import { sliderTitles } from '@app/components/Discover/constants';
+import {
+  parseDiscoverNetworks,
+  serializeDiscoverNetworks,
+} from '@app/components/Discover/networks';
 import MediaSlider from '@app/components/MediaSlider';
 import MusicSlider from '@app/components/Music/MusicSlider';
 import {
@@ -28,15 +34,8 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { firstRowUrls, posterRow } from '@app/utils/homeRows';
-import { Transition } from '@headlessui/react';
-import {
-  ArrowDownOnSquareIcon,
-  ArrowPathIcon,
-  ArrowUturnLeftIcon,
-  PencilIcon,
-  PlusIcon,
-} from '@heroicons/react/24/solid';
-import { DiscoverSliderType } from '@server/constants/discover';
+import { ArrowPathIcon, PencilIcon } from '@heroicons/react/24/solid';
+import { DiscoverSliderType, MUSIC_SLIDERS } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
 import { ApiErrorCode } from '@server/constants/error';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
@@ -53,9 +52,11 @@ const loadEditor = () =>
   Promise.all([
     import('@app/components/Discover/CreateSlider'),
     import('@app/components/Discover/DiscoverSliderEdit'),
-  ]).then(([create, edit]) => ({
+    import('@app/components/Discover/NetworkSlider/Editor'),
+  ]).then(([create, edit, networks]) => ({
     CreateSlider: create.default,
     DiscoverSliderEdit: edit.default,
+    NetworkSliderEditor: networks.default,
   }));
 
 const messages = defineMessages('components.Discover', {
@@ -65,20 +66,21 @@ const messages = defineMessages('components.Discover', {
   emptywatchlist:
     'Titles on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink> show here.',
   resettodefault: 'Reset to Default',
-  resetwarning: 'Resets all sliders to default and deletes custom ones.',
+  resetwarning: 'Puts every row back as it was and deletes the ones you added.',
   updatesuccess: 'Discover settings saved.',
   updatefailed: 'Something went wrong while saving the Discover settings.',
   resetsuccess: 'Discover reset to default.',
   resetfailed: 'Something went wrong while resetting Discover.',
-  customizediscover: 'Customize Discover',
-  customizemine: 'Choose what your home page shows',
-  stopediting: 'Stop Editing',
+  customize: 'Customize this page',
+  customizetip: 'The switches change only your own page.',
+  customizeadmintip:
+    'The switches change only your own page. The order, new rows and “Hide from everyone” (in a row’s ⋯) change it for everybody.',
+  addrow: 'Add a row',
   showall: 'Show All Rows',
   personalsaved: 'Your home page is saved.',
   personalfailed: 'Your home page could not be saved.',
   toomanynetworks: 'You can add up to {maxNetworks} networks.',
   invalidnetworklist: 'The list of networks is not valid.',
-  createnewslider: 'Create New Slider',
 });
 
 /**
@@ -107,7 +109,19 @@ const mergeRefreshedSliders = (
 };
 
 /** Rows a direct visit starts with: some are hidden when empty. */
-const FIRST_SLIDERS = 5;
+const FIRST_SLIDERS = 6;
+
+/** What saving would store: the rows, their order and which are shown. */
+const layoutOf = (sliders: Partial<DiscoverSlider>[]) =>
+  JSON.stringify(
+    sliders.map(({ id, type, enabled, title, data }) => [
+      id,
+      type,
+      !!enabled,
+      title ?? null,
+      data ?? null,
+    ])
+  );
 
 interface DiscoverProps {
   /** Sent with the page on a direct visit, so it arrives with its rows. */
@@ -156,6 +170,7 @@ const Discover = ({ firstRows }: DiscoverProps) => {
   });
   const CreateSlider = editor?.CreateSlider;
   const DiscoverSliderEdit = editor?.DiscoverSliderEdit;
+  const NetworkSliderEditor = editor?.NetworkSliderEditor;
 
   // Local copy so edits stay unsaved until the user saves.
   useEffect(() => {
@@ -180,7 +195,9 @@ const Discover = ({ firstRows }: DiscoverProps) => {
     isReady: () => allRows && (!!discoverData || !!discoverError),
   });
 
-  const layoutChanged = () => isAdmin && !Object.is(discoverData, sliders);
+  // By content: a refresh that lands while editing isn't a change.
+  const layoutChanged = () =>
+    isAdmin && layoutOf(discoverData ?? []) !== layoutOf(sliders);
   const hiddenChanged = () =>
     [...myHidden].sort().join(',') !== [...savedHidden].sort().join(',');
   const networksChanged = () => myNetworks !== savedNetworks;
@@ -220,7 +237,7 @@ const Discover = ({ firstRows }: DiscoverProps) => {
           autoDismiss: true,
         }
       );
-      setIsEditing(false);
+      setEditing(false);
       mutate();
     } catch (e) {
       // A rejected Networks list returns 400 with a reason code.
@@ -254,7 +271,7 @@ const Discover = ({ firstRows }: DiscoverProps) => {
         appearance: 'success',
         autoDismiss: true,
       });
-      setIsEditing(false);
+      setEditing(false);
       mutate();
     } catch {
       addToast(intl.formatMessage(messages.resetfailed), {
@@ -264,11 +281,163 @@ const Discover = ({ firstRows }: DiscoverProps) => {
     }
   };
 
+  // The button is at the end of the page, and the list is shorter than it.
+  const setEditing = (editing: boolean) => {
+    setIsEditing(editing);
+    window.scrollTo(0, 0);
+  };
+
   const shownSliders = discoverData?.filter(
     (slider) => slider.enabled && !hiddenForMe(slider.id)
   );
   if (!discoverData && !discoverError) {
     return <SliderRowsSkeleton />;
+  }
+
+  if (isEditing && DiscoverSliderEdit && CreateSlider && NetworkSliderEditor) {
+    const actions = (testId?: string) => (
+      <div className="flex flex-none gap-2">
+        <Button onClick={() => setEditing(false)}>
+          <span>{intl.formatMessage(globalMessages.cancel)}</span>
+        </Button>
+        <Button
+          buttonType="primary"
+          disabled={!hasChanged()}
+          onClick={() => updateSliders()}
+          data-testid={testId}
+        >
+          <span>{intl.formatMessage(globalMessages.save)}</span>
+        </Button>
+      </div>
+    );
+    return (
+      <>
+        <PageTitle title={intl.formatMessage(messages.customize)} />
+        <div className="mt-4 mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 className="text-xl font-bold text-strong">
+              {intl.formatMessage(messages.customize)}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              {intl.formatMessage(
+                isAdmin ? messages.customizeadmintip : messages.customizetip
+              )}
+            </p>
+          </div>
+          {actions('discover-customize-submit')}
+        </div>
+        <div className="settings-card">
+          {sliders.map((slider, index) => {
+            // Others choose among the rows an admin shows, and music rows are
+            // absent without music. Positions are those of the whole list.
+            if (
+              (!isAdmin && !slider.enabled) ||
+              (slider.type &&
+                MUSIC_SLIDERS.includes(slider.type) &&
+                !featureIsOn('music'))
+            ) {
+              return null;
+            }
+            return (
+              <DiscoverSliderEdit
+                key={`discover-slider-${slider.id}-edit`}
+                slider={slider}
+                personalOnly={!isAdmin}
+                hiddenForMe={hiddenForMe(slider.id)}
+                onToggleMine={() => {
+                  if (slider.id === undefined) return;
+                  const id = slider.id;
+                  setMyHidden((current) =>
+                    current.includes(id)
+                      ? current.filter((x) => x !== id)
+                      : [...current, id]
+                  );
+                }}
+                onDelete={refreshSliders}
+                onEnable={() => {
+                  // Copy: the objects are shared with SWR's cache.
+                  setSliders(
+                    sliders.map((s, i) =>
+                      i === index ? { ...s, enabled: !s.enabled } : s
+                    )
+                  );
+                }}
+                onPositionUpdate={(
+                  updatedItemId,
+                  position,
+                  hasClickedArrows
+                ) => {
+                  const originalPosition = sliders.findIndex(
+                    (item) => item.id === updatedItemId
+                  );
+                  const originalItem = sliders[originalPosition];
+
+                  const tempSliders = sliders.slice();
+
+                  tempSliders.splice(originalPosition, 1);
+                  if (hasClickedArrows) {
+                    tempSliders.splice(
+                      position === 'Above' ? index - 1 : index + 1,
+                      0,
+                      originalItem
+                    );
+                  } else {
+                    tempSliders.splice(
+                      position === 'Above' && index > originalPosition
+                        ? Math.max(index - 1, 0)
+                        : index,
+                      0,
+                      originalItem
+                    );
+                  }
+
+                  setSliders(tempSliders);
+                }}
+                disableUpButton={index === 0}
+                disableDownButton={index === sliders.length - 1}
+              >
+                {slider.type === DiscoverSliderType.NETWORKS && (
+                  <NetworkSliderEditor
+                    networks={parseDiscoverNetworks(myNetworks)}
+                    onChange={(networks) =>
+                      setMyNetworks(serializeDiscoverNetworks(networks))
+                    }
+                  />
+                )}
+              </DiscoverSliderEdit>
+            );
+          })}
+        </div>
+        {isAdmin && (
+          <div className="mt-6">
+            <SettingsGroup title={intl.formatMessage(messages.addrow)}>
+              <div className="p-4" data-testid="create-slider">
+                <CreateSlider onCreate={refreshSliders} />
+              </div>
+            </SettingsGroup>
+          </div>
+        )}
+        <div className="mt-6 flex flex-wrap justify-between gap-3">
+          {isAdmin ? (
+            <Tooltip content={intl.formatMessage(messages.resetwarning)}>
+              <ConfirmButton
+                onClick={() => resetSliders()}
+                confirmText={intl.formatMessage(globalMessages.areyousure)}
+              >
+                <ArrowPathIcon />
+                <span>{intl.formatMessage(messages.resettodefault)}</span>
+              </ConfirmButton>
+            </Tooltip>
+          ) : (
+            <Button onClick={() => setMyHidden([])} disabled={!myHidden.length}>
+              <ArrowPathIcon />
+              <span>{intl.formatMessage(messages.showall)}</span>
+            </Button>
+          )}
+          {actions()}
+        </div>
+      </>
+    );
   }
 
   return (
@@ -300,267 +469,113 @@ const Discover = ({ firstRows }: DiscoverProps) => {
           ))}
         </Head>
       )}
-      {user && (
-        <>
-          {isAdmin && isEditing && CreateSlider && (
-            <div className="my-6 rounded-lg bg-surface">
-              <div className="space-x-2 flex items-center rounded-t-lg border-t border-r border-l border-gray-800 bg-page p-4 text-lg font-semibold text-muted">
-                <PlusIcon className="w-6" />
-                <span data-testid="create-slider-header">
-                  {intl.formatMessage(messages.createnewslider)}
-                </span>
-              </div>
-              <div className="p-4">
-                <CreateSlider onCreate={refreshSliders} />
-              </div>
-            </div>
-          )}
-          <Transition
-            as="div"
-            show={!isEditing}
-            enter="transition-opacity duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-300"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-            className="fixed right-6 absolute-bottom-shift z-50 flex items-center sm:bottom-8"
-          >
-            <button
-              onClick={() => setIsEditing(true)}
-              data-testid="discover-start-editing"
-              aria-label={intl.formatMessage(
-                isAdmin ? messages.customizediscover : messages.customizemine
-              )}
-              title={intl.formatMessage(
-                isAdmin ? messages.customizediscover : messages.customizemine
-              )}
-              className="h-12 w-12 rounded-full border-2 border-strong bg-gray-700/90 p-3 text-muted shadow-sm transition-all hover:bg-gray-700"
-            >
-              <PencilIcon className="h-full w-full" />
-            </button>
-          </Transition>
-          <Transition
-            as="div"
-            show={isEditing}
-            enter="transition duration-300"
-            enterFrom="opacity-0 translate-y-6"
-            enterTo="opacity-100 translate-y-0"
-            leave="transition duration-300"
-            leaveFrom="opacity-100 translate-y-0"
-            leaveTo="opacity-0 translate-y-6"
-            className="fixed right-0 safe-shift-edit-menu left-0 z-50 space-y-2 space-x-0 flex flex-col items-center justify-end border-t border-subtle bg-surface/80 p-4 backdrop-blur-sm sm:bottom-0 sm:space-y-0 sm:space-x-3 sm:flex-row"
-          >
-            <Button
-              buttonType="default"
-              onClick={() => setIsEditing(false)}
-              className="w-full sm:w-auto"
-            >
-              <ArrowUturnLeftIcon />
-              <span>{intl.formatMessage(messages.stopediting)}</span>
-            </Button>
-            {isAdmin ? (
-              <Tooltip content={intl.formatMessage(messages.resetwarning)}>
-                <ConfirmButton
-                  onClick={() => resetSliders()}
-                  confirmText={intl.formatMessage(globalMessages.areyousure)}
-                  className="w-full sm:w-auto"
-                >
-                  <ArrowPathIcon />
-                  <span>{intl.formatMessage(messages.resettodefault)}</span>
-                </ConfirmButton>
-              </Tooltip>
-            ) : (
-              <Button
-                buttonType="default"
-                onClick={() => setMyHidden([])}
-                disabled={!myHidden.length}
-                className="w-full sm:w-auto"
-              >
-                <ArrowPathIcon />
-                <span>{intl.formatMessage(messages.showall)}</span>
-              </Button>
-            )}
-            <Button
-              buttonType="primary"
-              type="submit"
-              disabled={!hasChanged()}
-              onClick={() => updateSliders()}
-              data-testid="discover-customize-submit"
-              className="w-full sm:w-auto"
-            >
-              <ArrowDownOnSquareIcon />
-              <span>{intl.formatMessage(globalMessages.save)}</span>
-            </Button>
-          </Transition>
-        </>
-      )}
-      {(isEditing
-        ? // Non-admins only choose among rows an admin enabled.
-          isAdmin
-          ? sliders
-          : sliders.filter((slider) => slider.enabled)
-        : allRows
-          ? shownSliders
-          : shownSliders?.slice(0, FIRST_SLIDERS)
-      )?.map((slider, index) => {
-        let sliderComponent: React.ReactNode;
 
-        // Music rows are absent, even when editing, without the music feature.
-        const musicRow = musicRowFor(slider.type);
-        if (musicRow && !featureIsOn('music')) {
-          return null;
-        }
-        if (musicRow) {
-          sliderComponent = (
-            <MusicSlider
-              sliderKey={`music-${musicRow.show}`}
-              title={intl.formatMessage(musicRow.title)}
-              url={musicRowUrl(musicRow)}
-              linkUrl={musicRowLink(musicRow)}
-            />
-          );
-        }
+      {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_SLIDERS))?.map(
+        (slider) => {
+          let sliderComponent: React.ReactNode;
 
-        switch (slider.type) {
-          case DiscoverSliderType.DELETING_SOON:
-            // Renders only while Maintainerr has items due and it is on.
-            sliderComponent = <DeletingSoonSlider />;
-            break;
-          case DiscoverSliderType.RECENTLY_ADDED:
-            sliderComponent = <RecentlyAddedSlider />;
-            break;
-          case DiscoverSliderType.RECENT_REQUESTS:
-            sliderComponent = <RecentRequestsSlider />;
-            break;
-          case DiscoverSliderType.MUSIC_RECENT_REQUESTS:
-            if (!featureIsOn('music')) {
-              return null;
-            }
-            sliderComponent = <RecentRequestsSlider music />;
-            break;
-          case DiscoverSliderType.PLEX_WATCHLIST:
-            sliderComponent = <PlexWatchlistSlider />;
-            break;
-          case DiscoverSliderType.MOVIE_GENRES:
-            sliderComponent = <MovieGenreSlider />;
-            break;
-          case DiscoverSliderType.STUDIOS:
-            sliderComponent = <StudioSlider />;
-            break;
-          case DiscoverSliderType.TV_GENRES:
-            sliderComponent = <TvGenreSlider />;
-            break;
-          case DiscoverSliderType.NETWORKS:
-            sliderComponent = (
-              <NetworkSlider
-                // The user's own list, or the default.
-                data={isEditing ? myNetworks : savedNetworks}
-                isEditing={isEditing}
-                onChange={setMyNetworks}
-              />
-            );
-            break;
-          default: {
-            const row = posterRow(slider, today);
-            // Suggested is per user; hidden when off or empty, but kept while
-            // editing so it can be moved.
-            if (
-              row &&
-              (slider.type !== DiscoverSliderType.SUGGESTED ||
-                isEditing ||
-                featureIsOn('suggestedForYou'))
-            ) {
-              const { title, ...rest } = row;
-              sliderComponent = (
-                <MediaSlider
-                  {...rest}
-                  title={
-                    title
-                      ? intl.formatMessage(sliderTitles[title])
-                      : (slider.title ?? '')
-                  }
-                />
-              );
-            }
-          }
-        }
-
-        if (isEditing) {
-          if (!DiscoverSliderEdit) {
+          // Music rows are absent without the music feature.
+          const musicRow = musicRowFor(slider.type);
+          if (musicRow && !featureIsOn('music')) {
             return null;
           }
+          if (musicRow) {
+            sliderComponent = (
+              <MusicSlider
+                sliderKey={`music-${musicRow.show}`}
+                title={intl.formatMessage(musicRow.title)}
+                url={musicRowUrl(musicRow)}
+                linkUrl={musicRowLink(musicRow)}
+              />
+            );
+          }
+
+          switch (slider.type) {
+            case DiscoverSliderType.SPOTLIGHT:
+              sliderComponent = <Spotlight />;
+              break;
+            case DiscoverSliderType.DELETING_SOON:
+              // Renders only while Maintainerr has items due and it is on.
+              sliderComponent = <DeletingSoonSlider />;
+              break;
+            case DiscoverSliderType.RECENTLY_ADDED:
+              sliderComponent = <RecentlyAddedSlider />;
+              break;
+            case DiscoverSliderType.RECENT_REQUESTS:
+              sliderComponent = <RecentRequestsSlider />;
+              break;
+            case DiscoverSliderType.MUSIC_RECENT_REQUESTS:
+              if (!featureIsOn('music')) {
+                return null;
+              }
+              sliderComponent = <RecentRequestsSlider music />;
+              break;
+            case DiscoverSliderType.PLEX_WATCHLIST:
+              sliderComponent = <PlexWatchlistSlider />;
+              break;
+            case DiscoverSliderType.MOVIE_GENRES:
+              sliderComponent = <MovieGenreSlider />;
+              break;
+            case DiscoverSliderType.STUDIOS:
+              sliderComponent = <StudioSlider />;
+              break;
+            case DiscoverSliderType.TV_GENRES:
+              sliderComponent = <TvGenreSlider />;
+              break;
+            case DiscoverSliderType.NETWORKS:
+              sliderComponent = (
+                // The user's own list, or the default.
+                <NetworkSlider data={savedNetworks} />
+              );
+              break;
+            default: {
+              const row = posterRow(slider, today);
+              // Suggested is per user; hidden when off or empty.
+              if (
+                row &&
+                (slider.type !== DiscoverSliderType.SUGGESTED ||
+                  featureIsOn('suggestedForYou'))
+              ) {
+                const { title, ...rest } = row;
+                sliderComponent = (
+                  <MediaSlider
+                    {...rest}
+                    title={
+                      title
+                        ? intl.formatMessage(sliderTitles[title])
+                        : (slider.title ?? '')
+                    }
+                  />
+                );
+              }
+            }
+          }
+
+          if (!slider.enabled || hiddenForMe(slider.id)) {
+            return null;
+          }
+
           return (
-            <DiscoverSliderEdit
-              key={`discover-slider-${slider.id}-edit`}
-              slider={slider}
-              personalOnly={!isAdmin}
-              hiddenForMe={hiddenForMe(slider.id)}
-              onToggleMine={() => {
-                if (slider.id === undefined) return;
-                const id = slider.id;
-                setMyHidden((current) =>
-                  current.includes(id)
-                    ? current.filter((x) => x !== id)
-                    : [...current, id]
-                );
-              }}
-              onDelete={refreshSliders}
-              onEnable={() => {
-                // Copy: the objects are shared with SWR's cache.
-                setSliders(
-                  sliders.map((s, i) =>
-                    i === index ? { ...s, enabled: !s.enabled } : s
-                  )
-                );
-              }}
-              onPositionUpdate={(updatedItemId, position, hasClickedArrows) => {
-                const originalPosition = sliders.findIndex(
-                  (item) => item.id === updatedItemId
-                );
-                const originalItem = sliders[originalPosition];
-
-                const tempSliders = sliders.slice();
-
-                tempSliders.splice(originalPosition, 1);
-                if (hasClickedArrows) {
-                  tempSliders.splice(
-                    position === 'Above' ? index - 1 : index + 1,
-                    0,
-                    originalItem
-                  );
-                } else {
-                  tempSliders.splice(
-                    position === 'Above' && index > originalPosition
-                      ? Math.max(index - 1, 0)
-                      : index,
-                    0,
-                    originalItem
-                  );
-                }
-
-                setSliders(tempSliders);
-              }}
-              disableUpButton={index === 0}
-              disableDownButton={index === sliders.length - 1}
-            >
-              {sliderComponent}
-            </DiscoverSliderEdit>
+            <div key={`discover-slider-${slider.id}`}>
+              <RowBoundary name={`${slider.type}-${slider.id}`}>
+                {sliderComponent}
+              </RowBoundary>
+            </div>
           );
         }
+      )}
 
-        if (!slider.enabled || hiddenForMe(slider.id)) {
-          return null;
-        }
-
-        return (
-          <div key={`discover-slider-${slider.id}`}>
-            <RowBoundary name={`${slider.type}-${slider.id}`}>
-              {sliderComponent}
-            </RowBoundary>
-          </div>
-        );
-      })}
+      {user && allRows && (
+        <div className="mt-8 mb-4 flex justify-end">
+          <Button
+            onClick={() => setEditing(true)}
+            data-testid="discover-start-editing"
+          >
+            <PencilIcon />
+            <span>{intl.formatMessage(messages.customize)}</span>
+          </Button>
+        </div>
+      )}
     </>
   );
 };

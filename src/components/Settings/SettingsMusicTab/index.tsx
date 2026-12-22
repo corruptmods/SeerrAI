@@ -66,7 +66,7 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
   albumLimitsTip:
     'How many albums each person may request, like seasons for series.',
   discoverRows: 'Music on Discover',
-  discoverRowsWhere: 'Discover → Customize Discover',
+  discoverRowsWhere: 'Discover → Customize this page',
   discoverRowsTip: 'The music rows on Discover, moved or hidden like any row.',
   loadFailed: 'Music settings could not be loaded.',
 });

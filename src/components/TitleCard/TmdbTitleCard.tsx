@@ -14,6 +14,8 @@ export interface TmdbTitleCardProps {
   canExpand?: boolean;
   isAddedToWatchlist?: boolean;
   mutateParent?: () => void;
+  /** See TitleCard. */
+  deletingSoon?: boolean;
 }
 
 const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
@@ -28,6 +30,7 @@ const TmdbTitleCard = ({
   canExpand,
   isAddedToWatchlist = false,
   mutateParent,
+  deletingSoon,
 }: TmdbTitleCardProps) => {
   const { hasPermission } = useUser();
 
@@ -79,6 +82,7 @@ const TmdbTitleCard = ({
       mediaType={'movie'}
       canExpand={canExpand}
       mutateParent={mutateParent}
+      deletingSoon={deletingSoon}
     />
   ) : (
     <TitleCard
@@ -98,6 +102,7 @@ const TmdbTitleCard = ({
       mediaType={'tv'}
       canExpand={canExpand}
       mutateParent={mutateParent}
+      deletingSoon={deletingSoon}
     />
   );
 };

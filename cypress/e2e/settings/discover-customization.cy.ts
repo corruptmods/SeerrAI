@@ -9,9 +9,7 @@ describe('Discover Customization', () => {
 
     cy.get('[data-testid=discover-start-editing]').click();
 
-    cy.get('[data-testid=create-slider-header')
-      .should('contain', 'Create New Slider')
-      .scrollIntoView();
+    cy.get('[data-testid=create-slider]').scrollIntoView();
 
     // There should be some built in options
     cy.get('[data-testid=discover-slider-edit-mode]').should(
@@ -31,17 +29,17 @@ describe('Discover Customization', () => {
     cy.get('[data-testid=discover-start-editing]').click();
 
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .first()
+      .eq(2)
       .trigger('dragstart', { dataTransfer });
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .trigger('drop', { dataTransfer });
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .trigger('dragend', { dataTransfer });
 
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .should('contain', 'Recently Added');
 
     cy.get('[data-testid=discover-customize-submit').click();
@@ -54,21 +52,21 @@ describe('Discover Customization', () => {
     dataTransfer = new DataTransfer();
 
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .should('contain', 'Recently Added');
 
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .first()
+      .eq(2)
       .trigger('dragstart', { dataTransfer });
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .trigger('drop', { dataTransfer });
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .trigger('dragend', { dataTransfer });
 
     cy.get('[data-testid=discover-slider-edit-mode]')
-      .eq(1)
+      .eq(3)
       .should('contain', 'Recent Requests');
 
     cy.get('[data-testid=discover-customize-submit').click();
@@ -149,8 +147,9 @@ describe('Discover Customization', () => {
     // let's delete it and confirm its deleted.
     cy.get('[data-testid=discover-slider-edit-mode]')
       .first()
-      .find('[data-testid=discover-slider-remove-button]')
+      .find('button[aria-haspopup=menu]')
       .click();
+    cy.contains('[role=menuitem]', 'Remove').click();
 
     cy.wait('@discoverSlider');
     cy.wait('@getDiscoverSliders');

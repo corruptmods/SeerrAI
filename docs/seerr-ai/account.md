@@ -85,7 +85,7 @@ Admins set up the services themselves in Settings → Notifications; see [Notifi
 
 ## Your home page and menu
 
-The pencil button on Discover. See [Discover and lists](./discover-and-lists.md#your-own-home-page).
+**Customize this page**, at the bottom of Discover. See [Discover and lists](./discover-and-lists.md#your-own-home-page).
 
 ## Trakt
 

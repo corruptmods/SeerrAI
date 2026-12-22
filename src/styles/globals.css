@@ -670,6 +670,26 @@ ul.cards-horizontal {
   @apply relative mt-6 mb-4 flex;
 }
 
+/* Behind the words on the home page's big title: from the side, or from below
+ * on a phone. */
+.spotlight-shade {
+  background: linear-gradient(
+    0deg,
+    rgb(var(--page)) 8%,
+    rgb(var(--page) / 0.7) 50%,
+    transparent
+  );
+
+  @variant sm {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--page)) 0%,
+      rgb(var(--page) / 0.75) 42%,
+      transparent 80%
+    );
+  }
+}
+
 .service-error-banner {
   @apply mb-2 flex items-center gap-2 rounded-md border border-warning bg-warning/20 px-3 py-2 text-sm text-yellow-200 light:text-warning-text;
 }

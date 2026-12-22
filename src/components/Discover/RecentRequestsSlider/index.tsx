@@ -74,22 +74,6 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
         </Link>
       </div>
 
-      {hasServiceErrors &&
-        (hasPermission(Permission.MANAGE_REQUESTS) ||
-          hasPermission(Permission.REQUEST_ADVANCED)) && (
-          <div className="service-error-banner">
-            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
-            <span>
-              {intl.formatMessage(messages.unableToConnect, {
-                services: [
-                  ...requests.serviceErrors.radarr.map((s) => s.name),
-                  ...requests.serviceErrors.sonarr.map((s) => s.name),
-                ].join(', '),
-              })}
-            </span>
-          </div>
-        )}
-
       <Slider
         sliderKey={music ? 'music-requests' : 'requests'}
         isLoading={!requests || !titlesReady}
@@ -119,6 +103,22 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
           .map(({ card }) => card)}
         placeholder={<RequestCard.Placeholder />}
       />
+      {/* Under the cards: above them it would sit behind the row's arrows. */}
+      {hasServiceErrors &&
+        (hasPermission(Permission.MANAGE_REQUESTS) ||
+          hasPermission(Permission.REQUEST_ADVANCED)) && (
+          <div className="service-error-banner mt-3">
+            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
+            <span>
+              {intl.formatMessage(messages.unableToConnect, {
+                services: [
+                  ...requests.serviceErrors.radarr.map((s) => s.name),
+                  ...requests.serviceErrors.sonarr.map((s) => s.name),
+                ].join(', '),
+              })}
+            </span>
+          </div>
+        )}
     </>
   );
 };

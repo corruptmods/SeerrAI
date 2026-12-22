@@ -19,6 +19,9 @@ export const recentRequestsUrl = (music = false): string =>
       : `mediaType=${encodeURIComponent('movie,tv')}`
   }`;
 
+/** What the big title at the top picks from: the Trending row's first page. */
+export const SPOTLIGHT_URL = '/api/v1/discover/trending?page=1';
+
 export const WATCHLIST_URL = '/api/v1/discover/watchlist';
 
 /** A row of posters from one of Discover's lists. */
@@ -217,6 +220,9 @@ export const firstRowUrls = (
       continue;
     }
     switch (slider.type) {
+      case DiscoverSliderType.SPOTLIGHT:
+        urls.push(SPOTLIGHT_URL);
+        break;
       case DiscoverSliderType.RECENTLY_ADDED:
         if (recentlyAdded) {
           urls.push(RECENTLY_ADDED_URL);
@@ -239,5 +245,6 @@ export const firstRowUrls = (
         break;
     }
   }
-  return urls.filter(Boolean);
+  // The big title and the Trending row ask for the same.
+  return [...new Set(urls.filter(Boolean))];
 };

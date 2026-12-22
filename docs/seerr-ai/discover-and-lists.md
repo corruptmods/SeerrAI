@@ -4,11 +4,12 @@
 
 ## Your own home page
 
-Press the pencil button at the bottom right of Discover.
+Press **Customize this page** at the bottom of Discover.
 
-- **Rows**: each row has **Show on my home page**. Your choice is yours alone; **Show All Rows** undoes it.
-- **Admins** get **Customize Discover** to arrange the page for everyone: order, rows on or off, new rows. There, a row's switch is **Shown to everyone**, and the eye hides it for you only. Resetting to default clears what everyone hid.
-- **Your networks**: in the **Networks** row, add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
+- **Big trending title**: the large picture at the top, taking turns between five trending titles. Switch it off if you'd rather start with the rows.
+- **Rows**: each has a switch. Your choice is yours alone; **Show All Rows** undoes it.
+- **Admins** also arrange the page for everyone: drag rows or use their arrows, add rows of your own under **Add a row**, and choose **Hide from everyone** in a row's **⋯**. The switch still changes only your own page, except that switching on a row hidden from everyone shows it to everyone. Resetting to default clears what everyone hid.
+- **Your networks**: press **Choose** in the **Networks** row to add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
 
 Save keeps it all; leaving drops it.
 
@@ -45,7 +46,7 @@ The chosen services are listed under **Only on** and **Not on** with a button to
 
 **Select all** shows what's on any service listed for the region (up to 100), leaving the ones you marked **Not on** as they are; pick the few you don't want to change them. **Deselect all** clears every choice.
 
-Admins' custom streaming service rows on Discover (Customize Discover → **Create Custom Slider**) can leave services out, and select or deselect all, the same way.
+Admins' custom streaming service rows on Discover (Customize this page → **Add a row**) can leave services out, and select or deselect all, the same way.
 
 ## Coming back where you were
 

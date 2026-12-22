@@ -10,6 +10,8 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
+- **The home page has a new look:** a big trending title at the top, with Request and Details; the days left and Keep on each title in Deleting Soon; a progress bar on requests that are downloading; and slimmer genre, studio and network rows. Every row is still there.
+- **Customize this page**, at the bottom of the home page, replaces the pencil: a list of the rows with a switch each, for your own page. The big title can be switched off there too. Admins arrange the page for everyone in the same list.
 - **Settings have a new look:** every page is now made of short cards and rows, the pages are grouped in a menu at the side, and what is seldom changed sits in rows that open. Nothing was removed.
 - **Settings → Services** lists what is connected, with whether each one answers, and what can still be added. Settings → Notifications and Media Servers do the same.
 - **Permissions** have levels: Can request, Trusted, Manager and Admin. Pick one, then change any single permission below it, in a table for requesting and short lists for the rest.
@@ -31,6 +33,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- The "No match found" box, when requesting a series, now closes with the Escape key.
 - **Settings pages:** a person's General page no longer counts as unsaved as soon as an admin opens it, jobs that aren't scheduled no longer say they ran decades ago, and the Metadata page has its own browser title.
 - **Requests:** those made without changing the profile, folder or tags follow later changes to the server's defaults and the title's anime setting. Editing a request's seasons keeps the folder a request manager picked. A series can't be requested twice by double-clicking, season limits count what's left, and a collection carries on when one film fails. With TheTVDB as the metadata source, seasons only it lists can be requested. Recent Requests updates right after a request.
 - **Availability:** series partly available keep their other seasons when availability is checked, and nothing is marked removed because Sonarr or a media server is down, briefly lists a show without seasons, or fails to open a title it still lists. An offline library keeps its titles for the full 7 days. With several Radarr or Sonarr servers, a title is linked to the server that has it.

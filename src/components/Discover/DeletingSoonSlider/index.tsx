@@ -43,6 +43,7 @@ const DeletingSoonSlider = () => {
             id={item.mediaId ?? 0}
             tmdbId={item.tmdbId}
             type={item.mediaType as 'movie' | 'tv'}
+            deletingSoon
           />
         ))}
       />

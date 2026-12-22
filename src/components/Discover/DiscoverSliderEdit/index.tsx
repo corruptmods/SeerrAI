@@ -1,7 +1,7 @@
 import Button from '@app/components/Common/Button';
+import RowMenu from '@app/components/Common/RowMenu';
 import SlideCheckbox from '@app/components/Common/SlideCheckbox';
 import Tag from '@app/components/Common/Tag';
-import Tooltip from '@app/components/Common/Tooltip';
 import CompanyTag from '@app/components/CompanyTag';
 import CreateSlider from '@app/components/Discover/CreateSlider';
 import { sliderTitles } from '@app/components/Discover/constants';
@@ -13,7 +13,6 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import {
-  ArrowUturnLeftIcon,
   Bars3Icon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -30,15 +29,20 @@ import { useDrag, useDrop } from 'react-aria';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Discover.DiscoverSliderEdit', {
-  deletesuccess: 'Slider deleted.',
-  deletefail: 'Failed to delete slider.',
+  deletesuccess: 'Row removed.',
+  deletefail: 'The row could not be removed.',
   remove: 'Remove',
   moveUp: 'Move up',
   moveDown: 'Move down',
-  enable: 'Shown to everyone',
-  showForMe: 'Show on my home page',
-  hideForMe: 'Hide for me only',
-  hiddenForMe: 'Hidden for you only',
+  more: 'More for {row}',
+  showRow: 'Show {row}',
+  spotlight: 'Big trending title',
+  spotlightTip: 'The large picture at the top.',
+  hideForEveryone: 'Hide from everyone',
+  showToEveryone: 'Show to everyone',
+  hiddenFromEveryone: 'Hidden from everyone',
+  choose: 'Choose',
+  chooseNetworks: 'Choose networks',
 });
 
 const Position = {
@@ -56,7 +60,8 @@ type DiscoverSliderEditProps = {
     position: keyof typeof Position,
     isClickable: boolean
   ) => void;
-  children: React.ReactNode;
+  /** What the row shows, when a person can choose that too. */
+  children?: React.ReactNode;
   disableUpButton: boolean;
   disableDownButton: boolean;
   /** Non-admin: can only show or hide it for themselves. */
@@ -81,6 +86,7 @@ const DiscoverSliderEdit = ({
   const intl = useIntl();
   const { addToast } = useToasts();
   const [isEditing, setIsEditing] = useState(false);
+  const [isChoosing, setIsChoosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [hoverPosition, setHoverPosition] = useState<keyof typeof Position>(
     Position.None
@@ -143,6 +149,8 @@ const DiscoverSliderEdit = ({
 
   const getSliderTitle = (slider: Partial<DiscoverSlider>): string => {
     switch (slider.type) {
+      case DiscoverSliderType.SPOTLIGHT:
+        return intl.formatMessage(messages.spotlight);
       case DiscoverSliderType.RECENTLY_ADDED:
         return intl.formatMessage(sliderTitles.recentlyAdded);
       case DiscoverSliderType.RECENT_REQUESTS:
@@ -210,206 +218,210 @@ const DiscoverSliderEdit = ({
     }
   };
 
+  const title = getSliderTitle(slider);
+  const shown = !!slider.enabled && !hiddenForMe;
+  // An admin turning on a row nobody sees shows it to everyone.
+  const toggle = () => {
+    if (!slider.enabled) {
+      onEnable();
+      if (!hiddenForMe) return;
+    }
+    onToggleMine?.();
+  };
+
   return (
     <div
-      key={`discover-slider-${slider.id}-editing`}
       data-testid="discover-slider-edit-mode"
-      className={`relative mb-4 rounded-lg bg-surface shadow-md ${
-        isDragging ? 'opacity-0' : 'opacity-100'
-      }`}
+      className={`relative ${isDragging ? 'opacity-0' : 'opacity-100'}`}
       {...(personalOnly ? {} : dragProps)}
       {...(personalOnly ? {} : dropProps)}
       ref={ref}
     >
-      {hoverPosition === Position.Above && (
+      {hoverPosition !== Position.None && (
         <div
-          className={`absolute -top-3 left-0 w-full border-t-4 border-indigo-500`}
+          className={`absolute left-0 z-10 w-full border-t-4 border-indigo-500 ${
+            hoverPosition === Position.Above ? '-top-0.5' : '-bottom-0.5'
+          }`}
         />
       )}
-      {hoverPosition === Position.Below && (
-        <div
-          className={`absolute -bottom-2 left-0 w-full border-t-4 border-indigo-500`}
-        />
-      )}
-      <div className="flex w-full flex-col rounded-t-lg border-t border-r border-l border-gray-800 bg-page p-4 text-muted md:space-x-2 md:flex-row md:items-center">
-        <div
-          className={`${slider.data ? 'mb-4' : 'mb-0'} space-x-2 flex md:mb-0`}
-        >
-          {!personalOnly && <Bars3Icon className="h-6 w-6" />}
-          <div className="w-7/12 min-w-0 wrap-break-word md:w-full">
-            {getSliderTitle(slider)}
-          </div>
-        </div>
-        <div
-          className={`pointer-events-none ${
-            slider.data ? 'mb-4' : ''
-          } flex-1 md:mb-0`}
-        >
-          {(slider.type === DiscoverSliderType.TMDB_MOVIE_KEYWORD ||
-            slider.type === DiscoverSliderType.TMDB_TV_KEYWORD) && (
-            <div className="space-x-2 flex">
-              {slider.data?.split(',').map((keywordId) => (
-                <KeywordTag
-                  key={`slider-keywords-${slider.id}-${keywordId}`}
-                  keywordId={Number(keywordId)}
-                />
-              ))}
-            </div>
-          )}
-          {(slider.type === DiscoverSliderType.TMDB_NETWORK ||
-            slider.type === DiscoverSliderType.TMDB_STUDIO) && (
-            <CompanyTag
-              type={
-                slider.type === DiscoverSliderType.TMDB_STUDIO
-                  ? 'studio'
-                  : 'network'
-              }
-              companyId={Number(slider.data)}
-            />
-          )}
-          {(slider.type === DiscoverSliderType.TMDB_TV_GENRE ||
-            slider.type === DiscoverSliderType.TMDB_MOVIE_GENRE) && (
-            <GenreTag
-              type={
-                slider.type === DiscoverSliderType.TMDB_MOVIE_GENRE
-                  ? 'movie'
-                  : 'tv'
-              }
-              genreId={Number(slider.data)}
-            />
-          )}
-          {slider.type === DiscoverSliderType.TMDB_SEARCH && (
-            <Tag iconSvg={<MagnifyingGlassIcon />}>{slider.data}</Tag>
-          )}
-          {(slider.type === DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES ||
-            slider.type === DiscoverSliderType.TMDB_TV_STREAMING_SERVICES) && (
-            <WatchProviderTags
-              type={
-                slider.type === DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES
-                  ? 'movie'
-                  : 'tv'
-              }
-              data={slider.data}
-            />
-          )}
-        </div>
-        {personalOnly ? (
-          <div className="absolute top-4 right-4 md:relative md:top-0 md:right-0">
-            <Tooltip content={intl.formatMessage(messages.showForMe)}>
-              <div>
-                <SlideCheckbox
-                  label={intl.formatMessage(messages.showForMe)}
-                  onClick={() => onToggleMine?.()}
-                  checked={!hiddenForMe}
-                />
-              </div>
-            </Tooltip>
-          </div>
-        ) : (
-          <div className="space-x-2 flex items-center">
-            <Tooltip
-              content={intl.formatMessage(
-                hiddenForMe ? messages.hiddenForMe : messages.hideForMe
-              )}
-            >
-              <button
-                type="button"
-                className={`absolute top-4 right-36 md:relative md:top-0 md:right-0 ${
-                  hiddenForMe
-                    ? 'text-accent-soft light:text-accent-text'
-                    : 'hover:text-strong'
-                }`}
-                aria-label={intl.formatMessage(
-                  hiddenForMe ? messages.hiddenForMe : messages.hideForMe
-                )}
-                aria-pressed={hiddenForMe}
-                onClick={() => onToggleMine?.()}
-              >
-                {hiddenForMe ? (
-                  <EyeSlashIcon className="h-6 w-6" />
-                ) : (
-                  <EyeIcon className="h-6 w-6" />
-                )}
-              </button>
-            </Tooltip>
-            {!slider.isBuiltIn && (
-              <>
-                {!isEditing ? (
-                  <Button
-                    buttonType="warning"
-                    buttonSize="sm"
-                    onClick={() => {
-                      setIsEditing(true);
-                    }}
-                  >
-                    <PencilIcon />
-                    <span>{intl.formatMessage(globalMessages.edit)}</span>
-                  </Button>
-                ) : (
-                  <Button
-                    buttonType="default"
-                    buttonSize="sm"
-                    onClick={() => {
-                      setIsEditing(false);
-                    }}
-                  >
-                    <ArrowUturnLeftIcon />
-                    <span>{intl.formatMessage(globalMessages.cancel)}</span>
-                  </Button>
-                )}
-                <Button
-                  data-testid="discover-slider-remove-button"
-                  buttonType="danger"
-                  buttonSize="sm"
-                  onClick={() => {
-                    deleteSlider();
-                  }}
-                >
-                  <XMarkIcon />
-                  <span>{intl.formatMessage(messages.remove)}</span>
-                </Button>
-              </>
-            )}
-            <div className="absolute top-4 right-14 flex px-2 md:relative md:top-0 md:right-0">
-              <button
-                className={'hover:text-strong disabled:text-gray-800'}
-                onClick={() =>
-                  onPositionUpdate(Number(slider.id), Position.Above, true)
-                }
-                disabled={disableUpButton}
-                aria-label={intl.formatMessage(messages.moveUp)}
-              >
-                <ChevronUpIcon className="h-7 w-7 md:h-6 md:w-6" />
-              </button>
-              <button
-                className={'hover:text-strong disabled:text-gray-800'}
-                onClick={() =>
-                  onPositionUpdate(Number(slider.id), Position.Below, true)
-                }
-                disabled={disableDownButton}
-                aria-label={intl.formatMessage(messages.moveDown)}
-              >
-                <ChevronDownIcon className="h-7 w-7 md:h-6 md:w-6" />
-              </button>
-            </div>
-            <div className="absolute top-4 right-4 flex-1 text-right md:relative md:top-0 md:right-0">
-              <Tooltip content={intl.formatMessage(messages.enable)}>
-                <div>
-                  <SlideCheckbox
-                    label={intl.formatMessage(messages.enable)}
-                    onClick={() => {
-                      onEnable();
-                    }}
-                    checked={slider.enabled}
-                  />
-                </div>
-              </Tooltip>
-            </div>
-          </div>
+      <div className="settings-row gap-3!">
+        {!personalOnly && (
+          <Bars3Icon
+            className="h-5 w-5 flex-none cursor-grab text-gray-500"
+            aria-hidden="true"
+          />
         )}
+        <div className="settings-row-text">
+          <span className="settings-row-title">
+            {slider.isBuiltIn ? title : slider.title || title}
+          </span>
+          {slider.type === DiscoverSliderType.SPOTLIGHT && (
+            <span className="settings-row-description">
+              {intl.formatMessage(messages.spotlightTip)}
+            </span>
+          )}
+          {!slider.isBuiltIn && (
+            <span className="settings-row-description">{title}</span>
+          )}
+          {!slider.enabled && (
+            <span className="settings-row-description">
+              {intl.formatMessage(messages.hiddenFromEveryone)}
+            </span>
+          )}
+          {slider.data && !slider.isBuiltIn && (
+            <div className="pointer-events-none mt-1.5">
+              {(slider.type === DiscoverSliderType.TMDB_MOVIE_KEYWORD ||
+                slider.type === DiscoverSliderType.TMDB_TV_KEYWORD) && (
+                <div className="space-x-2 flex">
+                  {slider.data?.split(',').map((keywordId) => (
+                    <KeywordTag
+                      key={`slider-keywords-${slider.id}-${keywordId}`}
+                      keywordId={Number(keywordId)}
+                    />
+                  ))}
+                </div>
+              )}
+              {(slider.type === DiscoverSliderType.TMDB_NETWORK ||
+                slider.type === DiscoverSliderType.TMDB_STUDIO) && (
+                <CompanyTag
+                  type={
+                    slider.type === DiscoverSliderType.TMDB_STUDIO
+                      ? 'studio'
+                      : 'network'
+                  }
+                  companyId={Number(slider.data)}
+                />
+              )}
+              {(slider.type === DiscoverSliderType.TMDB_TV_GENRE ||
+                slider.type === DiscoverSliderType.TMDB_MOVIE_GENRE) && (
+                <GenreTag
+                  type={
+                    slider.type === DiscoverSliderType.TMDB_MOVIE_GENRE
+                      ? 'movie'
+                      : 'tv'
+                  }
+                  genreId={Number(slider.data)}
+                />
+              )}
+              {slider.type === DiscoverSliderType.TMDB_SEARCH && (
+                <Tag iconSvg={<MagnifyingGlassIcon />}>{slider.data}</Tag>
+              )}
+              {(slider.type ===
+                DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES ||
+                slider.type ===
+                  DiscoverSliderType.TMDB_TV_STREAMING_SERVICES) && (
+                <WatchProviderTags
+                  type={
+                    slider.type ===
+                    DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES
+                      ? 'movie'
+                      : 'tv'
+                  }
+                  data={slider.data}
+                />
+              )}
+            </div>
+          )}
+        </div>
+        <div className="settings-row-end gap-2!">
+          {children && (
+            <Button
+              buttonSize="sm"
+              onClick={() => setIsChoosing(!isChoosing)}
+              aria-expanded={isChoosing}
+              aria-label={intl.formatMessage(messages.chooseNetworks)}
+            >
+              {intl.formatMessage(messages.choose)}
+            </Button>
+          )}
+          {!personalOnly && (
+            <>
+              <div className="hidden sm:flex">
+                <button
+                  type="button"
+                  className="p-1 text-muted hover:text-strong disabled:text-gray-700"
+                  onClick={() =>
+                    onPositionUpdate(Number(slider.id), Position.Above, true)
+                  }
+                  disabled={disableUpButton}
+                  aria-label={intl.formatMessage(messages.moveUp)}
+                >
+                  <ChevronUpIcon className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  className="p-1 text-muted hover:text-strong disabled:text-gray-700"
+                  onClick={() =>
+                    onPositionUpdate(Number(slider.id), Position.Below, true)
+                  }
+                  disabled={disableDownButton}
+                  aria-label={intl.formatMessage(messages.moveDown)}
+                >
+                  <ChevronDownIcon className="h-5 w-5" />
+                </button>
+              </div>
+              <RowMenu
+                label={intl.formatMessage(messages.more, { row: title })}
+                items={[
+                  {
+                    key: 'everyone',
+                    label: intl.formatMessage(
+                      slider.enabled
+                        ? messages.hideForEveryone
+                        : messages.showToEveryone
+                    ),
+                    icon: slider.enabled ? <EyeSlashIcon /> : <EyeIcon />,
+                    onClick: onEnable,
+                  },
+                  {
+                    key: 'up',
+                    label: intl.formatMessage(messages.moveUp),
+                    icon: <ChevronUpIcon />,
+                    disabled: disableUpButton,
+                    onClick: () =>
+                      onPositionUpdate(Number(slider.id), Position.Above, true),
+                  },
+                  {
+                    key: 'down',
+                    label: intl.formatMessage(messages.moveDown),
+                    icon: <ChevronDownIcon />,
+                    disabled: disableDownButton,
+                    onClick: () =>
+                      onPositionUpdate(Number(slider.id), Position.Below, true),
+                  },
+                  ...(slider.isBuiltIn
+                    ? []
+                    : [
+                        {
+                          key: 'edit',
+                          label: intl.formatMessage(globalMessages.edit),
+                          icon: <PencilIcon />,
+                          onClick: () => setIsEditing(true),
+                        },
+                        {
+                          key: 'remove',
+                          label: intl.formatMessage(messages.remove),
+                          icon: <XMarkIcon />,
+                          danger: true,
+                          onClick: () => {
+                            deleteSlider();
+                          },
+                        },
+                      ]),
+                ]}
+              />
+            </>
+          )}
+          <SlideCheckbox
+            label={intl.formatMessage(messages.showRow, { row: title })}
+            onClick={toggle}
+            checked={shown}
+          />
+        </div>
       </div>
-      {isEditing ? (
-        <div className="p-4">
+      {isChoosing && <div className="settings-more-plain">{children}</div>}
+      {isEditing && (
+        <div className="settings-more-plain">
           <CreateSlider
             onCreate={() => {
               onDelete();
@@ -417,14 +429,13 @@ const DiscoverSliderEdit = ({
             }}
             slider={slider}
           />
-        </div>
-      ) : (
-        <div
-          className={`-mt-6 p-4 ${
-            !slider.enabled || hiddenForMe ? 'opacity-50' : ''
-          }`}
-        >
-          {children}
+          <Button
+            buttonSize="sm"
+            className="mt-2"
+            onClick={() => setIsEditing(false)}
+          >
+            {intl.formatMessage(globalMessages.cancel)}
+          </Button>
         </div>
       )}
     </div>

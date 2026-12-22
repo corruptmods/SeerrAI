@@ -38,6 +38,8 @@ export enum DiscoverSliderType {
   MUSIC_TRENDING,
   /** Music's own Recent Requests, showing a playlist import as one card. */
   MUSIC_RECENT_REQUESTS,
+  /** The large trending title at the top; each person can switch it off. */
+  SPOTLIGHT,
 }
 
 /** Music rows, shown only once music is ready. */
@@ -52,103 +54,109 @@ export const MUSIC_SLIDERS: readonly DiscoverSliderType[] = [
 ];
 
 export const defaultSliders: Partial<DiscoverSlider>[] = [
-  // First: the one time-sensitive row.
   {
-    type: DiscoverSliderType.DELETING_SOON,
+    type: DiscoverSliderType.SPOTLIGHT,
     enabled: true,
     isBuiltIn: true,
     order: 0,
   },
+  // First of the rows: the one that can't wait.
   {
-    type: DiscoverSliderType.RECENTLY_ADDED,
+    type: DiscoverSliderType.DELETING_SOON,
     enabled: true,
     isBuiltIn: true,
     order: 1,
   },
   {
-    type: DiscoverSliderType.RECENT_REQUESTS,
+    type: DiscoverSliderType.RECENTLY_ADDED,
     enabled: true,
     isBuiltIn: true,
     order: 2,
   },
   {
-    type: DiscoverSliderType.PLEX_WATCHLIST,
+    type: DiscoverSliderType.RECENT_REQUESTS,
     enabled: true,
     isBuiltIn: true,
     order: 3,
   },
   {
-    type: DiscoverSliderType.SUGGESTED,
+    type: DiscoverSliderType.PLEX_WATCHLIST,
     enabled: true,
     isBuiltIn: true,
     order: 4,
   },
   {
-    type: DiscoverSliderType.TRENDING,
+    type: DiscoverSliderType.SUGGESTED,
     enabled: true,
     isBuiltIn: true,
     order: 5,
   },
   {
-    type: DiscoverSliderType.POPULAR_MOVIES,
+    type: DiscoverSliderType.TRENDING,
     enabled: true,
     isBuiltIn: true,
     order: 6,
   },
   {
-    type: DiscoverSliderType.MOVIE_GENRES,
+    type: DiscoverSliderType.POPULAR_MOVIES,
     enabled: true,
     isBuiltIn: true,
     order: 7,
   },
   {
-    type: DiscoverSliderType.UPCOMING_MOVIES,
+    type: DiscoverSliderType.MOVIE_GENRES,
     enabled: true,
     isBuiltIn: true,
     order: 8,
   },
   {
-    type: DiscoverSliderType.STUDIOS,
+    type: DiscoverSliderType.UPCOMING_MOVIES,
     enabled: true,
     isBuiltIn: true,
     order: 9,
   },
   {
-    type: DiscoverSliderType.POPULAR_TV,
+    type: DiscoverSliderType.STUDIOS,
     enabled: true,
     isBuiltIn: true,
     order: 10,
   },
   {
-    type: DiscoverSliderType.TV_GENRES,
+    type: DiscoverSliderType.POPULAR_TV,
     enabled: true,
     isBuiltIn: true,
     order: 11,
   },
   {
-    type: DiscoverSliderType.UPCOMING_TV,
+    type: DiscoverSliderType.TV_GENRES,
     enabled: true,
     isBuiltIn: true,
     order: 12,
   },
   {
-    type: DiscoverSliderType.ANIME,
+    type: DiscoverSliderType.UPCOMING_TV,
     enabled: true,
     isBuiltIn: true,
     order: 13,
   },
   {
-    type: DiscoverSliderType.NETWORKS,
+    type: DiscoverSliderType.ANIME,
     enabled: true,
     isBuiltIn: true,
     order: 14,
+  },
+  {
+    type: DiscoverSliderType.NETWORKS,
+    enabled: true,
+    isBuiltIn: true,
+    order: 15,
   },
   // Music last; shown once Lidarr is set up.
   {
     type: DiscoverSliderType.MUSIC_RECENTLY_ADDED,
     enabled: true,
     isBuiltIn: true,
-    order: 15,
+    order: 16,
   },
   // Music requests separate from films' and series', since a playlist import's
   // songs would fill Recent Requests.
@@ -156,37 +164,37 @@ export const defaultSliders: Partial<DiscoverSlider>[] = [
     type: DiscoverSliderType.MUSIC_RECENT_REQUESTS,
     enabled: true,
     isBuiltIn: true,
-    order: 16,
+    order: 17,
   },
   {
     type: DiscoverSliderType.MUSIC_NEW_RELEASES,
     enabled: true,
     isBuiltIn: true,
-    order: 17,
+    order: 18,
   },
   // Chart songs before their albums and artists.
   {
     type: DiscoverSliderType.MUSIC_TOP_SONGS,
     enabled: true,
     isBuiltIn: true,
-    order: 18,
+    order: 19,
   },
   {
     type: DiscoverSliderType.MUSIC_TRENDING,
     enabled: true,
     isBuiltIn: true,
-    order: 19,
+    order: 20,
   },
   {
     type: DiscoverSliderType.MUSIC_POPULAR_ALBUMS,
     enabled: true,
     isBuiltIn: true,
-    order: 20,
+    order: 21,
   },
   {
     type: DiscoverSliderType.MUSIC_POPULAR_ARTISTS,
     enabled: true,
     isBuiltIn: true,
-    order: 21,
+    order: 22,
   },
 ];

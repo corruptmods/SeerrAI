@@ -161,7 +161,7 @@ The AI switches only appear once AI is set up.
 | Profile → Settings → API Keys | Make and revoke your own API keys, when an admin allows it. See [Your account](./account.md#api-keys) |
 | Profile → Settings → Linked Accounts | Link or remove single sign-on providers, beside media server accounts |
 | Profile → Settings → General → Trakt Username | Your public Trakt watchlist is requested for you, with **Auto-Request Movies** and **Auto-Request Series** (once an admin has set up Trakt) |
-| Discover → pencil button | Rows to show on your home page |
+| Discover → Customize this page | Rows and the big trending title to show on your home page |
 | Profile → Settings → Notifications → Web Push | Which notifications reach your devices |
 
 ## API

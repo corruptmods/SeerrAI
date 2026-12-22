@@ -24,6 +24,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { summarizeDownloads } from '@app/utils/downloadSummary';
 import { pictureLoading } from '@app/utils/nearScreen';
 import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
 import { refreshRequests } from '@app/utils/refreshRequests';
@@ -343,6 +344,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       ? requestData.seasons.map((season) => season.seasonNumber)
       : []
   );
+  const downloadPercent = summarizeDownloads(requestDownloadStatus)?.percent;
 
   return (
     <>
@@ -403,10 +405,17 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
         >
           {/* The year shows on phones too, like a music card's artist. */}
           <div className="flex text-xs font-medium text-strong">
-            {(isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
-              0,
-              4
-            )}
+            {[
+              (isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
+                0,
+                4
+              ),
+              intl.formatMessage(
+                isMovie(title) ? globalMessages.movie : globalMessages.tvshow
+              ),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </div>
           <Link
             href={
@@ -414,9 +423,12 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                 ? `/movie/${requestData.media.tmdbId}`
                 : `/tv/${requestData.media.tmdbId}`
             }
-            title={isMovie(title) ? title.title : title.name}
-            // Long names wrap to a second line.
-            className="line-clamp-2 text-base leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline sm:text-lg sm:leading-snug"
+            // Long names wrap, in smaller letters: they are never cut off.
+            className={`leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline ${
+              (isMovie(title) ? title.title : title.name).length > 36
+                ? 'text-sm'
+                : 'text-base sm:text-lg sm:leading-snug'
+            }`}
           >
             {isMovie(title) ? title.title : title.name}
           </Link>
@@ -675,6 +687,18 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                 </div>
               )}
           </div>
+          {downloadPercent !== undefined && (
+            <div
+              className="mt-2 h-1 flex-none overflow-hidden rounded-full bg-gray-500/40"
+              data-testid="request-card-progress"
+              aria-hidden="true"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-500"
+                style={{ width: `${downloadPercent}%` }}
+              />
+            </div>
+          )}
         </div>
         <Link
           href={

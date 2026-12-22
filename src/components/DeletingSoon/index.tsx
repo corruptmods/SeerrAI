@@ -11,6 +11,8 @@ const messages = defineMessages('components.DeletingSoon', {
   deletingToday: 'Deleting today',
   deletingTomorrow: 'Deleting tomorrow',
   deletingInDays: 'Deleting in {days} days',
+  today: 'Today',
+  daysLeft: '{days, plural, one {# day} other {# days}}',
   keep: 'Keep',
   keeping: 'Keeping',
   kept: '<strong>{title}</strong> will be kept.',
@@ -54,6 +56,38 @@ export const DeletingSoonMarker = ({
       title={label(when)}
     >
       <ClockIcon className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" />
+    </span>
+  );
+};
+
+/** The days left, on a poster in the Deleting Soon row. */
+export const DeletingSoonDays = ({
+  tmdbId,
+  mediaType,
+}: {
+  tmdbId: number;
+  mediaType: string;
+}) => {
+  const intl = useIntl();
+  const { find } = useDeletingSoon();
+  const label = useDeletingLabel();
+  const item = find(tmdbId, mediaType);
+
+  if (!item?.showBadge) {
+    return null;
+  }
+
+  const when = new Date(item.deleteAt);
+  const days = daysUntil(when);
+
+  return (
+    <span
+      className="block rounded-full bg-red-700 px-2 text-xs leading-5 font-semibold text-white shadow-md"
+      title={label(when)}
+    >
+      {days === 0
+        ? intl.formatMessage(messages.today)
+        : intl.formatMessage(messages.daysLeft, { days })}
     </span>
   );
 };

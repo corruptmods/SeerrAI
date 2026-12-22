@@ -109,7 +109,7 @@ const CatchNewForShow = ({
         </label>
         <select
           id="catch-new-mode"
-          className="short w-auto!"
+          className="short w-auto! flex-none"
           value={data.mode ?? ''}
           disabled={saving}
           onChange={(e) => void choose(e.target.value)}

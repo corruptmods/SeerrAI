@@ -1648,38 +1648,7 @@ class SongFetcher {
         await getRepository(SongFetch).save(fetch);
         return;
       }
-      // Lidarr reads the finished folder. Match each file by its NZB name,
-      // or by song name when packed, renamed or obfuscated.
-      const seen = await lidarr.getManualImport(
-        lidarrPath(job.storage),
-        fetch.lidarrArtistId!
-      );
-      const unpacked = seen.map((item, index) => ({
-        index,
-        path: item.path,
-        // Unknown size mustn't exclude a file.
-        size: item.size ?? Number.MAX_SAFE_INTEGER,
-      }));
-      const baseName = (path: string) =>
-        path.replace(/\\/g, '/').split('/').pop();
-      let tracks: LidarrTrack[] | undefined;
-      paths = new Map();
-      for (const file of fetch.files) {
-        const name = baseName(file.path);
-        let match = name
-          ? seen.find((s) => baseName(s.path) === name)?.path
-          : undefined;
-        if (!match) {
-          tracks ??= await this.tracksOf(lidarr, fetch);
-          const taken = new Set(paths.values());
-          match = fileForTrack(
-            unpacked.filter((u) => !taken.has(u.path)),
-            tracks.find((t) => t.id === file.trackId)?.title ?? '',
-            fetch.artistName
-          )?.path;
-        }
-        if (match) paths.set(file.index, match);
-      }
+      paths = await this.filesIn(lidarrPath(job.storage), lidarr, fetch);
     }
     await this.importFiles(fetch, songs, paths);
   }
@@ -1753,28 +1722,43 @@ class SongFetcher {
       });
       return;
     }
-    // Complete: Lidarr reads the folder. Match by file name, else by song
-    // name (slskd may have sanitised the name).
+    // Complete: Lidarr reads the folder.
     const lidarr = this.lidarr(fetch);
     const root = soulseek.downloadsPath.replace(/[\\/]+$/, '');
     const sep = root.includes('\\') && !root.includes('/') ? '\\' : '/';
     const folder = `${root}${sep}${(release.folder ?? '').replace(/\//g, sep)}`;
+    const paths = await this.filesIn(folder, lidarr, fetch);
+    await this.importFiles(fetch, songs, paths);
+  }
+
+  /**
+   * Where Lidarr sees each of the fetch's files in a finished folder, by
+   * file index: matched by file name, else by song name (packed, renamed or
+   * obfuscated on Usenet; slskd may have sanitised it).
+   */
+  private async filesIn(
+    folder: string,
+    lidarr: LidarrAPI,
+    fetch: SongFetch
+  ): Promise<Map<number, string>> {
     const seen = await lidarr.getManualImport(folder, fetch.lidarrArtistId!);
     const listed = seen.map((item, index) => ({
       index,
       path: item.path,
+      // Unknown size mustn't exclude a file.
       size: item.size ?? Number.MAX_SAFE_INTEGER,
     }));
     const baseName = (path: string) =>
-      path.replace(/\\/g, '/').split('/').pop() ?? '';
+      path.replace(/\\/g, '/').split('/').pop();
     let tracks: LidarrTrack[] | undefined;
     const paths = new Map<number, string>();
     for (const file of fetch.files) {
       const taken = new Set(paths.values());
       const rest = listed.filter((l) => !taken.has(l.path));
-      let match = rest.find(
-        (l) => baseName(l.path) === baseName(file.path)
-      )?.path;
+      const name = baseName(file.path);
+      let match = name
+        ? rest.find((l) => baseName(l.path) === name)?.path
+        : undefined;
       if (!match) {
         tracks ??= await this.tracksOf(lidarr, fetch);
         match = fileForTrack(
@@ -1785,7 +1769,7 @@ class SongFetcher {
       }
       if (match) paths.set(file.index, match);
     }
-    await this.importFiles(fetch, songs, paths);
+    return paths;
   }
 
   /**

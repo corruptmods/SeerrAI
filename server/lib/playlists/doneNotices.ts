@@ -45,32 +45,25 @@ export const doneCounts = (
   return counts;
 };
 
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
+/** Songs that couldn't be downloaded. */
+const failedCount = (counts: Record<string, number>) =>
+  (counts.failed ?? 0) + (counts.notGot ?? 0);
 
-/** "250 available · 3 couldn't be downloaded · …", nonzero parts only. */
+/** "250 songs available · 3 couldn't be downloaded · …", nonzero parts only. */
 export const doneMessage = (counts: Record<string, number>): string =>
-  [
-    [counts.here, 'available', 'available'],
-    [counts.approval, 'waiting for approval', 'waiting for approval'],
+  (
     [
-      counts.limit,
-      'waiting for your song limit',
-      'waiting for your song limit',
-    ],
-    [
-      (counts.failed ?? 0) + (counts.notGot ?? 0),
-      'couldn’t be downloaded',
-      'couldn’t be downloaded',
-    ],
-    [counts.declined, 'declined', 'declined'],
-    [counts.unmatched, 'not on MusicBrainz', 'not on MusicBrainz'],
-  ]
-    .filter(([n]) => (n as number) > 0)
-    .map(([n, one, many], i) =>
-      i === 0
-        ? plural(n as number, `song ${one}`, `songs ${many}`)
-        : `${n} ${n === 1 ? one : many}`
+      [counts.here, 'available'],
+      [counts.approval, 'waiting for approval'],
+      [counts.limit, 'waiting for your song limit'],
+      [failedCount(counts), 'couldn’t be downloaded'],
+      [counts.declined, 'declined'],
+      [counts.unmatched, 'not on MusicBrainz'],
+    ] as [number | undefined, string][]
+  )
+    .filter(([n]) => (n ?? 0) > 0)
+    .map(([n, what], i) =>
+      i === 0 ? `${n} ${n === 1 ? 'song' : 'songs'} ${what}` : `${n} ${what}`
     )
     .join(' · ');
 
@@ -89,10 +82,6 @@ export const playlistWorking = async (listId: number): Promise<boolean> => {
 /** Songs waiting on someone, which can come later without a row changing. */
 const waitingCount = (counts: Record<string, number>) =>
   (counts.approval ?? 0) + (counts.limit ?? 0);
-
-/** Songs that couldn't be downloaded. */
-const failedCount = (counts: Record<string, number>) =>
-  (counts.failed ?? 0) + (counts.notGot ?? 0);
 
 /** Tells each playlist's owner once its songs are done. */
 export const notifyDonePlaylists = async (now = Date.now()): Promise<void> => {

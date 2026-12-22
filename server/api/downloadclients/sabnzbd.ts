@@ -48,9 +48,6 @@ interface Answer {
 
 const MB = 1024 * 1024;
 
-/** A SABnzbd job as Backfill follows it. */
-export type SabJob = UsenetJob;
-
 /** Parses SABnzbd's "time left": H:MM:SS, prefixed by days when long. */
 export const sabSecondsLeft = (timeleft?: string): number | undefined => {
   if (!timeleft) {
@@ -171,7 +168,7 @@ class SabnzbdAPI implements UsenetClient {
   }
 
   /** The job's place and status; undefined if gone. */
-  public async getJob(nzoId: string): Promise<SabJob | undefined> {
+  public async getJob(nzoId: string): Promise<UsenetJob | undefined> {
     // Read the whole queue: whether the speed is this job's depends on what
     // else is downloading. History comes after: read together, a job
     // finishing between the two answers would be in neither.

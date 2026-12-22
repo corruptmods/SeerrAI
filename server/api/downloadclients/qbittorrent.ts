@@ -230,61 +230,53 @@ class QBittorrentAPI implements TorrentClient {
     sessions.set(this.sessionKey, cookies);
   }
 
-  private async get<T>(
+  private get<T>(
     path: string,
     params?: Record<string, string>
   ): Promise<AxiosResponse<T>> {
-    const send = () =>
-      this.axios.get<T>(path, {
-        params,
-        headers: sessions.has(this.sessionKey)
-          ? { Cookie: sessions.get(this.sessionKey) }
-          : {},
-      });
+    return this.signedIn((cookie) =>
+      this.axios.get<T>(path, { params, headers: cookie })
+    );
+  }
+
+  private post<T>(
+    path: string,
+    body: Record<string, string> | FormData
+  ): Promise<AxiosResponse<T>> {
+    const isForm = body instanceof FormData;
+    const form = isForm ? body : new URLSearchParams(body).toString();
+    return this.signedIn((cookie) =>
+      this.axios.post<T>(path, form, {
+        headers: {
+          ...(isForm
+            ? {}
+            : { 'Content-Type': 'application/x-www-form-urlencoded' }),
+          ...cookie,
+        },
+      })
+    );
+  }
+
+  /** Sends with the session's cookie, signing in when there's none or it ended. */
+  private async signedIn<T>(
+    send: (cookie: Record<string, string>) => Promise<T>
+  ): Promise<T> {
+    const attempt = () => {
+      const cookie = sessions.get(this.sessionKey);
+      return send(cookie === undefined ? {} : { Cookie: cookie });
+    };
     // No username: rely on qBittorrent's "bypass authentication" for this
     // address.
     if (!sessions.has(this.sessionKey) && this.username) {
       await this.signIn();
     }
     try {
-      return await send();
+      return await attempt();
     } catch (e) {
       if (isAxiosError(e) && e.response?.status === 403 && this.username) {
         sessions.delete(this.sessionKey);
         await this.signIn();
-        return send();
-      }
-      throw e;
-    }
-  }
-
-  private async post<T>(
-    path: string,
-    body: Record<string, string> | FormData
-  ): Promise<AxiosResponse<T>> {
-    const form =
-      body instanceof FormData ? body : new URLSearchParams(body).toString();
-    const send = () =>
-      this.axios.post<T>(path, form, {
-        headers: {
-          ...(body instanceof FormData
-            ? {}
-            : { 'Content-Type': 'application/x-www-form-urlencoded' }),
-          ...(sessions.has(this.sessionKey)
-            ? { Cookie: sessions.get(this.sessionKey) }
-            : {}),
-        },
-      });
-    if (!sessions.has(this.sessionKey) && this.username) {
-      await this.signIn();
-    }
-    try {
-      return await send();
-    } catch (e) {
-      if (isAxiosError(e) && e.response?.status === 403 && this.username) {
-        sessions.delete(this.sessionKey);
-        await this.signIn();
-        return send();
+        return attempt();
       }
       throw e;
     }

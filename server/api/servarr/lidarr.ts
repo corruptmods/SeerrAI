@@ -560,10 +560,6 @@ class LidarrAPI extends ServarrBase<LidarrQueueAppend> {
     await this.runCommand('ArtistSearch', { artistId });
   };
 
-  public refreshArtist = async (artistId: number): Promise<void> => {
-    await this.runCommand('RefreshArtist', { artistId });
-  };
-
   public getMetadataProfiles = async (): Promise<LidarrMetadataProfile[]> => {
     try {
       return await this.getRolling<LidarrMetadataProfile[]>(
@@ -573,20 +569,6 @@ class LidarrAPI extends ServarrBase<LidarrQueueAppend> {
       );
     } catch (e) {
       this.fail('retrieve metadata profiles', e);
-    }
-  };
-
-  public getMetadataProfile = async (
-    id: number
-  ): Promise<LidarrMetadataProfile> => {
-    try {
-      return await this.getRolling<LidarrMetadataProfile>(
-        `/metadataprofile/${id}`,
-        undefined,
-        3600
-      );
-    } catch (e) {
-      this.fail('retrieve metadata profile', e);
     }
   };
 

@@ -108,21 +108,26 @@ const StartSearchModal = ({
     setProblem(undefined);
     try {
       let id = seriesId;
+      let searchTerms = terms;
       if (!id) {
         const chosen = target ?? picked;
         if (!chosen) return;
-        const { data } = await axios.post<{ id: number }>(
-          '/api/v1/backfill/series',
-          {
-            kind: chosen.kind,
-            serverId: chosen.serverId,
-            arrId: chosen.arrId,
-          }
-        );
+        const { data } = await axios.post<{
+          id: number;
+          searchTerms?: string[];
+        }>('/api/v1/backfill/series', {
+          kind: chosen.kind,
+          serverId: chosen.serverId,
+          arrId: chosen.arrId,
+        });
         id = data.id;
+        // Backfill may follow it already, with names this dialog can't show.
+        searchTerms = [
+          ...new Set([...terms, ...(data.searchTerms ?? [])]),
+        ].slice(0, 10);
       }
       await axios.post(`/api/v1/backfill/series/${id}/search`, {
-        searchTerms: terms,
+        searchTerms,
       });
       onClose();
       router.push(`/backfill/series/${id}`);

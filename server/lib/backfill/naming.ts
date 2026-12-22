@@ -24,7 +24,38 @@ const PACK_ONLY =
 
 export const isVideo = (path: string): boolean => VIDEO_RX.test(path);
 
-export const isExtra = (path: string): boolean => EXTRA_RX.test(path);
+/** `text` without each name in it, whole words only, however separated. */
+export const withoutNames = (text: string, names: string[]): string =>
+  names.reduce((left, name) => {
+    const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return words.length
+      ? left.replace(
+          new RegExp(
+            `(?<![\\p{L}\\p{N}])${words.join('[^\\p{L}\\p{N}]+')}(?![\\p{L}\\p{N}])`,
+            'giu'
+          ),
+          ' '
+        )
+      : left;
+  }, text);
+
+/**
+ * Whether a pack's file is an extra, not counting words of the title's own
+ * names ("The Menu") or, in the file's name, of its episodes' titles.
+ */
+export const isExtra = (
+  path: string,
+  names: string[] = [],
+  episodeTitles: string[] = []
+): boolean => {
+  if (!EXTRA_RX.test(path)) return false;
+  const file = path.split('/').pop() ?? path;
+  const folders = path.slice(0, path.length - file.length);
+  return EXTRA_RX.test(
+    withoutNames(folders, names) +
+      withoutNames(file, [...names, ...episodeTitles])
+  );
+};
 
 export const baseName = (path: string): string =>
   (path.split('/').pop() ?? path).replace(VIDEO_RX, '');

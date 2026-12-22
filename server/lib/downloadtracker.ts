@@ -1132,13 +1132,10 @@ class DownloadTracker {
   private async updateRadarrDownloads() {
     const settings = getSettings();
 
-    const filteredServers = uniqWith(settings.radarr, (radarrA, radarrB) => {
-      return (
-        radarrA.hostname === radarrB.hostname &&
-        radarrA.port === radarrB.port &&
-        radarrA.baseUrl === radarrB.baseUrl
-      );
-    });
+    const filteredServers = uniqWith(
+      settings.radarr.filter((server) => server.syncEnabled),
+      sameServer
+    );
 
     await Promise.all(
       filteredServers.map(async (server) => {
@@ -1220,13 +1217,10 @@ class DownloadTracker {
   private async updateSonarrDownloads() {
     const settings = getSettings();
 
-    const filteredServers = uniqWith(settings.sonarr, (sonarrA, sonarrB) => {
-      return (
-        sonarrA.hostname === sonarrB.hostname &&
-        sonarrA.port === sonarrB.port &&
-        sonarrA.baseUrl === sonarrB.baseUrl
-      );
-    });
+    const filteredServers = uniqWith(
+      settings.sonarr.filter((server) => server.syncEnabled),
+      sameServer
+    );
 
     await Promise.all(
       filteredServers.map(async (server) => {

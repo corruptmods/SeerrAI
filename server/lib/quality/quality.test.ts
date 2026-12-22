@@ -1307,6 +1307,33 @@ describe('applying only what was previewed, and undoing it whole', () => {
     );
   });
 
+  it('undoes the rest when a profile was deleted in the app since', async () => {
+    manage('radarr');
+    await apply(RADARR);
+    save('radarr', (s) => {
+      s.adjustments.fileSize = 'small';
+    });
+    const second = await apply(RADARR);
+    const gone = radarr.state.profiles.find(
+      (p) => p.name === 'Seerr AI · 1080p'
+    )!;
+    radarr.state.profiles = radarr.state.profiles.filter((p) => p !== gone);
+    const put = radarr.fake.saveProfile;
+    mock.method(radarr.fake, 'saveProfile', (p: ArrQualityProfile) =>
+      p.id === gone.id
+        ? Promise.reject(new Error('NotFound'))
+        : put.call(radarr.fake, p)
+    );
+    await undo(second.applyId as number);
+    assert.ok(
+      !radarr.state.formats.some((f) => f.name === 'Seerr AI · Over 6 GB')
+    );
+    const entry = await getRepository(QualityApply).findOneByOrFail({
+      id: second.applyId as number,
+    });
+    assert.ok(entry.undoneAt);
+  });
+
   it('undoes a profile change though formats were made since', async () => {
     manage('radarr');
     await apply(RADARR);

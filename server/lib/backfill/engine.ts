@@ -93,6 +93,7 @@ import {
   escapesFolder,
   mapRemotePath,
   placeFiles,
+  within,
 } from '@server/lib/backfill/paths';
 import type { PlanEntry, PlanSummary } from '@server/lib/backfill/plan';
 import {
@@ -4237,9 +4238,12 @@ class Backfill {
         if (file.whole) {
           // Grabbed whole (archives or scrambled names): take its one
           // video, whatever its name. With several, the episode is unknown.
+          const names = [job.title, row.title, ...(row.searchTerms ?? [])];
           const videos = seen.filter(
             (s) =>
-              isVideo(s.path) && !isExtra(s.path) && s.size >= WHOLE_MIN_BYTES
+              isVideo(s.path) &&
+              !isExtra(within(there, s.path), names) &&
+              s.size >= WHOLE_MIN_BYTES
           );
           if (videos.length === 1) paths.set(file.index, videos[0].path);
           else if (videos.length > 1) {
@@ -4247,8 +4251,10 @@ class Backfill {
           }
           continue;
         }
-        const want = baseName(file.path).toLowerCase();
-        const match = seen.find((s) => baseName(s.path).toLowerCase() === want);
+        const nameOf = (path: string) =>
+          baseName(path.replace(/\\/g, '/')).toLowerCase();
+        const want = nameOf(file.path);
+        const match = seen.find((s) => nameOf(s.path) === want);
         if (match) paths.set(file.index, match.path);
       }
     }

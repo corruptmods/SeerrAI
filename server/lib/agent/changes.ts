@@ -16,6 +16,7 @@ import {
   setGroupBlocked,
 } from '@server/lib/blockedGroups';
 import { getSettings } from '@server/lib/settings';
+import { uniqBy } from 'lodash';
 
 /*
  * Changes the admin agent can propose and only an admin can approve: block
@@ -151,6 +152,14 @@ const queuedFor = (item: object, title: TitleRef): boolean =>
     ? (item as { movieId?: number }).movieId === title.arrId
     : (item as { seriesId?: number }).seriesId === title.arrId;
 
+/**
+ * One queue record per download: Sonarr lists a season pack once for each
+ * episode, and removing one of those removes the download.
+ */
+const downloadsOf = <T extends { id: number; downloadId?: string }>(
+  records: T[]
+): T[] => uniqBy(records, (q) => q.downloadId || q.id);
+
 const describeFailed = async (input: ChangeInput): Promise<ProposedChange> => {
   const title = needTitle(input);
   const name = input.name ?? 'the title';
@@ -191,7 +200,9 @@ const describeFailed = async (input: ChangeInput): Promise<ProposedChange> => {
     };
   }
   const api = sonarrOf(title);
-  const queued = (await api.getQueue()).filter((q) => queuedFor(q, title));
+  const queued = downloadsOf(
+    (await api.getQueue()).filter((q) => queuedFor(q, title))
+  );
   if (!queued.length) {
     throw new ChangeError(
       `${name} has nothing downloading in Sonarr to mark failed.`
@@ -209,7 +220,7 @@ const describeFailed = async (input: ChangeInput): Promise<ProposedChange> => {
       'Sonarr then searches for another.',
       `Why: ${input.reason}`,
     ],
-    params: { queueIds: [...new Set(queued.map((q) => q.id))] },
+    params: { queueIds: queued.map((q) => q.id) },
   };
 };
 
@@ -252,7 +263,8 @@ const describeDelete = async (input: ChangeInput): Promise<ProposedChange> => {
     throw new ChangeError('Give the season the episodes are in.');
   }
   const api = sonarrOf(title);
-  const chosen = episodesFor(await api.episodes(title.arrId), input).filter(
+  const all = await api.episodes(title.arrId);
+  const chosen = episodesFor(all, input).filter(
     (ep) => ep.hasFile && ep.episodeFileId
   );
   if (!chosen.length) {
@@ -261,6 +273,10 @@ const describeDelete = async (input: ChangeInput): Promise<ProposedChange> => {
   const fileIds = [...new Set(chosen.map((ep) => ep.episodeFileId))];
   const files = await Promise.all(fileIds.map((id) => api.episodeFile(id)));
   const bytes = files.reduce((n, f) => n + (f?.size ?? 0), 0);
+  // A file can hold episodes nobody named; they go with it.
+  const alongside = all.filter(
+    (ep) => fileIds.includes(ep.episodeFileId) && !chosen.includes(ep)
+  );
   const what =
     input.season === undefined
       ? 'every episode'
@@ -279,6 +295,15 @@ const describeDelete = async (input: ChangeInput): Promise<ProposedChange> => {
           ? `: ${files.map((f) => `"${f?.relativePath ?? '?'}"`).join(', ')}`
           : ''
       }.`,
+      ...(alongside.length
+        ? [
+            `Also deletes ${alongside
+              .map((ep) => label(ep.seasonNumber, ep.episodeNumber))
+              .join(
+                ', '
+              )}, in the same ${fileIds.length === 1 ? 'file' : 'files'}.`,
+          ]
+        : []),
       await whereDeletedGo(api, 'Sonarr'),
       unmonitor
         ? 'Sonarr stops looking for those episodes.'
@@ -450,17 +475,13 @@ export const applyChange = async (change: ProposedChange): Promise<string> => {
       const queueIds = ids(params.queueIds);
       if (queueIds.length) {
         // Only the title's own downloads, as when it was proposed.
-        const still = new Set(
-          (await api.getQueue())
-            .filter((q) => queuedFor(q, title))
-            .map((q) => q.id)
-        );
-        const gone = queueIds.filter((id) => !still.has(id));
-        const left = queueIds.filter((id) => still.has(id));
+        const still = (await api.getQueue()).filter((q) => queuedFor(q, title));
+        const gone = queueIds.filter((id) => !still.some((q) => q.id === id));
+        const left = downloadsOf(still.filter((q) => queueIds.includes(q.id)));
         if (!left.length) {
           return 'Nothing was marked: it had already left the queue (finished, or removed).';
         }
-        for (const id of left) await api.extras.removeFromQueue(id);
+        for (const { id } of left) await api.extras.removeFromQueue(id);
         return `Marked failed and blocklisted ${left.length === 1 ? 'the download' : `${left.length} downloads`}${
           gone.length ? `; ${gone.length} had already left the queue` : ''
         }. ${title.kind === 'movie' ? 'Radarr' : 'Sonarr'} searches for another.`;

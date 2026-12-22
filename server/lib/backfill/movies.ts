@@ -203,7 +203,7 @@ export const judgeMoviePack = async (
     .filter(
       (file) =>
         isVideo(file.path) &&
-        !isExtra(file.path) &&
+        !isExtra(file.path, ctx.names) &&
         file.size >= MIN_MOVIE_BYTES
     )
     .slice(0, MAX_PACK_FILES);

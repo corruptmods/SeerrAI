@@ -1,3 +1,5 @@
+import { isVideo } from '@server/lib/backfill/naming';
+
 /*
  * Lists an NZB's files: names from each <file>'s subject line (posters quote
  * them), sizes from its segments. RAR posts name only the archives, and
@@ -74,7 +76,8 @@ export interface NzbContents {
  * quadratic.
  */
 function* fileElements(xml: string) {
-  const lower = xml.toLowerCase();
+  // ASCII only: lowercasing "İ" makes it longer, which would shift indexes.
+  const lower = xml.replace(/[A-Z]+/g, (s) => s.toLowerCase());
   let at = 0;
   for (let seen = 0; seen < MAX_FILES; seen++) {
     const start = lower.indexOf('<file', at);
@@ -136,7 +139,6 @@ export const nzbWith = (
 export const parseNzb = (data: Buffer | string): NzbFile[] =>
   readNzb(data).files;
 
-const VIDEO = /\.(mkv|mp4|avi|m4v|ts|wmv)$/i;
 /** Audio files, which a music post names as a video post names its videos. */
 const AUDIO = /\.(flac|mp3|m4a|aac|ogg|oga|opus|wav|aiff?|alac|ape|wv|wma)$/i;
 const ARCHIVE = /\.(rar|r\d{2}|7z|zip|\d{3})$/i;
@@ -153,7 +155,7 @@ export const packingOf = ({
   files,
   unnamedBytes,
 }: NzbContents): 'archives' | 'scrambled' | undefined => {
-  if (files.some((file) => VIDEO.test(file.name) || AUDIO.test(file.name))) {
+  if (files.some((file) => isVideo(file.name) || AUDIO.test(file.name))) {
     return undefined;
   }
   if (files.some((file) => ARCHIVE.test(file.name))) return 'archives';

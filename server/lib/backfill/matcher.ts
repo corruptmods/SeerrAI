@@ -91,8 +91,23 @@ export const mentionsShow = (title: string, names: string[]): boolean => {
   const t = normalize(title);
   return names.some((name) => {
     const n = withoutYear(normalize(name));
-    return n.length >= 3 && t.includes(n);
+    return n.length >= 3 ? t.includes(n) : !!n && startsWithName(title, n);
   });
+};
+
+/**
+ * Whether a release title starts with a normalized name as whole words,
+ * after any "[Group]": "Up" is in too many titles to look for anywhere.
+ */
+const startsWithName = (title: string, name: string): boolean => {
+  let start = '';
+  for (const word of title
+    .replace(/^\s*(\[[^\]]*\]\s*)+/, '')
+    .split(/[^\p{L}\p{N}]+/u)) {
+    start += normalize(word);
+    if (start.length >= name.length) break;
+  }
+  return start === name;
 };
 
 /** How pack-like a result looks, so packs are opened first. */
@@ -126,6 +141,56 @@ export const mapLimit = async <T, R>(
   );
   await Promise.all(workers);
   return results;
+};
+
+/** The later season a name means, when it is a season's own alias. */
+const aliasSeason = (
+  name: string,
+  series: SonarrSeriesDetail
+): number | undefined => {
+  if (sameShow(name, [series.title])) return undefined;
+  const alias = (series.alternateTitles ?? []).find((a) =>
+    sameShow(name, [a.title])
+  );
+  const season = Math.max(
+    alias?.sceneSeasonNumber ?? -1,
+    alias?.seasonNumber ?? -1
+  );
+  return season > 1 ? season : undefined;
+};
+
+/** The library's own records of these episodes, first to last. */
+const inOrder = (
+  episodes: { id: number }[],
+  ctx: SeriesContext
+): SonarrEpisode[] => {
+  const ids = new Set(episodes.map((ep) => ep.id));
+  return ctx.episodes
+    .filter((ep) => ids.has(ep.id))
+    .sort(
+      (a, b) =>
+        a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber
+    );
+};
+
+/** The number to judge episodes by; `through` when they run on in a season. */
+const numberFor = (episodes: SonarrEpisode[], anime: boolean) => {
+  const [first] = episodes;
+  const last = episodes[episodes.length - 1];
+  const absolute =
+    anime && first.seasonNumber > 0 && !!first.absoluteEpisodeNumber;
+  const through =
+    episodes.length > 1 && last.seasonNumber === first.seasonNumber
+      ? absolute
+        ? last.absoluteEpisodeNumber
+        : last.episodeNumber
+      : undefined;
+  return {
+    ...(absolute
+      ? { absolute: first.absoluteEpisodeNumber }
+      : { season: first.seasonNumber, episode: first.episodeNumber }),
+    ...(through ? { through } : {}),
+  };
 };
 
 export const judgeFile = async (
@@ -164,6 +229,36 @@ export const judgeFile = async (
       (ep) => ep.seasonNumber === season && ep.episodeNumber === episode
     )?.absoluteEpisodeNumber;
   }
+  // "Harbour Lights S2 - 05", numbered within the season its name means:
+  // only Sonarr knows which episode that is.
+  const within =
+    anime && numbers.season === undefined && absolute !== undefined && shownAs
+      ? aliasSeason(shownAs, ctx.series)
+      : undefined;
+  const byAlias =
+    within !== undefined && raw.series?.id === ctx.series.id
+      ? inOrder(raw.episodes ?? [], ctx)
+      : [];
+  if (within !== undefined && !byAlias.length) {
+    const count = ctx.episodes.filter(
+      (ep) => ep.seasonNumber === within || ep.sceneSeasonNumber === within
+    ).length;
+    // Past the season's end the number counts from the first season instead.
+    if (!count || absolute! <= count) {
+      return {
+        ...base,
+        problem: `Numbered within season ${within}, and Sonarr does not say which episode it is`,
+      };
+    }
+  }
+  if (byAlias.length) {
+    return judgeNumber(base, numberFor(byAlias, anime), {
+      name,
+      packTitle,
+      ctx,
+      numbers,
+    });
+  }
   const number =
     anime && absolute !== undefined
       ? { absolute }
@@ -182,11 +277,16 @@ export const judgeFile = async (
       ? byItsTitle(unnumbered, base, { name, packTitle, ctx, numbers }, titled)
       : unnumbered;
   }
-  // Multi-episode files keep every episode: S01E01E02, 01-02.
+  // Multi-episode files keep every episode: S01E01E02, 01-02. The last one's
+  // number is of the same kind as the first's.
   const many =
     'absolute' in number ? info?.absoluteEpisodeNumbers : info?.episodeNumbers;
+  const last =
+    numbers.through !== undefined && 'absolute' in number
+      ? number.absolute! + numbers.through - episode!
+      : numbers.through;
   const through =
-    numbers.through ??
+    last ??
     (numbers.absolute === undefined && many && many.length > 1
       ? many[many.length - 1]
       : undefined);
@@ -405,10 +505,6 @@ const askAbout = async (
       });
       continue;
     }
-    const number =
-      anime && first.seasonNumber > 0 && first.absoluteEpisodeNumber
-        ? { absolute: first.absoluteEpisodeNumber }
-        : { season: first.seasonNumber, episode: first.episodeNumber };
     // A title naming another episode outranks the AI's reading.
     const titled = episodeTitled(baseName(before.path), ctx.episodes);
     if (titled && !opinion.episodeIds.includes(titled.id)) {
@@ -418,12 +514,16 @@ const askAbout = async (
       });
       continue;
     }
-    const result = await judgeNumber(base, number, {
-      name: baseName(before.path),
-      packTitle,
-      ctx,
-      numbers: readNumbers(baseName(before.path)),
-    });
+    const result = await judgeNumber(
+      base,
+      numberFor(inOrder(eps, ctx), anime),
+      {
+        name: baseName(before.path),
+        packTitle,
+        ctx,
+        numbers: readNumbers(baseName(before.path)),
+      }
+    );
     const agrees =
       !result.problem &&
       opinion.episodeIds.every((id) => result.episodeIds.includes(id)) &&
@@ -496,11 +596,12 @@ export const judgePack = async (
   packTitle: string,
   ctx: SeriesContext
 ): Promise<{ plan: PlanEntry[]; summary: PlanSummary }> => {
+  const titles = ctx.episodes.map((ep) => ep.title ?? '');
   const videos = files
     .filter(
       (file) =>
         isVideo(file.path) &&
-        !isExtra(file.path) &&
+        !isExtra(file.path, ctx.names, titles) &&
         file.size >= MIN_EPISODE_BYTES
     )
     .slice(0, MAX_PACK_FILES);

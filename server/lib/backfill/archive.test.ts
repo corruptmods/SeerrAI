@@ -974,6 +974,32 @@ describe('archive.org: series names and episodes, strictly', () => {
     assert.equal(!result.ok && result.unrelated, true);
   });
 
+  it('reads names written with underscores', () => {
+    const item = itemOf('hl', 'Harbour Lights', [
+      video('harbour_lights_s01e02.mp4', { length: '1500' }),
+      video('harbour_lights_s01e04_trailer.mp4', { length: '1500' }),
+    ]);
+    const result = check(seriesCtx(), item);
+    assert.ok(result.ok);
+    assert.deepEqual(
+      result.picks.map((p) => p.episode!.id),
+      [102]
+    );
+    const both = itemOf('hl', 'Harbour Lights', [
+      video('harbour_lights_s01e02e03.mp4', { length: '1500' }),
+    ]);
+    assert.equal(check(seriesCtx(), both).ok, false);
+  });
+
+  it('spots a trailer though one of the names has no letters', () => {
+    const ctx = seriesCtx();
+    const item = itemOf('hl', 'Harbour Lights', [
+      video('Harbour Lights S01E02 trailer.mp4', { length: '1500' }),
+    ]);
+    const named = { ...ctx, names: [...ctx.names, '???'] };
+    assert.equal(check(named, item).ok, false);
+  });
+
   it('is never sure of an episode whose running time is unknown', () => {
     const item = itemOf('hl_s01e02', 'Harbour Lights S01E02', [
       video('hl.mp4'),

@@ -201,7 +201,11 @@ export interface SonarrSeriesDetail {
   seriesType: 'standard' | 'daily' | 'anime';
   qualityProfileId: number;
   path: string;
-  alternateTitles?: { title: string; seasonNumber?: number }[];
+  alternateTitles?: {
+    title: string;
+    seasonNumber?: number;
+    sceneSeasonNumber?: number;
+  }[];
   /**
    * Sonarr v5: the original-language title. `title` is then in the series'
    * chosen language, which releases may not use.

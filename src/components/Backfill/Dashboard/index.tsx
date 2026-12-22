@@ -26,6 +26,7 @@ import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useScrollToHash from '@app/hooks/useScrollToHash';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
@@ -148,7 +149,7 @@ const BackfillDashboard = () => {
   const [searching, setSearching] = useState<number[]>([]);
   const { data, error, mutate, isLoading } = useSWR<Overview>(
     `/api/v1/backfill?filter=${filter}${
-      search ? `&q=${encodeURIComponent(search)}` : ''
+      search ? `&q=${encodeURIExtraParams(search)}` : ''
     }`,
     {
       // Keep old data while switching tabs so the page doesn't shrink and jump.

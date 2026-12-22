@@ -12,6 +12,7 @@
 - **Bring in a playlist**: paste a Spotify or Apple Music share link and every song is found and requested, then kept up to date each day. Songs that were never a single are taken from their album, so you get the song, not the whole album.
 - **AI Search and the admin agent**: describe a title or show a photo; report a problem in plain words and it gets fixed; an agent that finds what Sonarr, Radarr and Lidarr can't, with nothing changed until you approve.
 - **Backfill and Download Check**: stuck titles and albums found through Prowlarr, and fake or wrong downloads turned away before they land.
+- **Catch New Episodes**: when a new episode airs and Sonarr can't get it, the AI goes and finds it.
 - **Plex, Jellyfin, Emby and Silo together**, with sign-in through any of them or single sign-on, and who has which library managed from one page.
 - **Hide What You've Watched**: suggestions leave out what each person has already seen, on any server or on Trakt.
 - **Quality profiles** for Radarr and Sonarr from Seerr AI's presets or TRaSH Guides, explained in plain words.
@@ -20,9 +21,10 @@
 ## What it does
 
 **Requests and discovery**
-- Request films, series, single seasons or single episodes; get new seasons as they premiere.
+- Request films, series, single seasons or single episodes; get new seasons as they premiere. Each season shows how much of it is here.
+- A request waits for a slow Radarr or Sonarr and tries again, instead of failing.
 - Status that says what a download is doing and when it should arrive.
-- Discover rows each person arranges, Suggested for You, an Anime page, filters that can leave out streaming services.
+- A home page that opens with what's trending, one big title at a time, over rows each person arranges: Suggested for You, an Anime page, filters that can leave out streaming services.
 - Hide What You've Watched: Suggested for You, Pick for the Room and AI suggestions leave out what you've seen, from your media server's watch history or your public Trakt profile.
 - Trakt: import a public Trakt list, and have what you add to your Trakt watchlist requested for you.
 - Shared lists with "up next" for each series, that take a film or a whole collection at once; a release calendar, Roulette.
@@ -52,6 +54,7 @@
 
 **Admin tools**
 - Backfill: searches Prowlarr for stuck titles and albums, imports only what's missing, and replaces a torrent that can't finish.
+- Catch New Episodes: asks Sonarr for each new episode as it airs, and hands it to the AI when Sonarr refuses what it finds or nothing arrives. For requested shows, every monitored show or the ones you pick.
 - Download Check: catches fake and wrong downloads and stuck imports, and says why it turned each one down.
 - Quality profiles for Radarr and Sonarr, from Seerr AI's presets or TRaSH Guides, with your own adjustments and a plain-words view of what each one takes. Off until you apply it.
 - A Health page with alerts, and live progress from six download clients.
@@ -66,14 +69,17 @@ Every extra can be turned off for everyone, or by each person for themselves.
 
 ## Screenshots
 
+The titles, people and artwork are invented.
+
 | | |
 |---|---|
-| ![The AI panel over Discover: describe a title, report a problem or send a photo, with example asks](./docs/seerr-ai/screenshots/ai-search.jpg)<br>**AI**: describe a title, report a problem, or Pick for the Room | ![Backfill: stuck and missing counts, a download running, a pack awaiting approval and the admin agent's work](./docs/seerr-ai/screenshots/backfill.jpg)<br>**Backfill**: finds what Sonarr, Radarr and Lidarr can't |
-| ![Health: the container's CPU and memory, and every connected service](./docs/seerr-ai/screenshots/health.jpg)<br>**Health**: every service, and what needs attention | ![Calendar: episodes and releases for today, tomorrow and the days ahead](./docs/seerr-ai/screenshots/calendar.jpg)<br>**Calendar**: what's coming, and what's already here |
-| ![Discover: titles deleting soon, recently added and recent requests](./docs/seerr-ai/screenshots/discover.jpg)<br>**Discover** | ![A film's page: available in 1080p, Play on Plex, ratings, who asked for it and crew](./docs/seerr-ai/screenshots/title-page.jpg)<br>**A title page**: where it stands and who asked |
-| ![The Music page: your music requests and more from the artists you ask for](./docs/seerr-ai/screenshots/music.jpg)<br>**Music**: requested through Lidarr, with rows from what you ask for | ![Settings, Media Servers: Plex as the primary server, with Jellyfin, Emby and Silo ready to connect, and library sharing below](./docs/seerr-ai/screenshots/media-servers.jpg)<br>**Media Servers**: Plex, Jellyfin, Emby and Silo, in any mix |
-| ![Profile, Settings, Appearance: mode, accent colour and a live preview](./docs/seerr-ai/screenshots/appearance.jpg)<br>**Appearance**: everyone picks their own look | ![On a phone: Discover, and the sign-in page with a password, Plex and a passkey](./docs/seerr-ai/screenshots/phones.jpg)<br>**On a phone**, installed as an app |
-| ![Settings, Quality: TRaSH Guides kept up to date, and a Radarr server in sync](./docs/seerr-ai/screenshots/quality.jpg)<br>**Quality profiles**: presets from Seerr AI or TRaSH Guides, per server | ![What it does: a 1080p profile's goal, what it prefers and what it never takes, in plain words](./docs/seerr-ai/screenshots/quality-what-it-does.jpg)<br>**What it does**: every profile in plain words |
+| ![The AI panel over Discover: a request for something slow and hopeful set in winter, answered with films and series to request](./docs/seerr-ai/screenshots/ai-search.jpg)<br>**AI**: describe a title, report a problem, or Pick for the Room | ![Backfill: stuck and missing counts, a download running, a pack awaiting approval and the admin agent's work](./docs/seerr-ai/screenshots/backfill.jpg)<br>**Backfill**: finds what Sonarr, Radarr and Lidarr can't |
+| ![Discover: a big trending title at the top, then titles deleting soon and recently added](./docs/seerr-ai/screenshots/discover.jpg)<br>**Discover**: what's trending, then your own rows | ![Calendar: episodes and releases for today, tomorrow and the days ahead](./docs/seerr-ai/screenshots/calendar.jpg)<br>**Calendar**: what's coming, and what's already here |
+| ![A film's page: available, Play on Plex, ratings, who asked for it and crew](./docs/seerr-ai/screenshots/title-page.jpg)<br>**A film's page**: where it stands and who asked | ![A series page: Catch new episodes, and seasons with how many episodes are here and how many are missing](./docs/seerr-ai/screenshots/series-page.jpg)<br>**A series page**: how much of each season you have |
+| ![The Music page: your music requests and more from the artists you ask for](./docs/seerr-ai/screenshots/music.jpg)<br>**Music**: requested through Lidarr, with rows from what you ask for | ![On a phone: Discover, a series page, and the sign-in page with a password, Plex and a passkey](./docs/seerr-ai/screenshots/phones.jpg)<br>**On a phone**, installed as an app |
+| ![Settings, Services: Radarr, Sonarr, Lidarr and the other connected apps, each with its status, and what can still be added](./docs/seerr-ai/screenshots/services.jpg)<br>**Services**: everything connected, and whether it answers | ![Settings, Media Servers: Plex and Jellyfin connected, Emby and Silo ready to connect, and library sharing below](./docs/seerr-ai/screenshots/media-servers.jpg)<br>**Media Servers**: Plex, Jellyfin, Emby and Silo, in any mix |
+| ![Settings, Quality: two Radarr servers and a Sonarr server, and the presets for one of them](./docs/seerr-ai/screenshots/quality.jpg)<br>**Quality profiles**: presets from Seerr AI or TRaSH Guides, per server | ![What it does: a 1080p profile's goal, what it prefers and what it never takes, in plain words](./docs/seerr-ai/screenshots/quality-what-it-does.jpg)<br>**What it does**: every profile in plain words |
+| ![Health: every connected service with how fast it answers, and one thing that needs attention](./docs/seerr-ai/screenshots/health.jpg)<br>**Health**: every service, and what needs attention | ![Profile, Settings, Appearance: mode, accent colour and a live preview](./docs/seerr-ai/screenshots/appearance.jpg)<br>**Appearance**: everyone picks their own look |
 
 ## Install
 

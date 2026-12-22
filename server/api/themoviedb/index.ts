@@ -31,7 +31,6 @@ import type {
   TmdbSeasonWithEpisodes,
   TmdbTvDetails,
   TmdbTvScanDetails,
-  TmdbUpcomingMoviesResponse,
   TmdbWatchProviderDetails,
   TmdbWatchProviderRegion,
 } from './interfaces';
@@ -899,34 +898,6 @@ class TheMovieDb extends ExternalAPI implements TvShowProvider {
       return data;
     } catch (e) {
       throw new Error(`[TMDB] Failed to fetch discover TV: ${e.message}`, {
-        cause: e,
-      });
-    }
-  };
-
-  public getUpcomingMovies = async ({
-    page = 1,
-    language = this.locale,
-  }: {
-    page: number;
-    language: string;
-  }): Promise<TmdbUpcomingMoviesResponse> => {
-    try {
-      const data = await this.get<TmdbUpcomingMoviesResponse>(
-        '/movie/upcoming',
-        {
-          params: {
-            page,
-            language,
-            region: this.discoverRegion,
-            originalLanguage: this.originalLanguage,
-          },
-        }
-      );
-
-      return data;
-    } catch (e) {
-      throw new Error(`[TMDB] Failed to fetch upcoming movies: ${e.message}`, {
         cause: e,
       });
     }

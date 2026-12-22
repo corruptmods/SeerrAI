@@ -7,7 +7,11 @@ import {
   ANIMATION_GENRE_ID,
   ANIME_KEYWORD_ID,
 } from '@server/api/themoviedb/constants';
-import type { TmdbKeyword } from '@server/api/themoviedb/interfaces';
+import type {
+  TmdbKeyword,
+  TmdbSearchMovieResponse,
+  TmdbSearchTvResponse,
+} from '@server/api/themoviedb/interfaces';
 import { MediaType } from '@server/constants/media';
 import { leftOutServices } from '@server/constants/streamingServices';
 import { watchlistSortOf } from '@server/constants/watchlistSort';
@@ -133,6 +137,87 @@ const TvApiQuerySchema = QueryFilterOptions.omit({
   sortBy: z.enum(TvSortOptionsIterable).optional().catch(undefined),
 });
 
+/** A page of films as the API answers it, each with its status here. */
+const moviePage = async (
+  user: User | undefined,
+  data: TmdbSearchMovieResponse,
+  extra: Record<string, unknown> = {}
+) => {
+  const media = await Media.getRelatedMedia(
+    user,
+    data.results.map((result) => ({
+      tmdbId: result.id,
+      mediaType: MediaType.MOVIE,
+    })),
+    { includeActiveRequest: true }
+  );
+  return {
+    page: data.page,
+    totalPages: data.total_pages,
+    totalResults: data.total_results,
+    ...extra,
+    results: data.results.map((result) =>
+      mapMovieResult(
+        result,
+        media.find(
+          (med) => med.tmdbId === result.id && med.mediaType === MediaType.MOVIE
+        )
+      )
+    ),
+  };
+};
+
+/** As moviePage, for series. */
+const tvPage = async (
+  user: User | undefined,
+  data: TmdbSearchTvResponse,
+  extra: Record<string, unknown> = {}
+) => {
+  const media = await Media.getRelatedMedia(
+    user,
+    data.results.map((result) => ({
+      tmdbId: result.id,
+      mediaType: MediaType.TV,
+    })),
+    { includeActiveRequest: true }
+  );
+  return {
+    page: data.page,
+    totalPages: data.total_pages,
+    totalResults: data.total_results,
+    ...extra,
+    results: data.results.map((result) =>
+      mapTvResult(
+        result,
+        media.find(
+          (med) => med.tmdbId === result.id && med.mediaType === MediaType.TV
+        )
+      )
+    ),
+  };
+};
+
+/** The keywords filtered by, with their names. */
+const keywordDetails = async (
+  tmdb: TheMovieDb,
+  keywords?: string
+): Promise<TmdbKeyword[]> => {
+  const found = await Promise.all(
+    (keywords ? keywords.split(',') : []).map((keywordId) =>
+      tmdb.getKeywordDetails({ keywordId: Number(keywordId) })
+    )
+  );
+  return found.filter((keyword): keyword is TmdbKeyword => keyword !== null);
+};
+
+/** Today's date where the server is, YYYY-MM-DD. */
+const localToday = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60 * 1000)
+    .toISOString()
+    .split('T')[0];
+};
+
 discoverRoutes.get('/movies', async (req, res, next) => {
   const tmdb = createTmdbWithRegionLanguage(req.user);
 
@@ -171,45 +256,11 @@ discoverRoutes.get('/movies', async (req, res, next) => {
       certificationCountry: query.certificationCountry,
     });
 
-    const media = await Media.getRelatedMedia(
-      req.user,
-      data.results.map((result) => ({
-        tmdbId: result.id,
-        mediaType: MediaType.MOVIE,
-      })),
-      { includeActiveRequest: true }
-    );
+    const keywordData = await keywordDetails(tmdb, keywords);
 
-    let keywordData: TmdbKeyword[] = [];
-    if (keywords) {
-      const splitKeywords = keywords.split(',');
-
-      const keywordResults = await Promise.all(
-        splitKeywords.map(async (keywordId) => {
-          return await tmdb.getKeywordDetails({ keywordId: Number(keywordId) });
-        })
-      );
-
-      keywordData = keywordResults.filter(
-        (keyword): keyword is TmdbKeyword => keyword !== null
-      );
-    }
-
-    return res.status(200).json({
-      page: data.page,
-      totalPages: data.total_pages,
-      totalResults: data.total_results,
-      keywords: keywordData,
-      results: data.results.map((result) =>
-        mapMovieResult(
-          result,
-          media.find(
-            (req) =>
-              req.tmdbId === result.id && req.mediaType === MediaType.MOVIE
-          )
-        )
-      ),
-    });
+    return res
+      .status(200)
+      .json(await moviePage(req.user, data, { keywords: keywordData }));
   } catch (e) {
     logger.debug('Something went wrong retrieving popular movies', {
       label: 'API',
@@ -244,30 +295,9 @@ discoverRoutes.get<{ language: string }>(
         originalLanguage: req.params.language,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.MOVIE,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        language,
-        results: data.results.map((result) =>
-          mapMovieResult(
-            result,
-            media.find(
-              (req) =>
-                req.tmdbId === result.id && req.mediaType === MediaType.MOVIE
-            )
-          )
-        ),
-      });
+      return res
+        .status(200)
+        .json(await moviePage(req.user, data, { language }));
     } catch (e) {
       logger.debug('Something went wrong retrieving movies by language', {
         label: 'API',
@@ -306,30 +336,7 @@ discoverRoutes.get<{ genreId: string }>(
         genre: req.params.genreId as string,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.MOVIE,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        genre,
-        results: data.results.map((result) =>
-          mapMovieResult(
-            result,
-            media.find(
-              (req) =>
-                req.tmdbId === result.id && req.mediaType === MediaType.MOVIE
-            )
-          )
-        ),
-      });
+      return res.status(200).json(await moviePage(req.user, data, { genre }));
     } catch (e) {
       logger.debug('Something went wrong retrieving movies by genre', {
         label: 'API',
@@ -358,30 +365,11 @@ discoverRoutes.get<{ studioId: string }>(
         studio: req.params.studioId as string,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.MOVIE,
-        })),
-        { includeActiveRequest: true }
+      return res.status(200).json(
+        await moviePage(req.user, data, {
+          studio: mapProductionCompany(studio),
+        })
       );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        studio: mapProductionCompany(studio),
-        results: data.results.map((result) =>
-          mapMovieResult(
-            result,
-            media.find(
-              (med) =>
-                med.tmdbId === result.id && med.mediaType === MediaType.MOVIE
-            )
-          )
-        ),
-      });
     } catch (e) {
       logger.debug('Something went wrong retrieving movies by studio', {
         label: 'API',
@@ -399,42 +387,14 @@ discoverRoutes.get<{ studioId: string }>(
 discoverRoutes.get('/movies/upcoming', async (req, res, next) => {
   const tmdb = createTmdbWithRegionLanguage(req.user);
 
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const date = new Date(now.getTime() - offset * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
-
   try {
     const data = await tmdb.getDiscoverMovies({
       page: Number(req.query.page),
       language: (req.query.language as string) ?? req.locale,
-      primaryReleaseDateGte: date,
+      primaryReleaseDateGte: localToday(),
     });
 
-    const media = await Media.getRelatedMedia(
-      req.user,
-      data.results.map((result) => ({
-        tmdbId: result.id,
-        mediaType: MediaType.MOVIE,
-      })),
-      { includeActiveRequest: true }
-    );
-
-    return res.status(200).json({
-      page: data.page,
-      totalPages: data.total_pages,
-      totalResults: data.total_results,
-      results: data.results.map((result) =>
-        mapMovieResult(
-          result,
-          media.find(
-            (med) =>
-              med.tmdbId === result.id && med.mediaType === MediaType.MOVIE
-          )
-        )
-      ),
-    });
+    return res.status(200).json(await moviePage(req.user, data));
   } catch (e) {
     logger.debug('Something went wrong retrieving upcoming movies', {
       label: 'API',
@@ -485,44 +445,11 @@ discoverRoutes.get('/tv', async (req, res, next) => {
       certificationCountry: query.certificationCountry,
     });
 
-    const media = await Media.getRelatedMedia(
-      req.user,
-      data.results.map((result) => ({
-        tmdbId: result.id,
-        mediaType: MediaType.TV,
-      })),
-      { includeActiveRequest: true }
-    );
+    const keywordData = await keywordDetails(tmdb, keywords);
 
-    let keywordData: TmdbKeyword[] = [];
-    if (keywords) {
-      const splitKeywords = keywords.split(',');
-
-      const keywordResults = await Promise.all(
-        splitKeywords.map(async (keywordId) => {
-          return await tmdb.getKeywordDetails({ keywordId: Number(keywordId) });
-        })
-      );
-
-      keywordData = keywordResults.filter(
-        (keyword): keyword is TmdbKeyword => keyword !== null
-      );
-    }
-
-    return res.status(200).json({
-      page: data.page,
-      totalPages: data.total_pages,
-      totalResults: data.total_results,
-      keywords: keywordData,
-      results: data.results.map((result) =>
-        mapTvResult(
-          result,
-          media.find(
-            (med) => med.tmdbId === result.id && med.mediaType === MediaType.TV
-          )
-        )
-      ),
-    });
+    return res
+      .status(200)
+      .json(await tvPage(req.user, data, { keywords: keywordData }));
   } catch (e) {
     logger.debug('Something went wrong retrieving popular series', {
       label: 'API',
@@ -557,30 +484,7 @@ discoverRoutes.get<{ language: string }>(
         originalLanguage: req.params.language,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.TV,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        language,
-        results: data.results.map((result) =>
-          mapTvResult(
-            result,
-            media.find(
-              (med) =>
-                med.tmdbId === result.id && med.mediaType === MediaType.TV
-            )
-          )
-        ),
-      });
+      return res.status(200).json(await tvPage(req.user, data, { language }));
     } catch (e) {
       logger.debug('Something went wrong retrieving series by language', {
         label: 'API',
@@ -619,30 +523,7 @@ discoverRoutes.get<{ genreId: string }>(
         genre: req.params.genreId,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.TV,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        genre,
-        results: data.results.map((result) =>
-          mapTvResult(
-            result,
-            media.find(
-              (med) =>
-                med.tmdbId === result.id && med.mediaType === MediaType.TV
-            )
-          )
-        ),
-      });
+      return res.status(200).json(await tvPage(req.user, data, { genre }));
     } catch (e) {
       logger.debug('Something went wrong retrieving series by genre', {
         label: 'API',
@@ -671,30 +552,9 @@ discoverRoutes.get<{ networkId: string }>(
         network: Number(req.params.networkId),
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.TV,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        network: mapNetwork(network),
-        results: data.results.map((result) =>
-          mapTvResult(
-            result,
-            media.find(
-              (med) =>
-                med.tmdbId === result.id && med.mediaType === MediaType.TV
-            )
-          )
-        ),
-      });
+      return res
+        .status(200)
+        .json(await tvPage(req.user, data, { network: mapNetwork(network) }));
     } catch (e) {
       logger.debug('Something went wrong retrieving series by network', {
         label: 'API',
@@ -712,41 +572,14 @@ discoverRoutes.get<{ networkId: string }>(
 discoverRoutes.get('/tv/upcoming', async (req, res, next) => {
   const tmdb = createTmdbWithRegionLanguage(req.user);
 
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const date = new Date(now.getTime() - offset * 60 * 1000)
-    .toISOString()
-    .split('T')[0];
-
   try {
     const data = await tmdb.getDiscoverTv({
       page: Number(req.query.page),
       language: (req.query.language as string) ?? req.locale,
-      firstAirDateGte: date,
+      firstAirDateGte: localToday(),
     });
 
-    const media = await Media.getRelatedMedia(
-      req.user,
-      data.results.map((result) => ({
-        tmdbId: result.id,
-        mediaType: MediaType.TV,
-      })),
-      { includeActiveRequest: true }
-    );
-
-    return res.status(200).json({
-      page: data.page,
-      totalPages: data.total_pages,
-      totalResults: data.total_results,
-      results: data.results.map((result) =>
-        mapTvResult(
-          result,
-          media.find(
-            (med) => med.tmdbId === result.id && med.mediaType === MediaType.TV
-          )
-        )
-      ),
-    });
+    return res.status(200).json(await tvPage(req.user, data));
   } catch (e) {
     logger.debug('Something went wrong retrieving upcoming series', {
       label: 'API',
@@ -1000,29 +833,7 @@ discoverRoutes.get<{ keywordId: string }>(
         language: (req.query.language as string) ?? req.locale,
       });
 
-      const media = await Media.getRelatedMedia(
-        req.user,
-        data.results.map((result) => ({
-          tmdbId: result.id,
-          mediaType: MediaType.MOVIE,
-        })),
-        { includeActiveRequest: true }
-      );
-
-      return res.status(200).json({
-        page: data.page,
-        totalPages: data.total_pages,
-        totalResults: data.total_results,
-        results: data.results.map((result) =>
-          mapMovieResult(
-            result,
-            media.find(
-              (med) =>
-                med.tmdbId === result.id && med.mediaType === MediaType.MOVIE
-            )
-          )
-        ),
-      });
+      return res.status(200).json(await moviePage(req.user, data));
     } catch (e) {
       logger.debug('Something went wrong retrieving movies by keyword', {
         label: 'API',

@@ -65,6 +65,7 @@ import type { DownloadClientSettings } from '@server/lib/settings';
 import { aiReady, getSettings } from '@server/lib/settings';
 import { siloClient } from '@server/lib/silo';
 import { passDatabaseSecrets } from '@server/lib/storedSecrets';
+import { mapWithConcurrency } from '@server/utils/mapWithConcurrency';
 import type { ShownId } from '@server/utils/plexMatch';
 import {
   comparedIds,
@@ -144,25 +145,6 @@ const EVERYTHING: Page = { skip: 0, take: 100_000 };
 /** Concurrent name lookups, so long lists don't flood TMDB. */
 const LOOKUP_CONCURRENCY = 8;
 
-/** Like Promise.all over a map, with at most `limit` running at once. */
-const mapLimit = async <T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> => {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await fn(items[index]);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, () => worker())
-  );
-  return results;
-};
 const SERVICE_TIMEOUT_MS = 8_000;
 
 const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> =>
@@ -943,21 +925,24 @@ const fromRequests = async (
   group: 'requests',
   status: count > 0 ? status : 'ok',
   count,
-  items: await mapLimit(requests, LOOKUP_CONCURRENCY, async (request) =>
-    // A request can outlive its title's link (e.g. from a duplicate-request
-    // bug); list it as such rather than failing the page.
-    request.media
-      ? {
-          title: await titleOf(request.media),
-          detail: detail(request),
-          href: mediaHref(request.media),
-        }
-      : {
-          title: `Request #${request.id}`,
-          detail: [detail(request), 'no longer linked to a title']
-            .filter(Boolean)
-            .join(' · '),
-        }
+  items: await mapWithConcurrency(
+    requests,
+    LOOKUP_CONCURRENCY,
+    async (request) =>
+      // A request can outlive its title's link (e.g. from a duplicate-request
+      // bug); list it as such rather than failing the page.
+      request.media
+        ? {
+            title: await titleOf(request.media),
+            detail: detail(request),
+            href: mediaHref(request.media),
+          }
+        : {
+            title: `Request #${request.id}`,
+            detail: [detail(request), 'no longer linked to a title']
+              .filter(Boolean)
+              .join(' · '),
+          }
   ),
 });
 
@@ -971,7 +956,7 @@ const fromMedia = async (
   group: 'media',
   status: count > 0 ? status : 'ok',
   count,
-  items: await mapLimit(media, LOOKUP_CONCURRENCY, async (item) => ({
+  items: await mapWithConcurrency(media, LOOKUP_CONCURRENCY, async (item) => ({
     title: await titleOf(item),
     detail: detail(item),
     href: mediaHref(item),
@@ -1257,7 +1242,7 @@ const stuckProcessing = async (
     group: 'media',
     status: stuck.length > 0 ? 'warning' : 'ok',
     count: stuck.length,
-    items: await mapLimit(
+    items: await mapWithConcurrency(
       stuck.slice(page.skip, page.skip + page.take),
       LOOKUP_CONCURRENCY,
       async ({ media, verdict, is4k }) => ({

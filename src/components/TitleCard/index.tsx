@@ -179,6 +179,7 @@ const TitleCard = ({
         mediaType,
         title,
       });
+      setToggleWatchlist(false);
       globalMutate('/api/v1/discover/watchlist');
       if (response.data) {
         addToast(
@@ -198,7 +199,6 @@ const TitleCard = ({
       });
     } finally {
       setIsUpdating(false);
-      setToggleWatchlist((prevState) => !prevState);
     }
   };
 
@@ -208,6 +208,7 @@ const TitleCard = ({
       const response = await axios.delete<Watchlist>(
         `/api/v1/watchlist/${id}?mediaType=${mediaType}`
       );
+      setToggleWatchlist(true);
 
       if (response.status === 204) {
         addToast(
@@ -231,7 +232,6 @@ const TitleCard = ({
       if (mutateParent) {
         mutateParent();
       }
-      setToggleWatchlist((prevState) => !prevState);
     }
   };
 

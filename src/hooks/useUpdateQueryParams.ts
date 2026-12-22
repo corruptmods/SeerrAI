@@ -48,7 +48,7 @@ export const mergeQueryString = (
 
   Object.keys(mergedQuery).forEach((key) => {
     if (mergedQuery[key]) {
-      queryArray.push(`${key}=${mergedQuery[key]}`);
+      queryArray.push(`${key}=${encodeURIComponent(String(mergedQuery[key]))}`);
     }
   });
 

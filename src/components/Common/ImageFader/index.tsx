@@ -1,5 +1,8 @@
 import CachedImage from '@app/components/Common/CachedImage';
-import { mountedImages } from '@app/components/Common/ImageFader/mounted';
+import {
+  mountedImages,
+  nextImage,
+} from '@app/components/Common/ImageFader/mounted';
 import type { ForwardRefRenderFunction, HTMLAttributes } from 'react';
 import React, { useEffect, useState } from 'react';
 
@@ -27,7 +30,7 @@ const ImageFader: ForwardRefRenderFunction<HTMLDivElement, ImageFaderProps> = (
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setIndex((ai) => (ai + 1) % backgroundImages.length);
+      setIndex((ai) => nextImage(ai, backgroundImages.length));
       setRotated(true);
     }, rotationSpeed);
 

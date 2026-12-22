@@ -51,3 +51,27 @@ export const listProgress = ({
 
   return { starting, isEmpty, isReachingEnd };
 };
+
+/**
+ * Whether a list returned to has loaded what it had: `wanted` pages, or all
+ * there are of the pages requested. `isReachingEnd` alone counts pages
+ * requested but not yet here.
+ */
+export const returnedPagesReady = ({
+  pages,
+  size,
+  wanted = 0,
+  isReachingEnd,
+}: {
+  pages: Page[] | undefined;
+  /** Pages requested. */
+  size: number;
+  wanted?: number;
+  isReachingEnd: boolean;
+}): boolean => {
+  const loaded = pages?.length ?? 0;
+  const available = pages?.[loaded - 1]?.totalPages ?? 0;
+  return (
+    loaded >= wanted || (isReachingEnd && loaded >= Math.min(size, available))
+  );
+};

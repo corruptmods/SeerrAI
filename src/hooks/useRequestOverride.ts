@@ -22,7 +22,9 @@ const useRequestOverride = (request: MediaRequest): OverrideStatus => {
   );
 
   const { data } = useSWR<ServiceCommonServerWithDetails>(
-    `/api/v1/service/${serviceOf(request.type)}/${request.serverId}`
+    typeof request.serverId === 'number'
+      ? `/api/v1/service/${serviceOf(request.type)}/${request.serverId}`
+      : null
   );
 
   if (!data || !allServers) {

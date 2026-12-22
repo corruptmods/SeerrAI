@@ -216,7 +216,7 @@ const Slider = ({
     } else if (direction === Direction.RIGHT) {
       const newX = Math.min(
         scrollPosition - scrollOffset + visibleItems * cardWidth,
-        containerRef.current?.scrollWidth ?? 0 - clientWidth
+        (containerRef.current?.scrollWidth ?? 0) - clientWidth
       );
       await setX.start({
         from: { x: scrollPosition },

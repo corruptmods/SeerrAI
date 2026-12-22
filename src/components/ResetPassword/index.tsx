@@ -3,6 +3,7 @@ import ImageFader from '@app/components/Common/ImageFader';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import LanguagePicker from '@app/components/Layout/LanguagePicker';
 import { StackedLogo } from '@app/components/Layout/Sidebar/BrandLogo';
+import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { LifebuoyIcon } from '@heroicons/react/24/outline';
@@ -29,6 +30,7 @@ const messages = defineMessages('components.ResetPassword', {
 const ResetPassword = () => {
   const intl = useIntl();
   const router = useRouter();
+  const { addToast } = useToasts();
   const [hasSubmitted, setSubmitted] = useState(false);
 
   const guid = router.query.guid;
@@ -99,15 +101,23 @@ const ResetPassword = () => {
                 }}
                 validationSchema={ResetSchema}
                 onSubmit={async (values) => {
-                  const response = await axios.post(
-                    `/api/v1/auth/reset-password/${guid}`,
-                    {
-                      password: values.password,
-                    }
-                  );
+                  try {
+                    const response = await axios.post(
+                      `/api/v1/auth/reset-password/${guid}`,
+                      {
+                        password: values.password,
+                      }
+                    );
 
-                  if (response.status === 200) {
-                    setSubmitted(true);
+                    if (response.status === 200) {
+                      setSubmitted(true);
+                    }
+                  } catch {
+                    // The link expired or was used, or the server can't be reached.
+                    addToast(intl.formatMessage(globalMessages.error), {
+                      appearance: 'error',
+                      autoDismiss: true,
+                    });
                   }
                 }}
               >

@@ -1,9 +1,9 @@
-import { loadKeywords } from '@app/components/Selector/keywords';
 import CardFooter from '@app/components/Settings/CardFooter';
 import type { DVRTestResponse } from '@app/components/Settings/SettingsServices';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { loadKeywords } from '@app/utils/tmdbSearch';
 import { PencilIcon, TrashIcon } from '@heroicons/react/24/solid';
 import type { TmdbGenre } from '@server/api/themoviedb/interfaces';
 import type OverrideRule from '@server/entity/OverrideRule';

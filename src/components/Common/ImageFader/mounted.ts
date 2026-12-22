@@ -15,3 +15,7 @@ export const mountedImages = (
   }
   return mounted;
 };
+
+/** The image after `activeIndex`; the first while there are none yet. */
+export const nextImage = (activeIndex: number, count: number): number =>
+  (activeIndex + 1) % Math.max(count, 1);

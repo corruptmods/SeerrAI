@@ -6,6 +6,7 @@ import { WatchProviderSelector } from '@app/components/Selector';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
+import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
 import type {
   TmdbCompanySearchResponse,
   TmdbGenre,
@@ -19,7 +20,7 @@ import {
 } from '@server/constants/streamingServices';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import type { GenreSliderItem } from '@server/interfaces/api/discoverInterfaces';
-import type { Keyword, ProductionCompany } from '@server/models/common';
+import type { ProductionCompany } from '@server/models/common';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useCallback, useEffect, useState } from 'react';
@@ -80,25 +81,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
           return;
         }
 
-        const keywords = await Promise.all(
-          slider.data.split(',').map(async (keywordId) => {
-            const keyword = await axios.get<Keyword | null>(
-              `/api/v1/keyword/${keywordId}`
-            );
-            return keyword.data;
-          })
-        );
-
-        const validKeywords: Keyword[] = keywords.filter(
-          (keyword): keyword is Keyword => keyword !== null
-        );
-
-        setDefaultDataValue(
-          validKeywords.map((keyword) => ({
-            label: keyword.name,
-            value: keyword.id,
-          }))
-        );
+        setDefaultDataValue(await keywordOptions(slider.data));
       };
 
       const loadDefaultGenre = async (): Promise<void> => {
@@ -180,12 +163,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
 
   const loadKeywordOptions = async (inputValue: string) => {
     const results = await axios.get<TmdbKeywordSearchResponse>(
-      '/api/v1/search/keyword',
-      {
-        params: {
-          query: encodeURIExtraParams(inputValue),
-        },
-      }
+      tmdbSearchUrl('keyword', inputValue)
     );
 
     return results.data.results.map((result) => ({
@@ -200,12 +178,7 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
     }
 
     const results = await axios.get<TmdbCompanySearchResponse>(
-      '/api/v1/search/company',
-      {
-        params: {
-          query: encodeURIExtraParams(inputValue),
-        },
-      }
+      tmdbSearchUrl('company', inputValue)
     );
 
     return results.data.results.map((result) => ({

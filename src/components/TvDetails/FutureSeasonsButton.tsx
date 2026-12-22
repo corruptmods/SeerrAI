@@ -177,7 +177,7 @@ const FutureSeasonsButton = ({
     <Tooltip content={tip}>
       <Button
         buttonType={followed && !paused ? 'success' : 'default'}
-        className={`z-20${canToggle ? '' : 'cursor-default'}`}
+        className={`z-20 ${canToggle ? '' : 'cursor-default'}`}
         disabled={busy}
         onClick={canToggle ? toggle : undefined}
         aria-pressed={followed}

@@ -561,6 +561,8 @@ describe('Discover rows after a sign-in or sign-out', () => {
       '/api/v1/auth/plex',
       '/api/v1/auth/jellyfin',
       '/api/v1/auth/passkey/login',
+      '/api/v1/auth/silo',
+      '/api/v1/auth/silo/device/check',
       '/api/v1/auth/logout',
     ]) {
       assert.equal(await worker.go(path, 'POST'), true, path);

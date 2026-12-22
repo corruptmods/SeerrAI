@@ -30,7 +30,7 @@ const PRECACHE_CONCURRENCY = 3;
  * empties it whatever the answer.
  */
 const SESSION_CHANGES =
-  /^\/api\/v1\/auth\/(local|plex|jellyfin|jellyfin\/quickconnect\/authenticate|passkey\/login|logout|oidc\/[^/]+\/(sign-in|link|callback))$/;
+  /^\/api\/v1\/auth\/(local|plex|jellyfin|jellyfin\/quickconnect\/authenticate|passkey\/login|silo|silo\/device\/check|logout|oidc\/[^/]+\/(sign-in|link|callback))$/;
 
 /**
  * The user's music requests, which a playlist import adds to in the

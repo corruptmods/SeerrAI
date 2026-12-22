@@ -1,10 +1,9 @@
 import Badge from '@app/components/Common/Badge';
 import Tooltip from '@app/components/Common/Tooltip';
 import defineMessages from '@app/utils/defineMessages';
+import { fetchKeyword } from '@app/utils/tmdbSearch';
 import { TagIcon } from '@heroicons/react/20/solid';
 import type { BlocklistItem } from '@server/interfaces/api/blocklistInterfaces';
-import type { Keyword } from '@server/models/common';
-import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 
@@ -28,12 +27,10 @@ const BlocklistedTagsBadge = ({ data }: BlocklistedTagsBadgeProps) => {
 
     const keywordIds = data.blocklistedTags.slice(1, -1).split(',');
     Promise.all(
-      keywordIds.map(async (keywordId) => {
-        const { data } = await axios.get<Keyword | null>(
-          `/api/v1/keyword/${keywordId}`
-        );
-        return data?.name || `[Invalid: ${keywordId}]`;
-      })
+      keywordIds.map(
+        async (keywordId) =>
+          (await fetchKeyword(keywordId))?.name || `[Invalid: ${keywordId}]`
+      )
     ).then((keywords) => {
       setTagNamesBlocklistedFor(keywords.join(', '));
     });

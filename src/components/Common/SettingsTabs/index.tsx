@@ -62,13 +62,15 @@ const SettingsLink = ({
     inactiveLinkColor = 'bg-gray-800 hover:bg-gray-700 focus:bg-gray-700';
   }
 
+  const isActive = regex.test(currentPath);
+
   return (
     <Link
       href={route}
       className={`${linkClasses} ${
-        currentPath.match(regex) ? activeLinkColor : inactiveLinkColor
+        isActive ? activeLinkColor : inactiveLinkColor
       }`}
-      aria-current="page"
+      aria-current={isActive ? 'page' : undefined}
     >
       {children}
     </Link>

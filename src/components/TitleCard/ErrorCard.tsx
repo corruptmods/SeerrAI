@@ -48,7 +48,10 @@ const ErrorCard = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
     });
     globalMutate('/api/v1/discover/watchlist');
     globalMutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-    globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+    globalMutate(
+      (key: unknown) =>
+        typeof key === 'string' && key.startsWith('/api/v1/request?')
+    );
   };
 
   return (

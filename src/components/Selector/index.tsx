@@ -15,10 +15,10 @@ import {
   serviceChoiceOf,
 } from '@app/components/Discover/filters';
 import RegionSelector from '@app/components/RegionSelector';
-import { loadKeywords } from '@app/components/Selector/keywords';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
+import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
 import { ArrowDownIcon, ArrowUpIcon } from '@heroicons/react/20/solid';
 import {
   CheckCircleIcon,
@@ -142,7 +142,7 @@ export const CompanySelector = ({
     }
 
     const results = await axios.get<TmdbCompanySearchResponse>(
-      `/api/v1/search/company?query=${encodeURIExtraParams(inputValue)}`
+      tmdbSearchUrl('company', inputValue)
     );
 
     return results.data.results.map((result) => ({
@@ -343,12 +343,7 @@ export const KeywordSelector = ({
         return;
       }
 
-      const keywords = await loadKeywords(defaultValue.split(','));
-
-      const nextValue = keywords.map((keyword) => ({
-        label: keyword.name,
-        value: keyword.id,
-      }));
+      const nextValue = await keywordOptions(defaultValue);
 
       setSelectedValue(isMulti ? nextValue : (nextValue[0] ?? null));
     };
@@ -358,7 +353,7 @@ export const KeywordSelector = ({
 
   const loadKeywordOptions = async (inputValue: string) => {
     const results = await axios.get<TmdbKeywordSearchResponse>(
-      `/api/v1/search/keyword?query=${encodeURIExtraParams(inputValue)}`
+      tmdbSearchUrl('keyword', inputValue)
     );
 
     return results.data.results.map((result) => ({

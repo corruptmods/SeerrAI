@@ -9,11 +9,11 @@ import useBulkRequest, { bulkKey } from '@app/hooks/useBulkRequest';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
+import { mergeCredits } from '@app/utils/creditHelpers';
 import defineMessages from '@app/utils/defineMessages';
 import { CircleStackIcon } from '@heroicons/react/24/solid';
 import type { PersonCombinedCreditsResponse } from '@server/interfaces/api/personInterfaces';
 import type { PersonDetails as PersonDetailsType } from '@server/models/Person';
-import groupBy from 'lodash/groupBy';
 import uniqBy from 'lodash/uniqBy';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
@@ -50,49 +50,16 @@ const PersonDetails = () => {
       `/api/v1/person/${router.query.personId}/combined_credits`
     );
 
-  const sortedCast = useMemo(() => {
-    const filtered = (combinedCredits?.cast ?? []).filter(
-      (media) =>
-        currentMediaType === 'all' || media.mediaType === currentMediaType
-    );
-    const grouped = groupBy(filtered, 'id');
+  const sortedCast = useMemo(
+    () =>
+      mergeCredits(combinedCredits?.cast ?? [], currentMediaType, 'character'),
+    [combinedCredits, currentMediaType]
+  );
 
-    const reduced = Object.values(grouped).map((objs) => ({
-      ...objs[0],
-      character: objs.map((pos) => pos.character).join(', '),
-    }));
-
-    return reduced.sort((a, b) => {
-      const aVotes = a.voteCount ?? 0;
-      const bVotes = b.voteCount ?? 0;
-      if (aVotes > bVotes) {
-        return -1;
-      }
-      return 1;
-    });
-  }, [combinedCredits, currentMediaType]);
-
-  const sortedCrew = useMemo(() => {
-    const filtered = (combinedCredits?.crew ?? []).filter(
-      (media) =>
-        currentMediaType === 'all' || media.mediaType === currentMediaType
-    );
-    const grouped = groupBy(filtered, 'id');
-
-    const reduced = Object.values(grouped).map((objs) => ({
-      ...objs[0],
-      job: objs.map((pos) => pos.job).join(', '),
-    }));
-
-    return reduced.sort((a, b) => {
-      const aVotes = a.voteCount ?? 0;
-      const bVotes = b.voteCount ?? 0;
-      if (aVotes > bVotes) {
-        return -1;
-      }
-      return 1;
-    });
-  }, [combinedCredits, currentMediaType]);
+  const sortedCrew = useMemo(
+    () => mergeCredits(combinedCredits?.crew ?? [], currentMediaType, 'job'),
+    [combinedCredits, currentMediaType]
+  );
 
   if (!data && !error) {
     return <LoadingSpinner />;

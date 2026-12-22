@@ -3,7 +3,12 @@ import usePageReturn from '@app/hooks/usePageReturn';
 import useTitleChanged, { pageHolds } from '@app/hooks/useTitleChanged';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import { START_PAGES, listProgress } from '@app/utils/discoverPages';
+import {
+  START_PAGES,
+  listProgress,
+  returnedPagesReady,
+} from '@app/utils/discoverPages';
+import { encodeURIExtraParams } from '@app/utils/tmdbSearch';
 import { MediaStatus } from '@server/constants/media';
 import { useEffect } from 'react';
 import { useIntl } from 'react-intl';
@@ -44,22 +49,7 @@ interface DiscoverResult<T, S> {
   mutate?: () => void;
 }
 
-const extraEncodes: [RegExp, string][] = [
-  [/\(/g, '%28'],
-  [/\)/g, '%29'],
-  [/!/g, '%21'],
-  [/\*/g, '%2A'],
-];
-
-export const encodeURIExtraParams = (string: string): string => {
-  let finalString = encodeURIComponent(string);
-
-  extraEncodes.forEach((encode) => {
-    finalString = finalString.replace(encode[0], encode[1]);
-  });
-
-  return finalString;
-};
+export { encodeURIExtraParams };
 
 const useDiscover = <
   T extends BaseMedia,
@@ -208,7 +198,8 @@ const useDiscover = <
     pages: loadedPages,
     isReady: (wanted) =>
       !isLoadingInitialData &&
-      (!!error || isReachingEnd || loadedPages >= (wanted ?? 0)),
+      (!!error ||
+        returnedPagesReady({ pages: data, size, wanted, isReachingEnd })),
   });
   useEffect(() => {
     if (

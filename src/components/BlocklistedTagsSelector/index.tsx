@@ -1,9 +1,8 @@
 import Modal from '@app/components/Common/Modal';
 import Tooltip from '@app/components/Common/Tooltip';
-import { loadKeywords } from '@app/components/Selector/keywords';
 import CopyButton from '@app/components/Settings/CopyButton';
-import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
+import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
 import { Transition } from '@headlessui/react';
 import { ArrowDownIcon } from '@heroicons/react/24/solid';
 import type { TmdbKeywordSearchResponse } from '@server/api/themoviedb/interfaces';
@@ -117,27 +116,14 @@ const ControlledKeywordSelector = ({
   const intl = useIntl();
 
   useEffect(() => {
-    const loadDefaultKeywords = async (): Promise<void> => {
-      if (!defaultValue) {
-        return;
-      }
-
-      const keywords = await loadKeywords(defaultValue.split(','));
-
-      onChange(
-        keywords.map((keyword) => ({
-          label: keyword.name,
-          value: keyword.id,
-        }))
-      );
-    };
-
-    loadDefaultKeywords();
+    if (defaultValue) {
+      keywordOptions(defaultValue).then(onChange);
+    }
   }, [defaultValue, onChange]);
 
   const loadKeywordOptions = async (inputValue: string) => {
     const { data } = await axios.get<TmdbKeywordSearchResponse>(
-      `/api/v1/search/keyword?query=${encodeURIExtraParams(inputValue)}`
+      tmdbSearchUrl('keyword', inputValue)
     );
 
     return data.results.map((result) => ({

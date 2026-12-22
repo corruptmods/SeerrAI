@@ -5,6 +5,7 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import {
   ArrowDownOnSquareIcon,
@@ -152,17 +153,21 @@ const NotificationsDiscordBot = () => {
     DiscordBotChannel[]
   >(info && guildId ? `${API}/guilds/${guildId}/channels` : null);
 
+  // Set again only when a saved choice changes: following the connection must
+  // not undo choices not saved yet.
+  const savedGuildId = data?.options.guildId;
+  const savedChannelId = data?.options.channelId;
+  const savedEnabled = data?.enabled;
+  const savedEmbedPoster = data?.embedPoster;
   useEffect(() => {
-    if (data) {
-      setGuildId(data.options.guildId);
-      setChannelId(data.options.channelId);
-      setEnabled(data.enabled);
-      setEmbedPoster(data.embedPoster);
-    }
-  }, [data]);
+    setGuildId(savedGuildId ?? '');
+    setChannelId(savedChannelId ?? '');
+  }, [savedGuildId, savedChannelId]);
+  useEffect(() => setEnabled(savedEnabled ?? false), [savedEnabled]);
+  useEffect(() => setEmbedPoster(savedEmbedPoster ?? true), [savedEmbedPoster]);
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   const done = [

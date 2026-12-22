@@ -5,6 +5,7 @@ import SensitiveInput from '@app/components/Common/SensitiveInput';
 import NotificationTypeSelector from '@app/components/NotificationTypeSelector';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
@@ -82,8 +83,8 @@ const NotificationsTelegram = () => {
       .matches(/^\d+$/, intl.formatMessage(messages.validationMessageThreadId)),
   });
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   return (

@@ -11,7 +11,9 @@ import MusicLibraries, {
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
+import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import {
   ArrowPathIcon,
@@ -142,7 +144,11 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       .required(intl.formatMessage(messages.validationPortRequired)),
     webAppUrl: Yup.string()
       .nullable()
-      .url(intl.formatMessage(messages.validationUrl)),
+      .test(
+        'valid-url',
+        intl.formatMessage(messages.validationUrl),
+        isValidURL
+      ),
   });
 
   const activeLibraries =
@@ -265,8 +271,8 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
     }
   };
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
   return (
     <>

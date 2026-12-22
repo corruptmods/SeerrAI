@@ -12,6 +12,7 @@ import useLazyModule from '@app/hooks/useLazyModule';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import {
@@ -126,7 +127,7 @@ const SettingsUsers = () => {
   );
   const jellyfinImport = useLazyModule(
     loadJellyfinImport,
-    importing === 'jellyfin' || importing === 'emby',
+    !!importing && importing !== 'plex',
     couldNotOpen
   );
 
@@ -151,8 +152,8 @@ const SettingsUsers = () => {
       },
     });
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   // With one server connected the switches are named after it; with
@@ -709,14 +710,13 @@ const SettingsUsers = () => {
             onComplete={() => setImporting(undefined)}
           />
         )}
-        {(importing === 'jellyfin' || importing === 'emby') &&
-          jellyfinImport && (
-            <jellyfinImport.default
-              kind={importing}
-              onCancel={() => setImporting(undefined)}
-              onComplete={() => setImporting(undefined)}
-            />
-          )}
+        {importing && importing !== 'plex' && jellyfinImport && (
+          <jellyfinImport.default
+            kind={importing}
+            onCancel={() => setImporting(undefined)}
+            onComplete={() => setImporting(undefined)}
+          />
+        )}
       </Transition>
     </>
   );

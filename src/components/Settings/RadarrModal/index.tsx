@@ -187,6 +187,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
             autoDismiss: true,
           });
         }
+        return response.data;
       } catch (e) {
         setIsValidated(false);
         if (initialLoad.current) {
@@ -300,7 +301,10 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
 
             onSave();
           } catch {
-            // set error here
+            addToast(intl.formatMessage(globalMessages.error), {
+              appearance: 'error',
+              autoDismiss: true,
+            });
           }
         }}
       >
@@ -330,17 +334,17 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                   ? intl.formatMessage(globalMessages.testing)
                   : intl.formatMessage(globalMessages.test)
               }
-              onSecondary={() => {
+              onSecondary={async () => {
                 if (values.apiKey && values.hostname && values.port) {
-                  testConnection({
+                  const tested = await testConnection({
                     apiKey: values.apiKey,
                     baseUrl: values.baseUrl,
                     hostname: values.hostname,
                     port: values.port,
                     useSsl: values.ssl,
                   });
-                  if (!values.baseUrl || values.baseUrl === '/') {
-                    setFieldValue('baseUrl', testResponse.urlBase);
+                  if (tested && (!values.baseUrl || values.baseUrl === '/')) {
+                    setFieldValue('baseUrl', tested.urlBase);
                   }
                 }
               }}

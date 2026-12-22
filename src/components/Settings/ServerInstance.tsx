@@ -61,7 +61,7 @@ const ServerInstance = ({
 
   const internalUrl =
     (isSSL ? 'https://' : 'http://') + hostname + ':' + String(port);
-  const serviceUrl = externalUrl ?? internalUrl;
+  const serviceUrl = externalUrl || internalUrl;
 
   return (
     <li className="col-span-1 rounded-lg bg-gray-800 shadow-sm ring-1 ring-gray-500">

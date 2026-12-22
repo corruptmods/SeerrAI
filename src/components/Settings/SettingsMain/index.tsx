@@ -14,6 +14,7 @@ import useLocale from '@app/hooks/useLocale';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
@@ -133,7 +134,11 @@ const SettingsMain = () => {
         'Number must be less than or equal to 250.',
         (value) => (value ?? 0) <= 250
       ),
-    youtubeUrl: Yup.string().url(intl.formatMessage(messages.validationUrl)),
+    youtubeUrl: Yup.string().test(
+      'valid-url',
+      intl.formatMessage(messages.validationUrl),
+      isValidURL
+    ),
     imageCacheMaxMb: Yup.number()
       .typeError(
         intl.formatMessage(messages.validationImageCacheMaxMb, {
@@ -170,8 +175,8 @@ const SettingsMain = () => {
     }
   };
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   return (

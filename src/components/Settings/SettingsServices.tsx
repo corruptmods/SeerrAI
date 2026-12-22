@@ -19,6 +19,7 @@ import SettingsTautulli from '@app/components/Settings/SettingsTautulli';
 import SettingsTrakt from '@app/components/Settings/SettingsTrakt';
 import SonarrModal from '@app/components/Settings/SonarrModal';
 import useSettings from '@app/hooks/useSettings';
+import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
@@ -90,6 +91,7 @@ export type SonarrTestResponse = DVRTestResponse & {
 
 const SettingsServices = () => {
   const intl = useIntl();
+  const { addToast } = useToasts();
   const settings = useSettings();
   const {
     data: radarrData,
@@ -135,9 +137,16 @@ const SettingsServices = () => {
   });
 
   const deleteServer = async () => {
-    await axios.delete(
-      `/api/v1/settings/${deleteServerModal.type}/${deleteServerModal.serverId}`
-    );
+    try {
+      await axios.delete(
+        `/api/v1/settings/${deleteServerModal.type}/${deleteServerModal.serverId}`
+      );
+    } catch {
+      addToast(intl.formatMessage(globalMessages.error), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    }
     setDeleteServerModal({ open: false, serverId: null, type: 'radarr' });
     revalidateRadarr();
     revalidateSonarr();

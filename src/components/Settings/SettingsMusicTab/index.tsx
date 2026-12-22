@@ -127,7 +127,7 @@ const MusicSettingsForm = () => {
       initialValues={{ inAll: data.search.inAll, ...musicSourceValues(data) }}
       validationSchema={Yup.object().shape(musicSourceSchema(intl))}
       enableReinitialize
-      onSubmit={async ({ inAll, ...sources }) => {
+      onSubmit={async ({ inAll, ...sources }, { resetForm }) => {
         try {
           // Sent only when changed; otherwise it follows whether Lidarr is set up.
           const response = await axios.post<ShownMusicSettings>(
@@ -138,6 +138,13 @@ const MusicSettingsForm = () => {
             }
           );
           await mutate(response.data, { revalidate: false });
+          // Clears the typed key and Remove, which saving leaves unchanged.
+          resetForm({
+            values: {
+              inAll: response.data.search.inAll,
+              ...musicSourceValues(response.data),
+            },
+          });
           // The search page reads whether music is in All from the public settings.
           await globalMutate('/api/v1/settings/public');
           addToast(intl.formatMessage(sourceMessages.saved), {

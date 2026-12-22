@@ -1,5 +1,7 @@
+import { loadKeywords } from '@app/components/Selector/keywords';
 import CardFooter from '@app/components/Settings/CardFooter';
 import type { DVRTestResponse } from '@app/components/Settings/SettingsServices';
+import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { PencilIcon, TrashIcon } from '@heroicons/react/24/solid';
@@ -73,6 +75,7 @@ const OverrideRuleTiles = ({
   sonarrServices,
 }: OverrideRuleTilesProps) => {
   const intl = useIntl();
+  const { addToast } = useToasts();
   const [users, setUsers] = useState<User[] | null>(null);
   const [keywords, setKeywords] = useState<Keyword[] | null>(null);
   const { data: languages } = useSWR<Language[]>('/api/v1/languages');
@@ -129,22 +132,11 @@ const OverrideRuleTiles = ({
 
   useEffect(() => {
     (async () => {
-      const keywords = await Promise.all(
-        rules
-          .map((rule) => rule.keywords?.split(','))
-          .flat()
-          .filter((keywordId) => keywordId)
-          .map(async (keywordId) => {
-            const response = await axios.get<Keyword | null>(
-              `/api/v1/keyword/${keywordId}`
-            );
-            return response.data;
-          })
+      setKeywords(
+        await loadKeywords(
+          rules.flatMap((rule) => rule.keywords?.split(',') ?? [])
+        )
       );
-      const validKeywords: Keyword[] = keywords.filter(
-        (keyword): keyword is Keyword => keyword !== null
-      );
-      setKeywords(validKeywords);
       const allUsersFromRules = rules
         .map((rule) => rule.users)
         .filter((users) => users)
@@ -375,7 +367,14 @@ const OverrideRuleTiles = ({
                 label: intl.formatMessage(globalMessages.delete),
                 icon: TrashIcon,
                 onClick: async () => {
-                  await axios.delete(`/api/v1/overrideRule/${rule.id}`);
+                  try {
+                    await axios.delete(`/api/v1/overrideRule/${rule.id}`);
+                  } catch {
+                    addToast(intl.formatMessage(globalMessages.error), {
+                      appearance: 'error',
+                      autoDismiss: true,
+                    });
+                  }
                   revalidate();
                 },
               },

@@ -165,8 +165,15 @@ const WhatItDoes = ({
   );
   const { data: grabs } = useSWR<RecentGrab[]>(base ? `${base}/grabs` : null);
   const [title, setTitle] = useState('');
-  const [tried, setTried] = useState<TryResult | null>(null);
-  const [tryError, setTryError] = useState<string | null>(null);
+  // For the preset and choices it was tried against; hidden for any other.
+  const [answer, setAnswer] = useState<{
+    of: string;
+    tried?: TryResult;
+    error?: string;
+  } | null>(null);
+  const tryingOf = `${base}|${choicesKey}`;
+  const tried = answer?.of === tryingOf ? answer.tried : undefined;
+  const tryError = answer?.of === tryingOf ? answer.error : undefined;
   const [trying, setTrying] = useState(false);
   const app = kind === 'radarr' ? 'Radarr' : 'Sonarr';
 
@@ -174,18 +181,18 @@ const WhatItDoes = ({
     e.preventDefault();
     if (!base || title.trim().length < 3) return;
     setTrying(true);
-    setTryError(null);
+    setAnswer((last) => (last ? { ...last, error: undefined } : null));
     try {
       const { data } = await axios.post<TryResult>(`${base}/try`, {
         title: title.trim(),
         choices,
       });
-      setTried(data);
+      setAnswer({ of: tryingOf, tried: data });
     } catch (err) {
-      setTried(null);
-      setTryError(
-        intl.formatMessage(messages.tryFailed, { detail: errorOf(err) })
-      );
+      setAnswer({
+        of: tryingOf,
+        error: intl.formatMessage(messages.tryFailed, { detail: errorOf(err) }),
+      });
     } finally {
       setTrying(false);
     }

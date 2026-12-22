@@ -12,6 +12,7 @@ import {
 import { isStatusKey } from '@app/hooks/useAppStatus';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import {
@@ -164,8 +165,8 @@ const SettingsNetwork = () => {
       .min(0, intl.formatMessage(messages.validationApiRequestTimeout)),
   });
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   return (

@@ -9,6 +9,7 @@ import PresetSizeChoice from '@app/components/Settings/SettingsQuality/PresetSiz
 import PreviewModal from '@app/components/Settings/SettingsQuality/PreviewModal';
 import WhatItDoes from '@app/components/Settings/SettingsQuality/WhatItDoes';
 import { postAndFollow } from '@app/components/Settings/SettingsQuality/jobs';
+import { keepEdits } from '@app/components/Settings/SettingsQuality/keepEdits';
 import {
   formatLabel,
   presetLabel,
@@ -16,6 +17,7 @@ import {
 } from '@app/components/Settings/SettingsQuality/labels';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import {
   ArrowDownOnSquareIcon,
@@ -44,7 +46,7 @@ import {
 } from '@server/lib/quality/types';
 import axios from 'axios';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -299,6 +301,14 @@ const Row = ({
   </div>
 );
 
+const draftsOf = (view: QualityView): Record<string, Draft> =>
+  Object.fromEntries(view.servers.map((s) => [keyOf(s), draftOf(s)]));
+
+const togglesOf = ({ trash }: QualityView) => ({
+  autoApply: trash.autoApply,
+  fillGaps: trash.fillGaps,
+});
+
 const SettingsQuality = () => {
   const intl = useIntl();
   const { addToast } = useToasts();
@@ -315,12 +325,19 @@ const SettingsQuality = () => {
   const [describing, setDescribing] = useState<PresetKey | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [checking, setChecking] = useState(false);
+  // The settings the edits below started from.
+  const lastSaved = useRef<QualityView | undefined>(undefined);
 
   useEffect(() => {
     if (!data) return;
-    setTrash(data.trash);
-    setDrafts(
-      Object.fromEntries(data.servers.map((s) => [keyOf(s), draftOf(s)]))
+    const before = lastSaved.current;
+    lastSaved.current = data;
+    setTrash((mine) => ({
+      ...data.trash,
+      ...keepEdits(mine, before && togglesOf(before), togglesOf(data)),
+    }));
+    setDrafts((mine) =>
+      keepEdits(mine, before && draftsOf(before), draftsOf(data))
     );
     setSelected(
       (current) =>
@@ -377,6 +394,10 @@ const SettingsQuality = () => {
         '/api/v1/settings/quality',
         body(nextDrafts)
       );
+      // What was saved, as the server has it, takes the place of the edits.
+      lastSaved.current = next;
+      setTrash(next.trash);
+      setDrafts(draftsOf(next));
       await mutate(next, { revalidate: false });
       if (!quiet) {
         addToast(intl.formatMessage(messages.saved), {
@@ -490,7 +511,8 @@ const SettingsQuality = () => {
   };
 
   if (!data && !error) return <LoadingSpinner />;
-  if (!data || !trash) return null;
+  if (!data) return <ErrorPage statusCode={500} />;
+  if (!trash) return null;
 
   const statusBadge = (s: ServerView) => {
     const text = {

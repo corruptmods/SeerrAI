@@ -16,6 +16,8 @@ import SettingsSilo from '@app/components/Settings/SettingsSilo';
 import SetupSteps from '@app/components/Setup/SetupSteps';
 import useLocale from '@app/hooks/useLocale';
 import useSettings from '@app/hooks/useSettings';
+import useToasts from '@app/hooks/useToasts';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { hasPlexReturn } from '@app/utils/plexSameTab';
 import { MediaServerType } from '@server/constants/server';
@@ -48,6 +50,7 @@ const messages = defineMessages('components.Setup', {
 
 const Setup = () => {
   const intl = useIntl();
+  const { addToast } = useToasts();
   const [isUpdating, setIsUpdating] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [mediaServerType, setMediaServerType] = useState(
@@ -59,16 +62,24 @@ const Setup = () => {
 
   const finishSetup = async () => {
     setIsUpdating(true);
-    const response = await axios.post<{ initialized: boolean }>(
-      '/api/v1/settings/initialize'
-    );
+    try {
+      const response = await axios.post<{ initialized: boolean }>(
+        '/api/v1/settings/initialize'
+      );
 
-    setIsUpdating(false);
-    if (response.data.initialized) {
-      await axios.post('/api/v1/settings/main', { locale });
-      mutate('/api/v1/settings/public');
+      if (response.data.initialized) {
+        await axios.post('/api/v1/settings/main', { locale });
+        mutate('/api/v1/settings/public');
 
-      router.push('/');
+        router.push('/');
+      }
+    } catch {
+      addToast(intl.formatMessage(globalMessages.error), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
+    } finally {
+      setIsUpdating(false);
     }
   };
 

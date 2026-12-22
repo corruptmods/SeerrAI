@@ -5,12 +5,15 @@ import SaveBar from '@app/components/Common/SaveBar';
 import AdvancedSection from '@app/components/Settings/AdvancedSection';
 import BlockedGroups from '@app/components/Settings/SettingsBackfill/BlockedGroups';
 import DownloadCheck from '@app/components/Settings/SettingsBackfill/DownloadCheck';
+import {
+  backfillFormValues,
+  type ShownBackfillSettings,
+} from '@app/components/Settings/SettingsBackfill/formValues';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
-import type { BackfillSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import Link from 'next/link';
@@ -145,25 +148,14 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   catchNewAiAfterHours: 'AI steps in after, hours',
 });
 
-interface Shown extends Omit<BackfillSettings, 'prowlarr'> {
-  prowlarr: BackfillSettings['prowlarr'] & { hasApiKey: boolean };
-  torrentClients: { id: number; name: string }[];
-  usenetClients: { id: number; name: string }[];
-}
-
-/**
- * The chosen client, or "Not used" for none or a removed one, so the form can
- * still be saved.
- */
-const chosen = (id: number | null, clients: { id: number }[]): number | '' =>
-  id !== null && clients.some((c) => c.id === id) ? id : '';
-
 const SettingsBackfill = () => {
   const intl = useIntl();
   const { currentSettings } = useSettings();
   const musicReady = !!currentSettings.musicReady;
   const { addToast } = useToasts();
-  const { data, error, mutate } = useSWR<Shown>('/api/v1/settings/backfill');
+  const { data, error, mutate } = useSWR<ShownBackfillSettings>(
+    '/api/v1/settings/backfill'
+  );
 
   if (!data && !error) return <LoadingSpinner />;
   if (!data) {
@@ -194,12 +186,7 @@ const SettingsBackfill = () => {
         </p>
       </div>
       <Formik
-        initialValues={{
-          ...data,
-          torrentClientId: chosen(data.torrentClientId, data.torrentClients),
-          usenetClientId: chosen(data.usenetClientId, data.usenetClients),
-          catchNewRecheck: data.catchNew.recheckHours.join(', '),
-        }}
+        initialValues={backfillFormValues(data)}
         enableReinitialize
         onSubmit={async (values) => {
           try {

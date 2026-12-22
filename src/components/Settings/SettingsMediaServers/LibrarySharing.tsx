@@ -24,7 +24,7 @@ import type {
 } from '@server/interfaces/api/libraryAccessInterfaces';
 import axios from 'axios';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -156,6 +156,7 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
     action: AccessBulkAction;
   }>();
   const [plan, setPlan] = useState<AccessPlan>();
+  const lastAsked = useRef(0);
   const [working, setWorking] = useState(false);
   const [undoing, setUndoing] = useState<AccessChangeView>();
 
@@ -179,7 +180,9 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
 
   const people = data?.people.filter((p) => !p.admin) ?? [];
 
+  // Only the dialog opened last may show an answer.
   const ask = async (library: AccessLibrary, action: AccessBulkAction) => {
+    const asked = ++lastAsked.current;
     setAsking({ library, action });
     setPlan(undefined);
     try {
@@ -187,8 +190,9 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
         libraryId: library.id,
         action,
       });
-      setPlan(response.data);
+      if (asked === lastAsked.current) setPlan(response.data);
     } catch (e) {
+      if (asked !== lastAsked.current) return;
       setAsking(undefined);
       addToast(intl.formatMessage(messages.failed, { detail: errorOf(e) }), {
         appearance: 'error',

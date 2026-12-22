@@ -7,6 +7,7 @@ import PageTitle from '@app/components/Common/PageTitle';
 import Table from '@app/components/Common/Table';
 import Tooltip from '@app/components/Common/Tooltip';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useToasts from '@app/hooks/useToasts';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import globalMessages from '@app/i18n/globalMessages';
@@ -84,7 +85,9 @@ const SettingsLogs = () => {
     `/api/v1/settings/logs?take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&filter=${currentFilter}${
-      debouncedSearchFilter ? `&search=${debouncedSearchFilter}` : ''
+      debouncedSearchFilter
+        ? `&search=${encodeURIExtraParams(debouncedSearchFilter)}`
+        : ''
     }`,
     {
       refreshInterval: refreshInterval,
@@ -270,7 +273,10 @@ const SettingsLogs = () => {
               aria-label={intl.formatMessage(globalMessages.search)}
               className="rounded-r-only"
               value={searchFilter}
-              onChange={(e) => setSearchFilter(e.target.value as string)}
+              onChange={(e) => {
+                setSearchFilter(e.target.value as string);
+                if (page > 1) router.push(router.pathname);
+              }}
             />
           </div>
           <div className="mb-2 flex flex-1 flex-row justify-between sm:mb-0 sm:flex-none">

@@ -96,7 +96,11 @@ const namesAlbumAs = (
   if (by === 'various artists') {
     return /\b(va|various artists)\b/.test(t);
   }
-  return a === by ? timesIn(t, a) >= 2 : timesIn(t, by) > 0;
+  if (a === by) return timesIn(t, a) >= 2;
+  // The title may be part of the artist's name ("Harbour" by "Harbour
+  // Lights"): it must be there besides the name.
+  const artists = timesIn(t, by);
+  return artists > 0 && timesIn(t, a) > artists * timesIn(` ${by} `, a);
 };
 
 /** Words after the artist's name that mark a discography pack. */

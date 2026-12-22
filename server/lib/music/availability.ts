@@ -420,11 +420,28 @@ export const applyLidarr = async (
     const rows = await getRepository(MusicAlbum).find({
       where: { mbId: In(chunk.map((album) => album.mbid)) },
     });
+    const servers = new Map(
+      (
+        await getRepository(Media).find({
+          select: { id: true, serviceId: true },
+          where: { id: In([...new Set(rows.map((row) => row.mediaId))]) },
+        })
+      ).map((media) => [media.id, media.serviceId])
+    );
     for (const row of rows) {
       const lidarr = index.album(row.mbId);
       if (!lidarr) continue;
       const changes: Partial<MusicAlbum> = {};
-      if (row.lidarrAlbumId !== lidarr.id) changes.lidarrAlbumId = lidarr.id;
+      // The id is used on the artist's own Lidarr; the counts may come from
+      // another with more of the album.
+      const { id } =
+        index
+          .loadedAlbumsOf(
+            servers.get(row.mediaId) ?? lidarr.serverId,
+            lidarr.artistMbid
+          )
+          .find((album) => album.mbid === lidarr.mbid) ?? lidarr;
+      if (row.lidarrAlbumId !== id) changes.lidarrAlbumId = id;
       if (row.trackCount !== lidarr.trackCount) {
         changes.trackCount = lidarr.trackCount;
       }

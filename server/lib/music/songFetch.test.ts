@@ -2043,6 +2043,32 @@ describe('reading a release of an album', () => {
       ),
       true
     );
+    // A title that is part of the artist's name isn't in every release of
+    // theirs.
+    assert.equal(
+      namesAlbum(
+        'Harbour Lights - Static Garden (2003) FLAC',
+        'Harbour',
+        'Harbour Lights'
+      ),
+      false
+    );
+    assert.equal(
+      namesAlbum(
+        'Harbour Lights - Harbour (2001) FLAC',
+        'Harbour',
+        'Harbour Lights'
+      ),
+      true
+    );
+    assert.equal(
+      namesAlbum(
+        'The Best of Harbour Lights (2010)',
+        'The Best of Harbour Lights',
+        'Harbour Lights'
+      ),
+      true
+    );
     // A Various Artists album may use VA.
     assert.equal(
       namesAlbum('VA - Road Hits (2011) MP3', 'Road Hits', 'Various Artists'),

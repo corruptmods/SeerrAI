@@ -558,7 +558,14 @@ const MusicRequestModal = ({
       servers={servers}
       serverData={serverData}
       value={overrides}
-      onChange={setOverrides}
+      onChange={(next) =>
+        setOverrides(
+          // A new request starts from the saved profile of whoever it's for.
+          !editRequest && next.userId !== overrides.userId
+            ? { ...next, profile: undefined }
+            : next
+        )
+      }
       quotaLimited={quotaLimited}
     />
   );

@@ -77,9 +77,12 @@ const MusicSearchResults = ({
   const waiting = !data && (isLoading || replaced || settled !== query.trim());
   // Fetched alongside: the server shares the search and queries MusicBrainz
   // for songs right after.
-  const songs = currentSettings.musicSongs &&
-    settled &&
-    settled === query.trim() && <SongResults query={settled} />;
+  const songsOr = (empty?: React.ReactNode) =>
+    currentSettings.musicSongs && settled && settled === query.trim() ? (
+      <SongResults query={settled} empty={empty} />
+    ) : (
+      empty
+    );
 
   if (rows) {
     // Empty rows are left out; "nothing found" only when there were no films
@@ -90,7 +93,7 @@ const MusicSearchResults = ({
       !data?.artists?.length &&
       !data?.albums?.length
     ) {
-      return (
+      return songsOr(
         <div className="mt-64 w-full text-center text-2xl text-muted">
           {intl.formatMessage(globalMessages.noresults)}
         </div>
@@ -110,7 +113,7 @@ const MusicSearchResults = ({
           items={data?.albums}
           isLoading={waiting}
         />
-        {songs}
+        {songsOr()}
       </div>
     );
   }
@@ -125,7 +128,7 @@ const MusicSearchResults = ({
             </li>
           ))}
         </ul>
-        {songs}
+        {songsOr()}
       </div>
     );
   }
@@ -134,7 +137,7 @@ const MusicSearchResults = ({
   const albums = data?.albums ?? [];
 
   if (!artists.length && !albums.length) {
-    return (
+    return songsOr(
       <div className="mt-16 w-full text-center text-2xl text-muted">
         {intl.formatMessage(globalMessages.noresults)}
       </div>
@@ -171,7 +174,7 @@ const MusicSearchResults = ({
           </ul>
         </section>
       )}
-      {songs}
+      {songsOr()}
     </div>
   );
 };

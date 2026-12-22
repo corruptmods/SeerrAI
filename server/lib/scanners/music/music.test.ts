@@ -1384,6 +1384,34 @@ describe('music scans', () => {
     );
   });
 
+  it('dates an album of a Lidarr with Scan on when its files come back', async () => {
+    getSettings().lidarr = [lidarrServer({ syncEnabled: true })];
+    getSettings().plex.musicLibraries[0].enabled = false;
+    state.lidarr.artists = [lidarrArtist()];
+    state.lidarr.albums = [lidarrAlbum({ monitored: true })];
+    await musicFullScan.run();
+    await getRepository(MusicAlbum).update(
+      { mbId: SING },
+      { status: MediaStatus.UNKNOWN, mediaAddedAt: null, trackFileCount: null }
+    );
+    state.lidarr.albums = [
+      lidarrAlbum({
+        monitored: true,
+        statistics: {
+          trackCount: 14,
+          trackFileCount: 14,
+          totalTrackCount: 14,
+          sizeOnDisk: 1,
+          percentOfTracks: 100,
+        },
+      }),
+    ];
+    await musicFullScan.run();
+    const [row] = await albums();
+    assert.equal(row.status, MediaStatus.AVAILABLE);
+    assert.ok(row.mediaAddedAt);
+  });
+
   describe('closing the loop', () => {
     const sent: { type: Notification; payload: NotificationPayload }[] = [];
 

@@ -128,6 +128,12 @@ describe('reading each client’s states', () => {
       stage: 'downloading',
       secondsLeft: 20,
     });
+    // Paused, all that's left counts as paused; it's still left.
+    assert.equal(
+      nzbgetQueueDownload({ ...g('PAUSED'), PausedSizeMB: 200 }, status, false)
+        .sizeLeft,
+      200 * MB
+    );
     // Several downloading share one speed, so no ETA for one.
     assert.equal(
       nzbgetQueueDownload(g('DOWNLOADING'), status, false).secondsLeft,
@@ -482,6 +488,11 @@ describe('talking to them', () => {
   const servers: http.Server[] = [];
   const ports: Record<string, number> = {};
   const calls: string[] = [];
+  /** Whether Deluge's Web UI has its daemon. */
+  let delugeConnected = false;
+  /** Ends NZBGet's queued job as its queue is answered. */
+  let nzbgetFinishes = false;
+  let nzbgetFinished = false;
 
   const body = (req: http.IncomingMessage) =>
     new Promise<string>((resolve) => {
@@ -548,7 +559,6 @@ describe('talking to them', () => {
     // Deluge: password sign-in, not yet connected to its daemon (as after a
     // restart). Deluge 2 lists daemon.get_version and no daemon.info, as a
     // real 2.x system.listMethods does; Deluge 1.3 (own port) the reverse.
-    let delugeConnected = false;
     await listen('deluge', async (req, res) => {
       const { method, params, id } = JSON.parse(await body(req));
       calls.push(`deluge ${method}`);
@@ -617,6 +627,24 @@ describe('talking to them', () => {
                   },
                 ]
               : [{ NZBID: 12, Status: 'SUCCESS/ALL', FileSizeMB: 20 }];
+      if (nzbgetFinishes) {
+        if (method === 'listgroups') {
+          // Slow enough that a history read at the same time comes first.
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          nzbgetFinished = true;
+          return res.end(JSON.stringify({ result: [], id: 1 }));
+        }
+        if (method === 'history') {
+          return res.end(
+            JSON.stringify({
+              result: nzbgetFinished
+                ? [{ NZBID: 13, Status: 'SUCCESS/ALL', FileSizeMB: 20 }]
+                : [],
+              id: 1,
+            })
+          );
+        }
+      }
       res.end(JSON.stringify({ result, id: 1 }));
     });
 
@@ -707,6 +735,14 @@ describe('talking to them', () => {
     assert.ok(calls.includes('deluge web.connect'));
   });
 
+  it('Deluge: connects again when its Web UI has lost the daemon', async () => {
+    const api = new DelugeAPI(at('deluge', { password: 'deluge-pass' }));
+    await api.getVersion();
+    delugeConnected = false;
+    const found = await api.getDownloads([HASH]);
+    assert.equal(found.get(HASH)?.stage, 'importing');
+  });
+
   it('Deluge: reads the version of a 1.3 daemon, which has no daemon.get_version', async () => {
     const api = new DelugeAPI(
       at('deluge', { password: 'deluge-pass', urlBase: '/old' })
@@ -755,6 +791,20 @@ describe('talking to them', () => {
       ).getVersion(),
       /NZBGet did not accept/
     );
+  });
+
+  it('NZBGet: finds a job that finishes while it is asked', async () => {
+    const api = new NzbgetAPI(
+      at('nzbget', { username: 'nzbget', password: 'tegbzn6789' })
+    );
+    nzbgetFinishes = true;
+    try {
+      assert.ok(await api.getJob('13'));
+      nzbgetFinished = false;
+      assert.equal((await api.getDownloads(['13'])).has('13'), true);
+    } finally {
+      nzbgetFinishes = false;
+    }
   });
 
   it('rTorrent: reads its view through RPC2 and keeps only the torrents asked for', async () => {

@@ -268,6 +268,9 @@ export const importLidarrLibrary = async (
               ? lidarrStatus(album.trackCount, album.trackFileCount)
               : undefined) ??
             (album.monitored || !decide ? MediaStatus.PROCESSING : undefined);
+          const here =
+            status === MediaStatus.AVAILABLE ||
+            status === MediaStatus.PARTIALLY_AVAILABLE;
           const row = rows.find((r) => r.mbId === album.mbid);
           if (!row) {
             await manager.insert(
@@ -277,11 +280,7 @@ export const importLidarrLibrary = async (
                 mbId: album.mbid,
                 ...fromLidarr(album),
                 status: status ?? MediaStatus.UNKNOWN,
-                mediaAddedAt:
-                  status === MediaStatus.AVAILABLE ||
-                  status === MediaStatus.PARTIALLY_AVAILABLE
-                    ? new Date()
-                    : null,
+                mediaAddedAt: here ? new Date() : null,
               })
             );
           } else if (
@@ -289,7 +288,12 @@ export const importLidarrLibrary = async (
             (row.status === MediaStatus.UNKNOWN ||
               row.status === MediaStatus.DELETED)
           ) {
-            await manager.update(MusicAlbum, row.id, { status });
+            await manager.update(MusicAlbum, row.id, {
+              status,
+              ...(here && !row.mediaAddedAt
+                ? { mediaAddedAt: new Date() }
+                : {}),
+            });
             const type = STATUS_EVENTS[status];
             if (type)
               events.push({ mediaId: media.id, type, title: row.title });

@@ -98,13 +98,15 @@ const SongCard = ({ song, canExpand, onRequested }: SongCardProps) => {
             disabled={isBusy(version.id)}
             onClick={async (e) => {
               e.preventDefault();
-              const done = await requestSong({
+              await requestSong({
                 artistMbid: song.artistId,
                 recordingMbid: version.id,
                 name: songName(song.title, version.version),
-                then: onRequested,
+                then: async () => {
+                  setRequested(true);
+                  await onRequested?.();
+                },
               });
-              if (done) setRequested(true);
             }}
             className="h-7 w-full"
           >

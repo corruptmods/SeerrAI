@@ -1,4 +1,5 @@
 import Button from '@app/components/Common/Button';
+import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import MusicImage from '@app/components/Music/MusicImage';
 import MusicStatusBadge from '@app/components/Music/MusicStatusBadge';
 import {
@@ -181,13 +182,20 @@ const Song = ({
 /**
  * Song search results with their versions (radio edit, club mix…), each
  * requestable unless here or in progress. Fetched apart from artists and
- * albums so they don't wait; renders nothing when empty.
+ * albums so they don't wait; renders `empty`, if anything, when there are
+ * none.
  */
-const SongResults = ({ query }: { query: string }) => {
+const SongResults = ({
+  query,
+  empty = null,
+}: {
+  query: string;
+  empty?: React.ReactNode;
+}) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { requestSong, isBusy } = useRequestSong();
-  const { data, mutate } = useSWR<MusicSongSearchResponse>(
+  const { data, error, mutate } = useSWR<MusicSongSearchResponse>(
     query
       ? `/api/v1/music/search/songs?query=${encodeURIComponent(query)}`
       : null,
@@ -196,7 +204,7 @@ const SongResults = ({ query }: { query: string }) => {
   const songs = data?.songs ?? [];
 
   if (!songs.length) {
-    return null;
+    return data || error ? empty : empty && <LoadingSpinner />;
   }
 
   const canRequest = hasPermission(

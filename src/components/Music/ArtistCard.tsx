@@ -48,6 +48,11 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
   const [requestedStatus, setRequestedStatus] = useState<MediaStatus>();
   const status = requestedStatus ?? artist.status;
 
+  // The reloaded row now has the real status.
+  useEffect(() => {
+    setRequestedStatus(undefined);
+  }, [artist.status]);
+
   useEffect(() => {
     setMissing(false);
   }, [artist.id]);

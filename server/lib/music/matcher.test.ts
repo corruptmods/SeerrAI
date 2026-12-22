@@ -1,6 +1,8 @@
+import type { LidarrArtist } from '@server/api/servarr/lidarr';
 import { MediaStatus } from '@server/constants/media';
 import { artistStatus, lidarrStatus } from '@server/lib/music/availability';
 import {
+  LidarrIndex,
   folderName,
   matchByFolderOrTitle,
   normalizeName,
@@ -89,6 +91,40 @@ describe('matching an album by folder or title', () => {
       matchByFolderOrTitle({ title: 'Somnolent' }, candidates),
       undefined
     );
+  });
+});
+
+describe('a Lidarr artist by folder or name', () => {
+  const ONE = '3c9e5f21-8d47-4b6a-a1e3-5f7d2c90b844';
+  const TWO = '5c72e1b9-4f3d-4a86-b917-d2a8f60c3e51';
+  /** An index of Lidarrs that each have an artist of one name and folder. */
+  const lidarrs = (...mbids: string[]) => {
+    const index = new LidarrIndex([], { full: false });
+    const { addArtist } = index as unknown as {
+      addArtist: (serverId: number, artist: Partial<LidarrArtist>) => void;
+    };
+    mbids.forEach((foreignArtistId, serverId) =>
+      addArtist.call(index, serverId, {
+        id: 7,
+        foreignArtistId,
+        artistName: 'Glasswing',
+        path: '/music/Glasswing',
+      })
+    );
+    return index;
+  };
+
+  it('is found when two Lidarrs have the same one', () => {
+    const index = lidarrs(ONE, ONE);
+    assert.equal(index.artistByFolder('/data/Glasswing')?.mbid, ONE);
+    assert.equal(index.artistByName('glasswing')?.mbid, ONE);
+  });
+
+  it('is not guessed between two of that name', () => {
+    const index = lidarrs(ONE, TWO);
+    assert.equal(index.artistByFolder('/data/Glasswing'), undefined);
+    assert.equal(index.artistByName('Glasswing'), undefined);
+    assert.equal(index.artistByName('Harbour Lights'), undefined);
   });
 });
 

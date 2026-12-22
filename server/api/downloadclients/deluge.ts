@@ -235,16 +235,17 @@ class DelugeAPI implements TorrentClient {
     await this.ensureConnected();
   }
 
-  /** Connects the Web UI to its first daemon if needed. */
-  private async ensureConnected(): Promise<void> {
+  /** Connects the Web UI to its first daemon; false if it already was. */
+  private async ensureConnected(): Promise<boolean> {
     const connected = await this.raw<boolean>('web.connected', []);
-    if (connected.result) return;
+    if (connected.result) return false;
     const hosts = await this.raw<[string, ...unknown[]][]>('web.get_hosts', []);
     const host = hosts.result?.[0]?.[0];
     if (!host) {
       throw new Error('Deluge: its Web UI is not connected to a daemon.');
     }
     await this.raw('web.connect', [host]);
+    return true;
   }
 
   private async call<T>(method: string, params: unknown[]): Promise<T> {
@@ -256,6 +257,11 @@ class DelugeAPI implements TorrentClient {
     if (answer.error?.code === 1) {
       sessions.delete(this.sessionKey);
       await this.signIn();
+      answer = await this.raw<T>(method, params);
+    }
+    // Code 2: an unknown method, which every daemon call is while the Web UI
+    // has lost its daemon (it restarted) though still signed in.
+    if (answer.error?.code === 2 && (await this.ensureConnected())) {
       answer = await this.raw<T>(method, params);
     }
     if (answer.error) {

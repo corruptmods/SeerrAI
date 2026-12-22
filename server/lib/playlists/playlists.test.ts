@@ -643,6 +643,29 @@ describe('a linked playlist', () => {
     assert.equal(await getRepository(MediaRequest).count(), 0);
   });
 
+  it('keeps a song taken off while it was being requested off', async () => {
+    const list = await makePlaylist();
+    mock.method(MediaRequest, 'sendNotification', async () => {
+      await getRepository(MediaListSong).update(
+        { listId: list.id, title: 'Lantern Song' },
+        { state: 'removed' }
+      );
+      return true;
+    });
+    await playlists.link(
+      list,
+      `https://open.spotify.com/playlist/${PLAYLIST_ID}`,
+      user
+    );
+    await playlists.settled();
+    const song = await getRepository(MediaListSong).findOneByOrFail({
+      listId: list.id,
+      title: 'Lantern Song',
+    });
+    assert.equal(await getRepository(MediaRequest).count(), 1);
+    assert.equal(song.state, 'removed');
+  });
+
   it('asks again for a song whose request was deleted, when tried again', async () => {
     const list = await linked();
     const lantern = await getRepository(MediaListSong).findOneByOrFail({

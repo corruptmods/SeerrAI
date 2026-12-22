@@ -816,6 +816,7 @@ class Playlists {
     }
   }
 
+  /** Never a song taken off the playlist meanwhile: it stays off. */
   private async mark(
     songs: MediaListSong[],
     state: PlaylistSongState,
@@ -824,7 +825,7 @@ class Playlists {
   ): Promise<void> {
     if (!songs.length) return;
     await getRepository(MediaListSong).update(
-      { id: In(songs.map((s) => s.id)) },
+      { id: In(songs.map((s) => s.id)), state: Not('removed') },
       { state, problem, ...(requestId ? { requestId } : {}) }
     );
   }
@@ -920,11 +921,10 @@ class Playlists {
         const by = covered?.get(song.recordingMbid as string);
         if (by?.by === 'album') {
           // Its page follows that album: on its way until it's here.
-          await getRepository(MediaListSong).update(song.id, {
-            state: 'here',
-            problem: null,
-            albumMbid: by.albumMbid,
-          });
+          await getRepository(MediaListSong).update(
+            { id: song.id, state: Not('removed') },
+            { state: 'here', problem: null, albumMbid: by.albumMbid }
+          );
         } else {
           here.push(song);
         }

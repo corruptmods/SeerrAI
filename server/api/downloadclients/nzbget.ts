@@ -86,10 +86,12 @@ export const nzbgetJobId = (job: {
 
 /**
  * A job's size and remainder, excluding held-back repair files, which are
- * only fetched if the download is damaged.
+ * only fetched if the download is damaged. A paused job counts all it has
+ * left as paused, so nothing is taken off it.
  */
 const groupSize = (group: NzbgetGroup) => {
-  const paused = Number(group.PausedSizeMB) || 0;
+  const paused =
+    group.Status === 'PAUSED' ? 0 : Number(group.PausedSizeMB) || 0;
   return {
     size: Math.max(
       0,
@@ -335,22 +337,31 @@ class NzbgetAPI implements UsenetClient {
     return String(id);
   }
 
+  /**
+   * The queue, then history: read together, a job finishing between the two
+   * answers would be in neither.
+   */
+  private async jobs() {
+    const [groups, status] = await Promise.all([
+      this.call<NzbgetGroup[]>('listgroups', [0]),
+      this.call<Status>('status'),
+    ]);
+    const history = await this.call<NzbgetHistoryItem[]>('history', [false]);
+    return { groups: groups ?? [], history: history ?? [], status };
+  }
+
   public async getJob(id: string): Promise<UsenetJob | undefined> {
     const matches = (job: { NZBID: number; Parameters?: Parameter[] }) =>
       String(job.NZBID) === id || nzbgetJobId(job) === id.toLowerCase();
-    const [groups, history, status] = await Promise.all([
-      this.call<NzbgetGroup[]>('listgroups', [0]),
-      this.call<NzbgetHistoryItem[]>('history', [false]),
-      this.call<Status>('status'),
-    ]);
-    const group = (groups ?? []).find(matches);
+    const { groups, history, status } = await this.jobs();
+    const group = groups.find(matches);
     if (group) {
-      const downloading = (groups ?? []).filter(
+      const downloading = groups.filter(
         (g) => g.Status === 'DOWNLOADING'
       ).length;
       return nzbgetJob(group, status, downloading === 1);
     }
-    const done = (history ?? []).find(matches);
+    const done = history.find(matches);
     return done ? nzbgetHistoryJob(done) : undefined;
   }
 
@@ -403,20 +414,16 @@ class NzbgetAPI implements UsenetClient {
     if (!mine.size) {
       return found;
     }
-    const [groups, history, status] = await Promise.all([
-      this.call<NzbgetGroup[]>('listgroups', [0]),
-      this.call<NzbgetHistoryItem[]>('history', [false]),
-      this.call<Status>('status'),
-    ]);
-    for (const item of history ?? []) {
+    const { groups, history, status } = await this.jobs();
+    for (const item of history) {
       const id = nzbgetJobId(item);
       if (mine.has(id)) found.set(id, nzbgetHistoryDownload(item));
     }
-    const downloading = (groups ?? []).filter(
+    const downloading = groups.filter(
       (group) => group.Status === 'DOWNLOADING'
     ).length;
     // Queue last: a job requeued after a failure overrides its history entry.
-    for (const group of groups ?? []) {
+    for (const group of groups) {
       const id = nzbgetJobId(group);
       if (mine.has(id)) {
         found.set(id, nzbgetQueueDownload(group, status, downloading === 1));

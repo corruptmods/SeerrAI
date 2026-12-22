@@ -1,3 +1,4 @@
+import Alert from '@app/components/Common/Alert';
 import FeatureSwitches, {
   withFeature,
 } from '@app/components/Common/FeatureSwitches';
@@ -38,7 +39,7 @@ const UserFeatureSettings = () => {
   const [saving, setSaving] = useState(false);
 
   const key = user ? `/api/v1/user/${user.id}/settings/features` : null;
-  const { data, mutate } = useSWR<{ disabled: string[] }>(key);
+  const { data, error, mutate } = useSWR<{ disabled: string[] }>(key);
 
   const change = async (feature: Feature, on: boolean) => {
     if (!data || !key) {
@@ -101,6 +102,8 @@ const UserFeatureSettings = () => {
             onChange={change}
           />
         </div>
+      ) : error ? (
+        <Alert title={intl.formatMessage(globalMessages.error)} type="error" />
       ) : (
         <LoadingSpinner />
       )}

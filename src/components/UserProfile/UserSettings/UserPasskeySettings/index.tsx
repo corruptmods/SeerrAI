@@ -167,6 +167,9 @@ const UserPasskeySettings = () => {
       {!canSee && user && (
         <Alert title={intl.formatMessage(messages.onlyYours)} type="info" />
       )}
+      {isOwn && error && !passkeys && (
+        <Alert title={intl.formatMessage(globalMessages.error)} type="error" />
+      )}
       {isOwn && supported === false && (
         <Alert title={intl.formatMessage(messages.unsupported)} type="info" />
       )}

@@ -204,6 +204,10 @@ const AiBulkSheet = ({
         );
         results.push(...batch.data.results);
       }
+      return { results, stopped: false };
+    } catch {
+      // What was requested before it stopped still counts.
+      return { results, stopped: true };
     } finally {
       setProgress(undefined);
       onRequested?.(
@@ -212,7 +216,6 @@ const AiBulkSheet = ({
           .map((r) => `${r.mediaType}:${r.tmdbId}`)
       );
     }
-    return results;
   };
 
   const submit = async () => {
@@ -256,7 +259,7 @@ const AiBulkSheet = ({
         mutate(MARKERS_KEY);
       }
       if (mode === 'request' || (canRequest && alsoRequest)) {
-        const results = await requestInBatches(
+        const { results, stopped } = await requestInBatches(
           picked.filter((t) => statusOf(t) === 'missing')
         );
         summary = {
@@ -265,6 +268,12 @@ const AiBulkSheet = ({
           requestFailed: results.filter((r) => r.outcome === 'failed').length,
           results,
         };
+        if (stopped) {
+          setError(intl.formatMessage(messages.failed));
+          if (summary.listId === undefined && !results.length) {
+            return;
+          }
+        }
       }
       setDone(summary);
     } catch {

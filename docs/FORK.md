@@ -10,7 +10,7 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `c8d804c1` (15 December 2026).
+Upstream `develop` has been read through `324893f7` (20 December 2026).
 Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
 (#3792, user notification tokens) landed. Its access check was already
 here (`mayEditUser` on the notification settings route); taken: tokens are
@@ -21,6 +21,15 @@ everywhere, since `/user/:id` showed them to user managers (owner's and
 admins' included) and `/auth/me` to their owner; a form that doesn't send
 `pushoverSound` keeps it, and the Pushover form's sound field is named so
 it saves.
+
+From `c8d804c1` to `324893f7`:
+- Taken: #3797's fallback (a job whose saved schedule can't be read runs on
+  its default one; node-schedule stays, only cron-parser is updated). #3477,
+  adapted: a request that follows the server's defaults stores none of them,
+  so it keeps following the title's anime folder, profile and tags.
+- Already here, with gaps closed: #3741 (scroll and loaded pages come back
+  after a reload; see `usePageReturn`, now on the music lists too).
+- Already here: #3785, #3603, #3605, #3806, #3784, #3795, #3703 and #3794.
 
 Open pull requests read on 16 December:
 - Taken: from #3494, the search box no longer decodes a query the router
@@ -73,8 +82,9 @@ read instead:
   refuse future seasons, which the fork requests early), its retry changes
   (the fork's `awaitingSonarr` covers them), its undispatchable-request
   handling (the fork's `markUndispatchable` already does this), and
-  season checks against TVDB's numbering (only for TVDB metadata users;
-  worth another look if upstream merges it). The rest of #3477 rewrites
+  season checks against TVDB's numbering. Upstream merged it as `cd0e38cd`;
+  since then the fork also accepts the seasons TheTVDB lists when series
+  details come from there. The rest of #3477 rewrites
   rule matching in a way that doesn't fit the fork's rules.
 
 From `3f3fee5e` to `a60e1da6`:

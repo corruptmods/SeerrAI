@@ -2728,8 +2728,18 @@ describe('anime movies', () => {
         .send({ mediaType: MediaType.MOVIE, mediaId });
       assert.strictEqual(res.status, 201);
     }
+    // Sent in the background, once each request is saved.
+    for (let i = 0; i < 100 && added.length < 2; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     assert.deepStrictEqual(
-      added.map((a) => [a.tmdbId, a.rootFolderPath, a.qualityProfileId]),
+      [...added]
+        .sort(
+          (a, b) =>
+            Number(a.tmdbId === FRENCH_ANIMATION) -
+            Number(b.tmdbId === FRENCH_ANIMATION)
+        )
+        .map((a) => [a.tmdbId, a.rootFolderPath, a.qualityProfileId]),
       [
         [JAPANESE_ANIMATION, '/movies', 1],
         [FRENCH_ANIMATION, '/anime-movies', 9],

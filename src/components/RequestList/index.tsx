@@ -12,6 +12,7 @@ import useRequestEtas from '@app/hooks/useRequestEtas';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import {
@@ -255,7 +256,7 @@ const RequestList = () => {
   }
 
   if (!data) {
-    return <CardListSkeleton />;
+    return <ErrorPage statusCode={500} />;
   }
 
   const hasNextPage = data.pageInfo.pages > pageIndex + 1;

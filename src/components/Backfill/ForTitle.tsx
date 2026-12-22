@@ -44,12 +44,14 @@ export interface ForTitleTarget {
 export const useBackfillForTitle = (
   /** TMDB id, or MusicBrainz id for an album. */
   id: number | string,
-  target: ForTitleTarget
+  target: ForTitleTarget | undefined
 ): TitleLookup | undefined => {
   const { data } = useSWR<TitleLookup[]>(
-    `/api/v1/backfill/lookup?${
-      target.kind === 'album' ? 'mbIds' : 'tmdbIds'
-    }=${encodeURIComponent(id)}&all=true`,
+    target
+      ? `/api/v1/backfill/lookup?${
+          target.kind === 'album' ? 'mbIds' : 'tmdbIds'
+        }=${encodeURIComponent(id)}&all=true`
+      : null,
     {
       refreshInterval: (latest) =>
         latest?.some((row) =>
@@ -66,6 +68,9 @@ export const useBackfillForTitle = (
             : 0,
     }
   );
+  if (!target) {
+    return undefined;
+  }
   const rows = (data ?? []).filter((row) => row.kind === target.kind);
   return (
     rows.find(

@@ -992,6 +992,165 @@ h1 .media-year {
   }
 }
 
+/*
+ * A film's or series' buttons: the four that matter and the dots for the
+ * rest. One row beside or under the title; on a phone two rows on one grid,
+ * so the gap between the buttons runs straight down through both.
+ */
+.title-actions {
+  @apply relative mt-4 flex min-w-0 flex-wrap items-stretch justify-center gap-2 2xl:mt-0 2xl:justify-end;
+}
+
+/* One with nothing to show leaves no gap. */
+.title-action:empty {
+  display: none;
+}
+
+/* A menu opened from the first row lies over the second. */
+.title-action {
+  z-index: 20;
+}
+
+.title-action-play,
+.title-action-request {
+  z-index: 30;
+}
+
+.title-action-more-label {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .title-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+    width: 100%;
+  }
+
+  .title-action {
+    min-width: 0;
+  }
+
+  .title-action-play {
+    grid-area: 1 / 1;
+  }
+
+  .title-action-request {
+    grid-area: 1 / 2 / auto / -1;
+  }
+
+  /* Only one of the two: the whole row. */
+  .title-actions:has(> .title-action-play:empty) > .title-action-request,
+  .title-actions:has(> .title-action-request:empty) > .title-action-play {
+    grid-column: 1 / -1;
+  }
+
+  .title-action-follow {
+    grid-area: 2 / 1;
+  }
+
+  .title-action-list {
+    grid-area: 2 / 2;
+  }
+
+  .title-action-more {
+    grid-area: 2 / 3;
+  }
+
+  .title-actions:has(> .title-action-more:empty) > .title-action-list {
+    grid-column: 2 / -1;
+  }
+
+  .title-action-keep {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  /* No new seasons to follow (a film): the list and the dots, in halves. */
+  .title-actions:not(:has(> .title-action-follow:not(:empty))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & > .title-action-list {
+      grid-column: 1;
+    }
+
+    & > .title-action-more {
+      grid-column: 2;
+
+      & .title-action-more-label {
+        display: inline;
+        margin-left: 0.375rem;
+      }
+    }
+
+    &:has(> .title-action-more:empty) > .title-action-list {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Each fills its place; a split button's main part takes what is left. */
+  .title-action > *,
+  .title-action > .relative > [data-seerr='button'] {
+    width: 100%;
+    height: 100%;
+  }
+
+  .title-action > .relative > .button-md:first-child {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .title-action .button-md {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+    text-align: center;
+    white-space: normal;
+
+    & svg {
+      flex-shrink: 0;
+      margin-right: 0.375rem;
+    }
+
+    /* Over the rule that keeps every button's label on one line. */
+    & > span {
+      justify-content: center;
+      min-width: 0;
+      white-space: normal;
+    }
+  }
+
+  /* From the left of its button: from the arrow, it left the screen. */
+  .title-action-play > .relative > .relative {
+    position: static;
+  }
+
+  .title-action-play [role='menu'] {
+    right: auto;
+    left: 0;
+    margin-right: 0;
+  }
+}
+
+/* The smallest phones: Play and Request a row each. */
+@media (max-width: 359px) {
+  .title-actions > .title-action-play {
+    grid-column: 1 / -1;
+  }
+
+  .title-actions > .title-action-request {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .title-actions
+    > :is(.title-action-follow, .title-action-list, .title-action-more) {
+    grid-row: 3;
+  }
+
+  .title-actions > .title-action-keep {
+    grid-row: 4;
+  }
+}
+
 .media-overview {
   @apply flex flex-col pt-8 pb-4 text-strong lg:flex-row;
 }

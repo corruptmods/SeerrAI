@@ -3,25 +3,20 @@ import RTAudRotten from '@app/assets/rt_aud_rotten.svg';
 import RTFresh from '@app/assets/rt_fresh.svg';
 import RTRotten from '@app/assets/rt_rotten.svg';
 import ImdbLogo from '@app/assets/services/imdb.svg';
-import Spinner from '@app/assets/spinner.svg';
 import TmdbLogo from '@app/assets/tmdb_logo.svg';
 import AddToList from '@app/components/AddToList';
-import CatchMeUp from '@app/components/Ai/CatchMeUp';
+import useCatchMeUp from '@app/components/Ai/useCatchMeUp';
 import AlternativeTitles from '@app/components/AlternativeTitles';
 import CatchNewForShow from '@app/components/Backfill/CatchNew';
 import BackfillForTitle from '@app/components/Backfill/ForTitle';
-import BackfillTitleButton from '@app/components/Backfill/TitleButton';
 import BlocklistModal from '@app/components/BlocklistModal';
 import Badge from '@app/components/Common/Badge';
-import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Flag from '@app/components/Common/Flag';
 import { MediaPageSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import type { PlayButtonLink } from '@app/components/Common/PlayButton';
 import PlayButton from '@app/components/Common/PlayButton';
-import StatusBadgeMini from '@app/components/Common/StatusBadgeMini';
-import Tag from '@app/components/Common/Tag';
 import Tooltip from '@app/components/Common/Tooltip';
 import TitleDeclineReason from '@app/components/DeclineReason/TitleDeclineReason';
 import { DeletingSoonBadge, KeepButton } from '@app/components/DeletingSoon';
@@ -39,11 +34,13 @@ import type { RequestPreselect } from '@app/components/RequestModal/TvRequestMod
 import RequestedBy from '@app/components/RequestedBy';
 import Slider from '@app/components/Slider';
 import StatusBadge from '@app/components/StatusBadge';
-import { SeasonSubtitleBadge } from '@app/components/Subtitles/EpisodeSubtitles';
 import SubtitlesCard from '@app/components/Subtitles/SubtitlesCard';
+import Keywords from '@app/components/TitlePage/Keywords';
+import MoreFacts from '@app/components/TitlePage/MoreFacts';
+import TitleMenu from '@app/components/TitlePage/TitleMenu';
 import TrailerModal from '@app/components/TrailerModal';
 import FutureSeasonsButton from '@app/components/TvDetails/FutureSeasonsButton';
-import Season from '@app/components/TvDetails/Season';
+import SeasonRow from '@app/components/TvDetails/SeasonRow';
 import WatchedBy from '@app/components/WatchedBy';
 import useIsAnime from '@app/hooks/useIsAnime';
 import useLocale from '@app/hooks/useLocale';
@@ -61,24 +58,11 @@ import { titleBackdrop, titlePoster } from '@app/utils/imageSources';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { watchMedia } from '@app/utils/refreshIntervalHelper';
 import {
-  Disclosure,
-  DisclosureButton,
-  DisclosurePanel,
-  Transition,
-} from '@headlessui/react';
-import { ChevronDownIcon } from '@heroicons/react/24/outline';
-import {
   ArrowRightCircleIcon,
-  CogIcon,
-  ExclamationTriangleIcon,
-  EyeSlashIcon,
   FilmIcon,
-  MinusCircleIcon,
   PlayIcon,
-  StarIcon,
 } from '@heroicons/react/24/solid';
 import type { RatingResponse } from '@server/api/ratings';
-import { IssueStatus } from '@server/constants/issue';
 import {
   MediaRequestStatus,
   MediaStatus,
@@ -97,7 +81,7 @@ import useSWR, { useSWRConfig } from 'swr';
 
 const messages = defineMessages('components.TvDetails', {
   firstAirDate: 'First Air Date',
-  nextAirDate: 'Next Air Date',
+  nextEpisode: 'Next Episode',
   originallanguage: 'Original Language',
   overview: 'Overview',
   cast: 'Cast',
@@ -118,12 +102,8 @@ const messages = defineMessages('components.TvDetails', {
   streamingproviders: 'Currently Streaming On',
   productioncountries:
     'Production {countryCount, plural, one {Country} other {Countries}}',
-  reportissue: 'Report an Issue',
   manageseries: 'Manage Series',
   seasonstitle: 'Seasons',
-  episodeCount: '{episodeCount, plural, one {# Episode} other {# Episodes}}',
-  seasonnumber: 'Season {seasonNumber}',
-  status4k: '4K {status}',
   rtcriticsscore: 'Rotten Tomatoes Tomatometer',
   rtaudiencescore: 'Rotten Tomatoes Audience Score',
   tmdbuserscore: 'TMDB User Score',
@@ -132,8 +112,6 @@ const messages = defineMessages('components.TvDetails', {
   watchlistDeleted:
     '<strong>{title}</strong> removed from watchlist successfully!',
   watchlistError: 'Something went wrong. Please try again.',
-  removefromwatchlist: 'Remove From Watchlist',
-  addtowatchlist: 'Add To Watchlist',
 });
 
 interface TvDetailsProps {
@@ -205,6 +183,7 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
     playLink,
     playLink4k,
   } = usePlayLinks(data?.mediaInfo);
+  const recap = useCatchMeUp(data?.id ?? 0, data?.seasons ?? []);
 
   if (!data && !error) {
     return <MediaPageSkeleton />;
@@ -255,6 +234,9 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
       }
     });
   }
+
+  // Before the trailer joins them: there is something to play.
+  const canPlay = mediaLinks.length > 0;
 
   const trailerVideo = data.relatedVideos
     ?.filter((r) => r.type === 'Trailer')
@@ -542,6 +524,36 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
       false
     );
 
+  // A series yet to start shows when it does; after that, it's a detail.
+  const hasPremiered =
+    !!data.firstAirDate && Date.parse(data.firstAirDate) <= Date.now();
+  const firstAired = data.firstAirDate && (
+    <div className="media-fact">
+      <span>{intl.formatMessage(messages.firstAirDate)}</span>
+      <span className="media-fact-value">
+        {intl.formatDate(data.firstAirDate, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })}
+      </span>
+    </div>
+  );
+
+  const canReport =
+    (data.mediaInfo?.status === MediaStatus.AVAILABLE ||
+      data.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE ||
+      (settings.currentSettings.series4kEnabled &&
+        hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_TV], {
+          type: 'or',
+        }) &&
+        (data.mediaInfo?.status4k === MediaStatus.AVAILABLE ||
+          data.mediaInfo?.status4k === MediaStatus.PARTIALLY_AVAILABLE))) &&
+    hasPermission([Permission.CREATE_ISSUES, Permission.MANAGE_ISSUES], {
+      type: 'or',
+    });
+
   return (
     <div
       className="media-page"
@@ -718,73 +730,11 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
           />
           <TitleDeclineReason requests={data.mediaInfo?.requests} />
         </div>
-        <div className="media-actions">
-          {blocklist.show && (
-            <Tooltip
-              content={intl.formatMessage(globalMessages.addToBlocklist)}
-            >
-              <Button
-                buttonType={'ghost'}
-                className="media-action-icon z-40"
-                buttonSize={'md'}
-                onClick={() => setShowBlocklistModal(true)}
-              >
-                <EyeSlashIcon />
-              </Button>
-            </Tooltip>
-          )}
-          {data?.mediaInfo?.status !== MediaStatus.BLOCKLISTED &&
-            // Plex users keep their watchlist on Plex.
-            !hasAccountOn(user, 'plex') && (
-              <>
-                {toggleWatchlist ? (
-                  <Tooltip
-                    content={intl.formatMessage(messages.addtowatchlist)}
-                  >
-                    <Button
-                      buttonType={'ghost'}
-                      className="media-action-icon z-40"
-                      buttonSize={'md'}
-                      onClick={onClickWatchlistBtn}
-                    >
-                      {isUpdating ? (
-                        <Spinner />
-                      ) : (
-                        <StarIcon
-                          className={'text-amber-300 light:text-amber-600'}
-                        />
-                      )}
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Tooltip
-                    content={intl.formatMessage(messages.removefromwatchlist)}
-                  >
-                    <Button
-                      className="media-action-icon z-40"
-                      buttonSize={'md'}
-                      onClick={onClickDeleteWatchlistBtn}
-                    >
-                      {isUpdating ? <Spinner /> : <MinusCircleIcon />}
-                    </Button>
-                  </Tooltip>
-                )}
-              </>
-            )}
-          <div className="media-action-wide z-20">
-            <PlayButton links={mediaLinks} />
+        <div className="title-actions">
+          <div className="title-action title-action-play">
+            <PlayButton links={mediaLinks} primary={canPlay} />
           </div>
-          <div className="z-20">
-            <AddToList mediaType="tv" tmdbId={data.id} />
-          </div>
-          <KeepButton tmdbId={data.id} mediaType="tv" title={data.name} />
-          <FutureSeasonsButton
-            tmdbId={data.id}
-            title={data.name}
-            seriesStatus={data.status}
-          />
-          <CatchMeUp tmdbId={data.id} seasons={data.seasons ?? []} />
-          <div className="media-action-wide">
+          <div className="title-action title-action-request">
             <RequestButton
               mediaType="tv"
               onUpdate={() => revalidate()}
@@ -792,73 +742,67 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
               media={data?.mediaInfo}
               isShowComplete={isComplete}
               is4kShowComplete={is4kComplete}
+              quiet={canPlay}
             />
           </div>
-          {(data.mediaInfo?.status === MediaStatus.AVAILABLE ||
-            data.mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE ||
-            (settings.currentSettings.series4kEnabled &&
-              hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_TV], {
-                type: 'or',
-              }) &&
-              (data.mediaInfo?.status4k === MediaStatus.AVAILABLE ||
-                data?.mediaInfo?.status4k ===
-                  MediaStatus.PARTIALLY_AVAILABLE))) &&
-            hasPermission(
-              [Permission.CREATE_ISSUES, Permission.MANAGE_ISSUES],
-              {
-                type: 'or',
+          <div className="title-action title-action-follow">
+            <FutureSeasonsButton
+              tmdbId={data.id}
+              title={data.name}
+              seriesStatus={data.status}
+            />
+          </div>
+          <div className="title-action title-action-list">
+            <AddToList mediaType="tv" tmdbId={data.id} />
+          </div>
+          <div className="title-action title-action-keep">
+            <KeepButton tmdbId={data.id} mediaType="tv" title={data.name} />
+          </div>
+          <div className="title-action title-action-more">
+            <TitleMenu
+              id={data.id}
+              title={data.name}
+              media={data.mediaInfo}
+              recap={recap}
+              watchlist={
+                data.mediaInfo?.status !== MediaStatus.BLOCKLISTED &&
+                // Plex users keep their watchlist on Plex.
+                !hasAccountOn(user, 'plex')
+                  ? {
+                      on: !toggleWatchlist,
+                      busy: isUpdating,
+                      onClick: toggleWatchlist
+                        ? onClickWatchlistBtn
+                        : onClickDeleteWatchlistBtn,
+                    }
+                  : undefined
               }
-            ) && (
-              <Tooltip content={intl.formatMessage(messages.reportissue)}>
-                <Button
-                  buttonType="warning"
-                  className="media-action-icon"
-                  onClick={() => setShowIssueModal(true)}
-                >
-                  <ExclamationTriangleIcon />
-                </Button>
-              </Tooltip>
-            )}
-          {hasPermission(Permission.ADMIN) &&
-            data.mediaInfo?.externalServiceId != null &&
-            data.mediaInfo.serviceId != null && (
-              <BackfillTitleButton
-                id={data.id}
-                target={{
-                  kind: 'series',
-                  serverId: data.mediaInfo.serviceId,
-                  arrId: data.mediaInfo.externalServiceId,
-                  title: data.name,
-                }}
-              />
-            )}
-          {hasPermission(Permission.MANAGE_REQUESTS) && data.mediaInfo && (
-            <Tooltip content={intl.formatMessage(messages.manageseries)}>
-              <Button
-                buttonType="ghost"
-                onClick={() => setShowManager(true)}
-                className="media-action-icon relative"
-              >
-                <CogIcon className="mr-0!" />
-                {hasPermission(
-                  [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
-                  {
-                    type: 'or',
-                  }
-                ) &&
-                  (
-                    data.mediaInfo?.issues.filter(
-                      (issue) => issue.status === IssueStatus.OPEN
-                    ) ?? []
-                  ).length > 0 && (
-                    <>
-                      <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-600" />
-                      <div className="absolute -top-1 -right-1 h-3 w-3 animate-ping rounded-full bg-red-600" />
-                    </>
-                  )}
-              </Button>
-            </Tooltip>
-          )}
+              onReport={canReport ? () => setShowIssueModal(true) : undefined}
+              backfill={
+                hasPermission(Permission.ADMIN) &&
+                data.mediaInfo?.externalServiceId != null &&
+                data.mediaInfo.serviceId != null
+                  ? {
+                      kind: 'series',
+                      serverId: data.mediaInfo.serviceId,
+                      arrId: data.mediaInfo.externalServiceId,
+                      title: data.name,
+                    }
+                  : undefined
+              }
+              manage={
+                hasPermission(Permission.MANAGE_REQUESTS) && data.mediaInfo
+                  ? {
+                      label: intl.formatMessage(messages.manageseries),
+                      onClick: () => setShowManager(true),
+                    }
+                  : undefined
+              }
+              onBlocklist={
+                blocklist.show ? () => setShowBlocklistModal(true) : undefined
+              }
+            />
+          </div>
         </div>
       </div>
       <div className="media-overview">
@@ -905,345 +849,39 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
               </div>
             </>
           )}
-          {data.keywords.length > 0 && (
-            <div className="mt-6">
-              {data.keywords.map((keyword) => (
-                <Link
-                  href={`/discover/tv?keywords=${keyword.id}`}
-                  key={`keyword-id-${keyword.id}`}
-                  className="mr-2 mb-2 inline-flex last:mr-0"
-                >
-                  <Tag>{keyword.name}</Tag>
-                </Link>
-              ))}
-            </div>
-          )}
+          <Keywords keywords={data.keywords} path="/discover/tv" />
           <h2 id="seasons" className="scroll-mt-20 py-4">
             {intl.formatMessage(messages.seasonstitle)}
           </h2>
-          <div className="space-y-2 flex w-full flex-col">
+          <div className="overflow-hidden rounded-xl border border-subtle bg-surface">
             {data.seasons
-              .slice()
-              .reverse()
               .filter(
                 (season) =>
-                  settings.currentSettings.enableSpecialEpisodes ||
-                  season.seasonNumber !== 0
+                  season.episodeCount !== 0 &&
+                  (settings.currentSettings.enableSpecialEpisodes ||
+                    season.seasonNumber !== 0)
               )
+              .reverse()
               .map((season) => {
-                const show4k =
-                  settings.currentSettings.series4kEnabled &&
-                  hasPermission(
-                    [
-                      Permission.MANAGE_REQUESTS,
-                      Permission.REQUEST_4K,
-                      Permission.REQUEST_4K_TV,
-                    ],
-                    {
-                      type: 'or',
-                    }
-                  );
-                const mSeason = (data.mediaInfo?.seasons ?? []).find(
-                  (s) =>
-                    season.seasonNumber === s.seasonNumber &&
-                    s.status !== MediaStatus.UNKNOWN
-                );
-                const mSeason4k = (data.mediaInfo?.seasons ?? []).find(
-                  (s) =>
-                    season.seasonNumber === s.seasonNumber &&
-                    s.status4k !== MediaStatus.UNKNOWN
-                );
-                const request = (data.mediaInfo?.requests ?? [])
-                  .filter(
-                    (r) =>
-                      !!r.seasons.find(
-                        (s) => s.seasonNumber === season.seasonNumber
-                      ) && !r.is4k
-                  )
-                  .sort(
-                    (a, b) =>
-                      new Date(b.createdAt).getTime() -
-                      new Date(a.createdAt).getTime()
-                  )[0];
-                const request4k = (data.mediaInfo?.requests ?? [])
-                  .filter(
-                    (r) =>
-                      !!r.seasons.find(
-                        (s) => s.seasonNumber === season.seasonNumber
-                      ) && r.is4k
-                  )
-                  .sort(
-                    (a, b) =>
-                      new Date(b.createdAt).getTime() -
-                      new Date(a.createdAt).getTime()
-                  )[0];
-
-                if (season.episodeCount === 0) {
-                  return null;
-                }
-
+                const { seasonNumber } = season;
+                const requestable = seasonRequestable(seasonNumber);
                 return (
-                  <Disclosure key={`season-discoslure-${season.seasonNumber}`}>
-                    {({ open }) => (
-                      <>
-                        <DisclosureButton
-                          className={`mt-2 space-x-2 flex w-full items-center justify-between border-subtle bg-surface px-4 py-2 text-gray-200 ${
-                            open
-                              ? 'rounded-t-md border-t border-r border-l'
-                              : 'rounded-md border'
-                          }`}
-                        >
-                          <div className="space-x-2 flex flex-1 items-center text-lg">
-                            <span>
-                              {season.seasonNumber === 0
-                                ? intl.formatMessage(globalMessages.specials)
-                                : intl.formatMessage(messages.seasonnumber, {
-                                    seasonNumber: season.seasonNumber,
-                                  })}
-                            </span>
-                            <Badge badgeType="dark">
-                              {intl.formatMessage(messages.episodeCount, {
-                                episodeCount: season.episodeCount,
-                              })}
-                            </Badge>
-                            <SeasonSubtitleBadge
-                              tvId={data.id}
-                              seasonNumber={season.seasonNumber}
-                            />
-                          </div>
-                          {((!mSeason &&
-                            request?.status === MediaRequestStatus.APPROVED) ||
-                            mSeason?.status === MediaStatus.PROCESSING ||
-                            (request?.status === MediaRequestStatus.APPROVED &&
-                              mSeason?.status === MediaStatus.DELETED)) && (
-                            <>
-                              <div className="hidden md:flex">
-                                <Badge badgeType="primary">
-                                  {intl.formatMessage(globalMessages.requested)}
-                                </Badge>
-                              </div>
-                              <div className="flex md:hidden">
-                                <StatusBadgeMini
-                                  status={MediaStatus.PROCESSING}
-                                />
-                              </div>
-                            </>
-                          )}
-                          {((!mSeason &&
-                            request?.status === MediaRequestStatus.PENDING) ||
-                            mSeason?.status === MediaStatus.PENDING) && (
-                            <>
-                              <div className="hidden md:flex">
-                                <Badge badgeType="warning">
-                                  {intl.formatMessage(globalMessages.pending)}
-                                </Badge>
-                              </div>
-                              <div className="flex md:hidden">
-                                <StatusBadgeMini status={MediaStatus.PENDING} />
-                              </div>
-                            </>
-                          )}
-                          {mSeason?.status ===
-                            MediaStatus.PARTIALLY_AVAILABLE && (
-                            <>
-                              <div className="hidden md:flex">
-                                <Badge badgeType="success">
-                                  {intl.formatMessage(
-                                    globalMessages.partiallyavailable
-                                  )}
-                                </Badge>
-                              </div>
-                              <div className="flex md:hidden">
-                                <StatusBadgeMini
-                                  status={MediaStatus.PARTIALLY_AVAILABLE}
-                                />
-                              </div>
-                            </>
-                          )}
-                          {mSeason?.status === MediaStatus.AVAILABLE && (
-                            <>
-                              <div className="hidden md:flex">
-                                <Badge badgeType="success">
-                                  {intl.formatMessage(globalMessages.available)}
-                                </Badge>
-                              </div>
-                              <div className="flex md:hidden">
-                                <StatusBadgeMini
-                                  status={MediaStatus.AVAILABLE}
-                                />
-                              </div>
-                            </>
-                          )}
-                          {mSeason?.status === MediaStatus.DELETED &&
-                            request?.status !== MediaRequestStatus.APPROVED && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="danger">
-                                    {intl.formatMessage(globalMessages.deleted)}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.DELETED}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          {((!mSeason4k &&
-                            request4k?.status ===
-                              MediaRequestStatus.APPROVED) ||
-                            mSeason4k?.status4k === MediaStatus.PROCESSING ||
-                            (request4k?.status ===
-                              MediaRequestStatus.APPROVED &&
-                              mSeason4k?.status4k === MediaStatus.DELETED)) &&
-                            show4k && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="primary">
-                                    {intl.formatMessage(messages.status4k, {
-                                      status: intl.formatMessage(
-                                        globalMessages.requested
-                                      ),
-                                    })}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.PROCESSING}
-                                    is4k={true}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          {((!mSeason4k &&
-                            request4k?.status === MediaRequestStatus.PENDING) ||
-                            mSeason4k?.status4k === MediaStatus.PENDING) &&
-                            show4k && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="warning">
-                                    {intl.formatMessage(messages.status4k, {
-                                      status: intl.formatMessage(
-                                        globalMessages.pending
-                                      ),
-                                    })}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.PENDING}
-                                    is4k={true}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          {mSeason4k?.status4k ===
-                            MediaStatus.PARTIALLY_AVAILABLE &&
-                            show4k && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="success">
-                                    {intl.formatMessage(messages.status4k, {
-                                      status: intl.formatMessage(
-                                        globalMessages.partiallyavailable
-                                      ),
-                                    })}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.PARTIALLY_AVAILABLE}
-                                    is4k={true}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          {mSeason4k?.status4k === MediaStatus.AVAILABLE &&
-                            show4k && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="success">
-                                    {intl.formatMessage(messages.status4k, {
-                                      status: intl.formatMessage(
-                                        globalMessages.available
-                                      ),
-                                    })}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.AVAILABLE}
-                                    is4k={true}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          {mSeason4k?.status4k === MediaStatus.DELETED &&
-                            request4k?.status !== MediaRequestStatus.APPROVED &&
-                            show4k && (
-                              <>
-                                <div className="hidden md:flex">
-                                  <Badge badgeType="danger">
-                                    {intl.formatMessage(messages.status4k, {
-                                      status: intl.formatMessage(
-                                        globalMessages.deleted
-                                      ),
-                                    })}
-                                  </Badge>
-                                </div>
-                                <div className="flex md:hidden">
-                                  <StatusBadgeMini
-                                    status={MediaStatus.DELETED}
-                                    is4k={true}
-                                  />
-                                </div>
-                              </>
-                            )}
-                          <ChevronDownIcon
-                            className={`${
-                              open ? 'rotate-180' : ''
-                            } h-6 w-6 text-gray-500`}
-                          />
-                        </DisclosureButton>
-                        <Transition
-                          as="div"
-                          show={open}
-                          enter="transition-opacity duration-100 ease-out"
-                          enterFrom="opacity-0"
-                          enterTo="opacity-100"
-                          leave="transition-opacity duration-75 ease-out"
-                          leaveFrom="opacity-100"
-                          leaveTo="opacity-0"
-                          // The transition adds a margin otherwise.
-                          style={{ margin: '0px' }}
-                        >
-                          <DisclosurePanel className="w-full rounded-b-md border-r border-b border-l border-subtle px-4 pb-2">
-                            <Season
-                              tvId={data.id}
-                              seasonNumber={season.seasonNumber}
-                              onRequestSeason={
-                                seasonRequestable(season.seasonNumber)
-                                  ? () =>
-                                      setRequestFor({
-                                        seasonNumber: season.seasonNumber,
-                                      })
-                                  : undefined
-                              }
-                              onRequestEpisode={
-                                seasonRequestable(season.seasonNumber)
-                                  ? (episodeNumber) =>
-                                      setRequestFor({
-                                        seasonNumber: season.seasonNumber,
-                                        episodeNumber,
-                                      })
-                                  : undefined
-                              }
-                            />
-                          </DisclosurePanel>
-                        </Transition>
-                      </>
-                    )}
-                  </Disclosure>
+                  <SeasonRow
+                    key={`season-${seasonNumber}`}
+                    tv={data}
+                    season={season}
+                    onRequestSeason={
+                      requestable
+                        ? () => setRequestFor({ seasonNumber })
+                        : undefined
+                    }
+                    onRequestEpisode={
+                      requestable
+                        ? (episodeNumber) =>
+                            setRequestFor({ seasonNumber, episodeNumber })
+                        : undefined
+                    }
+                  />
                 );
               })}
           </div>
@@ -1373,47 +1011,11 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                 )}
               </div>
             )}
-            {data.originalName &&
-              data.originalLanguage !== locale.slice(0, 2) && (
-                <div className="media-fact">
-                  <span>{intl.formatMessage(messages.originaltitle)}</span>
-                  <span className="media-fact-value">{data.originalName}</span>
-                </div>
-              )}
-            <AlternativeTitles titles={data.alternativeTitles} />
-            {settings.currentSettings.animeEnabled &&
-              (data.mediaInfo?.animeSetting ?? isAnime(data)) && (
-                <div className="media-fact">
-                  <span>{intl.formatMessage(messages.showtype)}</span>
-                  <span className="media-fact-value">
-                    {intl.formatMessage(messages.anime)}
-                  </span>
-                </div>
-              )}
-            <div className="media-fact">
-              <span>{intl.formatMessage(globalMessages.status)}</span>
-              <span className="media-fact-value">{data.status}</span>
-            </div>
-            <RequestedBy requests={data.mediaInfo?.requests} />
-            <WatchedBy mediaId={data.mediaInfo?.id} isShow={true} />
-            {data.firstAirDate && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.firstAirDate)}</span>
-                <span className="media-fact-value">
-                  {intl.formatDate(data.firstAirDate, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                    timeZone: 'UTC',
-                  })}
-                </span>
-              </div>
-            )}
             {data.nextEpisodeToAir &&
               data.nextEpisodeToAir.airDate &&
               data.nextEpisodeToAir.airDate !== data.firstAirDate && (
                 <div className="media-fact">
-                  <span>{intl.formatMessage(messages.nextAirDate)}</span>
+                  <span>{intl.formatMessage(messages.nextEpisode)}</span>
                   <span className="media-fact-value">
                     {intl.formatDate(data.nextEpisodeToAir.airDate, {
                       year: 'numeric',
@@ -1424,62 +1026,13 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                   </span>
                 </div>
               )}
-            {data.episodeRunTime.length > 0 && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.episodeRuntime)}</span>
-                <span className="media-fact-value">
-                  {intl.formatMessage(messages.episodeRuntimeMinutes, {
-                    runtime: data.episodeRunTime[0],
-                  })}
-                </span>
-              </div>
-            )}
-            {data.originalLanguage && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.originallanguage)}</span>
-                <span className="media-fact-value">
-                  <Link href={`/discover/tv/language/${data.originalLanguage}`}>
-                    {intl.formatDisplayName(data.originalLanguage, {
-                      type: 'language',
-                      fallback: 'none',
-                    }) ??
-                      data.spokenLanguages.find(
-                        (lng) => lng.iso_639_1 === data.originalLanguage
-                      )?.name}
-                  </Link>
-                </span>
-              </div>
-            )}
-            {data.productionCountries.length > 0 && (
-              <div className="media-fact">
-                <span>
-                  {intl.formatMessage(messages.productioncountries, {
-                    countryCount: data.productionCountries.length,
-                  })}
-                </span>
-                <span className="media-fact-value">
-                  {data.productionCountries.map((c) => {
-                    return (
-                      <span
-                        className="flex items-center justify-end"
-                        key={`prodcountry-${c.iso_3166_1}`}
-                      >
-                        <Flag
-                          className="mr-1.5 text-xs leading-5"
-                          code={c.iso_3166_1}
-                        />
-                        <span>
-                          {intl.formatDisplayName(c.iso_3166_1, {
-                            type: 'region',
-                            fallback: 'none',
-                          }) ?? c.name}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </span>
-              </div>
-            )}
+            {!hasPremiered && firstAired}
+            <div className="media-fact">
+              <span>{intl.formatMessage(globalMessages.status)}</span>
+              <span className="media-fact-value">{data.status}</span>
+            </div>
+            <RequestedBy requests={data.mediaInfo?.requests} />
+            <WatchedBy mediaId={data.mediaInfo?.id} isShow={true} />
             {data.networks.length > 0 && (
               <div className="media-fact">
                 <span>
@@ -1505,6 +1058,16 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                         })}
                       </Fragment>
                     ))}
+                </span>
+              </div>
+            )}
+            {data.episodeRunTime.length > 0 && (
+              <div className="media-fact">
+                <span>{intl.formatMessage(messages.episodeRuntime)}</span>
+                <span className="media-fact-value">
+                  {intl.formatMessage(messages.episodeRuntimeMinutes, {
+                    runtime: data.episodeRunTime[0],
+                  })}
                 </span>
               </div>
             )}
@@ -1534,6 +1097,76 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
                 </span>
               </div>
             )}
+            <MoreFacts>
+              {data.originalName &&
+                data.originalLanguage !== locale.slice(0, 2) && (
+                  <div className="media-fact">
+                    <span>{intl.formatMessage(messages.originaltitle)}</span>
+                    <span className="media-fact-value">
+                      {data.originalName}
+                    </span>
+                  </div>
+                )}
+              <AlternativeTitles titles={data.alternativeTitles} />
+              {settings.currentSettings.animeEnabled &&
+                (data.mediaInfo?.animeSetting ?? isAnime(data)) && (
+                  <div className="media-fact">
+                    <span>{intl.formatMessage(messages.showtype)}</span>
+                    <span className="media-fact-value">
+                      {intl.formatMessage(messages.anime)}
+                    </span>
+                  </div>
+                )}
+              {hasPremiered && firstAired}
+              {data.originalLanguage && (
+                <div className="media-fact">
+                  <span>{intl.formatMessage(messages.originallanguage)}</span>
+                  <span className="media-fact-value">
+                    <Link
+                      href={`/discover/tv/language/${data.originalLanguage}`}
+                    >
+                      {intl.formatDisplayName(data.originalLanguage, {
+                        type: 'language',
+                        fallback: 'none',
+                      }) ??
+                        data.spokenLanguages.find(
+                          (lng) => lng.iso_639_1 === data.originalLanguage
+                        )?.name}
+                    </Link>
+                  </span>
+                </div>
+              )}
+              {data.productionCountries.length > 0 && (
+                <div className="media-fact">
+                  <span>
+                    {intl.formatMessage(messages.productioncountries, {
+                      countryCount: data.productionCountries.length,
+                    })}
+                  </span>
+                  <span className="media-fact-value">
+                    {data.productionCountries.map((c) => {
+                      return (
+                        <span
+                          className="flex items-center justify-end"
+                          key={`prodcountry-${c.iso_3166_1}`}
+                        >
+                          <Flag
+                            className="mr-1.5 text-xs leading-5"
+                            code={c.iso_3166_1}
+                          />
+                          <span>
+                            {intl.formatDisplayName(c.iso_3166_1, {
+                              type: 'region',
+                              fallback: 'none',
+                            }) ?? c.name}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </span>
+                </div>
+              )}
+            </MoreFacts>
             <div className="media-fact">
               <ExternalLinkBlock
                 mediaType="tv"

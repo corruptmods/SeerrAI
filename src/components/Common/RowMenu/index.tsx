@@ -1,6 +1,6 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { EllipsisHorizontalIcon } from '@heroicons/react/24/solid';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 export interface RowMenuItem {
   key: string;
@@ -8,6 +8,8 @@ export interface RowMenuItem {
   icon?: ReactNode;
   danger?: boolean;
   disabled?: boolean;
+  /** A line above it, starting another group. */
+  separated?: boolean;
   /** Why it is off, or what it does. */
   description?: ReactNode;
   /** Another site, opened in its own tab. */
@@ -46,7 +48,7 @@ const RowMenu = ({
     </MenuButton>
     <MenuItems
       anchor={{ to: 'bottom end', gap: 4, padding: 8 }}
-      className="z-50 min-w-[12rem] rounded-xl border border-subtle bg-surface p-1 text-sm shadow-lg focus:outline-hidden"
+      className="z-50 min-w-[12rem] rounded-xl border border-subtle bg-surface p-1 text-sm shadow-lg outline-none!"
     >
       {heading && (
         <div
@@ -74,26 +76,31 @@ const RowMenu = ({
           </>
         );
         return (
-          <MenuItem key={item.key} disabled={item.disabled}>
-            {item.href ? (
-              <a
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={className}
-              >
-                {content}
-              </a>
-            ) : (
-              <button
-                type="button"
-                className={className}
-                onClick={item.onClick}
-              >
-                {content}
-              </button>
+          <Fragment key={item.key}>
+            {item.separated && (
+              <div className="mx-2 my-1 border-t border-subtle" role="none" />
             )}
-          </MenuItem>
+            <MenuItem disabled={item.disabled}>
+              {item.href ? (
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={className}
+                >
+                  {content}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className={className}
+                  onClick={item.onClick}
+                >
+                  {content}
+                </button>
+              )}
+            </MenuItem>
+          </Fragment>
         );
       })}
     </MenuItems>

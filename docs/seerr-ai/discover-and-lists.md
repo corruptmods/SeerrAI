@@ -127,8 +127,11 @@ On a list with two or more titles: **Movie Roulette**, **Show Roulette** or **Su
 
 ## Title pages
 
+- **The buttons:** Play, Request, **Get New Seasons** and **Add to List** are in view. The **⋯** beside them holds the rest: the watchlist (for accounts without Plex), Catch Me Up, Report an Issue, Backfill, the Manage panel and the blocklist, each only for those who may use it. A red dot on it means the title has an open issue.
+- **Seasons** show how much of each is in the library without opening it, such as **12 of 24** or **5 missing** (episodes still to air don't count as missing), and whether it's downloading, requested or waiting for approval. One that isn't there or requested has its own **Request** button. Open a season for its episodes.
+- **The side panel** starts with what is looked up most; **Show more details** has the rest, such as the original title and the countries.
 - **Trailers play in the page:** **Watch Trailer** opens the trailer in a player over the page (YouTube's privacy-enhanced player, which stores nothing until it plays). Esc or a click outside closes it and stops it; **Open on YouTube** is there too, and opening the button in a new tab still goes to YouTube. With a self-hosted YouTube set in Settings → General, the trailer opens there as before.
-- **Also Known As:** the other names a movie or series goes by on TMDB, with each one's country flags; the first three, then **Show More**.
+- **Also Known As:** the other names a movie or series goes by on TMDB, with each one's country flags; the first three, then **Show More**. Under **Show more details**.
 
 ## Release calendar
 

@@ -46,7 +46,7 @@ export const MediaPageSkeleton = () => (
         <Bar className="mb-3 h-8 w-3/4 max-w-md sm:h-10" />
         <Bar className="h-5 w-1/2 max-w-xs" />
       </div>
-      <div className="media-actions">
+      <div className="title-actions">
         <Bar className="h-10 w-10" />
         <Bar className="h-10 w-32" />
         <Bar className="h-10 w-28" />

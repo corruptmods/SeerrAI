@@ -12,6 +12,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - **The home page has a new look:** a big trending title at the top, with Request and Details; the days left and Keep on each title in Deleting Soon; a progress bar on requests that are downloading; and slimmer genre, studio and network rows. Every row is still there.
 - **Customize this page**, at the bottom of the home page, replaces the pencil: a list of the rows with a switch each, for your own page. The big title can be switched off there too. Admins arrange the page for everyone in the same list.
+- **Series and movie pages have a new look:** the main buttons in view and the others, named, in a ⋯ menu; each season shows how much of it you have, such as "12 of 24" or "5 missing", with Request on those you haven't asked for; and a shorter side panel, with the rest under "Show more details". On a phone the buttons take two even rows.
 - **Settings have a new look:** every page is now made of short cards and rows, the pages are grouped in a menu at the side, and what is seldom changed sits in rows that open. Nothing was removed.
 - **Settings → Services** lists what is connected, with whether each one answers, and what can still be added. Settings → Notifications and Media Servers do the same.
 - **Permissions** have levels: Can request, Trusted, Manager and Admin. Pick one, then change any single permission below it, in a table for requesting and short lists for the rest.

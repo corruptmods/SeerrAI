@@ -69,6 +69,8 @@ interface Season {
   overview: string;
   posterPath?: string;
   seasonNumber: number;
+  /** Episodes in the library, on a series' details; absent when unknown. */
+  episodesHere?: number;
 }
 
 export interface SeasonWithEpisodes extends Omit<Season, 'episodeCount'> {

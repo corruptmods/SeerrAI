@@ -28,6 +28,7 @@ import {
 import { limitToLibraries } from '@server/lib/libraryVisibility';
 import mediaForViewer from '@server/lib/mediaForViewer';
 import { Permission } from '@server/lib/permissions';
+import { episodesHere } from '@server/lib/seasonEpisodes';
 import { seriesProvider } from '@server/lib/seriesMetadata';
 import logger from '@server/logger';
 import { mapTvResult } from '@server/models/Search';
@@ -90,6 +91,10 @@ export const tvDetails = async (
     mediaForViewer(media, req.user),
     onUserWatchlist
   );
+  const here = await episodesHere(media, data.seasons);
+  for (const season of data.seasons) {
+    season.episodesHere = here.get(season.seasonNumber);
+  }
 
   // TMDB doesn't fall back to English when the requested locale has no
   // overview.

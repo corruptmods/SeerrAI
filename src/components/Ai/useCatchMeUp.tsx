@@ -1,11 +1,11 @@
 import AiPanel, { useAiAnswer } from '@app/components/Ai/AiPanel';
 import Button from '@app/components/Common/Button';
-import Tooltip from '@app/components/Common/Tooltip';
+import type { RowMenuItem } from '@app/components/Common/RowMenu';
 import useAi from '@app/hooks/useAi';
 import defineMessages from '@app/utils/defineMessages';
 import { SparklesIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Ai.CatchMeUp', {
@@ -27,15 +27,13 @@ interface Season {
 
 /**
  * Spoiler-free recap up to the user's next unwatched episode (from watch
- * history) or a chosen one.
+ * history) or a chosen one: its menu choice and its panel. Nothing for a
+ * series without enough to recap, or with the feature off.
  */
-const CatchMeUp = ({
-  tmdbId,
-  seasons,
-}: {
-  tmdbId: number;
-  seasons: Season[];
-}) => {
+const useCatchMeUp = (
+  tmdbId: number,
+  seasons: Season[]
+): { item: RowMenuItem; panel: ReactNode } | null => {
   const intl = useIntl();
   const { on } = useAi();
   const [open, setOpen] = useState(false);
@@ -99,14 +97,15 @@ const CatchMeUp = ({
   // One past the last episode recaps the whole season.
   const choices = Array.from({ length: episodes + 1 }, (_, i) => i + 1);
 
-  return (
-    <>
-      <Tooltip content={intl.formatMessage(messages.tip)}>
-        <Button buttonType="default" className="z-20" onClick={show}>
-          <SparklesIcon />
-          <span>{intl.formatMessage(messages.catchUp)}</span>
-        </Button>
-      </Tooltip>
+  return {
+    item: {
+      key: 'catch-up',
+      label: intl.formatMessage(messages.catchUp),
+      description: intl.formatMessage(messages.tip),
+      icon: <SparklesIcon />,
+      onClick: show,
+    },
+    panel: (
       <AiPanel
         show={open}
         title={intl.formatMessage(messages.title)}
@@ -199,8 +198,8 @@ const CatchMeUp = ({
           </p>
         )}
       </AiPanel>
-    </>
-  );
+    ),
+  };
 };
 
-export default CatchMeUp;
+export default useCatchMeUp;

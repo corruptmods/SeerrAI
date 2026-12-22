@@ -64,6 +64,8 @@ interface RequestButtonProps {
   media?: Media;
   isShowComplete?: boolean;
   is4kShowComplete?: boolean;
+  /** Beside a Play button, which is then the page's main one. */
+  quiet?: boolean;
 }
 
 const RequestButton = ({
@@ -73,6 +75,7 @@ const RequestButton = ({
   mediaType,
   isShowComplete = false,
   is4kShowComplete = false,
+  quiet = false,
 }: RequestButtonProps) => {
   const intl = useIntl();
   const { mutate: globalMutate } = useSWRConfig();
@@ -522,6 +525,7 @@ const RequestButton = ({
         onCancel={() => setShowRequest4kModal(false)}
       />
       <ButtonWithDropdown
+        buttonType={quiet ? 'ghost' : 'primary'}
         text={
           <>
             {buttonOne.svg}
@@ -533,6 +537,7 @@ const RequestButton = ({
         {others && others.length > 0
           ? others.map((button) => (
               <ButtonWithDropdown.Item
+                buttonType={quiet ? 'ghost' : 'primary'}
                 onClick={button.action}
                 key={`request-option-${button.id}`}
               >

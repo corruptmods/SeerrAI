@@ -3502,6 +3502,9 @@ components:
         episodesUnknown:
           type: boolean
           description: The media server holds some of the season, but nothing yet says which episodes
+        episodesHere:
+          type: number
+          description: Episodes in the library, on a series' details; absent when not known
     TvDetails:
       type: object
       properties:

@@ -305,7 +305,8 @@ any failing test exits with 1.
 
 `.github/workflows/ci.yml` runs on every push and pull request to `dev` and
 `main`: lint, formatting, types, translations in sync with the code
-(`node bin/check-i18n.js`), a build, and the whole suite on SQLite. On
+(`node bin/check-i18n.js`), a build, and the whole suite on SQLite, in
+two jobs side by side. On
 pushes it also runs the suite on Postgres, one file at a time, split into
 three jobs side by side (`pnpm test --shard 1/3` runs the first third). A red cross on a commit links to the log of what failed.
 

@@ -69,11 +69,11 @@ Every extra can be turned off for everyone, or by each person for themselves.
 
 ## Screenshots
 
-The titles, people and artwork are invented.
+The library, the people and the music are made up. Film and series posters and details come from [TMDB](https://www.themoviedb.org); Seerr AI uses the TMDB API but is not endorsed or certified by TMDB.
 
 | | |
 |---|---|
-| ![The AI panel over Discover: a request for something slow and hopeful set in winter, answered with films and series to request](./docs/seerr-ai/screenshots/ai-search.jpg)<br>**AI**: describe a title, report a problem, or Pick for the Room | ![Backfill: stuck and missing counts, a download running, a pack awaiting approval and the admin agent's work](./docs/seerr-ai/screenshots/backfill.jpg)<br>**Backfill**: finds what Sonarr, Radarr and Lidarr can't |
+| ![The AI panel over Discover: a request for something hopeful with beautiful scenery, answered with films and series to request](./docs/seerr-ai/screenshots/ai-search.jpg)<br>**AI**: describe a title, report a problem, or Pick for the Room | ![Backfill: stuck and missing counts, a download running, a pack awaiting approval and the admin agent's work](./docs/seerr-ai/screenshots/backfill.jpg)<br>**Backfill**: finds what Sonarr, Radarr and Lidarr can't |
 | ![Discover: a big trending title at the top, then titles deleting soon and recently added](./docs/seerr-ai/screenshots/discover.jpg)<br>**Discover**: what's trending, then your own rows | ![Calendar: episodes and releases for today, tomorrow and the days ahead](./docs/seerr-ai/screenshots/calendar.jpg)<br>**Calendar**: what's coming, and what's already here |
 | ![A film's page: available, Play on Plex, ratings, who asked for it and crew](./docs/seerr-ai/screenshots/title-page.jpg)<br>**A film's page**: where it stands and who asked | ![A series page: Catch new episodes, and seasons with how many episodes are here and how many are missing](./docs/seerr-ai/screenshots/series-page.jpg)<br>**A series page**: how much of each season you have |
 | ![The Music page: your music requests and more from the artists you ask for](./docs/seerr-ai/screenshots/music.jpg)<br>**Music**: requested through Lidarr, with rows from what you ask for | ![On a phone: Discover, a series page, and the sign-in page with a password, Plex and a passkey](./docs/seerr-ai/screenshots/phones.jpg)<br>**On a phone**, installed as an app |

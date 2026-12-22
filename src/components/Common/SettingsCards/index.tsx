@@ -124,7 +124,10 @@ interface SettingsMoreProps extends SettingsRowProps {
   invalid?: boolean;
   /** Has its own card or list inside, so no rows are drawn around it. */
   plain?: boolean;
-  /** Always shown at the end, outside the part that opens. */
+  /**
+   * Always shown at the end, outside the part that opens, instead of the
+   * arrow. OpenRowEnd shows something with an arrow.
+   */
   end?: ReactNode;
 }
 
@@ -158,7 +161,7 @@ export const SettingsMore = ({
               <RowText title={title} description={description} />
               {!end && (
                 <ChevronRightIcon
-                  className={`settings-row-chevron ${open ? 'rotate-90' : ''}`}
+                  className={`settings-row-chevron ${open || invalid ? 'rotate-90' : ''}`}
                   aria-hidden="true"
                 />
               )}
@@ -169,7 +172,8 @@ export const SettingsMore = ({
           <DisclosurePanel
             static
             className={
-              open
+              // Stays in view until its error is put right.
+              open || invalid
                 ? plain
                   ? 'settings-more-plain'
                   : 'settings-more-rows'

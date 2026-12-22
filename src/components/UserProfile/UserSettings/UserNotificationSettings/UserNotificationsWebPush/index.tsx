@@ -294,17 +294,18 @@ const UserWebPushSettings = () => {
         </h3>
         <div className="section">
           {sortedDevices?.length ? (
-            sortedDevices.map((device) => (
-              <div className="py-2" key={`device-list-${device.endpoint}`}>
+            <ul className="settings-card mt-3">
+              {sortedDevices.map((device) => (
                 <DeviceItem
+                  key={`device-list-${device.endpoint}`}
                   deletePushSubscriptionFromBackend={
                     deletePushSubscriptionFromBackend
                   }
                   device={device}
                   subEndpoint={subEndpoint}
                 />
-              </div>
-            ))
+              ))}
+            </ul>
           ) : (
             <>
               <Alert

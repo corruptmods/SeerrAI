@@ -330,25 +330,24 @@ const UserLinkedAccountsSettings = () => {
         />
       )}
       {accounts.length || providerLinks?.length ? (
-        <ul className="space-y-4">
+        <ul className="settings-card">
           {accounts.map((acct) => {
             const Logo = SERVER_LOGOS[acct.kind];
             return (
-              <li
-                key={acct.kind}
-                className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
-              >
-                <div className={`w-12 ${acct.connected ? '' : 'opacity-50'}`}>
+              <li key={acct.kind} className="settings-row">
+                <div
+                  className={`w-9 flex-none ${acct.connected ? '' : 'opacity-50'}`}
+                >
                   {acct.kind === 'plex' ? (
                     <div className="flex aspect-square h-full items-center justify-center rounded-full bg-neutral-800">
-                      <Logo className="service-logo w-9" />
+                      <Logo className="service-logo w-7" />
                     </div>
                   ) : (
                     <Logo />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-bold wrap-break-word text-gray-300">
+                  <div className="font-medium wrap-break-word text-gray-100">
                     {SERVER_NAMES[acct.kind]}
                     {!acct.connected && (
                       <span className="ml-2 font-normal text-gray-400">
@@ -356,7 +355,7 @@ const UserLinkedAccountsSettings = () => {
                       </span>
                     )}
                   </div>
-                  <div className="text-xl font-semibold wrap-break-word text-strong">
+                  <div className="text-[0.8125rem] wrap-break-word text-muted">
                     {acct.username}
                   </div>
                   {acct.kind === 'silo' && acct.connected && user && (
@@ -379,12 +378,9 @@ const UserLinkedAccountsSettings = () => {
             );
           })}
           {providerLinks?.map((link) => (
-            <li
-              key={`oidc-${link.provider}`}
-              className="flex items-center gap-4 overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
-            >
+            <li key={`oidc-${link.provider}`} className="settings-row">
               <div
-                className={`flex aspect-square w-12 items-center justify-center rounded-full bg-neutral-800 ${
+                className={`flex aspect-square w-9 flex-none items-center justify-center rounded-full bg-neutral-800 ${
                   link.available ? '' : 'opacity-50'
                 }`}
               >
@@ -394,14 +390,14 @@ const UserLinkedAccountsSettings = () => {
                   <img
                     src={link.logoUrl}
                     alt=""
-                    className="h-7 w-7 object-contain"
+                    className="h-5 w-5 object-contain"
                   />
                 ) : (
-                  <KeyIcon className="h-7 w-7 text-gray-300" />
+                  <KeyIcon className="h-5 w-5 text-gray-300" />
                 )}
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold wrap-break-word text-gray-300">
+                <div className="font-medium wrap-break-word text-gray-100">
                   {link.name}
                   {!link.available && (
                     <span className="ml-2 font-normal text-gray-400">
@@ -409,7 +405,7 @@ const UserLinkedAccountsSettings = () => {
                     </span>
                   )}
                 </div>
-                <div className="text-xl font-semibold wrap-break-word text-strong">
+                <div className="text-[0.8125rem] wrap-break-word text-muted">
                   {link.username}
                 </div>
               </div>

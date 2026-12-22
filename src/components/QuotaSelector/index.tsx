@@ -30,6 +30,8 @@ interface QuotaSelectorProps {
   dayFieldName: string;
   limitFieldName: string;
   isDisabled?: boolean;
+  /** Accessible name, where the text beside it is short. */
+  label?: string;
   onChange: (fieldName: string, value: number) => void;
 }
 
@@ -42,6 +44,7 @@ const QuotaSelector = ({
   dayOverride,
   limitOverride,
   isDisabled = false,
+  label,
   onChange,
 }: QuotaSelectorProps) => {
   const initialDays = defaultDays ?? 7;
@@ -61,7 +64,7 @@ const QuotaSelector = ({
   }, [limitFieldName, onChange, quotaLimit]);
 
   return (
-    <div className={`${isDisabled ? 'opacity-50' : ''}`}>
+    <div className={`sm:text-right ${isDisabled ? 'opacity-50' : ''}`}>
       {intl.formatMessage(
         mediaType === 'movie'
           ? messages.movieRequests
@@ -74,6 +77,7 @@ const QuotaSelector = ({
           quotaLimit: (
             <select
               id={limitFieldName}
+              aria-label={label}
               className="short inline"
               value={shownLimit}
               onChange={(e) => setQuotaLimit(Number(e.target.value))}

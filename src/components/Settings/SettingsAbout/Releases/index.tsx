@@ -1,11 +1,15 @@
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import {
+  SettingsGroup,
+  SettingsMore,
+  SettingsRow,
+  SettingsState,
+} from '@app/components/Common/SettingsCards';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
-import { DocumentTextIcon } from '@heroicons/react/24/outline';
 import { PROJECT_REPO } from '@server/constants/project';
 import { isCurrentRelease, latestRelease } from '@server/utils/releases';
 import dynamic from 'next/dynamic';
@@ -27,6 +31,9 @@ const messages = defineMessages('components.Settings.SettingsAbout.Releases', {
   latestversion: 'Latest',
   currentversion: 'Current',
   viewchangelog: 'View Changelog',
+  changelogOf: 'View Changelog: {version}',
+  older: 'Older releases',
+  olderCount: '{count, plural, one {# release} other {# releases}}',
 });
 
 const REPO_RELEASE_API = `https://api.github.com/repos/${PROJECT_REPO}/releases?per_page=20`;
@@ -61,7 +68,7 @@ const Release = ({ currentVersion, release, isLatest }: ReleaseProps) => {
   const [isModalOpen, setModalOpen] = useState(false);
 
   return (
-    <div className="space-y-3 flex w-full flex-col rounded-md bg-gray-800 px-4 py-2 shadow-md ring-1 ring-gray-700 sm:space-y-0 sm:space-x-3 sm:flex-row">
+    <>
       <Transition
         as={Fragment}
         enter="transition-opacity duration-300"
@@ -88,37 +95,49 @@ const Release = ({ currentVersion, release, isLatest }: ReleaseProps) => {
           </div>
         </Modal>
       </Transition>
-      <div className="flex w-full grow flex-wrap items-center justify-center gap-2 sm:justify-start">
-        <span className="min-w-0 text-lg font-bold wrap-break-word">
-          <span className="mr-2 text-xs font-normal whitespace-nowrap">
-            <FormattedRelativeTime
-              value={Math.floor(
-                (new Date(release.created_at).getTime() - Date.now()) / 1000
-              )}
-              updateIntervalInSeconds={1}
-              numeric="auto"
-            />
+      <SettingsRow
+        title={
+          <span className="flex flex-wrap items-center gap-x-3">
+            {release.name}
+            {isLatest && (
+              <SettingsState tone="good">
+                {intl.formatMessage(messages.latestversion)}
+              </SettingsState>
+            )}
+            {isCurrentRelease(release, currentVersion) && (
+              <SettingsState tone="off">
+                {intl.formatMessage(messages.currentversion)}
+              </SettingsState>
+            )}
           </span>
-          {release.name}
-        </span>
-        {isLatest && (
-          <Badge badgeType="success">
-            {intl.formatMessage(messages.latestversion)}
-          </Badge>
-        )}
-        {isCurrentRelease(release, currentVersion) && (
-          <Badge badgeType="primary">
-            {intl.formatMessage(messages.currentversion)}
-          </Badge>
-        )}
-      </div>
-      <Button buttonType="primary" onClick={() => setModalOpen(true)}>
-        <DocumentTextIcon />
-        <span>{intl.formatMessage(messages.viewchangelog)}</span>
-      </Button>
-    </div>
+        }
+        description={
+          <FormattedRelativeTime
+            value={Math.floor(
+              (new Date(release.created_at).getTime() - Date.now()) / 1000
+            )}
+            updateIntervalInSeconds={1}
+            numeric="auto"
+          />
+        }
+      >
+        <Button
+          buttonSize="sm"
+          buttonType="ghost"
+          aria-label={intl.formatMessage(messages.changelogOf, {
+            version: release.name,
+          })}
+          onClick={() => setModalOpen(true)}
+        >
+          {intl.formatMessage(messages.viewchangelog)}
+        </Button>
+      </SettingsRow>
+    </>
   );
 };
+
+/** Releases shown before the older ones, which open in place. */
+const SHOWN = 3;
 
 interface ReleasesProps {
   currentVersion: string;
@@ -134,32 +153,44 @@ const Releases = ({ currentVersion }: ReleasesProps) => {
 
   if (!data) {
     return (
-      <div className="text-gray-300">
-        {intl.formatMessage(messages.releasedataMissing)}
-      </div>
+      <SettingsGroup title={intl.formatMessage(messages.releases)}>
+        <SettingsRow title={intl.formatMessage(messages.releasedataMissing)} />
+      </SettingsGroup>
     );
   }
 
   // The same release the update check counts as the latest.
   const latest = latestRelease(data, currentVersion);
 
+  const rows = data.map((release) => (
+    <Release
+      key={`release-${release.id}`}
+      release={release}
+      currentVersion={currentVersion}
+      isLatest={release === latest}
+    />
+  ));
+  // The one in use stays in sight, however old.
+  const current = data.findIndex((release) =>
+    isCurrentRelease(release, currentVersion)
+  );
+  const shown = rows.filter((_, i) => i < SHOWN || i === current);
+  const older = rows.filter((_, i) => i >= SHOWN && i !== current);
+
   return (
-    <div>
-      <h3 className="heading">{intl.formatMessage(messages.releases)}</h3>
-      <div className="section space-y-3">
-        {data.map((release) => {
-          return (
-            <div key={`release-${release.id}`}>
-              <Release
-                release={release}
-                currentVersion={currentVersion}
-                isLatest={release === latest}
-              />
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <SettingsGroup title={intl.formatMessage(messages.releases)}>
+      {shown}
+      {older.length > 0 && (
+        <SettingsMore
+          title={intl.formatMessage(messages.older)}
+          description={intl.formatMessage(messages.olderCount, {
+            count: older.length,
+          })}
+        >
+          {older}
+        </SettingsMore>
+      )}
+    </SettingsGroup>
   );
 };
 

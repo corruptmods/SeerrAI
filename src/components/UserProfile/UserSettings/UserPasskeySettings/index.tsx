@@ -183,14 +183,14 @@ const UserPasskeySettings = () => {
       )}
 
       {canSee && !!passkeys?.length && (
-        <ul className="space-y-4">
+        <ul className="settings-card">
           {passkeys.map((passkey) => (
             <li
               key={passkey.id}
-              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
+              className="settings-row flex-wrap sm:flex-nowrap"
             >
-              <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gray-700 sm:h-12 sm:w-12">
-                <FingerPrintIcon className="h-7 w-7 text-indigo-300 light:text-accent-text" />
+              <div className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700">
+                <FingerPrintIcon className="h-5 w-5 text-indigo-300 light:text-accent-text" />
               </div>
               <div className="min-w-0 flex-1">
                 {editing?.id === passkey.id ? (
@@ -214,7 +214,7 @@ const UserPasskeySettings = () => {
                   />
                 ) : (
                   <div className="flex items-center gap-2">
-                    <span className="min-w-0 text-lg font-semibold wrap-break-word text-strong">
+                    <span className="min-w-0 font-medium wrap-break-word text-gray-100">
                       {passkey.name}
                     </span>
                     {passkey.backedUp && (
@@ -224,7 +224,7 @@ const UserPasskeySettings = () => {
                     )}
                   </div>
                 )}
-                <div className="mt-1 text-sm text-gray-400">
+                <div className="text-[0.8125rem] text-muted">
                   {intl.formatMessage(messages.added, {
                     date: date(passkey.createdAt),
                   })}

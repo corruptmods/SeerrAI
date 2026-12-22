@@ -12,6 +12,8 @@ import * as Yup from 'yup';
 
 // Message ids predate this modal, so existing translations still apply.
 const messages = defineMessages('components.Settings.SettingsProwlarr', {
+  description:
+    'Backfill (when set to use it) and songs taken from albums search Prowlarr directly, under every name a title goes by. Sonarr, Radarr and Lidarr keep using their own indexers.',
   addProwlarr: 'Add Prowlarr',
   editProwlarr: 'Edit Prowlarr',
   hostname: 'Hostname or IP address',
@@ -198,6 +200,9 @@ const ProwlarrModal = ({ prowlarr, onClose, onSave }: ProwlarrModalProps) => {
             )}
           >
             <div className="mb-6">
+              <p className="mb-4 text-sm text-muted">
+                {intl.formatMessage(messages.description)}
+              </p>
               <div className="form-row">
                 <label htmlFor="prowlarr-hostname" className="text-label">
                   {intl.formatMessage(messages.hostname)}

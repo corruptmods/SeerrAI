@@ -30,6 +30,7 @@ import {
   runHealthCheck,
   runHealthChecks,
   searchableStuckTitles,
+  serviceChecks,
 } from '@server/lib/health';
 import ImageProxy, { imageConversionAvailable } from '@server/lib/imageproxy';
 import matchWatch from '@server/lib/matchWatch';
@@ -760,6 +761,21 @@ settingsRoutes.get('/health', async (_req, res, next) => {
   }
 });
 
+/** Only the connected apps, for the pages that list them. */
+settingsRoutes.get('/health/services', async (_req, res, next) => {
+  try {
+    return res.status(200).json(
+      (await serviceChecks()).map(({ id, status, reachable }) => ({
+        id,
+        status,
+        reachable: reachable ?? status === 'ok',
+      }))
+    );
+  } catch (e) {
+    return next({ status: 500, message: e.message });
+  }
+});
+
 /** Seerr's container resource usage, with the last day's history. */
 settingsRoutes.get('/health/resources', async (_req, res, next) => {
   try {
@@ -1355,6 +1371,19 @@ settingsRoutes.get('/cache', async (_req, res) => {
       entries: dnsCache.getCacheEntries(),
     },
   });
+});
+
+settingsRoutes.post('/cache/images/flush', async (_req, res, next) => {
+  try {
+    await ImageProxy.clearAll();
+    return res.status(204).send();
+  } catch (e) {
+    logger.error('Could not clear the image cache', {
+      label: 'Image Cache',
+      errorMessage: e.message,
+    });
+    next({ status: 500, message: 'The image cache could not be cleared.' });
+  }
 });
 
 settingsRoutes.post<{ cacheId: AvailableCacheIds }>(

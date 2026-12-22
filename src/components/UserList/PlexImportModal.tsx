@@ -40,7 +40,7 @@ const messages = defineMessages('components.UserList', {
   plexImportSkipped:
     'Not imported, as another account already has their email: {names}. They can sign in with it and link Plex.',
   newplexsigninenabled:
-    '<strong>Enable New Plex Sign-In</strong> is on, so Plex users with library access can sign in without being imported.',
+    '<strong>New Plex users</strong> is on, so Plex users with library access can sign in without being imported.',
 });
 
 const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {

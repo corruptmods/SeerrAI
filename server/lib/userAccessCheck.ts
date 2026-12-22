@@ -18,7 +18,7 @@ import logger from '@server/logger';
 import { normalizeJellyfinGuid } from '@server/utils/jellyfin';
 
 /*
- * With Remove Users Who Lose Access on, deletes the accounts of people the
+ * With Remove people who lose access on, deletes the accounts of people the
  * media server no longer has: no longer shared on the Plex server, deleted
  * from Jellyfin or Emby, or deleted or switched off in Silo. Someone must be
  * missing on two checks in a row, so one odd reply can't remove anyone, and a

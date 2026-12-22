@@ -2,8 +2,10 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
-import Tooltip from '@app/components/Common/Tooltip';
-import SettingsBadge from '@app/components/Settings/SettingsBadge';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import {
   firstNonAddress,
   proxyListFromText,
@@ -30,6 +32,16 @@ const messages = defineMessages('components.Settings.SettingsNetwork', {
   toastSettingsSuccess: 'Settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
   network: 'Network',
+  groupIncoming: 'Behind a reverse proxy',
+  groupAccess: 'Browser access',
+  groupOutgoing: 'Going out',
+  on: 'On',
+  off: 'Off',
+  lookups: 'Name lookups',
+  lookupsCached: 'Cached',
+  lookupsNotCached: 'Not cached',
+  lookupsIpv4: 'IPv4 first',
+  lookupsEither: 'IPv4 or IPv6',
   networksettings: 'Network Settings',
   networksettingsDescription:
     'Configure network settings for your Seerr AI instance.',
@@ -48,7 +60,7 @@ const messages = defineMessages('components.Settings.SettingsNetwork', {
     '{entry} is not a site address, such as https://watch.pluet.app.',
   trustProxy: 'Enable Proxy Support',
   trustProxyLocalTip:
-    'Trust a reverse proxy on this machine, your local network or Tailscale for people’s addresses.',
+    'Takes people’s addresses from a proxy on this machine, your local network or Tailscale.',
   trustCloudflare: 'Trust Cloudflare',
   trustCloudflareTip:
     'Turn on if Cloudflare’s proxy (orange cloud) is in front of your reverse proxy.',
@@ -67,19 +79,16 @@ const messages = defineMessages('components.Settings.SettingsNetwork', {
   proxyPassword: 'Proxy Password',
   proxyBypassFilter: 'Proxy Ignored Addresses',
   proxyBypassFilterTip:
-    'Separate with commas. Use *. as a wildcard for subdomains',
+    'Separate with commas. Use *. as a wildcard for subdomains.',
   proxyBypassLocalAddresses: 'Bypass Proxy for Local Addresses',
   validationDnsCacheMinTtl: 'You must provide a valid minimum TTL',
   validationDnsCacheMaxTtl: 'You must provide a valid maximum TTL',
   validationProxyPort: 'You must provide a valid port',
-  networkDisclaimer:
-    'Use your container’s or system’s network settings instead where you can. See the {docs}.',
-  docs: 'documentation',
   forceIpv4First: 'Force IPv4 Resolution First',
-  forceIpv4FirstTip: 'Look up IPv4 addresses before IPv6',
+  forceIpv4FirstTip: 'Tries IPv4 addresses before IPv6. Experimental.',
   dnsCache: 'DNS Cache',
-  dnsCacheTip: 'Cache DNS lookups to save time and calls',
-  dnsCacheHoverTip: 'Leave off if you have DNS lookup problems',
+  dnsCacheTip: 'Saves time and calls. Experimental.',
+  dnsCacheHoverTip: 'Leave off if you have DNS lookup problems.',
   dnsCacheForceMinTtl: 'DNS Cache Minimum TTL',
   dnsCacheForceMaxTtl: 'DNS Cache Maximum TTL',
   apiRequestTimeout: 'API Request Timeout',
@@ -303,98 +312,165 @@ const SettingsNetwork = () => {
             setFieldValue,
           }) => {
             return (
-              <Form className="section" data-testid="settings-network-form">
-                <div className="form-row">
-                  <label htmlFor="trustProxy" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.trustProxy)}
-                    </span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.trustProxyLocalTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="trustProxy"
-                      name="trustProxy"
-                      onChange={() => {
-                        setFieldValue('trustProxy', !values.trustProxy);
-                      }}
-                    />
-                  </div>
-                </div>
-                {values.trustProxy && (
-                  <div className="mr-2 ml-4">
-                    <div className="form-row">
-                      <label
-                        htmlFor="trustCloudflare"
-                        className="checkbox-label"
-                      >
-                        <span className="mr-2">
-                          {intl.formatMessage(messages.trustCloudflare)}
-                        </span>
-                        <span className="label-tip">
-                          {intl.formatMessage(messages.trustCloudflareTip)}
-                        </span>
-                      </label>
-                      <div className="form-input-area">
-                        <Field
-                          type="checkbox"
-                          id="trustCloudflare"
-                          name="trustCloudflare"
-                          onChange={() => {
-                            setFieldValue(
-                              'trustCloudflare',
-                              !values.trustCloudflare
-                            );
-                          }}
-                        />
-                      </div>
+              <Form data-testid="settings-network-form">
+                <SettingsGroup
+                  title={intl.formatMessage(messages.groupIncoming)}
+                >
+                  <div className="form-row">
+                    <label htmlFor="trustProxy" className="checkbox-label">
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.trustProxy)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.trustProxyLocalTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <Field
+                        type="checkbox"
+                        id="trustProxy"
+                        name="trustProxy"
+                        onChange={() => {
+                          setFieldValue('trustProxy', !values.trustProxy);
+                        }}
+                      />
                     </div>
-                    <div className="form-row">
-                      <label htmlFor="trustedProxies" className="text-label">
-                        <span className="mr-2">
-                          {intl.formatMessage(messages.trustedProxies)}
-                        </span>
-                        <span className="label-tip">
-                          {intl.formatMessage(messages.trustedProxiesTip)}
-                        </span>
-                      </label>
-                      <div className="form-input-area">
-                        <div className="form-input-field">
+                  </div>
+                  {values.trustProxy && (
+                    <>
+                      <div className="form-row">
+                        <label
+                          htmlFor="trustCloudflare"
+                          className="checkbox-label"
+                        >
+                          <span className="mr-2">
+                            {intl.formatMessage(messages.trustCloudflare)}
+                          </span>
+                          <span className="label-tip">
+                            {intl.formatMessage(messages.trustCloudflareTip)}
+                          </span>
+                        </label>
+                        <div className="form-input-area">
                           <Field
-                            id="trustedProxies"
-                            name="trustedProxies"
-                            type="text"
-                            placeholder="203.0.113.5, 198.51.100.0/24"
+                            type="checkbox"
+                            id="trustCloudflare"
+                            name="trustCloudflare"
+                            onChange={() => {
+                              setFieldValue(
+                                'trustCloudflare',
+                                !values.trustCloudflare
+                              );
+                            }}
                           />
                         </div>
-                        {errors.trustedProxies &&
-                          touched.trustedProxies &&
-                          typeof errors.trustedProxies === 'string' && (
-                            <div className="error">{errors.trustedProxies}</div>
-                          )}
                       </div>
+                      <div className="form-row">
+                        <label htmlFor="trustedProxies" className="text-label">
+                          <span className="mr-2">
+                            {intl.formatMessage(messages.trustedProxies)}
+                          </span>
+                          <span className="label-tip">
+                            {intl.formatMessage(messages.trustedProxiesTip)}
+                          </span>
+                        </label>
+                        <div className="form-input-area">
+                          <div className="form-input-field">
+                            <Field
+                              id="trustedProxies"
+                              name="trustedProxies"
+                              type="text"
+                              placeholder="203.0.113.5, 198.51.100.0/24"
+                            />
+                          </div>
+                          {errors.trustedProxies &&
+                            touched.trustedProxies &&
+                            typeof errors.trustedProxies === 'string' && (
+                              <div className="error">
+                                {errors.trustedProxies}
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </SettingsGroup>
+                <SettingsGroup title={intl.formatMessage(messages.groupAccess)}>
+                  <div className="form-row">
+                    <label
+                      htmlFor="browserAppsEnabled"
+                      className="checkbox-label"
+                    >
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.browserApps)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.browserAppsTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <Field
+                        type="checkbox"
+                        id="browserAppsEnabled"
+                        name="browserAppsEnabled"
+                        onChange={() => {
+                          const on = !values.browserAppsEnabled;
+                          setFieldValue('browserAppsEnabled', on);
+                          // Pluet's site to start with; others can be added.
+                          if (on && !values.browserAppsSites.trim()) {
+                            setFieldValue(
+                              'browserAppsSites',
+                              PLUET_BROWSER_ORIGIN
+                            );
+                          }
+                        }}
+                      />
                     </div>
                   </div>
-                )}
-                <div className="form-row">
-                  <label htmlFor="csrfProtection" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.csrfProtection)}
-                    </span>
-                    <SettingsBadge badgeType="advanced" className="mr-2" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.csrfProtectionTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Tooltip
-                      content={intl.formatMessage(
-                        messages.csrfProtectionHoverTip
-                      )}
-                    >
+                  {values.browserAppsEnabled && (
+                    <>
+                      <div className="form-row">
+                        <label
+                          htmlFor="browserAppsSites"
+                          className="text-label"
+                        >
+                          <span className="mr-2">
+                            {intl.formatMessage(messages.browserAppsSites)}
+                          </span>
+                          <span className="label-tip">
+                            {intl.formatMessage(messages.browserAppsSitesTip)}
+                          </span>
+                        </label>
+                        <div className="form-input-area">
+                          <div className="form-input-field">
+                            <Field
+                              id="browserAppsSites"
+                              name="browserAppsSites"
+                              type="text"
+                              placeholder={PLUET_BROWSER_ORIGIN}
+                            />
+                          </div>
+                          {errors.browserAppsSites &&
+                            touched.browserAppsSites &&
+                            typeof errors.browserAppsSites === 'string' && (
+                              <div className="error">
+                                {errors.browserAppsSites}
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  <div className="form-row">
+                    <label htmlFor="csrfProtection" className="checkbox-label">
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.csrfProtection)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.csrfProtectionTip)}{' '}
+                        {intl.formatMessage(messages.csrfProtectionHoverTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
                       <Field
                         type="checkbox"
                         id="csrfProtection"
@@ -406,378 +482,355 @@ const SettingsNetwork = () => {
                           );
                         }}
                       />
-                    </Tooltip>
+                    </div>
                   </div>
-                </div>
-                <div className="form-row">
-                  <label
-                    htmlFor="browserAppsEnabled"
-                    className="checkbox-label"
+                </SettingsGroup>
+                <SettingsGroup
+                  title={intl.formatMessage(messages.groupOutgoing)}
+                >
+                  <div className="form-row">
+                    <label htmlFor="apiRequestTimeout" className="text-label">
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.apiRequestTimeout)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.apiRequestTimeoutTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <Field
+                        id="apiRequestTimeout"
+                        name="apiRequestTimeout"
+                        type="text"
+                        inputMode="numeric"
+                        className="short"
+                      />
+                      {errors.apiRequestTimeout &&
+                        touched.apiRequestTimeout &&
+                        typeof errors.apiRequestTimeout === 'string' && (
+                          <div className="error">
+                            {errors.apiRequestTimeout}
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                  <SettingsMore
+                    title={intl.formatMessage(messages.proxyEnabled)}
+                    description={
+                      values.proxyEnabled
+                        ? values.proxyHostname ||
+                          intl.formatMessage(messages.on)
+                        : intl.formatMessage(messages.off)
+                    }
+                    invalid={!!errors.proxyPort}
                   >
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.browserApps)}
-                    </span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.browserAppsTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="browserAppsEnabled"
-                      name="browserAppsEnabled"
-                      onChange={() => {
-                        const on = !values.browserAppsEnabled;
-                        setFieldValue('browserAppsEnabled', on);
-                        // Pluet's site to start with; others can be added.
-                        if (on && !values.browserAppsSites.trim()) {
-                          setFieldValue(
-                            'browserAppsSites',
-                            PLUET_BROWSER_ORIGIN
-                          );
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-                {values.browserAppsEnabled && (
-                  <div className="mr-2 ml-4">
                     <div className="form-row">
-                      <label htmlFor="browserAppsSites" className="text-label">
+                      <label htmlFor="proxyEnabled" className="checkbox-label">
                         <span className="mr-2">
-                          {intl.formatMessage(messages.browserAppsSites)}
+                          {intl.formatMessage(messages.proxyEnabled)}
                         </span>
                         <span className="label-tip">
-                          {intl.formatMessage(messages.browserAppsSitesTip)}
+                          {intl.formatMessage(messages.proxyEnabledTip)}
                         </span>
                       </label>
                       <div className="form-input-area">
-                        <div className="form-input-field">
-                          <Field
-                            id="browserAppsSites"
-                            name="browserAppsSites"
-                            type="text"
-                            placeholder={PLUET_BROWSER_ORIGIN}
-                          />
-                        </div>
-                        {errors.browserAppsSites &&
-                          touched.browserAppsSites &&
-                          typeof errors.browserAppsSites === 'string' && (
-                            <div className="error">
-                              {errors.browserAppsSites}
-                            </div>
-                          )}
+                        <Field
+                          type="checkbox"
+                          id="proxyEnabled"
+                          name="proxyEnabled"
+                          onChange={() => {
+                            setFieldValue('proxyEnabled', !values.proxyEnabled);
+                          }}
+                        />
                       </div>
                     </div>
-                  </div>
-                )}
-                <div className="form-row">
-                  <label htmlFor="forceIpv4First" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.forceIpv4First)}
-                    </span>
-                    <SettingsBadge badgeType="advanced" className="mr-2" />
-                    <SettingsBadge badgeType="experimental" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.forceIpv4FirstTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="forceIpv4First"
-                      name="forceIpv4First"
-                      onChange={() => {
-                        setFieldValue('forceIpv4First', !values.forceIpv4First);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="dnsCacheEnabled" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.dnsCache)}
-                    </span>
-                    <SettingsBadge badgeType="advanced" className="mr-2" />
-                    <SettingsBadge badgeType="experimental" className="mr-2" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.dnsCacheTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Tooltip
-                      content={intl.formatMessage(messages.dnsCacheHoverTip)}
-                    >
-                      <Field
-                        type="checkbox"
-                        id="dnsCacheEnabled"
-                        name="dnsCacheEnabled"
-                        onChange={() => {
-                          setFieldValue(
-                            'dnsCacheEnabled',
-                            !values.dnsCacheEnabled
-                          );
-                        }}
-                      />
-                    </Tooltip>
-                  </div>
-                </div>
-                {values.dnsCacheEnabled && (
-                  <>
-                    <div className="mr-2 ml-4">
-                      <div className="form-row">
-                        <label
-                          htmlFor="dnsCacheForceMinTtl"
-                          className="text-label"
-                        >
-                          {intl.formatMessage(messages.dnsCacheForceMinTtl)}
-                        </label>
-                        <div className="form-input-area">
-                          <Field
-                            id="dnsCacheForceMinTtl"
-                            name="dnsCacheForceMinTtl"
-                            type="text"
-                            inputMode="numeric"
-                            className="short"
-                          />
-                        </div>
-                        {errors.dnsCacheForceMinTtl &&
-                          touched.dnsCacheForceMinTtl &&
-                          typeof errors.dnsCacheForceMinTtl === 'string' && (
-                            <div className="error">
-                              {errors.dnsCacheForceMinTtl}
+                    {values.proxyEnabled && (
+                      <>
+                        <div className="form-row">
+                          <label
+                            htmlFor="proxyHostname"
+                            className="checkbox-label"
+                          >
+                            {intl.formatMessage(messages.proxyHostname)}
+                          </label>
+                          <div className="form-input-area">
+                            <div className="form-input-field">
+                              <Field
+                                id="proxyHostname"
+                                name="proxyHostname"
+                                type="text"
+                              />
                             </div>
-                          )}
-                      </div>
-                      <div className="form-row">
-                        <label
-                          htmlFor="dnsCacheForceMaxTtl"
-                          className="text-label"
-                        >
-                          {intl.formatMessage(messages.dnsCacheForceMaxTtl)}
-                        </label>
-                        <div className="form-input-area">
-                          <Field
-                            id="dnsCacheForceMaxTtl"
-                            name="dnsCacheForceMaxTtl"
-                            type="text"
-                            inputMode="text"
-                            className="short"
-                          />
+                            {errors.proxyHostname &&
+                              touched.proxyHostname &&
+                              typeof errors.proxyHostname === 'string' && (
+                                <div className="error">
+                                  {errors.proxyHostname}
+                                </div>
+                              )}
+                          </div>
                         </div>
-                        {errors.dnsCacheForceMaxTtl &&
-                          touched.dnsCacheForceMaxTtl &&
-                          typeof errors.dnsCacheForceMaxTtl === 'string' && (
-                            <div className="error">
-                              {errors.dnsCacheForceMaxTtl}
+                        <div className="form-row">
+                          <label htmlFor="proxyPort" className="checkbox-label">
+                            {intl.formatMessage(messages.proxyPort)}
+                          </label>
+                          <div className="form-input-area">
+                            <Field
+                              id="proxyPort"
+                              name="proxyPort"
+                              type="text"
+                              inputMode="numeric"
+                              className="short"
+                            />
+                            {errors.proxyPort &&
+                              touched.proxyPort &&
+                              typeof errors.proxyPort === 'string' && (
+                                <div className="error">{errors.proxyPort}</div>
+                              )}
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label htmlFor="proxySsl" className="checkbox-label">
+                            {intl.formatMessage(messages.proxySsl)}
+                          </label>
+                          <div className="form-input-area">
+                            <Field
+                              type="checkbox"
+                              id="proxySsl"
+                              name="proxySsl"
+                              onChange={() => {
+                                setFieldValue('proxySsl', !values.proxySsl);
+                              }}
+                            />
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label htmlFor="proxyUser" className="checkbox-label">
+                            {intl.formatMessage(messages.proxyUser)}
+                          </label>
+                          <div className="form-input-area">
+                            <div className="form-input-field">
+                              <Field
+                                id="proxyUser"
+                                name="proxyUser"
+                                type="text"
+                              />
                             </div>
-                          )}
-                      </div>
-                    </div>
-                  </>
-                )}
-                <div className="form-row">
-                  <label htmlFor="apiRequestTimeout" className="text-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.apiRequestTimeout)}
-                    </span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.apiRequestTimeoutTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      id="apiRequestTimeout"
-                      name="apiRequestTimeout"
-                      type="text"
-                      inputMode="numeric"
-                      className="short"
-                    />
-                  </div>
-                  {errors.apiRequestTimeout &&
-                    touched.apiRequestTimeout &&
-                    typeof errors.apiRequestTimeout === 'string' && (
-                      <div className="error">{errors.apiRequestTimeout}</div>
+                            {errors.proxyUser &&
+                              touched.proxyUser &&
+                              typeof errors.proxyUser === 'string' && (
+                                <div className="error">{errors.proxyUser}</div>
+                              )}
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label
+                            htmlFor="proxyPassword"
+                            className="checkbox-label"
+                          >
+                            {intl.formatMessage(messages.proxyPassword)}
+                          </label>
+                          <div className="form-input-area">
+                            <div className="form-input-field">
+                              <Field
+                                id="proxyPassword"
+                                name="proxyPassword"
+                                type="password"
+                              />
+                            </div>
+                            {errors.proxyPassword &&
+                              touched.proxyPassword &&
+                              typeof errors.proxyPassword === 'string' && (
+                                <div className="error">
+                                  {errors.proxyPassword}
+                                </div>
+                              )}
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label
+                            htmlFor="proxyBypassFilter"
+                            className="checkbox-label"
+                          >
+                            {intl.formatMessage(messages.proxyBypassFilter)}
+                            <span className="label-tip">
+                              {intl.formatMessage(
+                                messages.proxyBypassFilterTip
+                              )}
+                            </span>
+                          </label>
+                          <div className="form-input-area">
+                            <div className="form-input-field">
+                              <Field
+                                id="proxyBypassFilter"
+                                name="proxyBypassFilter"
+                                type="text"
+                              />
+                            </div>
+                            {errors.proxyBypassFilter &&
+                              touched.proxyBypassFilter &&
+                              typeof errors.proxyBypassFilter === 'string' && (
+                                <div className="error">
+                                  {errors.proxyBypassFilter}
+                                </div>
+                              )}
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label
+                            htmlFor="proxyBypassLocalAddresses"
+                            className="checkbox-label"
+                          >
+                            {intl.formatMessage(
+                              messages.proxyBypassLocalAddresses
+                            )}
+                          </label>
+                          <div className="form-input-area">
+                            <Field
+                              type="checkbox"
+                              id="proxyBypassLocalAddresses"
+                              name="proxyBypassLocalAddresses"
+                              onChange={() => {
+                                setFieldValue(
+                                  'proxyBypassLocalAddresses',
+                                  !values.proxyBypassLocalAddresses
+                                );
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </>
                     )}
-                </div>
-                <div className="form-row">
-                  <label htmlFor="proxyEnabled" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.proxyEnabled)}
-                    </span>
-                    <SettingsBadge badgeType="advanced" className="mr-2" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.proxyEnabledTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="proxyEnabled"
-                      name="proxyEnabled"
-                      onChange={() => {
-                        setFieldValue('proxyEnabled', !values.proxyEnabled);
-                      }}
-                    />
-                  </div>
-                </div>
-                {values.proxyEnabled && (
-                  <>
-                    <div className="mr-2 ml-4">
-                      <div className="form-row">
-                        <label
-                          htmlFor="proxyHostname"
-                          className="checkbox-label"
-                        >
-                          {intl.formatMessage(messages.proxyHostname)}
-                        </label>
-                        <div className="form-input-area">
-                          <div className="form-input-field">
-                            <Field
-                              id="proxyHostname"
-                              name="proxyHostname"
-                              type="text"
-                            />
-                          </div>
-                          {errors.proxyHostname &&
-                            touched.proxyHostname &&
-                            typeof errors.proxyHostname === 'string' && (
-                              <div className="error">
-                                {errors.proxyHostname}
-                              </div>
-                            )}
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label htmlFor="proxyPort" className="checkbox-label">
-                          {intl.formatMessage(messages.proxyPort)}
-                        </label>
-                        <div className="form-input-area">
-                          <Field
-                            id="proxyPort"
-                            name="proxyPort"
-                            type="text"
-                            inputMode="numeric"
-                            className="short"
-                          />
-                          {errors.proxyPort &&
-                            touched.proxyPort &&
-                            typeof errors.proxyPort === 'string' && (
-                              <div className="error">{errors.proxyPort}</div>
-                            )}
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label htmlFor="proxySsl" className="checkbox-label">
-                          {intl.formatMessage(messages.proxySsl)}
-                        </label>
-                        <div className="form-input-area">
-                          <Field
-                            type="checkbox"
-                            id="proxySsl"
-                            name="proxySsl"
-                            onChange={() => {
-                              setFieldValue('proxySsl', !values.proxySsl);
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label htmlFor="proxyUser" className="checkbox-label">
-                          {intl.formatMessage(messages.proxyUser)}
-                        </label>
-                        <div className="form-input-area">
-                          <div className="form-input-field">
-                            <Field
-                              id="proxyUser"
-                              name="proxyUser"
-                              type="text"
-                            />
-                          </div>
-                          {errors.proxyUser &&
-                            touched.proxyUser &&
-                            typeof errors.proxyUser === 'string' && (
-                              <div className="error">{errors.proxyUser}</div>
-                            )}
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label
-                          htmlFor="proxyPassword"
-                          className="checkbox-label"
-                        >
-                          {intl.formatMessage(messages.proxyPassword)}
-                        </label>
-                        <div className="form-input-area">
-                          <div className="form-input-field">
-                            <Field
-                              id="proxyPassword"
-                              name="proxyPassword"
-                              type="password"
-                            />
-                          </div>
-                          {errors.proxyPassword &&
-                            touched.proxyPassword &&
-                            typeof errors.proxyPassword === 'string' && (
-                              <div className="error">
-                                {errors.proxyPassword}
-                              </div>
-                            )}
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label
-                          htmlFor="proxyBypassFilter"
-                          className="checkbox-label"
-                        >
-                          {intl.formatMessage(messages.proxyBypassFilter)}
-                          <span className="label-tip">
-                            {intl.formatMessage(messages.proxyBypassFilterTip)}
-                          </span>
-                        </label>
-                        <div className="form-input-area">
-                          <div className="form-input-field">
-                            <Field
-                              id="proxyBypassFilter"
-                              name="proxyBypassFilter"
-                              type="text"
-                            />
-                          </div>
-                          {errors.proxyBypassFilter &&
-                            touched.proxyBypassFilter &&
-                            typeof errors.proxyBypassFilter === 'string' && (
-                              <div className="error">
-                                {errors.proxyBypassFilter}
-                              </div>
-                            )}
-                        </div>
-                      </div>
-                      <div className="form-row">
-                        <label
-                          htmlFor="proxyBypassLocalAddresses"
-                          className="checkbox-label"
-                        >
-                          {intl.formatMessage(
-                            messages.proxyBypassLocalAddresses
-                          )}
-                        </label>
-                        <div className="form-input-area">
-                          <Field
-                            type="checkbox"
-                            id="proxyBypassLocalAddresses"
-                            name="proxyBypassLocalAddresses"
-                            onChange={() => {
-                              setFieldValue(
-                                'proxyBypassLocalAddresses',
-                                !values.proxyBypassLocalAddresses
-                              );
-                            }}
-                          />
-                        </div>
+                  </SettingsMore>
+                  <SettingsMore
+                    title={intl.formatMessage(messages.lookups)}
+                    description={[
+                      intl.formatMessage(
+                        values.dnsCacheEnabled
+                          ? messages.lookupsCached
+                          : messages.lookupsNotCached
+                      ),
+                      intl.formatMessage(
+                        values.forceIpv4First
+                          ? messages.lookupsIpv4
+                          : messages.lookupsEither
+                      ),
+                    ].join(' · ')}
+                    invalid={
+                      !!(
+                        errors.dnsCacheForceMinTtl || errors.dnsCacheForceMaxTtl
+                      )
+                    }
+                  >
+                    <div className="form-row">
+                      <label
+                        htmlFor="dnsCacheEnabled"
+                        className="checkbox-label"
+                      >
+                        <span className="mr-2">
+                          {intl.formatMessage(messages.dnsCache)}
+                        </span>
+                        <span className="label-tip">
+                          {intl.formatMessage(messages.dnsCacheTip)}{' '}
+                          {intl.formatMessage(messages.dnsCacheHoverTip)}
+                        </span>
+                      </label>
+                      <div className="form-input-area">
+                        <Field
+                          type="checkbox"
+                          id="dnsCacheEnabled"
+                          name="dnsCacheEnabled"
+                          onChange={() => {
+                            setFieldValue(
+                              'dnsCacheEnabled',
+                              !values.dnsCacheEnabled
+                            );
+                          }}
+                        />
                       </div>
                     </div>
-                  </>
-                )}
+                    {values.dnsCacheEnabled && (
+                      <>
+                        <div className="form-row">
+                          <label
+                            htmlFor="dnsCacheForceMinTtl"
+                            className="text-label"
+                          >
+                            {intl.formatMessage(messages.dnsCacheForceMinTtl)}
+                          </label>
+                          <div className="form-input-area">
+                            <Field
+                              id="dnsCacheForceMinTtl"
+                              name="dnsCacheForceMinTtl"
+                              type="text"
+                              inputMode="numeric"
+                              className="short"
+                            />
+                            {errors.dnsCacheForceMinTtl &&
+                              touched.dnsCacheForceMinTtl &&
+                              typeof errors.dnsCacheForceMinTtl ===
+                                'string' && (
+                                <div className="error">
+                                  {errors.dnsCacheForceMinTtl}
+                                </div>
+                              )}
+                          </div>
+                        </div>
+                        <div className="form-row">
+                          <label
+                            htmlFor="dnsCacheForceMaxTtl"
+                            className="text-label"
+                          >
+                            {intl.formatMessage(messages.dnsCacheForceMaxTtl)}
+                          </label>
+                          <div className="form-input-area">
+                            <Field
+                              id="dnsCacheForceMaxTtl"
+                              name="dnsCacheForceMaxTtl"
+                              type="text"
+                              inputMode="text"
+                              className="short"
+                            />
+                            {errors.dnsCacheForceMaxTtl &&
+                              touched.dnsCacheForceMaxTtl &&
+                              typeof errors.dnsCacheForceMaxTtl ===
+                                'string' && (
+                                <div className="error">
+                                  {errors.dnsCacheForceMaxTtl}
+                                </div>
+                              )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                    <div className="form-row">
+                      <label
+                        htmlFor="forceIpv4First"
+                        className="checkbox-label"
+                      >
+                        <span className="mr-2">
+                          {intl.formatMessage(messages.forceIpv4First)}
+                        </span>
+                        <span className="label-tip">
+                          {intl.formatMessage(messages.forceIpv4FirstTip)}
+                        </span>
+                      </label>
+                      <div className="form-input-area">
+                        <Field
+                          type="checkbox"
+                          id="forceIpv4First"
+                          name="forceIpv4First"
+                          onChange={() => {
+                            setFieldValue(
+                              'forceIpv4First',
+                              !values.forceIpv4First
+                            );
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </SettingsMore>
+                </SettingsGroup>
                 <SaveBar>
                   <div className="flex justify-end">
                     <span className="ml-3 inline-flex rounded-md shadow-xs">

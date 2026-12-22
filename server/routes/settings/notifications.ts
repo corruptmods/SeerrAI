@@ -1,6 +1,6 @@
 import type { User } from '@server/entity/User';
 import { defineMessages, getIntl } from '@server/i18n';
-import { Notification } from '@server/lib/notifications';
+import { hasNotificationType, Notification } from '@server/lib/notifications';
 import type { NotificationAgent } from '@server/lib/notifications/agents/agent';
 import DiscordAgent from '@server/lib/notifications/agents/discord';
 import EmailAgent from '@server/lib/notifications/agents/email';
@@ -40,6 +40,15 @@ const sendTestNotification = async (agent: NotificationAgent, user: User) => {
 // Seerr AI's own Discord bot, with its setup steps.
 notificationRoutes.use('/discord-bot', discordBotRoutes);
 
+const countTypes = (types: number) =>
+  Object.values(Notification).filter(
+    (type) =>
+      typeof type === 'number' &&
+      type !== Notification.NONE &&
+      type !== Notification.TEST_NOTIFICATION &&
+      hasNotificationType(type, types)
+  ).length;
+
 /** Agents whose settings are saved as sent, with the name used in errors. */
 const AGENTS = {
   discord: { Agent: DiscordAgent, name: 'Discord' },
@@ -52,6 +61,20 @@ const AGENTS = {
   gotify: { Agent: GotifyAgent, name: 'Gotify' },
   ntfy: { Agent: NtfyAgent, name: 'ntfy' },
 };
+
+/** What the Notifications page lists: which are on, and for how much. */
+notificationRoutes.get('/', (_req, res) => {
+  const { agents } = getSettings().notifications;
+  res.status(200).json(
+    Object.entries(agents).map(([id, agent]) => ({
+      id,
+      enabled: agent.enabled,
+      // How many kinds of notification it is set to send.
+      types: countTypes(agent.types ?? 0),
+      ...(id === 'email' ? { host: agents.email.options.smtpHost } : {}),
+    }))
+  );
+});
 
 for (const key of Object.keys(AGENTS) as (keyof typeof AGENTS)[]) {
   const { Agent, name } = AGENTS[key];

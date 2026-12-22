@@ -84,7 +84,7 @@ const BulkEditModal = ({
       okText={intl.formatMessage(globalMessages.save)}
       onCancel={onCancel}
     >
-      <div className="mb-6">
+      <div className="mb-6" data-seerr="settings">
         <PermissionEdit
           actingUser={currentUser}
           currentPermission={currentPermission}

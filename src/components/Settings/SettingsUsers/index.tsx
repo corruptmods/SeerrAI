@@ -1,10 +1,16 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
-import LabeledCheckbox from '@app/components/Common/LabeledCheckbox';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
-import PermissionEdit from '@app/components/PermissionEdit';
+import {
+  SettingsGroup,
+  SettingsLinkRow,
+  SettingsPicker,
+} from '@app/components/Common/SettingsCards';
+import PermissionEdit, { LEVEL_MESSAGES } from '@app/components/PermissionEdit';
+import type { Level } from '@app/components/PermissionEdit/levels';
+import { exactLevelOf, withLevel } from '@app/components/PermissionEdit/levels';
 import QuotaSelector from '@app/components/QuotaSelector';
 import { SERVER_NAMES } from '@app/components/Settings/SettingsMediaServers/names';
 import SingleSignOn from '@app/components/Settings/SettingsUsers/SingleSignOn';
@@ -15,10 +21,7 @@ import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
-import {
-  ArrowDownOnSquareIcon,
-  InboxArrowDownIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import type { MediaServerKind } from '@server/constants/server';
 import type { MainSettings } from '@server/lib/settings';
 import axios from 'axios';
@@ -30,69 +33,68 @@ import * as yup from 'yup';
 
 const messages = defineMessages('components.Settings.SettingsUsers', {
   users: 'Users',
-  userSettings: 'User Settings',
-  userSettingsDescription: 'Configure global and default user settings.',
+  description: 'Who can sign in, and what new people can do.',
   toastSettingsSuccess: 'User settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
-  loginMethods: 'Login Methods',
-  loginMethodsTip: 'Configure login methods for users.',
-  localLogin: 'Enable Local Sign-In',
-  localLoginTip: 'Sign in with email and password',
-  mediaServerLogin: 'Enable {mediaServerName} Sign-In',
+  signingIn: 'Signing in',
+  localLogin: 'Local accounts',
+  localLoginTip: 'Email and password',
   mediaServerLoginTip: 'Sign in with a {mediaServerName} account',
   atLeastOneAuth: 'At least one authentication method must be selected.',
-  newPlexLogin: 'Enable New {mediaServerName} Sign-In',
+  newPlexLogin: 'New {mediaServerName} users',
   newPlexLoginTip:
-    '{mediaServerName} users can sign in without being imported first',
-  autoImportPlexUsers: 'Auto-Import Plex Users',
-  autoImportPlexUsersTip:
-    'Every hour, create an account for everyone you share your Plex server with, using the default permissions below',
-  removeUsersWithoutAccess: 'Remove Users Who Lose Access',
-  removeUsersWithoutAccessTip:
-    'Every hour, delete the account and requests of anyone who is no longer shared on your Plex server, was deleted from Jellyfin or Emby, or was deleted or switched off in Silo. They must be missing on two checks in a row. Admins are never removed.',
+    'People on your {mediaServerName} server can sign in without being added first',
+  mediaServersLogin: 'Media servers',
+  mediaServersLoginTip:
+    'Sign in with an account on any connected media server. Set each server under Media Servers',
+  newMediaServersLogin: 'New media server users',
+  newMediaServersLoginTip:
+    'People on your media servers can sign in without being added first',
+  disabledMediaServerLoginWarning:
+    'Users with no {applicationTitle} password can’t sign in without {mediaServerName}. They can set one in their profile or by password reset.',
+  disabledMediaServersLoginWarning:
+    'Users with no {applicationTitle} password can’t sign in without a media server. They can set one in their profile or by password reset.',
+  defaultPermissions: 'New people start as',
+  custom: 'Custom',
+  customDescription: 'Choose each permission',
+  limits: 'Limits',
+  limitsTip: 'For everyone without a limit of their own.',
   movieRequestLimitLabel: 'Global Movie Request Limit',
   tvRequestLimitLabel: 'Global Series Request Limit',
   musicRequestLimitLabel: 'Global Album Request Limit',
-  removedTitleRequests: 'Requests for Removed Titles',
+  overQuotaRequests: 'Over the limit',
+  overQuotaRequestsTip:
+    'People can still ask; an admin decides. Never approved automatically, and marked as over the limit',
+  removedTitleRequests: 'Titles that were removed before',
   removedTitleRequestsTip:
-    'For titles removed from the library before. Admins and request managers aren’t affected.',
+    'Requests for them. Admins and request managers aren’t affected',
   'removedTitleRequests-off': 'Allowed as usual',
   'removedTitleRequests-approve': 'Wait for an admin',
   'removedTitleRequests-refuse': 'Refused',
-  removedTitleTimes: 'After Being Removed',
+  removedTitleTimes: 'After being removed',
   removedTitleTimesValue: '{count, plural, one {Once} other {# times}}',
-  overQuotaRequests: 'Send Requests Over the Limit to Admins',
-  overQuotaRequestsTip:
-    'People over their limit can still request. The request waits for an admin, is never approved automatically, and is marked as over the limit',
-  defaultPermissions: 'Default Permissions',
-  defaultPermissionsTip: 'Initial permissions assigned to new users',
-  defaultWatchlistSync: 'Watchlist Sync for New Users',
+  automatic: 'Automatic',
+  autoImportPlexUsers: 'Add Plex users',
+  autoImportPlexUsersTip:
+    'Every hour, for everyone you share your Plex server with',
+  removeUsersWithoutAccess: 'Remove people who lose access',
+  removeUsersWithoutAccessTip:
+    'Deletes the account and requests of anyone no longer on your media server, or switched off in Silo, once two hourly checks in a row miss them. Never an admin',
+  defaultWatchlistSync: 'Request from new people’s watchlists',
   defaultWatchlistSyncTip:
-    'Whether new users’ Plex or Trakt watchlists are requested automatically. Needs an Auto-Request permission',
-  defaultWatchlistSyncMovies: 'Movies',
-  defaultWatchlistSyncMoviesTip: 'Request movies added to their watchlist',
-  defaultWatchlistSyncTv: 'Series',
-  defaultWatchlistSyncTvTip: 'Request series added to their watchlist',
-  disabledMediaServerLoginWarning:
-    'Users with no {applicationTitle} password can’t sign in without {mediaServerName}. They can set one in their profile or by password reset.',
-  mediaServersLogin: 'Enable Media Server Sign-In',
-  mediaServersLoginTip:
-    'Sign in with an account on any connected media server. Set each server under Media Servers',
-  newMediaServersLogin: 'Enable New Media Server Sign-In',
-  newMediaServersLoginTip:
-    'Media server users can sign in without being imported first',
-  disabledMediaServersLoginWarning:
-    'Users with no {applicationTitle} password can’t sign in without a media server. They can set one in their profile or by password reset.',
-  personalApiKeys: 'Let People Make Their Own API Keys',
+    'On Plex or Trakt. They also need the “From watchlist” permission',
+  watchlistSyncOff: 'Off',
+  watchlistSyncBoth: 'Movies and series',
+  personalApiKeys: 'Personal API keys',
   personalApiKeysTip:
-    'Keys for apps and scripts, each acting as the person who made it. Turning this off stops all existing keys',
-  personalApiKeysWho: 'Who Can Make Them',
+    'People can make their own, for apps and scripts that act as them. Turning this off stops all existing keys',
+  personalApiKeysWho: 'Who can make them',
   personalApiKeysManagers: 'Admins and people who can manage users',
   personalApiKeysEveryone: 'Everyone',
-  importUsers: 'Import Users',
+  importUsers: 'Import users',
   importUsersTip:
-    'Give people on a connected media server an account, with the default permissions above',
-  importFrom: 'Import {mediaServerName} Users',
+    'Give people on a connected media server an account, starting as chosen above.',
+  importFrom: 'Import {mediaServerName} users',
   couldNotOpen:
     'That could not be opened. Check your connection and try again.',
 });
@@ -101,6 +103,16 @@ const loadPlexImport = () => import('@app/components/UserList/PlexImportModal');
 const loadJellyfinImport = () =>
   import('@app/components/UserList/JellyfinImportModal');
 
+const DEFAULT_LEVELS = ['request', 'trusted', 'manager'] as const;
+
+/** The watchlist choice for new people, over its two settings. */
+const watchlistSyncOf = (movies: boolean, series: boolean) =>
+  movies ? (series ? 'both' : 'movies') : series ? 'series' : 'off';
+
+/*
+ * Settings → Users: signing in, what new people start as, request limits,
+ * and what happens by itself.
+ */
 const SettingsUsers = () => {
   const { addToast } = useToasts();
   const intl = useIntl();
@@ -113,6 +125,8 @@ const SettingsUsers = () => {
   // Music's quota, once there is music to request.
   const musicReady = settings.currentSettings.musicReady;
   const [importing, setImporting] = useState<MediaServerKind>();
+  // Each default permission shown, though they may still match a level.
+  const [customDefaults, setCustomDefaults] = useState(false);
   const couldNotOpen = () => {
     addToast(intl.formatMessage(messages.couldNotOpen), {
       appearance: 'error',
@@ -174,9 +188,9 @@ const SettingsUsers = () => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.userSettings)}</h3>
+        <h3 className="heading">{intl.formatMessage(messages.users)}</h3>
         <p className="description">
-          {intl.formatMessage(messages.userSettingsDescription)}
+          {intl.formatMessage(messages.description)}
         </p>
       </div>
       <div className="section">
@@ -251,397 +265,399 @@ const SettingsUsers = () => {
           }}
         >
           {({ isSubmitting, isValid, values, errors, setFieldValue }) => {
+            const switchRow = (
+              id:
+                | 'localLogin'
+                | 'mediaServerLogin'
+                | 'newPlexLogin'
+                | 'autoImportPlexUsers'
+                | 'removeUsersWithoutAccess'
+                | 'overQuotaRequests',
+              label: string,
+              tip: string
+            ) => (
+              <div className="form-row">
+                <label htmlFor={id} className="checkbox-label">
+                  {label}
+                  <span className="label-tip">{tip}</span>
+                </label>
+                <div className="form-input-area">
+                  <Field
+                    type="checkbox"
+                    id={id}
+                    name={id}
+                    onChange={() => setFieldValue(id, !values[id])}
+                  />
+                </div>
+              </div>
+            );
+            const defaultLevel = exactLevelOf(values.defaultPermissions);
+            const shownDefault = customDefaults
+              ? 'custom'
+              : (defaultLevel ?? 'custom');
+
             return (
               <Form className="section">
-                <div
-                  role="group"
-                  aria-labelledby="group-label"
-                  className="form-group"
-                >
-                  <div className="form-row">
-                    <span id="group-label" className="group-label">
-                      {intl.formatMessage(messages.loginMethods)}
-                      <span className="label-tip">
-                        {intl.formatMessage(messages.loginMethodsTip)}
-                      </span>
-                      {'localLogin | mediaServerLogin' in errors && (
-                        <span className="error">
-                          {errors['localLogin | mediaServerLogin'] as string}
-                        </span>
-                      )}
-                    </span>
-
-                    <div className="form-input-area max-w-lg">
-                      <LabeledCheckbox
-                        id="localLogin"
-                        label={intl.formatMessage(messages.localLogin)}
-                        description={intl.formatMessage(
-                          messages.localLoginTip,
+                <SettingsGroup title={intl.formatMessage(messages.signingIn)}>
+                  {switchRow(
+                    'localLogin',
+                    intl.formatMessage(messages.localLogin),
+                    intl.formatMessage(messages.localLoginTip)
+                  )}
+                  {switchRow(
+                    'mediaServerLogin',
+                    several || !servers[0]
+                      ? intl.formatMessage(messages.mediaServersLogin)
+                      : SERVER_NAMES[servers[0].kind],
+                    several || !servers[0]
+                      ? intl.formatMessage(messages.mediaServersLoginTip)
+                      : intl.formatMessage(
+                          messages.mediaServerLoginTip,
                           mediaServerFormatValues
-                        )}
-                        onChange={() =>
-                          setFieldValue('localLogin', !values.localLogin)
-                        }
-                      />
-                      <LabeledCheckbox
-                        id="mediaServerLogin"
-                        className="mt-4"
-                        label={intl.formatMessage(
-                          several
-                            ? messages.mediaServersLogin
-                            : messages.mediaServerLogin,
-                          mediaServerFormatValues
-                        )}
-                        description={intl.formatMessage(
-                          several
-                            ? messages.mediaServersLoginTip
-                            : messages.mediaServerLoginTip,
-                          mediaServerFormatValues
-                        )}
-                        onChange={() =>
-                          setFieldValue(
-                            'mediaServerLogin',
-                            !values.mediaServerLogin
-                          )
-                        }
-                      />
-                      {!values.mediaServerLogin && values.localLogin && (
-                        <div className="mt-4">
-                          <Alert
-                            title={intl.formatMessage(
-                              several
-                                ? messages.disabledMediaServersLoginWarning
-                                : messages.disabledMediaServerLoginWarning,
-                              {
-                                applicationTitle:
-                                  settings.currentSettings.applicationTitle,
-                                ...mediaServerFormatValues,
-                              }
-                            )}
-                            type="warning"
-                          />
-                        </div>
-                      )}
+                        )
+                  )}
+                  {'localLogin | mediaServerLogin' in errors ? (
+                    <div className="px-4 py-3 text-danger-text" role="alert">
+                      {errors['localLogin | mediaServerLogin'] as string}
                     </div>
-                  </div>
-                </div>
-
-                <div className="form-row">
-                  <label htmlFor="newPlexLogin" className="checkbox-label">
-                    {intl.formatMessage(
-                      several
+                  ) : (
+                    !values.mediaServerLogin && (
+                      <div className="px-4 pt-4">
+                        <Alert
+                          title={intl.formatMessage(
+                            several || !servers[0]
+                              ? messages.disabledMediaServersLoginWarning
+                              : messages.disabledMediaServerLoginWarning,
+                            {
+                              applicationTitle:
+                                settings.currentSettings.applicationTitle,
+                              ...mediaServerFormatValues,
+                            }
+                          )}
+                          type="warning"
+                        />
+                      </div>
+                    )
+                  )}
+                  {switchRow(
+                    'newPlexLogin',
+                    intl.formatMessage(
+                      several || !servers[0]
                         ? messages.newMediaServersLogin
                         : messages.newPlexLogin,
                       mediaServerFormatValues
-                    )}
-                    <span className="label-tip">
-                      {intl.formatMessage(
-                        several
-                          ? messages.newMediaServersLoginTip
-                          : messages.newPlexLoginTip,
-                        mediaServerFormatValues
-                      )}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="newPlexLogin"
-                      name="newPlexLogin"
-                      onChange={() => {
-                        setFieldValue('newPlexLogin', !values.newPlexLogin);
-                      }}
-                    />
+                    ),
+                    intl.formatMessage(
+                      several || !servers[0]
+                        ? messages.newMediaServersLoginTip
+                        : messages.newPlexLoginTip,
+                      mediaServerFormatValues
+                    )
+                  )}
+                  <SingleSignOn />
+                </SettingsGroup>
+
+                <section className="settings-group">
+                  <div className="settings-group-header">
+                    <h4 className="settings-group-title">
+                      {intl.formatMessage(messages.defaultPermissions)}
+                    </h4>
                   </div>
-                </div>
-                {plexConnected && (
-                  <div className="form-row">
-                    <label
-                      htmlFor="autoImportPlexUsers"
-                      className="checkbox-label"
-                    >
-                      {intl.formatMessage(messages.autoImportPlexUsers)}
-                      <span className="label-tip">
-                        {intl.formatMessage(messages.autoImportPlexUsersTip)}
-                      </span>
-                    </label>
-                    <div className="form-input-area">
-                      <Field
-                        type="checkbox"
-                        id="autoImportPlexUsers"
-                        name="autoImportPlexUsers"
-                        onChange={() => {
-                          setFieldValue(
-                            'autoImportPlexUsers',
-                            !values.autoImportPlexUsers
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-                <div className="form-row">
-                  <label
-                    htmlFor="removeUsersWithoutAccess"
-                    className="checkbox-label"
-                  >
-                    {intl.formatMessage(messages.removeUsersWithoutAccess)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.removeUsersWithoutAccessTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="removeUsersWithoutAccess"
-                      name="removeUsersWithoutAccess"
-                      onChange={() => {
+                  <SettingsPicker
+                    label={intl.formatMessage(messages.defaultPermissions)}
+                    choices={[
+                      ...DEFAULT_LEVELS,
+                      // Never offered here, but shown if it is the setting.
+                      ...(defaultLevel === 'admin' ? ['admin' as const] : []),
+                    ]
+                      .map((level) => ({
+                        value: level as Level | 'custom',
+                        label: intl.formatMessage(LEVEL_MESSAGES[level].label),
+                        description: intl.formatMessage(
+                          LEVEL_MESSAGES[level].description
+                        ),
+                      }))
+                      .concat({
+                        value: 'custom',
+                        label: intl.formatMessage(messages.custom),
+                        description: intl.formatMessage(
+                          messages.customDescription
+                        ),
+                      })}
+                    value={shownDefault}
+                    onChange={(choice) => {
+                      setCustomDefaults(choice === 'custom');
+                      if (choice !== 'custom') {
                         setFieldValue(
-                          'removeUsersWithoutAccess',
-                          !values.removeUsersWithoutAccess
+                          'defaultPermissions',
+                          withLevel(0, choice)
                         );
+                      }
+                    }}
+                  />
+                  {shownDefault === 'custom' && (
+                    <PermissionEdit
+                      withoutLevels
+                      currentPermission={values.defaultPermissions}
+                      onUpdate={(newPermissions) => {
+                        // Stays open if this happens to match a level.
+                        setCustomDefaults(true);
+                        setFieldValue('defaultPermissions', newPermissions);
                       }}
                     />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="personalApiKeys" className="checkbox-label">
-                    {intl.formatMessage(messages.personalApiKeys)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.personalApiKeysTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <input
-                      type="checkbox"
-                      id="personalApiKeys"
-                      checked={values.personalApiKeys !== 'off'}
-                      onChange={() =>
-                        // Turned on, it starts with the narrower choice.
-                        setFieldValue(
-                          'personalApiKeys',
-                          values.personalApiKeys === 'off' ? 'managers' : 'off'
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-                {values.personalApiKeys !== 'off' && (
+                  )}
+                </section>
+
+                <SettingsGroup
+                  title={intl.formatMessage(messages.limits)}
+                  description={intl.formatMessage(messages.limitsTip)}
+                >
                   <div className="form-row">
-                    <label htmlFor="personalApiKeysWho" className="text-label">
-                      {intl.formatMessage(messages.personalApiKeysWho)}
-                    </label>
-                    <div className="form-input-area">
-                      <div className="form-input-field">
-                        <Field
-                          as="select"
-                          id="personalApiKeysWho"
-                          name="personalApiKeys"
-                        >
-                          <option value="managers">
-                            {intl.formatMessage(
-                              messages.personalApiKeysManagers
-                            )}
-                          </option>
-                          <option value="everyone">
-                            {intl.formatMessage(
-                              messages.personalApiKeysEveryone
-                            )}
-                          </option>
-                        </Field>
-                      </div>
-                    </div>
-                  </div>
-                )}
-                <div className="form-row">
-                  <label htmlFor="movieQuotaLimit" className="text-label">
-                    {intl.formatMessage(messages.movieRequestLimitLabel)}
-                  </label>
-                  <div className="form-input-area">
-                    <QuotaSelector
-                      onChange={setFieldValue}
-                      dayFieldName="movieQuotaDays"
-                      limitFieldName="movieQuotaLimit"
-                      mediaType="movie"
-                      defaultDays={values.movieQuotaDays}
-                      defaultLimit={values.movieQuotaLimit}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="tvQuotaLimit" className="text-label">
-                    {intl.formatMessage(messages.tvRequestLimitLabel)}
-                  </label>
-                  <div className="form-input-area">
-                    <QuotaSelector
-                      onChange={setFieldValue}
-                      dayFieldName="tvQuotaDays"
-                      limitFieldName="tvQuotaLimit"
-                      mediaType="tv"
-                      defaultDays={values.tvQuotaDays}
-                      defaultLimit={values.tvQuotaLimit}
-                    />
-                  </div>
-                </div>
-                {musicReady && (
-                  <div className="form-row">
-                    <label htmlFor="musicQuotaLimit" className="text-label">
-                      {intl.formatMessage(messages.musicRequestLimitLabel)}
+                    <label htmlFor="movieQuotaLimit" className="text-label">
+                      {intl.formatMessage(globalMessages.movies)}
                     </label>
                     <div className="form-input-area">
                       <QuotaSelector
+                        label={intl.formatMessage(
+                          messages.movieRequestLimitLabel
+                        )}
                         onChange={setFieldValue}
-                        dayFieldName="musicQuotaDays"
-                        limitFieldName="musicQuotaLimit"
-                        mediaType="music"
-                        defaultDays={values.musicQuotaDays}
-                        defaultLimit={values.musicQuotaLimit}
+                        dayFieldName="movieQuotaDays"
+                        limitFieldName="movieQuotaLimit"
+                        mediaType="movie"
+                        defaultDays={values.movieQuotaDays}
+                        defaultLimit={values.movieQuotaLimit}
                       />
                     </div>
                   </div>
-                )}
-                <div className="form-row">
-                  <label htmlFor="overQuotaRequests" className="checkbox-label">
-                    {intl.formatMessage(messages.overQuotaRequests)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.overQuotaRequestsTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="overQuotaRequests"
-                      name="overQuotaRequests"
-                      onChange={() => {
-                        setFieldValue(
-                          'overQuotaRequests',
-                          !values.overQuotaRequests
-                        );
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="removedTitleRequests" className="text-label">
-                    {intl.formatMessage(messages.removedTitleRequests)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.removedTitleRequestsTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field
-                        as="select"
-                        id="removedTitleRequests"
-                        name="removedTitleRequests"
-                      >
-                        {(['off', 'approve', 'refuse'] as const).map((rule) => (
-                          <option key={rule} value={rule}>
-                            {intl.formatMessage(
-                              messages[`removedTitleRequests-${rule}`]
-                            )}
-                          </option>
-                        ))}
-                      </Field>
+                  <div className="form-row">
+                    <label htmlFor="tvQuotaLimit" className="text-label">
+                      {intl.formatMessage(globalMessages.tvshows)}
+                    </label>
+                    <div className="form-input-area">
+                      <QuotaSelector
+                        label={intl.formatMessage(messages.tvRequestLimitLabel)}
+                        onChange={setFieldValue}
+                        dayFieldName="tvQuotaDays"
+                        limitFieldName="tvQuotaLimit"
+                        mediaType="tv"
+                        defaultDays={values.tvQuotaDays}
+                        defaultLimit={values.tvQuotaLimit}
+                      />
                     </div>
                   </div>
-                </div>
-                {values.removedTitleRequests !== 'off' && (
+                  {musicReady && (
+                    <div className="form-row">
+                      <label htmlFor="musicQuotaLimit" className="text-label">
+                        {intl.formatMessage(globalMessages.music)}
+                      </label>
+                      <div className="form-input-area">
+                        <QuotaSelector
+                          label={intl.formatMessage(
+                            messages.musicRequestLimitLabel
+                          )}
+                          onChange={setFieldValue}
+                          dayFieldName="musicQuotaDays"
+                          limitFieldName="musicQuotaLimit"
+                          mediaType="music"
+                          defaultDays={values.musicQuotaDays}
+                          defaultLimit={values.musicQuotaLimit}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {switchRow(
+                    'overQuotaRequests',
+                    intl.formatMessage(messages.overQuotaRequests),
+                    intl.formatMessage(messages.overQuotaRequestsTip)
+                  )}
                   <div className="form-row">
-                    <label htmlFor="removedTitleTimes" className="text-label">
-                      {intl.formatMessage(messages.removedTitleTimes)}
+                    <label
+                      htmlFor="removedTitleRequests"
+                      className="text-label"
+                    >
+                      {intl.formatMessage(messages.removedTitleRequests)}
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.removedTitleRequestsTip)}
+                      </span>
                     </label>
                     <div className="form-input-area">
                       <div className="form-input-field">
                         <Field
                           as="select"
-                          id="removedTitleTimes"
-                          name="removedTitleTimes"
+                          id="removedTitleRequests"
+                          name="removedTitleRequests"
                         >
-                          {[1, 2, 3, 4, 5].map((count) => (
-                            <option key={count} value={count}>
-                              {intl.formatMessage(
-                                messages.removedTitleTimesValue,
-                                { count }
-                              )}
-                            </option>
-                          ))}
+                          {(['off', 'approve', 'refuse'] as const).map(
+                            (rule) => (
+                              <option key={rule} value={rule}>
+                                {intl.formatMessage(
+                                  messages[`removedTitleRequests-${rule}`]
+                                )}
+                              </option>
+                            )
+                          )}
                         </Field>
                       </div>
                     </div>
                   </div>
-                )}
-                <div
-                  role="group"
-                  aria-labelledby="watchlist-sync-label"
-                  className="form-group"
-                >
+                  {values.removedTitleRequests !== 'off' && (
+                    <div className="form-row">
+                      <label htmlFor="removedTitleTimes" className="text-label">
+                        {intl.formatMessage(messages.removedTitleTimes)}
+                      </label>
+                      <div className="form-input-area">
+                        <div className="form-input-field">
+                          <Field
+                            as="select"
+                            id="removedTitleTimes"
+                            name="removedTitleTimes"
+                          >
+                            {[1, 2, 3, 4, 5].map((count) => (
+                              <option key={count} value={count}>
+                                {intl.formatMessage(
+                                  messages.removedTitleTimesValue,
+                                  { count }
+                                )}
+                              </option>
+                            ))}
+                          </Field>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </SettingsGroup>
+
+                <SettingsGroup title={intl.formatMessage(messages.automatic)}>
+                  {plexConnected &&
+                    switchRow(
+                      'autoImportPlexUsers',
+                      intl.formatMessage(messages.autoImportPlexUsers),
+                      intl.formatMessage(messages.autoImportPlexUsersTip)
+                    )}
+                  {switchRow(
+                    'removeUsersWithoutAccess',
+                    intl.formatMessage(messages.removeUsersWithoutAccess),
+                    intl.formatMessage(messages.removeUsersWithoutAccessTip)
+                  )}
                   <div className="form-row">
-                    <span id="watchlist-sync-label" className="group-label">
+                    <label
+                      htmlFor="defaultWatchlistSync"
+                      className="text-label"
+                    >
                       {intl.formatMessage(messages.defaultWatchlistSync)}
                       <span className="label-tip">
                         {intl.formatMessage(messages.defaultWatchlistSyncTip)}
                       </span>
-                    </span>
-                    <div className="form-input-area max-w-lg">
-                      <LabeledCheckbox
-                        id="defaultWatchlistSyncMovies"
-                        label={intl.formatMessage(
-                          messages.defaultWatchlistSyncMovies
-                        )}
-                        description={intl.formatMessage(
-                          messages.defaultWatchlistSyncMoviesTip
-                        )}
-                        onChange={() =>
-                          setFieldValue(
-                            'defaultWatchlistSyncMovies',
-                            !values.defaultWatchlistSyncMovies
-                          )
-                        }
-                      />
-                      <LabeledCheckbox
-                        id="defaultWatchlistSyncTv"
-                        className="mt-4"
-                        label={intl.formatMessage(
-                          messages.defaultWatchlistSyncTv
-                        )}
-                        description={intl.formatMessage(
-                          messages.defaultWatchlistSyncTvTip
-                        )}
-                        onChange={() =>
-                          setFieldValue(
-                            'defaultWatchlistSyncTv',
-                            !values.defaultWatchlistSyncTv
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div
-                  role="group"
-                  aria-labelledby="group-label"
-                  className="form-group"
-                >
-                  <div className="form-row">
-                    <span id="group-label" className="group-label">
-                      {intl.formatMessage(messages.defaultPermissions)}
-                      <span className="label-tip">
-                        {intl.formatMessage(messages.defaultPermissionsTip)}
-                      </span>
-                    </span>
+                    </label>
                     <div className="form-input-area">
-                      <div className="max-w-lg">
-                        <PermissionEdit
-                          currentPermission={values.defaultPermissions}
-                          onUpdate={(newPermissions) =>
-                            setFieldValue('defaultPermissions', newPermissions)
-                          }
-                        />
+                      <div className="form-input-field">
+                        <select
+                          id="defaultWatchlistSync"
+                          value={watchlistSyncOf(
+                            values.defaultWatchlistSyncMovies,
+                            values.defaultWatchlistSyncTv
+                          )}
+                          onChange={(e) => {
+                            const choice = e.target.value;
+                            setFieldValue(
+                              'defaultWatchlistSyncMovies',
+                              choice === 'movies' || choice === 'both'
+                            );
+                            setFieldValue(
+                              'defaultWatchlistSyncTv',
+                              choice === 'series' || choice === 'both'
+                            );
+                          }}
+                        >
+                          <option value="off">
+                            {intl.formatMessage(messages.watchlistSyncOff)}
+                          </option>
+                          <option value="movies">
+                            {intl.formatMessage(globalMessages.movies)}
+                          </option>
+                          <option value="series">
+                            {intl.formatMessage(globalMessages.tvshows)}
+                          </option>
+                          <option value="both">
+                            {intl.formatMessage(messages.watchlistSyncBoth)}
+                          </option>
+                        </select>
                       </div>
                     </div>
                   </div>
-                </div>
+                  <div className="form-row">
+                    <label htmlFor="personalApiKeys" className="checkbox-label">
+                      {intl.formatMessage(messages.personalApiKeys)}
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.personalApiKeysTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <input
+                        type="checkbox"
+                        id="personalApiKeys"
+                        checked={values.personalApiKeys !== 'off'}
+                        onChange={() =>
+                          // Turned on, it starts with the narrower choice.
+                          setFieldValue(
+                            'personalApiKeys',
+                            values.personalApiKeys === 'off'
+                              ? 'managers'
+                              : 'off'
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                  {values.personalApiKeys !== 'off' && (
+                    <div className="form-row">
+                      <label
+                        htmlFor="personalApiKeysWho"
+                        className="text-label"
+                      >
+                        {intl.formatMessage(messages.personalApiKeysWho)}
+                      </label>
+                      <div className="form-input-area">
+                        <div className="form-input-field">
+                          <Field
+                            as="select"
+                            id="personalApiKeysWho"
+                            name="personalApiKeys"
+                          >
+                            <option value="managers">
+                              {intl.formatMessage(
+                                messages.personalApiKeysManagers
+                              )}
+                            </option>
+                            <option value="everyone">
+                              {intl.formatMessage(
+                                messages.personalApiKeysEveryone
+                              )}
+                            </option>
+                          </Field>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </SettingsGroup>
+
+                {servers.length > 0 && (
+                  <SettingsGroup
+                    title={intl.formatMessage(messages.importUsers)}
+                    description={intl.formatMessage(messages.importUsersTip)}
+                  >
+                    {servers.map((server) => (
+                      <SettingsLinkRow
+                        key={server.kind}
+                        title={intl.formatMessage(messages.importFrom, {
+                          mediaServerName: SERVER_NAMES[server.kind],
+                        })}
+                        onClick={() => setImporting(server.kind)}
+                      />
+                    ))}
+                  </SettingsGroup>
+                )}
                 <SaveBar>
                   <div className="flex justify-end">
                     <span className="ml-3 inline-flex rounded-md shadow-xs">
@@ -665,35 +681,6 @@ const SettingsUsers = () => {
           }}
         </Formik>
       </div>
-      {servers.length > 0 && (
-        <>
-          <div className="mt-10 mb-6">
-            <h3 className="heading">
-              {intl.formatMessage(messages.importUsers)}
-            </h3>
-            <p className="description">
-              {intl.formatMessage(messages.importUsersTip)}
-            </p>
-          </div>
-          <div className="section flex flex-wrap gap-3">
-            {servers.map((server) => (
-              <Button
-                key={server.kind}
-                type="button"
-                onClick={() => setImporting(server.kind)}
-              >
-                <InboxArrowDownIcon />
-                <span>
-                  {intl.formatMessage(messages.importFrom, {
-                    mediaServerName: SERVER_NAMES[server.kind],
-                  })}
-                </span>
-              </Button>
-            ))}
-          </div>
-        </>
-      )}
-      <SingleSignOn />
       <Transition
         as="div"
         show={!!importing}

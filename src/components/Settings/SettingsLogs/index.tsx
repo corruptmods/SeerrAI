@@ -1,10 +1,9 @@
 import LogExplain from '@app/components/Ai/LogExplain';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
-import Table from '@app/components/Common/Table';
+import { SettingsState } from '@app/components/Common/SettingsCards';
 import Tooltip from '@app/components/Common/Tooltip';
 import useDebouncedState from '@app/hooks/useDebouncedState';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
@@ -19,7 +18,6 @@ import {
   ChevronRightIcon,
   ClipboardDocumentIcon,
   DocumentMagnifyingGlassIcon,
-  FunnelIcon,
   MagnifyingGlassIcon,
   PauseIcon,
   PlayIcon,
@@ -37,6 +35,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Settings.SettingsLogs', {
   pagination: 'Pagination',
   logs: 'Logs',
+  viewLogs: 'What Seerr AI did, newest first.',
   logsDescription:
     'You can also view these logs directly via <code>stdout</code>, or in <code>{appDataPath}/logs/seerr.log</code>.',
   time: 'Timestamp',
@@ -56,6 +55,27 @@ const messages = defineMessages('components.Settings.SettingsLogs', {
   copiedLogMessage: 'Copied log message to clipboard.',
   viewdetails: 'View Details',
 });
+
+const LEVELS = {
+  debug: { tone: 'off', name: messages.filterDebug },
+  info: { tone: 'good', name: messages.filterInfo },
+  warn: { tone: 'warning', name: messages.filterWarn },
+  error: { tone: 'bad', name: messages.filterError },
+} as const;
+
+/** How serious an entry is, as a coloured word. */
+const LogLevel = ({ level }: { level: string }) => {
+  const intl = useIntl();
+  const known = LEVELS[level as keyof typeof LEVELS];
+  return (
+    <SettingsState tone={known?.tone ?? 'off'}>
+      {known ? intl.formatMessage(known.name) : level.toUpperCase()}
+    </SettingsState>
+  );
+};
+
+const ROW_BUTTON =
+  'flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-raised/60 hover:text-strong focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500';
 
 type Filter = 'debug' | 'info' | 'warn' | 'error';
 
@@ -130,6 +150,16 @@ const SettingsLogs = () => {
     });
   };
 
+  const logTime = (timestamp?: string) =>
+    intl.formatDate(timestamp, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+
   // Error page only when nothing has loaded.
   if (!data && error) {
     return <ErrorPage statusCode={500} />;
@@ -175,14 +205,7 @@ const SettingsLogs = () => {
                 </div>
                 <div className="mb-1 text-sm leading-5 font-medium text-gray-400 sm:mt-2">
                   <div className="flex max-w-lg items-center">
-                    {intl.formatDate(activeLog.log?.timestamp, {
-                      year: 'numeric',
-                      month: 'short',
-                      day: '2-digit',
-                      hour: 'numeric',
-                      minute: 'numeric',
-                      second: 'numeric',
-                    })}
+                    {logTime(activeLog.log?.timestamp)}
                   </div>
                 </div>
               </div>
@@ -192,19 +215,7 @@ const SettingsLogs = () => {
                 </div>
                 <div className="mb-1 text-sm leading-5 font-medium text-gray-400 sm:mt-2">
                   <div className="flex max-w-lg items-center">
-                    <Badge
-                      badgeType={
-                        activeLog.log?.level === 'error'
-                          ? 'danger'
-                          : activeLog.log?.level === 'warn'
-                            ? 'warning'
-                            : activeLog.log?.level === 'info'
-                              ? 'success'
-                              : 'default'
-                      }
-                    >
-                      {activeLog.log?.level.toUpperCase()}
-                    </Badge>
+                    {activeLog.log && <LogLevel level={activeLog.log.level} />}
                   </div>
                 </div>
               </div>
@@ -254,6 +265,7 @@ const SettingsLogs = () => {
       <div className="mb-2">
         <h3 className="heading">{intl.formatMessage(messages.logs)}</h3>
         <p className="description">
+          {intl.formatMessage(messages.viewLogs)}{' '}
           {intl.formatMessage(messages.logsDescription, {
             code: (msg: React.ReactNode) => (
               <code className="bg-gray-800/50 wrap-break-word whitespace-normal">
@@ -263,15 +275,14 @@ const SettingsLogs = () => {
             appDataPath: appData ? appData.appDataPath : '/app/config',
           })}
         </p>
-        <div className="mt-2 flex grow flex-col sm:grow-0 sm:flex-row sm:justify-end">
-          <div className="mb-2 flex grow sm:mr-2 sm:mb-0 md:grow-0">
-            <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
-              <MagnifyingGlassIcon className="h-6 w-6" />
-            </span>
+        <div className="mt-6 flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-0 flex-[1_1_100%] sm:flex-1">
+            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="text"
               aria-label={intl.formatMessage(globalMessages.search)}
-              className="rounded-r-only"
+              placeholder={intl.formatMessage(globalMessages.search)}
+              className="w-full pl-9!"
               value={searchFilter}
               onChange={(e) => {
                 setSearchFilter(e.target.value as string);
@@ -279,233 +290,173 @@ const SettingsLogs = () => {
               }}
             />
           </div>
-          <div className="mb-2 flex flex-1 flex-row justify-between sm:mb-0 sm:flex-none">
-            <Button
-              className="mr-2 flex grow"
-              buttonType={refreshInterval ? 'default' : 'primary'}
-              onClick={() => toggleLogs()}
-            >
-              {refreshInterval ? <PauseIcon /> : <PlayIcon />}
-              <span>
-                {intl.formatMessage(
-                  refreshInterval ? messages.pauseLogs : messages.resumeLogs
-                )}
-              </span>
-            </Button>
-            <div className="flex grow">
-              <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
-                <FunnelIcon className="h-6 w-6" />
-              </span>
-              <select
-                id="filter"
-                aria-label={intl.formatMessage(globalMessages.filterBy)}
-                name="filter"
-                onChange={(e) => {
-                  setCurrentFilter(e.target.value as Filter);
-                  router.push(router.pathname);
-                }}
-                value={currentFilter}
-                className="rounded-r-only"
-              >
-                <option value="debug">
-                  {intl.formatMessage(messages.filterDebug)}
-                </option>
-                <option value="info">
-                  {intl.formatMessage(messages.filterInfo)}
-                </option>
-                <option value="warn">
-                  {intl.formatMessage(messages.filterWarn)}
-                </option>
-                <option value="error">
-                  {intl.formatMessage(messages.filterError)}
-                </option>
-              </select>
-            </div>
-          </div>
+          <select
+            id="filter"
+            aria-label={intl.formatMessage(globalMessages.filterBy)}
+            name="filter"
+            onChange={(e) => {
+              setCurrentFilter(e.target.value as Filter);
+              router.push(router.pathname);
+            }}
+            value={currentFilter}
+            className="w-auto! flex-1 sm:flex-none"
+          >
+            <option value="debug">
+              {intl.formatMessage(messages.filterDebug)}
+            </option>
+            <option value="info">
+              {intl.formatMessage(messages.filterInfo)}
+            </option>
+            <option value="warn">
+              {intl.formatMessage(messages.filterWarn)}
+            </option>
+            <option value="error">
+              {intl.formatMessage(messages.filterError)}
+            </option>
+          </select>
+          <Button
+            className="flex-1 sm:flex-none"
+            buttonType={refreshInterval ? 'default' : 'primary'}
+            onClick={() => toggleLogs()}
+          >
+            {refreshInterval ? <PauseIcon /> : <PlayIcon />}
+            <span>
+              {intl.formatMessage(
+                refreshInterval ? messages.pauseLogs : messages.resumeLogs
+              )}
+            </span>
+          </Button>
         </div>
-        <Table>
-          <thead>
-            <tr>
-              <Table.TH>{intl.formatMessage(messages.time)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.level)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.label)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.message)}</Table.TH>
-              <Table.TH />
-            </tr>
-          </thead>
-          <Table.TBody>
-            {!data ? (
-              <tr>
-                <Table.TD colSpan={5} noPadding>
-                  <LoadingSpinner />
-                </Table.TD>
-              </tr>
-            ) : (
-              data.results.map((row: LogMessage, index: number) => {
-                return (
-                  <tr key={`log-list-${index}`}>
-                    <Table.TD className="text-gray-300">
-                      {intl.formatDate(row.timestamp, {
-                        year: 'numeric',
-                        month: 'short',
-                        day: '2-digit',
-                        hour: 'numeric',
-                        minute: 'numeric',
-                        second: 'numeric',
-                      })}
-                    </Table.TD>
-                    <Table.TD className="text-gray-300">
-                      <Badge
-                        badgeType={
-                          row.level === 'error'
-                            ? 'danger'
-                            : row.level === 'warn'
-                              ? 'warning'
-                              : row.level === 'info'
-                                ? 'success'
-                                : 'default'
-                        }
-                      >
-                        {row.level.toUpperCase()}
-                      </Badge>
-                    </Table.TD>
-                    <Table.TD className="text-gray-300">
-                      {row.label ?? ''}
-                    </Table.TD>
-                    <Table.TD className="text-gray-300">{row.message}</Table.TD>
-                    <Table.TD className="-m-1 flex flex-wrap items-center justify-end">
-                      {row.data && (
-                        <Tooltip
-                          content={intl.formatMessage(messages.viewdetails)}
-                        >
-                          <Button
-                            buttonSize="sm"
-                            buttonType="primary"
-                            onClick={() =>
-                              setActiveLog({ log: row, isOpen: true })
-                            }
-                            className="m-1"
-                          >
-                            <DocumentMagnifyingGlassIcon className="icon-md" />
-                          </Button>
-                        </Tooltip>
-                      )}
-                      <Tooltip
-                        content={intl.formatMessage(messages.copyToClipboard)}
-                      >
-                        <Button
-                          buttonType="primary"
-                          buttonSize="sm"
-                          onClick={() => copyLogString(row)}
-                          className="m-1"
-                        >
-                          <ClipboardDocumentIcon className="icon-md" />
-                        </Button>
-                      </Tooltip>
-                    </Table.TD>
-                  </tr>
-                );
-              })
-            )}
-
-            {data?.results.length === 0 && (
-              <tr className="relative h-24 p-2 text-strong">
-                <Table.TD colSpan={5} noPadding>
-                  <div className="flex w-screen flex-col items-center justify-center p-6 md:w-full">
-                    <span className="text-base">
-                      {intl.formatMessage(globalMessages.noresults)}
-                    </span>
-                    {currentFilter !== 'debug' && (
-                      <div className="mt-4">
-                        <Button
-                          buttonSize="sm"
-                          buttonType="primary"
-                          onClick={() => setCurrentFilter('debug')}
-                        >
-                          {intl.formatMessage(messages.showall)}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </Table.TD>
-              </tr>
-            )}
-            <tr className="bg-gray-700">
-              <Table.TD colSpan={5} noPadding>
-                <nav
-                  className="space-y-3 space-x-4 flex w-screen flex-col items-center px-6 py-3 sm:space-y-0 sm:flex-row md:w-full"
-                  aria-label={intl.formatMessage(messages.pagination)}
+        <div className="settings-card mt-4">
+          {!data ? (
+            <LoadingSpinner />
+          ) : data.results.length === 0 ? (
+            <div className="flex flex-col items-center justify-center p-8">
+              <span>{intl.formatMessage(globalMessages.noresults)}</span>
+              {currentFilter !== 'debug' && (
+                <Button
+                  className="mt-4"
+                  buttonSize="sm"
+                  buttonType="primary"
+                  onClick={() => setCurrentFilter('debug')}
                 >
-                  <div className="hidden lg:flex lg:flex-1">
-                    <p className="text-sm">
-                      {(data?.results.length ?? 0) > 0 &&
-                        intl.formatMessage(globalMessages.showingresults, {
-                          from: pageIndex * currentPageSize + 1,
-                          to:
-                            (data?.results.length ?? 0 < currentPageSize)
-                              ? pageIndex * currentPageSize +
-                                (data?.results.length ?? 0)
-                              : (pageIndex + 1) * currentPageSize,
-                          total: data?.pageInfo.results ?? 0,
-                          strong: (msg: React.ReactNode) => (
-                            <span className="font-medium">{msg}</span>
-                          ),
-                        })}
+                  {intl.formatMessage(messages.showall)}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <ul>
+              {data.results.map((row: LogMessage, index: number) => (
+                <li
+                  key={`log-list-${index}`}
+                  className="flex items-start gap-3 border-subtle/70 px-4 py-2.5 not-first:border-t sm:px-[1.125rem]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.8125rem] text-muted">
+                      <LogLevel level={row.level} />
+                      {row.label && <span>{row.label}</span>}
+                      <time dateTime={row.timestamp} className="sm:ml-auto">
+                        {logTime(row.timestamp)}
+                      </time>
+                    </div>
+                    <p className="mt-0.5 text-sm wrap-anywhere text-gray-200">
+                      {row.message}
                     </p>
                   </div>
-                  <div className="flex justify-center sm:flex-1 sm:justify-start md:justify-center">
-                    <span className="-mt-3 items-center text-sm sm:mt-0 sm:-ml-4 md:ml-0">
-                      {intl.formatMessage(globalMessages.resultsperpage, {
-                        pageSize: (
-                          <select
-                            id="pageSize"
-                            aria-label={intl.formatMessage(
-                              globalMessages.pageSize
-                            )}
-                            name="pageSize"
-                            onChange={(e) => {
-                              setCurrentPageSize(Number(e.target.value));
-                              router
-                                .push(router.pathname)
-                                .then(() => window.scrollTo(0, 0));
-                            }}
-                            value={currentPageSize}
-                            className="short inline"
-                          >
-                            <option value="10">10</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                          </select>
-                        ),
-                      })}
-                    </span>
-                  </div>
-                  <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
-                    <Button
-                      disabled={!hasPrevPage}
-                      onClick={() =>
-                        updateQueryParams('page', (page - 1).toString())
-                      }
+                  <div className="-mr-1.5 flex w-16 flex-none items-center justify-end">
+                    {row.data && (
+                      <Tooltip
+                        content={intl.formatMessage(messages.viewdetails)}
+                      >
+                        <button
+                          type="button"
+                          className={ROW_BUTTON}
+                          aria-label={intl.formatMessage(messages.viewdetails)}
+                          onClick={() =>
+                            setActiveLog({ log: row, isOpen: true })
+                          }
+                        >
+                          <DocumentMagnifyingGlassIcon className="h-5 w-5" />
+                        </button>
+                      </Tooltip>
+                    )}
+                    <Tooltip
+                      content={intl.formatMessage(messages.copyToClipboard)}
                     >
-                      <ChevronLeftIcon />
-                      <span>{intl.formatMessage(globalMessages.previous)}</span>
-                    </Button>
-                    <Button
-                      disabled={!hasNextPage}
-                      onClick={() =>
-                        updateQueryParams('page', (page + 1).toString())
-                      }
-                    >
-                      <span>{intl.formatMessage(globalMessages.next)}</span>
-                      <ChevronRightIcon />
-                    </Button>
+                      <button
+                        type="button"
+                        className={ROW_BUTTON}
+                        aria-label={intl.formatMessage(
+                          messages.copyToClipboard
+                        )}
+                        onClick={() => copyLogString(row)}
+                      >
+                        <ClipboardDocumentIcon className="h-5 w-5" />
+                      </button>
+                    </Tooltip>
                   </div>
-                </nav>
-              </Table.TD>
-            </tr>
-          </Table.TBody>
-        </Table>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <nav
+          className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 text-sm text-muted"
+          aria-label={intl.formatMessage(messages.pagination)}
+        >
+          <p className="hidden lg:block">
+            {(data?.results.length ?? 0) > 0 &&
+              intl.formatMessage(globalMessages.showingresults, {
+                from: pageIndex * currentPageSize + 1,
+                to: pageIndex * currentPageSize + (data?.results.length ?? 0),
+                total: data?.pageInfo.results ?? 0,
+                strong: (msg: React.ReactNode) => (
+                  <span className="font-medium">{msg}</span>
+                ),
+              })}
+          </p>
+          <span>
+            {intl.formatMessage(globalMessages.resultsperpage, {
+              pageSize: (
+                <select
+                  key="pageSize"
+                  id="pageSize"
+                  aria-label={intl.formatMessage(globalMessages.pageSize)}
+                  name="pageSize"
+                  onChange={(e) => {
+                    setCurrentPageSize(Number(e.target.value));
+                    router
+                      .push(router.pathname)
+                      .then(() => window.scrollTo(0, 0));
+                  }}
+                  value={currentPageSize}
+                  className="short inline"
+                >
+                  <option value="10">10</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              ),
+            })}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              disabled={!hasPrevPage}
+              onClick={() => updateQueryParams('page', (page - 1).toString())}
+            >
+              <ChevronLeftIcon />
+              <span>{intl.formatMessage(globalMessages.previous)}</span>
+            </Button>
+            <Button
+              disabled={!hasNextPage}
+              onClick={() => updateQueryParams('page', (page + 1).toString())}
+            >
+              <span>{intl.formatMessage(globalMessages.next)}</span>
+              <ChevronRightIcon />
+            </Button>
+          </div>
+        </nav>
       </div>
     </>
   );

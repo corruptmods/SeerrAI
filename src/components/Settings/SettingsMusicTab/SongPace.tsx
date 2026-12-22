@@ -1,3 +1,8 @@
+import {
+  SettingsGroup,
+  SettingsMore,
+  SettingsRow,
+} from '@app/components/Common/SettingsCards';
 import defineMessages from '@app/utils/defineMessages';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR from 'swr';
@@ -33,7 +38,6 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
     'Searches up to {songs} songs of an album and tries {sharers} sharers before skipping Soulseek',
   soulseekOff: 'Not set up (Settings → Services)',
   limit: 'Limit',
-  now: 'Now',
 });
 
 interface Pace {
@@ -68,23 +72,24 @@ const Row = ({
   note?: string;
 }) => {
   const intl = useIntl();
+  // With nothing in use to show, the limit is the row.
+  if (now === undefined && !note) {
+    return <SettingsRow title={title} description={limit} />;
+  }
   return (
-    <li className="rounded-lg p-4 ring-1 ring-gray-700">
-      <div className="font-medium text-strong">{title}</div>
-      <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-        <dt className="text-gray-500">{intl.formatMessage(messages.limit)}</dt>
-        <dd className="text-gray-300">{limit}</dd>
-        {now !== undefined && (
-          <>
-            <dt className="text-gray-500">
-              {intl.formatMessage(messages.now)}
-            </dt>
-            <dd className="text-gray-300">{now}</dd>
-          </>
-        )}
-      </dl>
-      {note && <p className="mt-2 text-sm text-gray-400">{note}</p>}
-    </li>
+    <SettingsMore title={title} description={now ?? limit}>
+      {now !== undefined && (
+        <SettingsRow
+          title={intl.formatMessage(messages.limit)}
+          description={limit}
+        />
+      )}
+      {note && (
+        <p className="px-4 py-3 text-[0.8125rem] text-muted sm:px-[1.125rem]">
+          {note}
+        </p>
+      )}
+    </SettingsMore>
   );
 };
 
@@ -106,95 +111,90 @@ const SongPace = () => {
     : null;
 
   return (
-    <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.pace)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.paceDescription)}
-        </p>
-      </div>
-      <ul className="section grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-2">
-        <Row
-          title={intl.formatMessage(messages.matching)}
-          limit={intl.formatMessage(messages.matchingLimit, {
-            perPass: matching.perPass,
-          })}
-          now={intl.formatMessage(messages.matchingNow, {
-            count: matching.waiting,
-          })}
-          note={intl.formatMessage(messages.matchingRetry, {
-            days: matching.unmatchedRetryDays,
-          })}
-        />
-        <Row
-          title={intl.formatMessage(messages.singles)}
-          limit={intl.formatMessage(messages.singlesLimit, {
-            count: singles.searchesPerMinute,
-          })}
-          note={intl.formatMessage(messages.singlesNow)}
-        />
-        <Row
-          title={intl.formatMessage(messages.albums)}
-          limit={intl.formatMessage(messages.albumsLimit, {
-            open: albums.releasesOpened,
-            packs: albums.packsRead,
-          })}
-          now={
-            <>
-              {intl.formatMessage(messages.albumsNow, {
-                searching: albums.searching,
-                later: albums.waitingToSearchAgain,
-              })}
-              {next !== null && (
-                <span className="block text-gray-400">
-                  {intl.formatMessage(messages.albumsNext, {
-                    when:
-                      next < 60 ? (
-                        <FormattedRelativeTime
-                          value={Math.max(1, next)}
-                          unit="minute"
-                        />
-                      ) : (
-                        <FormattedRelativeTime
-                          value={Math.round(next / 60)}
-                          unit="hour"
-                        />
-                      ),
-                  })}
-                </span>
-              )}
-            </>
-          }
-          note={intl.formatMessage(messages.albumsAgain, {
-            hours: intl.formatList(albums.searchAgainHours.map(String), {
-              type: 'conjunction',
-            }),
-          })}
-        />
-        <Row
-          title={intl.formatMessage(messages.downloads)}
-          limit={intl.formatMessage(messages.downloadsLimit, {
-            slots: downloads.slots,
-          })}
-          now={intl.formatMessage(messages.downloadsNow, {
-            downloading: downloads.downloading,
-            waiting: downloads.waitingForSlot,
-            importing: downloads.importing,
-          })}
-        />
-        <Row
-          title={intl.formatMessage(messages.soulseek)}
-          limit={
-            soulseek.on
-              ? intl.formatMessage(messages.soulseekLimit, {
-                  songs: soulseek.songsSearched,
-                  sharers: soulseek.sharersTried,
-                })
-              : intl.formatMessage(messages.soulseekOff)
-          }
-        />
-      </ul>
-    </>
+    <SettingsGroup
+      title={intl.formatMessage(messages.pace)}
+      description={intl.formatMessage(messages.paceDescription)}
+    >
+      <Row
+        title={intl.formatMessage(messages.matching)}
+        limit={intl.formatMessage(messages.matchingLimit, {
+          perPass: matching.perPass,
+        })}
+        now={intl.formatMessage(messages.matchingNow, {
+          count: matching.waiting,
+        })}
+        note={intl.formatMessage(messages.matchingRetry, {
+          days: matching.unmatchedRetryDays,
+        })}
+      />
+      <Row
+        title={intl.formatMessage(messages.singles)}
+        limit={intl.formatMessage(messages.singlesLimit, {
+          count: singles.searchesPerMinute,
+        })}
+        note={intl.formatMessage(messages.singlesNow)}
+      />
+      <Row
+        title={intl.formatMessage(messages.albums)}
+        limit={intl.formatMessage(messages.albumsLimit, {
+          open: albums.releasesOpened,
+          packs: albums.packsRead,
+        })}
+        now={
+          <>
+            {intl.formatMessage(messages.albumsNow, {
+              searching: albums.searching,
+              later: albums.waitingToSearchAgain,
+            })}
+            {next !== null && (
+              <span className="block">
+                {intl.formatMessage(messages.albumsNext, {
+                  when:
+                    next < 60 ? (
+                      <FormattedRelativeTime
+                        value={Math.max(1, next)}
+                        unit="minute"
+                      />
+                    ) : (
+                      <FormattedRelativeTime
+                        value={Math.round(next / 60)}
+                        unit="hour"
+                      />
+                    ),
+                })}
+              </span>
+            )}
+          </>
+        }
+        note={intl.formatMessage(messages.albumsAgain, {
+          hours: intl.formatList(albums.searchAgainHours.map(String), {
+            type: 'conjunction',
+          }),
+        })}
+      />
+      <Row
+        title={intl.formatMessage(messages.downloads)}
+        limit={intl.formatMessage(messages.downloadsLimit, {
+          slots: downloads.slots,
+        })}
+        now={intl.formatMessage(messages.downloadsNow, {
+          downloading: downloads.downloading,
+          waiting: downloads.waitingForSlot,
+          importing: downloads.importing,
+        })}
+      />
+      <Row
+        title={intl.formatMessage(messages.soulseek)}
+        limit={
+          soulseek.on
+            ? intl.formatMessage(messages.soulseekLimit, {
+                songs: soulseek.songsSearched,
+                sharers: soulseek.sharersTried,
+              })
+            : intl.formatMessage(messages.soulseekOff)
+        }
+      />
+    </SettingsGroup>
   );
 };
 

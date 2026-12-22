@@ -9367,6 +9367,30 @@ paths:
                             type: number
                           changes:
                             type: number
+  /settings/health/services:
+    get:
+      summary: Whether each connected service answers
+      description: Admin only. The service checks from Health, without what each reported.
+      tags:
+        - settings
+      responses:
+        '200':
+          description: One entry per connected service
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      example: radarr:0
+                    status:
+                      type: string
+                      enum: [ok, warning, error]
+                    reachable:
+                      type: boolean
   /settings/health/resources:
     get:
       summary: What Seerr's own container is using
@@ -10814,6 +10838,15 @@ paths:
                               type: number
                             vsize:
                               type: number
+  /settings/cache/images/flush:
+    post:
+      summary: Clear the image cache
+      description: Deletes every cached image. They are fetched again when next shown.
+      tags:
+        - settings
+      responses:
+        '204':
+          description: 'Image cache cleared'
   /settings/cache/{cacheId}/flush:
     post:
       summary: Flush a specific cache
@@ -10898,6 +10931,32 @@ paths:
                     timestamp:
                       type: string
                       example: '2020-12-15T16:20:00.069Z'
+  /settings/notifications:
+    get:
+      summary: Which notification agents are on
+      description: Each agent, whether it is on and how many kinds of notification it sends. Their settings are at their own addresses.
+      tags:
+        - settings
+      responses:
+        '200':
+          description: The agents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      example: email
+                    enabled:
+                      type: boolean
+                    types:
+                      type: number
+                    host:
+                      type: string
+                      description: Email only. The mail server.
   /settings/notifications/email:
     get:
       summary: Get email notification settings

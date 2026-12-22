@@ -16,7 +16,7 @@ Sonarr needs v4 or later (custom formats). Sonarr v5 keeps file sizes on each pr
 
 ## Setting up a server
 
-1. Pick the server under **Servers** and turn on **Manage this server**.
+1. Pick the server under **Servers** and press **Manage**.
 2. Under **Presets**, choose where each comes from: **Seerr AI**, **TRaSH Guides**, or **Off** (not created). The presets are SD, 720p, 1080p, 1080p Remux, 2160p, 2160p Remux and Anime. A 4K server starts with 2160p; others with 1080p and Anime. **New requests use** picks the one new requests get (2160p on a 4K server, else 1080p, to start).
    Each preset that's on has its own **File size** (see [File size](#file-size)).
 3. Set the **Adjustments** (below), or **Copy from another server**.

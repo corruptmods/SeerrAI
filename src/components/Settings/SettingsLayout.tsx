@@ -233,6 +233,11 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
   const narrow = useMediaQuery('(max-width: 1023px)');
   usePrefetchRoutes(ROUTES);
   const atList = pathname === '/settings';
+  // A page opened from another, such as one media server's, leads back to it.
+  const parent = GROUPS.flatMap(({ pages }) => pages).find(
+    ({ route, regex }) => regex.test(pathname) && pathname !== route
+  );
+  const back = atList ? undefined : (parent ?? { route: '/settings' });
 
   return (
     <>
@@ -277,13 +282,17 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
           className={`min-w-0 text-strong ${atList ? 'hidden lg:block' : ''}`}
           data-seerr="settings"
         >
-          {!atList && (
+          {back && (
             <Link
-              href="/settings"
-              className="mb-3 -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm font-medium text-muted hover:text-strong lg:hidden"
+              href={back.route}
+              className={`mb-3 -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 text-sm font-medium text-muted hover:text-strong ${
+                parent ? '' : 'lg:hidden'
+              }`}
             >
               <ArrowLeftIcon className="h-4 w-4" aria-hidden="true" />
-              {intl.formatMessage(globalMessages.settings)}
+              {intl.formatMessage(
+                parent ? messages[parent.text] : globalMessages.settings
+              )}
             </Link>
           )}
           {children}

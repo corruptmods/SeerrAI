@@ -420,6 +420,36 @@ class ImageProxy {
     return 0;
   }
 
+  /** Deletes every cached image; they are fetched again when next shown. */
+  public static async clearAll(): Promise<void> {
+    const sources = await promises
+      .readdir(baseCacheDirectory)
+      .catch((e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') {
+          return [];
+        }
+        throw e;
+      });
+    for (const source of sources) {
+      const sourceDir = join(baseCacheDirectory, source);
+      const names = await promises.readdir(sourceDir).catch(() => []);
+      for (let i = 0; i < names.length; i += 50) {
+        await Promise.all(
+          names.slice(i, i + 50).map((name) =>
+            promises.rm(join(sourceDir, name), {
+              recursive: true,
+              force: true,
+            })
+          )
+        );
+      }
+    }
+    ImageProxy.knownSize = undefined;
+    ImageProxy.touched.clear();
+    ImageProxy.missing.clear();
+    logger.info('Cleared the image cache', { label: 'Image Cache' });
+  }
+
   /** Last measured cache size plus writes since. */
   private static knownSize: number | undefined;
   private static trimming: Promise<void> | undefined;

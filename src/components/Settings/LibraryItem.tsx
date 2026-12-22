@@ -1,4 +1,4 @@
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import SlideCheckbox from '@app/components/Common/SlideCheckbox';
 
 interface LibraryItemProps {
   isEnabled?: boolean;
@@ -6,60 +6,18 @@ interface LibraryItemProps {
   onToggle: () => void;
 }
 
-const LibraryItem = ({ isEnabled, name, onToggle }: LibraryItemProps) => {
-  return (
-    <li className="col-span-1 flex rounded-md shadow-xs">
-      <div className="flex min-w-0 flex-1 items-center justify-between rounded-md border-t border-r border-b border-gray-700 bg-gray-600">
-        <div className="min-w-0 flex-1 cursor-default px-4 py-6 text-sm leading-5 wrap-break-word">
-          {name}
-        </div>
-        <div className="shrink-0 pr-2">
-          <span
-            role="checkbox"
-            tabIndex={0}
-            aria-checked={isEnabled}
-            aria-label={name}
-            onClick={() => onToggle()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onToggle();
-              }
-            }}
-            className={`${
-              isEnabled ? 'bg-indigo-600' : 'bg-gray-700'
-            } relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:ring-3 focus:outline-hidden`}
-          >
-            <span
-              aria-hidden="true"
-              className={`${
-                isEnabled ? 'translate-x-5' : 'translate-x-0'
-              } relative inline-block h-5 w-5 rounded-full bg-white shadow-sm transition duration-200 ease-in-out`}
-            >
-              <span
-                className={`${
-                  isEnabled
-                    ? 'opacity-0 duration-100 ease-out'
-                    : 'opacity-100 duration-200 ease-in'
-                } absolute inset-0 flex h-full w-full items-center justify-center transition-opacity`}
-              >
-                <XMarkIcon className="h-3 w-3 text-gray-400" />
-              </span>
-              <span
-                className={`${
-                  isEnabled
-                    ? 'opacity-100 duration-200 ease-in'
-                    : 'opacity-0 duration-100 ease-out'
-                } absolute inset-0 flex h-full w-full items-center justify-center transition-opacity`}
-              >
-                <CheckIcon className="h-3 w-3 text-indigo-600" />
-              </span>
-            </span>
-          </span>
-        </div>
-      </div>
-    </li>
-  );
-};
+/** One library and its switch: a row of a `settings-card` list. */
+const LibraryItem = ({ isEnabled, name, onToggle }: LibraryItemProps) => (
+  <li className="settings-row">
+    <span className="settings-row-text">
+      <span className="settings-row-title">{name}</span>
+    </span>
+    <SlideCheckbox
+      checked={!!isEnabled}
+      label={name}
+      onClick={() => onToggle()}
+    />
+  </li>
+);
 
 export default LibraryItem;

@@ -1,25 +1,20 @@
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
-import LibraryItem from '@app/components/Settings/LibraryItem';
+import LibraryList from '@app/components/Settings/LibraryList';
+import LibraryScan from '@app/components/Settings/LibraryScan';
 import MusicLibraries, {
   musicLibrariesKey,
 } from '@app/components/Settings/MusicLibraries';
-import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
-import {
-  ArrowPathIcon,
-  MagnifyingGlassIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/solid';
+import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import type { PlexDevice } from '@server/interfaces/api/plexInterfaces';
 import type { PlexSettings } from '@server/lib/settings';
 import axios from 'axios';
@@ -33,7 +28,6 @@ import * as Yup from 'yup';
 
 const messages = defineMessages('components.Settings', {
   plex: 'Plex',
-  plexsettings: 'Plex Settings',
   plexsettingsDescription:
     'Seerr AI scans your Plex libraries to see what’s available.',
   serverpreset: 'Server',
@@ -87,20 +81,6 @@ const messages = defineMessages('components.Settings', {
     'Seerr AI is not connected to Plex. Connect it under <MediaServersLink>Media Servers</MediaServersLink>.',
 });
 
-interface Library {
-  id: string;
-  name: string;
-  enabled: boolean;
-}
-
-interface SyncStatus {
-  running: boolean;
-  progress: number;
-  total: number;
-  currentLibrary?: Library;
-  libraries: Library[];
-}
-
 interface PresetServerDisplay {
   name: string;
   ssl: boolean;
@@ -126,12 +106,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
     error,
     mutate: revalidate,
   } = useSWR<PlexSettings>('/api/v1/settings/plex');
-  const { data: dataSync, mutate: revalidateSync } = useSWR<SyncStatus>(
-    '/api/v1/settings/plex/sync',
-    {
-      refreshInterval: (latestData) => (latestData?.running ? 1000 : 10000),
-    }
-  );
   const intl = useIntl();
   const { addToast, removeToast } = useToasts();
 
@@ -240,20 +214,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
     }
   };
 
-  const startScan = async () => {
-    await axios.post('/api/v1/settings/plex/sync', {
-      start: true,
-    });
-    revalidateSync();
-  };
-
-  const cancelScan = async () => {
-    await axios.post('/api/v1/settings/plex/sync', {
-      cancel: true,
-    });
-    revalidateSync();
-  };
-
   const toggleLibrary = async (libraryId: string) => {
     setIsSyncing(true);
     try {
@@ -283,7 +243,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.plexsettings)}</h3>
+        <h3 className="heading">{intl.formatMessage(messages.plex)}</h3>
         <p className="description">
           {intl.formatMessage(messages.plexsettingsDescription)}
         </p>
@@ -536,7 +496,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       </a>
                     ),
                   })}
-                  <SettingsBadge badgeType="advanced" className="ml-2" />
                   <span className="label-tip">
                     {intl.formatMessage(messages.webAppUrlTip)}
                   </span>
@@ -580,119 +539,21 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
           );
         }}
       </Formik>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(messages.plexlibraries)}
-        </h3>
-        <p className="description">
-          {intl.formatMessage(messages.plexlibrariesDescription)}
-        </p>
-      </div>
-      <div className="section">
-        <Button
-          onClick={() => syncLibraries()}
-          disabled={isSyncing || !data?.ip || !data?.port}
-        >
-          <ArrowPathIcon
-            className={isSyncing ? 'animate-spin' : ''}
-            style={{ animationDirection: 'reverse' }}
-          />
-          <span>
-            {isSyncing
-              ? intl.formatMessage(messages.scanning)
-              : intl.formatMessage(messages.scan)}
-          </span>
-        </Button>
-        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {data?.libraries.map((library) => (
-            <LibraryItem
-              name={library.name}
-              isEnabled={library.enabled}
-              key={`setting-library-${library.id}`}
-              onToggle={() => toggleLibrary(library.id)}
-            />
-          ))}
-        </ul>
-      </div>
+      <LibraryList
+        libraries={data?.libraries ?? []}
+        syncing={isSyncing}
+        disabled={!data?.ip || !data?.port}
+        onSync={() => syncLibraries()}
+        onToggle={toggleLibrary}
+      />
       <MusicLibraries
         endpoint="/api/v1/settings/plex"
         isSetup={isSetupSettings}
       />
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.manualscan)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.manualscanDescription)}
-        </p>
-      </div>
-      <div className="section">
-        <div className="rounded-md bg-gray-800 p-4">
-          <div className="relative mb-6 h-8 w-full overflow-hidden rounded-full bg-gray-600">
-            {dataSync?.running && (
-              <div
-                className="h-8 bg-accent transition-all duration-200 ease-in-out"
-                style={{
-                  width: `${Math.round(
-                    (dataSync.progress / dataSync.total) * 100
-                  )}%`,
-                }}
-              />
-            )}
-            <div className="absolute inset-0 flex h-8 w-full items-center justify-center text-sm">
-              <span>
-                {dataSync?.running
-                  ? `${dataSync.progress} of ${dataSync.total}`
-                  : 'Not running'}
-              </span>
-            </div>
-          </div>
-          <div className="flex w-full flex-col sm:flex-row">
-            {dataSync?.running && (
-              <>
-                {dataSync.currentLibrary && (
-                  <div className="mr-0 mb-2 flex items-center sm:mr-2 sm:mb-0">
-                    <Badge>
-                      {intl.formatMessage(messages.currentlibrary, {
-                        name: dataSync.currentLibrary.name,
-                      })}
-                    </Badge>
-                  </div>
-                )}
-                <div className="flex items-center">
-                  <Badge badgeType="warning">
-                    {intl.formatMessage(messages.librariesRemaining, {
-                      count: dataSync.currentLibrary
-                        ? dataSync.libraries.slice(
-                            dataSync.libraries.findIndex(
-                              (library) =>
-                                library.id === dataSync.currentLibrary?.id
-                            ) + 1
-                          ).length
-                        : 0,
-                    })}
-                  </Badge>
-                </div>
-              </>
-            )}
-            <div className="flex-1 text-right">
-              {!dataSync?.running ? (
-                <Button
-                  buttonType="warning"
-                  onClick={() => startScan()}
-                  disabled={isSyncing || !activeLibraries.length}
-                >
-                  <MagnifyingGlassIcon />
-                  <span>{intl.formatMessage(messages.startscan)}</span>
-                </Button>
-              ) : (
-                <Button buttonType="danger" onClick={() => cancelScan()}>
-                  <XMarkIcon />
-                  <span>{intl.formatMessage(messages.cancelscan)}</span>
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <LibraryScan
+        endpoint="/api/v1/settings/plex"
+        disabled={isSyncing || !activeLibraries.length}
+      />
     </>
   );
 };

@@ -19,8 +19,6 @@ const messages = defineMessages('components.Themes.PersonalCss', {
   advanced: 'Advanced',
   description:
     'Your own styles, on your screens only. Pictures and fonts must come from this server.',
-  placeholder:
-    '/* Squarer posters, just for me */\n[data-seerr="title-card"] {\n  border-radius: 4px;\n}',
   saveCss: 'Save CSS',
   saved: 'Your CSS is saved.',
   failed: 'Something went wrong while saving your CSS.',
@@ -30,6 +28,12 @@ const messages = defineMessages('components.Themes.PersonalCss', {
   url: 'Pictures and fonts must come from this server, so {address} can’t be used. Use a path like /my-picture.png.',
   script: '{what} can’t be used: it runs code.',
 });
+
+/** Kept out of the messages, which read { and } as their own. */
+const EXAMPLE = `/* Squarer posters, just for me */
+[data-seerr="title-card"] {
+  border-radius: 4px;
+}`;
 
 const problemText = (
   intl: ReturnType<typeof useIntl>,
@@ -148,7 +152,7 @@ const PersonalCss = ({ userId, isOwn }: { userId: number; isOwn: boolean }) => {
               setCss(e.target.value);
               setTyped(true);
             }}
-            placeholder={intl.formatMessage(messages.placeholder)}
+            placeholder={EXAMPLE}
             spellCheck={false}
             autoComplete="off"
             aria-invalid={!!problem}

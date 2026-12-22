@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { backfillFormValues, type ShownBackfillSettings } from './formValues';
+import {
+  backfillFormValues,
+  backfillProblems,
+  type BackfillFormValues,
+  type ShownBackfillSettings,
+} from './formValues';
 
 const shown = {
   enabled: true,
@@ -35,5 +40,47 @@ describe('backfillFormValues', () => {
       ],
     } as unknown as ShownBackfillSettings;
     assert.deepEqual(backfillFormValues(changed), backfillFormValues(shown));
+  });
+});
+
+describe('backfillProblems', () => {
+  const problemsOf = (values: object) =>
+    Object.keys(
+      backfillProblems({
+        catchNewRecheck: '3, 6',
+        ...values,
+      } as BackfillFormValues)
+    );
+
+  it('takes what the server takes', () => {
+    assert.deepEqual(
+      problemsOf({
+        category: 'seerr-backfill',
+        stuckAfterHours: '24',
+        minFreeSpaceGb: '0.5',
+        catchNewRecheck: '3 6,12',
+        agent: { maxSteps: 30 },
+      }),
+      []
+    );
+  });
+
+  it('names each field the server would refuse', () => {
+    assert.deepEqual(
+      problemsOf({
+        category: 'two words',
+        stuckAfterHours: '1.5',
+        newReleaseWaitHours: 'soon',
+        catchNewRecheck: '1, 2, 200',
+        agent: { maxSteps: '4' },
+      }).sort(),
+      [
+        'agent.maxSteps',
+        'catchNewRecheck',
+        'category',
+        'newReleaseWaitHours',
+        'stuckAfterHours',
+      ]
+    );
   });
 });

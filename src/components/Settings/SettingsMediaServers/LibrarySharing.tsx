@@ -3,6 +3,10 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import {
+  SettingsGroup,
+  SettingsSwitcher,
+} from '@app/components/Common/SettingsCards';
 import Fade from '@app/components/Settings/SettingsMediaServers/Fade';
 import { errorOf } from '@app/components/Settings/errorOf';
 import useToasts from '@app/hooks/useToasts';
@@ -135,22 +139,26 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
   const [working, setWorking] = useState(false);
   const [undoing, setUndoing] = useState<AccessChangeView>();
 
-  const heading = (
-    <div className="mb-6">
-      <h3 className="heading">{intl.formatMessage(messages.librarySharing)}</h3>
-      <p className="description">
-        {intl.formatMessage(messages.librarySharingDescription)}
-      </p>
+  const description = (
+    <>
+      {intl.formatMessage(messages.librarySharingDescription)}
       {notes.map((note) => (
-        <p key={note} className="mt-2 text-sm text-gray-400">
+        <span key={note} className="mt-1 block">
           {note}
-        </p>
+        </span>
       ))}
-    </div>
+    </>
   );
 
   if (!kind) {
-    return notes.length ? <div className="mt-10">{heading}</div> : null;
+    return notes.length ? (
+      <div className="mt-7">
+        <h4 className="settings-group-title">
+          {intl.formatMessage(messages.librarySharing)}
+        </h4>
+        <p className="settings-group-description">{description}</p>
+      </div>
+    ) : null;
   }
 
   const people = data?.people.filter((p) => !p.admin) ?? [];
@@ -266,56 +274,53 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
         );
 
   return (
-    <div className="mt-10">
-      {heading}
-      <div className="section max-w-6xl">
-        {servers.length > 1 && (
-          <div
-            className="mb-4 flex flex-wrap gap-2"
-            role="group"
-            aria-label={intl.formatMessage(messages.librarySharing)}
-          >
-            {servers.map((server) => (
-              <Button
-                key={server.kind}
-                buttonSize="sm"
-                buttonType={server.kind === kind ? 'primary' : 'default'}
-                aria-pressed={server.kind === kind}
-                onClick={() => setChosen(server.kind)}
-              >
-                {server.name}
-              </Button>
-            ))}
-          </div>
-        )}
-
+    <>
+      <SettingsGroup
+        title={intl.formatMessage(messages.librarySharing)}
+        description={description}
+        action={
+          servers.length > 1 && (
+            <SettingsSwitcher
+              label={intl.formatMessage(messages.librarySharing)}
+              choices={servers.map((server) => ({
+                value: server.kind,
+                label: server.name,
+              }))}
+              value={kind}
+              onChange={setChosen}
+            />
+          )
+        }
+      >
         {error && !data && (
-          <Alert
-            type="error"
-            title={intl.formatMessage(messages.loadFailed, {
-              server: serverName,
-              detail: errorOf(error),
-            })}
-          >
-            <Button
-              buttonSize="sm"
-              disabled={isValidating}
-              onClick={() => revalidate()}
+          <div className="p-4 pb-0">
+            <Alert
+              type="error"
+              title={intl.formatMessage(messages.loadFailed, {
+                server: serverName,
+                detail: errorOf(error),
+              })}
             >
-              <ArrowPathIcon />
-              <span>{intl.formatMessage(globalMessages.retry)}</span>
-            </Button>
-          </Alert>
+              <Button
+                buttonSize="sm"
+                disabled={isValidating}
+                onClick={() => revalidate()}
+              >
+                <ArrowPathIcon />
+                <span>{intl.formatMessage(globalMessages.retry)}</span>
+              </Button>
+            </Alert>
+          </div>
         )}
         {!data && !error && <LoadingSpinner />}
 
         {data && !data.libraries.length && (
-          <p className="text-sm text-gray-400">
+          <p className="px-4 py-3 text-muted">
             {intl.formatMessage(messages.noLibraries, { server: serverName })}
           </p>
         )}
         {data && data.libraries.length > 0 && (
-          <ul className="divide-y divide-gray-700 overflow-hidden rounded-lg ring-1 ring-gray-700">
+          <ul className="[&>li+li]:border-t [&>li+li]:border-subtle/70">
             {data.libraries.map((library) => {
               const holders = people.filter((p) =>
                 p.libraries.includes(library.id)
@@ -323,10 +328,10 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
               return (
                 <li
                   key={library.id}
-                  className="flex flex-col gap-3 bg-gray-800 px-4 py-3 sm:flex-row sm:items-center"
+                  className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium wrap-break-word text-strong">
+                    <div className="font-medium wrap-break-word text-gray-100">
                       {library.title}
                     </div>
                     {people.length ? (
@@ -369,6 +374,7 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
                     <div className="flex flex-wrap gap-2">
                       <Button
                         buttonSize="sm"
+                        buttonType="ghost"
                         disabled={library.sharedWith === 0}
                         onClick={() => ask(library, 'remove')}
                       >
@@ -379,6 +385,7 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
                       </Button>
                       <Button
                         buttonSize="sm"
+                        buttonType="ghost"
                         disabled={library.sharedWith === people.length}
                         onClick={() => ask(library, 'add')}
                       >
@@ -394,21 +401,16 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
             })}
           </ul>
         )}
-
-        <h4 className="mt-8 text-lg font-semibold text-gray-200">
-          {intl.formatMessage(messages.recentChanges)}
-        </h4>
+      </SettingsGroup>
+      <SettingsGroup title={intl.formatMessage(messages.recentChanges)}>
         {!history?.length ? (
-          <p className="mt-2 text-sm text-gray-400">
+          <p className="px-4 py-3 text-muted">
             {intl.formatMessage(messages.noChanges)}
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-gray-700 overflow-hidden rounded-lg ring-1 ring-gray-700">
+          <ul className="[&>li+li]:border-t [&>li+li]:border-subtle/70">
             {history.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex items-center gap-3 bg-gray-800 px-4 py-3"
-              >
+              <li key={entry.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-sm wrap-break-word text-strong">
                     {historyLine(entry)}
@@ -441,7 +443,7 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
             ))}
           </ul>
         )}
-      </div>
+      </SettingsGroup>
 
       <Fade show={!!asking}>
         {asking && (
@@ -550,7 +552,7 @@ const LibrarySharing = ({ servers, notes = [] }: LibrarySharingProps) => {
           </Modal>
         )}
       </Fade>
-    </div>
+    </>
   );
 };
 

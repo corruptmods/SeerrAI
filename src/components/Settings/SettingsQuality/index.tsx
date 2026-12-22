@@ -5,6 +5,14 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
+import {
+  SettingsGroup,
+  SettingsLinkRow,
+  SettingsMore,
+  SettingsRow,
+  SettingsState,
+  SettingsSwitcher,
+} from '@app/components/Common/SettingsCards';
 import PresetSizeChoice from '@app/components/Settings/SettingsQuality/PresetSizeChoice';
 import PreviewModal from '@app/components/Settings/SettingsQuality/PreviewModal';
 import WhatItDoes from '@app/components/Settings/SettingsQuality/WhatItDoes';
@@ -22,11 +30,8 @@ import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import {
   ArrowDownOnSquareIcon,
-  ArrowPathIcon,
   ArrowUturnLeftIcon,
-  ChevronDownIcon,
-  DocumentMagnifyingGlassIcon,
-  EyeIcon,
+  ChevronRightIcon,
 } from '@heroicons/react/24/outline';
 import type { ServerFormat } from '@server/lib/quality/describe';
 import type { ServerState } from '@server/lib/quality/engine';
@@ -46,41 +51,75 @@ import {
   requestPresetsOf,
 } from '@server/lib/quality/types';
 import axios from 'axios';
-import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import type { MessageDescriptor } from 'react-intl';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR from 'swr';
 
 const messages = defineMessages('components.Settings.SettingsQuality', {
   quality: 'Quality',
-  description:
-    'Seerr AI can set up quality profiles in Radarr and Sonarr for you, using its own presets or TRaSH Guides plus your adjustments. Nothing is sent to a server until you manage it and apply. Seerr AI only changes the profiles it creates.',
+  about:
+    'Sets up quality profiles in Radarr and Sonarr. Your own profiles are never touched.',
   trash: 'TRaSH Guides',
-  trashChecked: 'Last checked {when}. Applies to every managed server.',
-  trashNever: 'Not fetched yet. It is fetched the first time a preset uses it.',
+  trashFor: 'For every managed server.',
+  lastChecked: 'Last checked {when}',
+  neverChecked: 'Not checked yet',
+  neverCheckedTip: 'Fetched the first time a preset uses it.',
+  autoApplyNote: 'You can undo any update',
+  fillGapsNote: 'For what TRaSH Guides doesn’t have, like 720p',
+  serverPresets:
+    '{count, plural, =0 {No presets} one {# preset} other {# presets}}',
+  serverApplied: 'applied {when}',
+  serverGuides: 'TRaSH Guides changed',
+  updateWaiting: 'Update ready',
+  manageShort: 'Manage',
+  manageServer: 'Manage {server}',
+  unmanagedText: 'Not managed: nothing on this server has been changed.',
+  preferences: 'Preferences',
+  preferEqualShort: 'Usenet at equal quality',
+  preferAlwaysShort: 'Usenet whenever it has it',
+  preferNoneShort: 'No protocol preference',
+  langEnglishOriginalShort: 'English or original language',
+  langOriginalShort: 'original language',
+  langAnyShort: 'any language',
+  avoid: 'What to avoid',
+  avoidBoth: 'AV1 and burned-in subtitles only as a last resort',
+  avoidAv1: 'AV1 only as a last resort',
+  avoidBurnedIn: 'Burned-in subtitles only as a last resort',
+  avoidNothing: 'Nothing',
+  animeUses: 'anime uses {preset}',
+  animeOnly: 'Anime requests use {preset}',
+  requestsKept: 'Left as it is',
+  animeKept: 'anime left as it is',
+  sizes: 'File sizes',
+  sizesFixed:
+    'Sonarr v4 keeps sizes for the whole server, so they stay as Sonarr has them.',
+  sizesMixed: 'Different for each preset',
+  sizeSmall: 'Smaller files',
+  sizeBalanced: 'Balanced',
+  sizeBest: 'Best quality, no limit',
+  sizeOwn: 'Your own limit',
+  copyFromTip: 'Its preferences, what to avoid and advanced choices.',
+  chooseServer: 'Choose a server',
+  advancedNote: 'Scores and single formats',
+  lowerPreset: 'When nothing is found for a long time',
+  lowerPresetTip:
+    'A title can drop to a lower preset for a while. Off unless you turn it on in Backfill.',
   trashFailed: 'The last check failed: {error}',
   checkNow: 'Check now',
   checked: 'TRaSH Guides checked.',
   credit: 'TRaSH Guides is used under its MIT licence, copyright TRaSH.',
   autoApply: 'Apply updates automatically',
-  autoApplyTip:
-    'Off: updates wait until you preview them. On: updates apply by themselves and appear in History, where you can undo them.',
   fillGaps: 'Fill gaps with Seerr AI',
-  fillGapsTip:
-    'Builds what TRaSH Guides doesn’t have, like SD and 720p, and adds your rules beside it.',
   servers: 'Servers',
-  serversTip:
-    'Each server has its own presets and adjustments. New servers start as Not managed.',
   noServers: 'Add a Radarr or Sonarr server in Services first.',
   notManaged: 'Not managed',
   ready: 'Ready to apply',
   inSync: 'In sync',
-  updateReady: 'TRaSH update ready',
   changed: 'Changed in {app}',
   kept: 'Kept as edited',
   unreachable: 'Can’t be reached',
   unsupported: 'Needs Sonarr v4',
-  notManagedText: 'Seerr AI hasn’t changed anything on this server.',
   manageTip:
     'Pick its presets and adjustments, then preview. Nothing is sent until you press Apply, and your own profiles stay as they are.',
   readyText: 'Your choices aren’t on the server yet.',
@@ -91,9 +130,7 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   keptText: 'Kept as someone edited it in {app}: {names}.',
   clashText:
     'TRaSH Guides changed {names}, which you moved; your choice stays.',
-  appliedAt: 'Applied {when}',
   unsupportedText: 'Sonarr v4 or later is needed for custom formats.',
-  manage: 'Manage this server',
   stopManaging: 'Stop managing',
   stopManagingTip:
     'Its profiles stay in {app} and keep working. Seerr AI stops changing them.',
@@ -101,21 +138,13 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   putBack: 'Put it back',
   keepChange: 'Keep their change',
   keptChange: '{count, plural, one {Kept # change} other {Kept # changes}}.',
-  presetsFor: 'Presets for {server}',
-  presetsTip:
-    'Pick where each comes from, or leave it off. Tap one to see what it does.',
   sourceSeerr: 'Seerr AI',
   sourceTrash: 'TRaSH Guides',
   sourceOff: 'Off',
-  fromSeerr: 'Seerr AI’s preset',
-  fromTrash: 'From TRaSH Guides',
   filledIn: 'Filled in by Seerr AI',
   noTrash: 'TRaSH Guides has none; Fill gaps is off',
   offText: 'Not created',
   whatItDoes: 'What it does',
-  adjustmentsFor: 'Adjustments for {server}',
-  adjustmentsTip:
-    'On top of this server’s presets, whichever source they come from.',
   copyFrom: 'Copy from another server',
   requestsUse: 'New requests use',
   requestsUseTip:
@@ -133,8 +162,6 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   preferNone: 'No preference',
   torrentsWait: 'Torrents wait',
   hours: 'hours',
-  fileSizeSonarr4:
-    'Sonarr v4 keeps sizes for the whole server, so they stay as Sonarr has them.',
   languages: 'Languages',
   languagesTip: 'Audio the release must have.',
   langEnglishOriginal: 'English, or the original language',
@@ -154,7 +181,6 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   av1Tip:
     'Many TVs and streaming boxes can’t play AV1, so Plex converts it as you watch. Off: taken like any other.',
   advanced: 'Advanced',
-  advancedTip: 'The band step, and moving single formats between bands.',
   bandStep: 'Band step',
   bandStepTip:
     'Scores are rounded to this, so near-equal releases tie and usenet wins. A bigger step means more ties.',
@@ -162,10 +188,8 @@ const messages = defineMessages('components.Settings.SettingsQuality', {
   up: 'Up a band',
   down: 'Down a band',
   never: 'Never',
-  stepDown:
-    'A title with no match for a long time can drop to a lower preset for a while, then go back up. Off unless you turn it on.',
-  stepDownLink: 'Set it in Backfill',
   history: 'History',
+  historyNote: 'Every change, with undo',
   noHistory: 'Nothing applied yet.',
   historyLine:
     '{created, plural, one {# created} other {# created}}, {updated, plural, one {# updated} other {# updated}}',
@@ -267,16 +291,25 @@ const Logo = ({ kind, className }: { kind: ArrKind; className: string }) =>
     <SonarrLogo className={className} />
   );
 
-const DOT: Record<ServerState['status'], string> = {
-  'not-managed': 'bg-gray-500',
-  ready: 'bg-indigo-400',
-  'in-sync': 'bg-green-500',
-  'update-ready': 'bg-indigo-400',
-  changed: 'bg-yellow-500',
-  kept: 'bg-gray-400',
-  unreachable: 'bg-red-500',
-  unsupported: 'bg-red-500',
-};
+const TONE: Record<ServerState['status'], 'good' | 'warning' | 'bad' | 'off'> =
+  {
+    'not-managed': 'off',
+    ready: 'warning',
+    'in-sync': 'good',
+    'update-ready': 'warning',
+    changed: 'warning',
+    kept: 'off',
+    unreachable: 'bad',
+    unsupported: 'bad',
+  };
+
+const joined = (parts: React.ReactNode[]) =>
+  parts.filter(Boolean).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' · '}
+      {part}
+    </Fragment>
+  ));
 
 const Row = ({
   id,
@@ -427,9 +460,16 @@ const SettingsQuality = () => {
   ) =>
     edit((d) => ({ ...d, adjustments: { ...d.adjustments, [field]: value } }));
 
-  const setManaged = async (managed: boolean) => {
-    if (!server || !draft) return;
-    const next = { ...drafts, [keyOf(server)]: { ...draft, managed } };
+  const select = (key: string) => {
+    if (key === selected) return;
+    setSelected(key);
+    setAdvanced(false);
+  };
+
+  const setManaged = async (of: ServerView, managed: boolean) => {
+    const mine = drafts[keyOf(of)];
+    if (!mine) return;
+    const next = { ...drafts, [keyOf(of)]: { ...mine, managed } };
     setDrafts(next);
     await save(next, true);
   };
@@ -511,31 +551,19 @@ const SettingsQuality = () => {
   if (!data) return <ErrorPage statusCode={500} />;
   if (!trash) return null;
 
-  const statusBadge = (s: ServerView) => {
-    const text = {
+  const statusText = (s: ServerView) =>
+    ({
       'not-managed': intl.formatMessage(messages.notManaged),
       ready: intl.formatMessage(messages.ready),
       'in-sync': intl.formatMessage(messages.inSync),
-      'update-ready': intl.formatMessage(messages.updateReady),
+      'update-ready': intl.formatMessage(messages.updateWaiting),
       changed: intl.formatMessage(messages.changed, {
         app: s.kind === 'radarr' ? 'Radarr' : 'Sonarr',
       }),
       kept: intl.formatMessage(messages.kept),
       unreachable: intl.formatMessage(messages.unreachable),
       unsupported: intl.formatMessage(messages.unsupported),
-    }[s.status];
-    const type = {
-      'not-managed': 'dark',
-      ready: 'primary',
-      'in-sync': 'success',
-      'update-ready': 'primary',
-      changed: 'warning',
-      kept: 'dark',
-      unreachable: 'danger',
-      unsupported: 'danger',
-    }[s.status] as 'dark' | 'primary' | 'success' | 'warning' | 'danger';
-    return <Badge badgeType={type}>{text}</Badge>;
-  };
+    })[s.status];
 
   const cardText = (s: ServerView) => {
     const lines: string[] = [];
@@ -544,7 +572,7 @@ const SettingsQuality = () => {
     const changed = s.changed.filter((c) => !c.removed).map((c) => c.name);
     const removed = s.changed.filter((c) => c.removed).map((c) => c.name);
     if (s.status === 'not-managed')
-      lines.push(intl.formatMessage(messages.notManagedText));
+      lines.push(intl.formatMessage(messages.unmanagedText));
     if (s.status === 'unsupported')
       lines.push(intl.formatMessage(messages.unsupportedText));
     if (s.status === 'unreachable' && s.error) lines.push(s.error);
@@ -581,16 +609,112 @@ const SettingsQuality = () => {
     return lines;
   };
 
-  const sourceLine = (preset: PresetKey, source: PresetSource) => {
-    if (source === 'off') return intl.formatMessage(messages.offText);
-    if (source === 'seerr') return intl.formatMessage(messages.fromSeerr);
-    return intl.formatMessage(messages.fromTrash);
-  };
   const noTrashPreset = (preset: PresetKey) =>
     preset === 'sd' || preset === '720p';
   const otherManaged = data.servers.filter(
     (s) => s.managed && server && keyOf(s) !== keyOf(server)
   );
+
+  const checks = (
+    fields: readonly (readonly [
+      (
+        | 'hdr'
+        | 'x265At1080p'
+        | 'dualAudioAnime'
+        | 'singleEpisodes'
+        | 'burnedInLastResort'
+        | 'av1LastResort'
+      ),
+      MessageDescriptor,
+      MessageDescriptor,
+    ])[]
+  ) =>
+    fields.map(([field, label, tip]) => (
+      <Row
+        key={field}
+        id={field}
+        label={intl.formatMessage(label)}
+        tip={intl.formatMessage(tip)}
+      >
+        <input
+          id={field}
+          type="checkbox"
+          checked={!!draft?.adjustments[field]}
+          onChange={(e) => adjust(field, e.target.checked)}
+        />
+      </Row>
+    ));
+
+  // The presets this server will have, with where each comes from.
+  const isMade = (preset: PresetKey) => {
+    const source = draft?.presets[preset] ?? 'off';
+    return (
+      source !== 'off' &&
+      !(source === 'trash' && noTrashPreset(preset) && !trash.fillGaps)
+    );
+  };
+  const made = PRESET_KEYS.filter(isMade);
+  const on = PRESET_KEYS.filter(
+    (preset) =>
+      preset !== 'anime' && (draft?.presets[preset] ?? 'off') !== 'off'
+  );
+  const animeOn = (draft?.presets.anime ?? 'off') !== 'off';
+  const usual =
+    draft && server
+      ? requestPresetsOf(draft as QualityServerSettings, server.is4k)
+      : undefined;
+
+  const sizeName = (size: PresetSize) =>
+    intl.formatMessage(
+      typeof size === 'number'
+        ? messages.sizeOwn
+        : {
+            small: messages.sizeSmall,
+            balanced: messages.sizeBalanced,
+            best: messages.sizeBest,
+          }[size]
+    );
+  const sizesUsed = draft
+    ? [
+        ...new Set(
+          made.map((p) => draft.sizes[p] ?? draft.adjustments.fileSize)
+        ),
+      ]
+    : [];
+
+  const serverActions = (s: ServerView) => {
+    if (!s.managed || s.status === 'unsupported' || s.status === 'unreachable')
+      return null;
+    if (s.status === 'changed' || s.status === 'kept') {
+      return (
+        <div className="flex flex-none flex-wrap justify-end gap-2">
+          {s.status === 'changed' && (
+            <Button buttonSize="sm" onClick={keep}>
+              <span>{intl.formatMessage(messages.keepChange)}</span>
+            </Button>
+          )}
+          <Button
+            buttonSize="sm"
+            buttonType="primary"
+            onClick={() => openPreview(true)}
+          >
+            <span>{intl.formatMessage(messages.putBack)}</span>
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Button
+        buttonSize="sm"
+        buttonType={s.status === 'in-sync' && !dirty ? 'default' : 'primary'}
+        className="flex-none"
+        disabled={saving}
+        onClick={() => openPreview(false)}
+      >
+        <span>{intl.formatMessage(messages.previewApply)}</span>
+      </Button>
+    );
+  };
 
   return (
     <>
@@ -600,33 +724,587 @@ const SettingsQuality = () => {
           intl.formatMessage(globalMessages.settings),
         ]}
       />
-      <div className="mb-6">
+      <div>
         <h3 className="heading">{intl.formatMessage(messages.quality)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.description)}
-        </p>
+        <p className="description">{intl.formatMessage(messages.about)}</p>
       </div>
 
-      <h4 className="mt-8 text-lg font-semibold text-gray-200">
-        {intl.formatMessage(messages.trash)}
-      </h4>
-      <p className="description">
-        {trash.checkedAt
-          ? intl.formatMessage(messages.trashChecked, {
-              when: relative(trash.checkedAt),
-            })
-          : intl.formatMessage(messages.trashNever)}
-      </p>
-      {trash.error && trash.failedAt && (
-        <p className="mt-1 text-sm text-yellow-300 light:text-warning-text">
-          {intl.formatMessage(messages.trashFailed, { error: trash.error })}
-        </p>
+      <SettingsGroup title={intl.formatMessage(messages.servers)}>
+        {!data.servers.length && (
+          <SettingsLinkRow
+            href="/settings/services"
+            title={intl.formatMessage(messages.noServers)}
+          />
+        )}
+        {data.servers.map((s) => {
+          const chosen = keyOf(s) === selected;
+          const presets = PRESET_KEYS.filter(
+            (p) => (s.presets[p] ?? 'off') !== 'off'
+          ).length;
+          return (
+            <div
+              key={keyOf(s)}
+              className={`flex items-center overflow-hidden ${
+                chosen ? 'bg-surface-raised/50' : ''
+              }`}
+            >
+              <button
+                type="button"
+                className="settings-row settings-row-open"
+                aria-pressed={chosen}
+                onClick={() => select(keyOf(s))}
+              >
+                <Logo kind={s.kind} className="service-logo settings-logo" />
+                <span className="settings-row-text">
+                  <span className="settings-row-title">{s.name}</span>
+                  {s.managed && (
+                    <span className="settings-row-description">
+                      {joined([
+                        intl.formatMessage(messages.serverPresets, {
+                          count: presets,
+                        }),
+                        s.status === 'update-ready'
+                          ? intl.formatMessage(messages.serverGuides)
+                          : s.appliedAt &&
+                            intl.formatMessage(messages.serverApplied, {
+                              when: relative(s.appliedAt),
+                            }),
+                      ])}
+                    </span>
+                  )}
+                </span>
+                <span className="settings-row-end">
+                  <SettingsState tone={TONE[s.status]}>
+                    {statusText(s)}
+                  </SettingsState>
+                  {(s.managed || s.status === 'unsupported') && (
+                    <ChevronRightIcon
+                      className="settings-row-chevron"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+              </button>
+              {!s.managed && s.status !== 'unsupported' && (
+                <div className="flex-none pr-4">
+                  <Button
+                    buttonSize="sm"
+                    disabled={saving}
+                    aria-label={intl.formatMessage(messages.manageServer, {
+                      server: s.name,
+                    })}
+                    onClick={() => {
+                      select(keyOf(s));
+                      void setManaged(s, true);
+                    }}
+                  >
+                    <span>{intl.formatMessage(messages.manageShort)}</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </SettingsGroup>
+
+      {server && draft && !server.managed && (
+        <SettingsGroup title={server.name}>
+          <SettingsRow
+            title={cardText(server).join(' ')}
+            description={
+              server.status !== 'unsupported' &&
+              intl.formatMessage(messages.manageTip)
+            }
+          />
+        </SettingsGroup>
       )}
-      <div className="section mt-2! mb-0!">
+
+      {server && draft && server.managed && (
+        // A server's own rows: another server starts with them closed.
+        <Fragment key={keyOf(server)}>
+          <SettingsGroup
+            title={server.name}
+            description={cardText(server).map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+            action={serverActions(server)}
+          >
+            {PRESET_KEYS.map((preset) => {
+              const source = draft.presets[preset] ?? 'off';
+              const trashless = source === 'trash' && noTrashPreset(preset);
+              return (
+                <div
+                  key={preset}
+                  className="settings-row flex-wrap gap-y-2 sm:flex-nowrap"
+                >
+                  <div className="min-w-[6.5rem] flex-1">
+                    <span className="settings-row-title">
+                      {presetLabel(intl, preset)}
+                    </span>
+                    <span className="settings-row-description">
+                      {joined([
+                        source === 'off' &&
+                          intl.formatMessage(messages.offText),
+                        isMade(preset) && (
+                          <button
+                            type="button"
+                            className="hover:text-strong hover:underline"
+                            onClick={() => setDescribing(preset)}
+                          >
+                            {intl.formatMessage(messages.whatItDoes)}
+                            <span aria-hidden="true"> ›</span>
+                          </button>
+                        ),
+                        trashless &&
+                          intl.formatMessage(
+                            trash.fillGaps
+                              ? messages.filledIn
+                              : messages.noTrash
+                          ),
+                      ])}
+                    </span>
+                  </div>
+                  <SettingsSwitcher
+                    label={presetLabel(intl, preset)}
+                    value={source}
+                    choices={[
+                      {
+                        value: 'seerr',
+                        label: intl.formatMessage(messages.sourceSeerr),
+                      },
+                      {
+                        value: 'trash',
+                        label: intl.formatMessage(messages.sourceTrash),
+                      },
+                      {
+                        value: 'off',
+                        label: intl.formatMessage(messages.sourceOff),
+                      },
+                    ]}
+                    onChange={(next: PresetSource) =>
+                      edit((d) => ({
+                        ...d,
+                        presets: { ...d.presets, [preset]: next },
+                      }))
+                    }
+                  />
+                </div>
+              );
+            })}
+          </SettingsGroup>
+
+          <SettingsGroup>
+            {(on.length > 0 || animeOn) && usual && (
+              <SettingsMore
+                title={intl.formatMessage(messages.requestsUse)}
+                description={joined([
+                  on.length > 0 &&
+                    (usual.main
+                      ? presetLabel(intl, usual.main)
+                      : intl.formatMessage(messages.requestsKept)),
+                  animeOn &&
+                    (usual.anime
+                      ? intl.formatMessage(
+                          on.length > 0
+                            ? messages.animeUses
+                            : messages.animeOnly,
+                          {
+                            preset: presetLabel(intl, 'anime'),
+                          }
+                        )
+                      : intl.formatMessage(
+                          on.length > 0
+                            ? messages.animeKept
+                            : messages.requestsKept
+                        )),
+                ])}
+              >
+                {on.length > 0 && (
+                  <Row
+                    id="requestPreset"
+                    label={intl.formatMessage(messages.requestsUse)}
+                    tip={intl.formatMessage(messages.requestsUseTip)}
+                  >
+                    <select
+                      id="requestPreset"
+                      value={usual.main ?? 'keep'}
+                      onChange={(e) =>
+                        edit((d) => ({
+                          ...d,
+                          requestPreset: e.target
+                            .value as Draft['requestPreset'],
+                        }))
+                      }
+                    >
+                      {on.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {profileLabel(intl, preset, '')}
+                        </option>
+                      ))}
+                      <option value="keep">
+                        {intl.formatMessage(messages.requestsKeep)}
+                      </option>
+                    </select>
+                  </Row>
+                )}
+                {animeOn && (
+                  <Row
+                    id="animeRequestPreset"
+                    label={intl.formatMessage(messages.animeRequestsUse)}
+                  >
+                    <select
+                      id="animeRequestPreset"
+                      value={usual.anime ? 'anime' : 'keep'}
+                      onChange={(e) =>
+                        edit((d) => ({
+                          ...d,
+                          animeRequestPreset: e.target
+                            .value as Draft['animeRequestPreset'],
+                        }))
+                      }
+                    >
+                      <option value="anime">
+                        {profileLabel(intl, 'anime', '')}
+                      </option>
+                      <option value="keep">
+                        {intl.formatMessage(messages.requestsKeep)}
+                      </option>
+                    </select>
+                  </Row>
+                )}
+              </SettingsMore>
+            )}
+            {!sizesApply ? (
+              <SettingsRow
+                title={intl.formatMessage(messages.sizes)}
+                description={intl.formatMessage(messages.sizesFixed)}
+              />
+            ) : (
+              made.length > 0 && (
+                <SettingsMore
+                  title={intl.formatMessage(messages.sizes)}
+                  description={
+                    sizesUsed.length === 1
+                      ? sizeName(sizesUsed[0])
+                      : intl.formatMessage(messages.sizesMixed)
+                  }
+                >
+                  {made.map((preset) => (
+                    <PresetSizeChoice
+                      key={preset}
+                      kind={server.kind}
+                      preset={preset}
+                      value={draft.sizes[preset]}
+                      fallback={draft.adjustments.fileSize}
+                      onChange={(size) =>
+                        edit((d) => ({
+                          ...d,
+                          sizes: { ...d.sizes, [preset]: size },
+                        }))
+                      }
+                    />
+                  ))}
+                </SettingsMore>
+              )
+            )}
+            <SettingsMore
+              title={intl.formatMessage(messages.preferences)}
+              description={joined([
+                intl.formatMessage(
+                  {
+                    equal: messages.preferEqualShort,
+                    always: messages.preferAlwaysShort,
+                    none: messages.preferNoneShort,
+                  }[draft.adjustments.preferUsenet]
+                ),
+                intl.formatMessage(
+                  {
+                    'english-or-original': messages.langEnglishOriginalShort,
+                    original: messages.langOriginalShort,
+                    any: messages.langAnyShort,
+                  }[draft.adjustments.languages]
+                ),
+              ])}
+            >
+              <div className="form-row">
+                <label htmlFor="preferUsenet" className="text-label">
+                  {intl.formatMessage(messages.preferUsenet)}
+                  <span className="label-tip">
+                    {intl.formatMessage(
+                      draft.adjustments.preferUsenet === 'always'
+                        ? messages.preferAlwaysTip
+                        : draft.adjustments.preferUsenet === 'none'
+                          ? messages.preferNoneTip
+                          : messages.preferEqualTip
+                    )}
+                  </span>
+                </label>
+                <div className="form-input-area">
+                  <select
+                    id="preferUsenet"
+                    value={draft.adjustments.preferUsenet}
+                    onChange={(e) =>
+                      adjust(
+                        'preferUsenet',
+                        e.target.value as QualityAdjustments['preferUsenet']
+                      )
+                    }
+                  >
+                    <option value="equal">
+                      {intl.formatMessage(messages.preferEqual)}
+                    </option>
+                    <option value="always">
+                      {intl.formatMessage(messages.preferAlways)}
+                    </option>
+                    <option value="none">
+                      {intl.formatMessage(messages.preferNone)}
+                    </option>
+                  </select>
+                  {draft.adjustments.preferUsenet === 'always' && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <label htmlFor="torrentWait" className="text-gray-300">
+                        {intl.formatMessage(messages.torrentsWait)}
+                      </label>
+                      <input
+                        id="torrentWait"
+                        type="number"
+                        min={0}
+                        max={168}
+                        step={0.5}
+                        style={{ flex: '0 0 5rem', width: '5rem' }}
+                        value={draft.adjustments.torrentWaitHours}
+                        onChange={(e) =>
+                          adjust(
+                            'torrentWaitHours',
+                            Math.max(
+                              0,
+                              Math.min(168, Number(e.target.value) || 0)
+                            )
+                          )
+                        }
+                      />
+                      <span className="text-gray-300">
+                        {intl.formatMessage(messages.hours)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="form-row">
+                <label htmlFor="languages" className="text-label">
+                  {intl.formatMessage(messages.languages)}
+                  <span className="label-tip">
+                    {intl.formatMessage(messages.languagesTip)}
+                  </span>
+                </label>
+                <div className="form-input-area">
+                  <select
+                    id="languages"
+                    value={draft.adjustments.languages}
+                    onChange={(e) =>
+                      adjust(
+                        'languages',
+                        e.target.value as QualityAdjustments['languages']
+                      )
+                    }
+                  >
+                    <option value="english-or-original">
+                      {intl.formatMessage(messages.langEnglishOriginal)}
+                    </option>
+                    <option value="original">
+                      {intl.formatMessage(messages.langOriginal)}
+                    </option>
+                    <option value="any">
+                      {intl.formatMessage(messages.langAny)}
+                    </option>
+                  </select>
+                </div>
+              </div>
+              {checks([
+                ['hdr', messages.hdr, messages.hdrTip],
+                ['x265At1080p', messages.x265, messages.x265Tip],
+                ['dualAudioAnime', messages.dualAudio, messages.dualAudioTip],
+                ...(server.kind === 'sonarr'
+                  ? ([
+                      [
+                        'singleEpisodes',
+                        messages.singleEpisodes,
+                        messages.singleEpisodesTip,
+                      ],
+                    ] as const)
+                  : []),
+              ])}
+            </SettingsMore>
+            <SettingsMore
+              title={intl.formatMessage(messages.avoid)}
+              description={intl.formatMessage(
+                draft.adjustments.av1LastResort
+                  ? draft.adjustments.burnedInLastResort
+                    ? messages.avoidBoth
+                    : messages.avoidAv1
+                  : draft.adjustments.burnedInLastResort
+                    ? messages.avoidBurnedIn
+                    : messages.avoidNothing
+              )}
+            >
+              {checks([
+                ['burnedInLastResort', messages.burnedIn, messages.burnedInTip],
+                ['av1LastResort', messages.av1, messages.av1Tip],
+              ])}
+            </SettingsMore>
+            {/* The formats are only fetched once it has been opened. */}
+            <div onClickCapture={() => setAdvanced(true)}>
+              <SettingsMore
+                title={intl.formatMessage(messages.advanced)}
+                description={intl.formatMessage(messages.advancedNote)}
+              >
+                <Row
+                  id="bandStep"
+                  label={intl.formatMessage(messages.bandStep)}
+                  tip={intl.formatMessage(messages.bandStepTip)}
+                >
+                  <select
+                    id="bandStep"
+                    className="short"
+                    value={draft.bandStep}
+                    onChange={(e) =>
+                      edit((d) => ({
+                        ...d,
+                        bandStep: Number(e.target.value) as BandStep,
+                      }))
+                    }
+                  >
+                    {BAND_STEPS.map((step) => (
+                      <option key={step} value={step}>
+                        {step}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+                {!formats ? (
+                  <div className="px-4 py-3">
+                    <LoadingSpinner />
+                  </div>
+                ) : (
+                  formats.map((format) => (
+                    <Row
+                      key={format.key}
+                      id={`format-${format.key}`}
+                      label={formatLabel(intl, format.key, format.name)}
+                      tip={intl.formatList(
+                        [
+                          format.origin === 'trash'
+                            ? 'TRaSH Guides'
+                            : 'Seerr AI',
+                          ...format.presets.map((p) => presetLabel(intl, p)),
+                        ],
+                        { type: 'unit' }
+                      )}
+                    >
+                      <select
+                        id={`format-${format.key}`}
+                        value={draft.nudges[format.key] ?? ''}
+                        onChange={(e) =>
+                          edit((d) => {
+                            const nudges = { ...d.nudges };
+                            if (e.target.value)
+                              nudges[format.key] = e.target.value as Nudge;
+                            else delete nudges[format.key];
+                            return { ...d, nudges };
+                          })
+                        }
+                      >
+                        <option value="">
+                          {intl.formatMessage(messages.asSet)}
+                        </option>
+                        <option value="up">
+                          {intl.formatMessage(messages.up)}
+                        </option>
+                        <option value="down">
+                          {intl.formatMessage(messages.down)}
+                        </option>
+                        <option value="never">
+                          {intl.formatMessage(messages.never)}
+                        </option>
+                      </select>
+                    </Row>
+                  ))
+                )}
+              </SettingsMore>
+            </div>
+            {otherManaged.length > 0 && (
+              <Row
+                id="copyFrom"
+                label={intl.formatMessage(messages.copyFrom)}
+                tip={intl.formatMessage(messages.copyFromTip)}
+              >
+                <select
+                  id="copyFrom"
+                  value=""
+                  onChange={(e) => {
+                    const from = drafts[e.target.value];
+                    const fromServer = data.servers.find(
+                      (s) => keyOf(s) === e.target.value
+                    );
+                    if (!from) return;
+                    edit((d) => ({
+                      ...d,
+                      adjustments: { ...from.adjustments },
+                      nudges: { ...from.nudges },
+                      bandStep: from.bandStep,
+                    }));
+                    addToast(
+                      intl.formatMessage(messages.copied, {
+                        server: fromServer?.name,
+                      }),
+                      { appearance: 'info', autoDismiss: true }
+                    );
+                  }}
+                >
+                  <option value="">
+                    {intl.formatMessage(messages.chooseServer)}
+                  </option>
+                  {otherManaged.map((s) => (
+                    <option key={keyOf(s)} value={keyOf(s)}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            )}
+            <SettingsLinkRow
+              href="/settings/backfill"
+              title={intl.formatMessage(messages.lowerPreset)}
+              description={intl.formatMessage(messages.lowerPresetTip)}
+            />
+            <SettingsRow
+              title={intl.formatMessage(messages.stopManaging)}
+              description={intl.formatMessage(messages.stopManagingTip, {
+                app,
+              })}
+            >
+              <Button
+                buttonSize="sm"
+                disabled={saving}
+                onClick={() => setManaged(server, false)}
+              >
+                <span>{intl.formatMessage(messages.stopManaging)}</span>
+              </Button>
+            </SettingsRow>
+          </SettingsGroup>
+        </Fragment>
+      )}
+
+      <SettingsGroup
+        title={intl.formatMessage(messages.trash)}
+        description={intl.formatMessage(messages.trashFor)}
+      >
         <Row
           id="autoApply"
           label={intl.formatMessage(messages.autoApply)}
-          tip={intl.formatMessage(messages.autoApplyTip)}
+          tip={intl.formatMessage(messages.autoApplyNote)}
         >
           <input
             id="autoApply"
@@ -640,7 +1318,7 @@ const SettingsQuality = () => {
         <Row
           id="fillGaps"
           label={intl.formatMessage(messages.fillGaps)}
-          tip={intl.formatMessage(messages.fillGapsTip)}
+          tip={intl.formatMessage(messages.fillGapsNote)}
         >
           <input
             id="fillGaps"
@@ -649,687 +1327,93 @@ const SettingsQuality = () => {
             onChange={(e) => setTrash({ ...trash, fillGaps: e.target.checked })}
           />
         </Row>
-      </div>
-      <div className="mt-4 flex max-w-6xl flex-wrap items-center gap-3">
-        <Button buttonSize="sm" onClick={checkTrash} disabled={checking}>
-          <ArrowPathIcon />
-          <span>{intl.formatMessage(messages.checkNow)}</span>
-        </Button>
-        <a
-          href="https://trash-guides.info"
-          target="_blank"
-          rel="noreferrer"
-          className="text-xs text-gray-400 hover:underline"
-        >
-          {intl.formatMessage(messages.credit)}
-        </a>
-      </div>
-
-      <h4 className="mt-10 text-lg font-semibold text-gray-200">
-        {intl.formatMessage(messages.servers)}
-      </h4>
-      <p className="description">{intl.formatMessage(messages.serversTip)}</p>
-      {!data.servers.length && (
-        <p className="mt-4 text-sm text-gray-400">
-          <Link
-            href="/settings/services"
-            className="text-indigo-400 hover:underline light:text-accent-text"
-          >
-            {intl.formatMessage(messages.noServers)}
-          </Link>
-        </p>
-      )}
-      <div className="mt-4 grid max-w-6xl grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {data.servers.map((s) => {
-          const on = keyOf(s) === selected;
-          return (
-            <button
-              key={keyOf(s)}
-              type="button"
-              onClick={() => {
-                setSelected(keyOf(s));
-                setAdvanced(false);
-              }}
-              aria-pressed={on}
-              className={`flex min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ring-1 sm:flex-none ${
-                on
-                  ? 'bg-gray-700 text-strong ring-gray-400'
-                  : 'bg-gray-800 text-gray-300 ring-gray-700'
-              }`}
-            >
-              <Logo kind={s.kind} className="service-logo h-5 w-5 shrink-0" />
-              <span className="min-w-0 font-medium wrap-break-word">
-                {s.name}
-              </span>
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${DOT[s.status]}`}
-              />
-            </button>
-          );
-        })}
-      </div>
-
-      {server && draft && (
-        <>
-          <div className="mt-4 max-w-6xl rounded-lg bg-gray-800 p-5 shadow-sm ring-1 ring-gray-500">
-            <div className="flex items-start gap-4">
-              <Logo
-                kind={server.kind}
-                className="service-logo h-10 w-10 shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-medium text-strong">{server.name}</h3>
-                  {statusBadge(server)}
-                </div>
-                {cardText(server).map((line) => (
-                  <p key={line} className="mt-1 text-sm text-gray-300">
-                    {line}
-                  </p>
-                ))}
-                {server.appliedAt && server.managed && (
-                  <p className="mt-0.5 text-xs text-gray-400">
-                    {intl.formatMessage(messages.appliedAt, {
-                      when: relative(server.appliedAt),
-                    })}
-                  </p>
-                )}
-              </div>
-            </div>
-            {!server.managed && server.status !== 'unsupported' && (
-              <p className="mt-4 text-sm text-gray-400">
-                {intl.formatMessage(messages.manageTip)}
-              </p>
-            )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {!server.managed ? (
-                <Button
-                  buttonSize="sm"
-                  buttonType="primary"
-                  className="flex-1"
-                  disabled={saving}
-                  onClick={() => setManaged(true)}
-                >
-                  <span>{intl.formatMessage(messages.manage)}</span>
-                </Button>
-              ) : server.status === 'changed' || server.status === 'kept' ? (
-                <>
-                  <Button
-                    buttonSize="sm"
-                    buttonType="primary"
-                    className="flex-1"
-                    onClick={() => openPreview(true)}
-                  >
-                    <EyeIcon />
-                    <span>{intl.formatMessage(messages.putBack)}</span>
-                  </Button>
-                  {server.status === 'changed' && (
-                    <Button buttonSize="sm" className="flex-1" onClick={keep}>
-                      <span>{intl.formatMessage(messages.keepChange)}</span>
-                    </Button>
-                  )}
-                </>
-              ) : server.status === 'unsupported' ||
-                server.status === 'unreachable' ? null : (
-                <Button
-                  buttonSize="sm"
-                  buttonType={
-                    server.status === 'in-sync' && !dirty
-                      ? 'default'
-                      : 'primary'
-                  }
-                  className="flex-1"
-                  disabled={saving}
-                  onClick={() => openPreview(false)}
-                >
-                  <EyeIcon />
-                  <span>{intl.formatMessage(messages.previewApply)}</span>
-                </Button>
-              )}
-            </div>
-            {server.managed && (
-              <button
-                type="button"
-                className="mt-3 text-xs text-gray-400 hover:underline"
-                title={intl.formatMessage(messages.stopManagingTip, { app })}
-                onClick={() => setManaged(false)}
-              >
-                {intl.formatMessage(messages.stopManaging)}
-              </button>
-            )}
-          </div>
-
-          {server.managed && (
+        <SettingsRow
+          title={
+            trash.checkedAt
+              ? intl.formatMessage(messages.lastChecked, {
+                  when: relative(trash.checkedAt),
+                })
+              : intl.formatMessage(messages.neverChecked)
+          }
+          description={
             <>
-              <h4 className="mt-10 text-lg font-semibold text-gray-200">
-                {intl.formatMessage(messages.presetsFor, {
-                  server: server.name,
-                })}
-              </h4>
-              <p className="description">
-                {intl.formatMessage(messages.presetsTip)}
-              </p>
-              <div className="mt-4 max-w-6xl divide-y divide-gray-700 overflow-hidden rounded-lg ring-1 ring-gray-700">
-                {PRESET_KEYS.map((preset) => {
-                  const source = draft.presets[preset] ?? 'off';
-                  const trashless = source === 'trash' && noTrashPreset(preset);
-                  return (
-                    <div
-                      key={preset}
-                      className="flex flex-wrap items-center gap-3 bg-gray-800 px-4 py-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 font-medium text-strong">
-                          {presetLabel(intl, preset)}
-                          {trashless && (
-                            <Badge badgeType="dark">
-                              {intl.formatMessage(
-                                trash.fillGaps
-                                  ? messages.filledIn
-                                  : messages.noTrash
-                              )}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-xs text-gray-400">
-                          {sourceLine(preset, source)}
-                        </div>
-                        {source !== 'off' &&
-                          !(trashless && !trash.fillGaps) && (
-                            <button
-                              type="button"
-                              className="mt-1 flex items-center gap-1 text-xs font-medium text-indigo-400 hover:underline light:text-accent-text"
-                              onClick={() => setDescribing(preset)}
-                            >
-                              <DocumentMagnifyingGlassIcon className="h-4 w-4" />
-                              {intl.formatMessage(messages.whatItDoes)}
-                            </button>
-                          )}
-                      </div>
-                      <select
-                        className="w-44! flex-none sm:w-48!"
-                        aria-label={presetLabel(intl, preset)}
-                        value={source}
-                        onChange={(e) =>
-                          edit((d) => ({
-                            ...d,
-                            presets: {
-                              ...d.presets,
-                              [preset]: e.target.value as PresetSource,
-                            },
-                          }))
-                        }
-                      >
-                        <option value="seerr">
-                          {intl.formatMessage(messages.sourceSeerr)}
-                        </option>
-                        <option value="trash">
-                          {intl.formatMessage(messages.sourceTrash)}
-                        </option>
-                        <option value="off">
-                          {intl.formatMessage(messages.sourceOff)}
-                        </option>
-                      </select>
-                      {source !== 'off' &&
-                        !(trashless && !trash.fillGaps) &&
-                        sizesApply && (
-                          <div className="basis-full">
-                            <PresetSizeChoice
-                              kind={server.kind}
-                              preset={preset}
-                              value={draft.sizes[preset]}
-                              fallback={draft.adjustments.fileSize}
-                              onChange={(size) =>
-                                edit((d) => ({
-                                  ...d,
-                                  sizes: { ...d.sizes, [preset]: size },
-                                }))
-                              }
-                            />
-                          </div>
-                        )}
-                    </div>
-                  );
-                })}
-              </div>
-              {!sizesApply && (
-                <p className="mt-2 text-xs text-gray-400">
-                  {intl.formatMessage(messages.fileSizeSonarr4)}
-                </p>
+              {!trash.checkedAt && (
+                <span className="block">
+                  {intl.formatMessage(messages.neverCheckedTip)}
+                </span>
               )}
-              {(() => {
-                const on = PRESET_KEYS.filter(
-                  (preset) =>
-                    preset !== 'anime' &&
-                    (draft.presets[preset] ?? 'off') !== 'off'
-                );
-                const animeOn = (draft.presets.anime ?? 'off') !== 'off';
-                if (!on.length && !animeOn) return null;
-                const usual = requestPresetsOf(
-                  draft as QualityServerSettings,
-                  server.is4k
-                );
-                return (
-                  <div className="mt-4 max-w-6xl">
-                    {on.length > 0 && (
-                      <Row
-                        id="requestPreset"
-                        label={intl.formatMessage(messages.requestsUse)}
-                        tip={intl.formatMessage(messages.requestsUseTip)}
-                      >
-                        <select
-                          id="requestPreset"
-                          value={usual.main ?? 'keep'}
-                          onChange={(e) =>
-                            edit((d) => ({
-                              ...d,
-                              requestPreset: e.target
-                                .value as Draft['requestPreset'],
-                            }))
-                          }
-                        >
-                          {on.map((preset) => (
-                            <option key={preset} value={preset}>
-                              {profileLabel(intl, preset, '')}
-                            </option>
-                          ))}
-                          <option value="keep">
-                            {intl.formatMessage(messages.requestsKeep)}
-                          </option>
-                        </select>
-                      </Row>
-                    )}
-                    {animeOn && (
-                      <Row
-                        id="animeRequestPreset"
-                        label={intl.formatMessage(messages.animeRequestsUse)}
-                      >
-                        <select
-                          id="animeRequestPreset"
-                          value={usual.anime ? 'anime' : 'keep'}
-                          onChange={(e) =>
-                            edit((d) => ({
-                              ...d,
-                              animeRequestPreset: e.target
-                                .value as Draft['animeRequestPreset'],
-                            }))
-                          }
-                        >
-                          <option value="anime">
-                            {profileLabel(intl, 'anime', '')}
-                          </option>
-                          <option value="keep">
-                            {intl.formatMessage(messages.requestsKeep)}
-                          </option>
-                        </select>
-                      </Row>
-                    )}
-                  </div>
-                );
-              })()}
-
-              <div className="mt-10 flex max-w-6xl flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h4 className="text-lg font-semibold text-gray-200">
-                    {intl.formatMessage(messages.adjustmentsFor, {
-                      server: server.name,
-                    })}
-                  </h4>
-                  <p className="description">
-                    {intl.formatMessage(messages.adjustmentsTip)}
-                  </p>
-                </div>
-                {otherManaged.length > 0 && (
-                  <select
-                    className="w-full! flex-none sm:w-72!"
-                    aria-label={intl.formatMessage(messages.copyFrom)}
-                    value=""
-                    onChange={(e) => {
-                      const from = drafts[e.target.value];
-                      const fromServer = data.servers.find(
-                        (s) => keyOf(s) === e.target.value
-                      );
-                      if (!from) return;
-                      edit((d) => ({
-                        ...d,
-                        adjustments: { ...from.adjustments },
-                        nudges: { ...from.nudges },
-                        bandStep: from.bandStep,
-                      }));
-                      addToast(
-                        intl.formatMessage(messages.copied, {
-                          server: fromServer?.name,
-                        }),
-                        { appearance: 'info', autoDismiss: true }
-                      );
-                    }}
-                  >
-                    <option value="">
-                      {intl.formatMessage(messages.copyFrom)}
-                    </option>
-                    {otherManaged.map((s) => (
-                      <option key={keyOf(s)} value={keyOf(s)}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-              <div className="section mt-2!">
-                <div className="form-row">
-                  <label htmlFor="preferUsenet" className="text-label">
-                    {intl.formatMessage(messages.preferUsenet)}
-                    <span className="label-tip">
-                      {intl.formatMessage(
-                        draft.adjustments.preferUsenet === 'always'
-                          ? messages.preferAlwaysTip
-                          : draft.adjustments.preferUsenet === 'none'
-                            ? messages.preferNoneTip
-                            : messages.preferEqualTip
-                      )}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <select
-                      id="preferUsenet"
-                      value={draft.adjustments.preferUsenet}
-                      onChange={(e) =>
-                        adjust(
-                          'preferUsenet',
-                          e.target.value as QualityAdjustments['preferUsenet']
-                        )
-                      }
-                    >
-                      <option value="equal">
-                        {intl.formatMessage(messages.preferEqual)}
-                      </option>
-                      <option value="always">
-                        {intl.formatMessage(messages.preferAlways)}
-                      </option>
-                      <option value="none">
-                        {intl.formatMessage(messages.preferNone)}
-                      </option>
-                    </select>
-                    {draft.adjustments.preferUsenet === 'always' && (
-                      <div className="mt-2 flex items-center gap-2">
-                        <label htmlFor="torrentWait" className="text-gray-300">
-                          {intl.formatMessage(messages.torrentsWait)}
-                        </label>
-                        <input
-                          id="torrentWait"
-                          type="number"
-                          min={0}
-                          max={168}
-                          step={0.5}
-                          style={{ flex: '0 0 5rem', width: '5rem' }}
-                          value={draft.adjustments.torrentWaitHours}
-                          onChange={(e) =>
-                            adjust(
-                              'torrentWaitHours',
-                              Math.max(
-                                0,
-                                Math.min(168, Number(e.target.value) || 0)
-                              )
-                            )
-                          }
-                        />
-                        <span className="text-gray-300">
-                          {intl.formatMessage(messages.hours)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="languages" className="text-label">
-                    {intl.formatMessage(messages.languages)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.languagesTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <select
-                      id="languages"
-                      value={draft.adjustments.languages}
-                      onChange={(e) =>
-                        adjust(
-                          'languages',
-                          e.target.value as QualityAdjustments['languages']
-                        )
-                      }
-                    >
-                      <option value="english-or-original">
-                        {intl.formatMessage(messages.langEnglishOriginal)}
-                      </option>
-                      <option value="original">
-                        {intl.formatMessage(messages.langOriginal)}
-                      </option>
-                      <option value="any">
-                        {intl.formatMessage(messages.langAny)}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-                {(
-                  [
-                    ['hdr', messages.hdr, messages.hdrTip],
-                    ['x265At1080p', messages.x265, messages.x265Tip],
-                    [
-                      'dualAudioAnime',
-                      messages.dualAudio,
-                      messages.dualAudioTip,
-                    ],
-                    ...(server.kind === 'sonarr'
-                      ? ([
-                          [
-                            'singleEpisodes',
-                            messages.singleEpisodes,
-                            messages.singleEpisodesTip,
-                          ],
-                        ] as const)
-                      : []),
-                    [
-                      'burnedInLastResort',
-                      messages.burnedIn,
-                      messages.burnedInTip,
-                    ],
-                    ['av1LastResort', messages.av1, messages.av1Tip],
-                  ] as const
-                ).map(([field, label, tip]) => (
-                  <Row
-                    key={field}
-                    id={field}
-                    label={intl.formatMessage(label)}
-                    tip={intl.formatMessage(tip)}
-                  >
-                    <input
-                      id={field}
-                      type="checkbox"
-                      checked={!!draft.adjustments[field]}
-                      onChange={(e) => adjust(field, e.target.checked)}
-                    />
-                  </Row>
-                ))}
-              </div>
-
-              <div className="max-w-6xl rounded-lg bg-gray-800 ring-1 ring-gray-700">
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between px-4 py-3 text-left"
-                  aria-expanded={advanced}
-                  onClick={() => setAdvanced(!advanced)}
-                >
-                  <div>
-                    <div className="font-medium text-strong">
-                      {intl.formatMessage(messages.advanced)}
-                    </div>
-                    <div className="text-xs text-gray-400">
-                      {intl.formatMessage(messages.advancedTip)}
-                    </div>
-                  </div>
-                  <ChevronDownIcon
-                    className={`h-5 w-5 shrink-0 text-gray-400 transition ${advanced ? 'rotate-180' : ''}`}
-                  />
-                </button>
-                {advanced && (
-                  <div className="divide-y divide-gray-700 border-t border-gray-700">
-                    <div className="flex items-center gap-3 px-4 py-3">
-                      <div className="min-w-0 flex-1">
-                        <label
-                          htmlFor="bandStep"
-                          className="text-sm text-strong"
-                        >
-                          {intl.formatMessage(messages.bandStep)}
-                        </label>
-                        <div className="text-xs text-gray-400">
-                          {intl.formatMessage(messages.bandStepTip)}
-                        </div>
-                      </div>
-                      <select
-                        id="bandStep"
-                        className="w-28! flex-none"
-                        value={draft.bandStep}
-                        onChange={(e) =>
-                          edit((d) => ({
-                            ...d,
-                            bandStep: Number(e.target.value) as BandStep,
-                          }))
-                        }
-                      >
-                        {BAND_STEPS.map((step) => (
-                          <option key={step} value={step}>
-                            {step}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {!formats ? (
-                      <div className="px-4 py-3">
-                        <LoadingSpinner />
-                      </div>
-                    ) : (
-                      formats.map((format) => (
-                        <div
-                          key={format.key}
-                          className="flex items-center gap-3 px-4 py-2.5"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm text-strong">
-                              {formatLabel(intl, format.key, format.name)}
-                            </div>
-                            <div className="text-xs text-gray-400">
-                              {intl.formatList(
-                                [
-                                  format.origin === 'trash'
-                                    ? 'TRaSH Guides'
-                                    : 'Seerr AI',
-                                  ...format.presets.map((p) =>
-                                    presetLabel(intl, p)
-                                  ),
-                                ],
-                                { type: 'unit' }
-                              )}
-                            </div>
-                          </div>
-                          <select
-                            className="w-40! flex-none"
-                            aria-label={formatLabel(
-                              intl,
-                              format.key,
-                              format.name
-                            )}
-                            value={draft.nudges[format.key] ?? ''}
-                            onChange={(e) =>
-                              edit((d) => {
-                                const nudges = { ...d.nudges };
-                                if (e.target.value)
-                                  nudges[format.key] = e.target.value as Nudge;
-                                else delete nudges[format.key];
-                                return { ...d, nudges };
-                              })
-                            }
-                          >
-                            <option value="">
-                              {intl.formatMessage(messages.asSet)}
-                            </option>
-                            <option value="up">
-                              {intl.formatMessage(messages.up)}
-                            </option>
-                            <option value="down">
-                              {intl.formatMessage(messages.down)}
-                            </option>
-                            <option value="never">
-                              {intl.formatMessage(messages.never)}
-                            </option>
-                          </select>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-              <p className="mt-3 max-w-6xl text-sm text-gray-400">
-                {intl.formatMessage(messages.stepDown)}{' '}
-                <Link
-                  href="/settings/backfill"
-                  className="text-indigo-400 hover:underline light:text-accent-text"
-                >
-                  {intl.formatMessage(messages.stepDownLink)}
-                </Link>
-              </p>
+              {trash.error && trash.failedAt && (
+                <span className="block text-warning-text">
+                  {intl.formatMessage(messages.trashFailed, {
+                    error: trash.error,
+                  })}
+                </span>
+              )}
+              <a
+                href="https://trash-guides.info"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                {intl.formatMessage(messages.credit)}
+              </a>
             </>
-          )}
-        </>
-      )}
+          }
+        >
+          <Button buttonSize="sm" onClick={checkTrash} disabled={checking}>
+            <span>{intl.formatMessage(messages.checkNow)}</span>
+          </Button>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <h4 className="mt-10 text-lg font-semibold text-gray-200">
-        {intl.formatMessage(messages.history)}
-      </h4>
-      {!data.history.length ? (
-        <p className="mt-2 text-sm text-gray-400">
-          {intl.formatMessage(messages.noHistory)}
-        </p>
-      ) : (
-        <ul className="mt-4 max-w-6xl divide-y divide-gray-700 overflow-hidden rounded-lg ring-1 ring-gray-700">
-          {data.history.map((entry) => (
-            <li
-              key={entry.id}
-              className="flex items-center gap-3 bg-gray-800 px-4 py-3"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="text-sm text-strong">
-                  {entry.serverName} ·{' '}
-                  {entry.trash
-                    ? intl.formatMessage(messages.historyTrash)
-                    : intl.formatMessage(messages.historyLine, {
-                        created: entry.created,
-                        updated: entry.updated,
-                      })}
-                  {entry.moved > 0 &&
-                    ` · ${intl.formatMessage(messages.historyMoved, { count: entry.moved })}`}
+      <SettingsGroup>
+        {!data.history.length ? (
+          <SettingsRow
+            title={intl.formatMessage(messages.history)}
+            description={intl.formatMessage(messages.noHistory)}
+          />
+        ) : (
+          <SettingsMore
+            title={intl.formatMessage(messages.history)}
+            description={intl.formatMessage(messages.historyNote)}
+          >
+            {data.history.map((entry) => (
+              <div key={entry.id} className="settings-row">
+                <div className="min-w-0 flex-1">
+                  <div className="text-strong">
+                    {entry.serverName} ·{' '}
+                    {entry.trash
+                      ? intl.formatMessage(messages.historyTrash)
+                      : intl.formatMessage(messages.historyLine, {
+                          created: entry.created,
+                          updated: entry.updated,
+                        })}
+                    {entry.moved > 0 &&
+                      ` · ${intl.formatMessage(messages.historyMoved, { count: entry.moved })}`}
+                  </div>
+                  <div className="text-[0.8125rem] text-muted">
+                    {relative(entry.createdAt)}
+                    {entry.by &&
+                      ` · ${intl.formatMessage(messages.historyBy, { name: entry.by })}`}
+                  </div>
                 </div>
-                <div className="text-xs text-gray-400">
-                  {relative(entry.createdAt)}
-                  {entry.by &&
-                    ` · ${intl.formatMessage(messages.historyBy, { name: entry.by })}`}
-                </div>
+                {entry.undoneAt ? (
+                  <Badge badgeType="dark">
+                    {intl.formatMessage(messages.undone)}
+                  </Badge>
+                ) : (
+                  entry.canUndo && (
+                    <Button buttonSize="sm" onClick={() => undo(entry)}>
+                      <ArrowUturnLeftIcon />
+                      <span>{intl.formatMessage(messages.undo)}</span>
+                    </Button>
+                  )
+                )}
               </div>
-              {entry.undoneAt ? (
-                <Badge badgeType="dark">
-                  {intl.formatMessage(messages.undone)}
-                </Badge>
-              ) : (
-                entry.canUndo && (
-                  <Button buttonSize="sm" onClick={() => undo(entry)}>
-                    <ArrowUturnLeftIcon />
-                    <span>{intl.formatMessage(messages.undo)}</span>
-                  </Button>
-                )
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </SettingsMore>
+        )}
+      </SettingsGroup>
 
       <SaveBar dirty={dirty}>
         <div className="flex flex-wrap items-center justify-end gap-3">

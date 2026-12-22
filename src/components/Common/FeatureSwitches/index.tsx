@@ -1,8 +1,10 @@
 import { shownFeatures } from '@app/components/Common/FeatureSwitches/shown';
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import defineMessages from '@app/utils/defineMessages';
 import type { Feature } from '@server/constants/features';
 import { FEATURES, isAiFeature } from '@server/constants/features';
 import type { ReactNode } from 'react';
+import type { MessageDescriptor } from 'react-intl';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Common.FeatureSwitches', {
@@ -45,6 +47,10 @@ const messages = defineMessages('components.Common.FeatureSwitches', {
   musicTip:
     'Music in search, Discover and its own pages, and requesting albums through Lidarr',
   offForEveryone: 'Turned off for everyone by an admin',
+  groupDiscover: 'Finding something to watch',
+  groupRequests: 'Requests',
+  groupTitles: 'Title pages and problems',
+  groupOther: 'Other',
   ai: 'AI',
   aiDescription:
     'Use the AI model from Settings → AI. Each sends only what it needs.',
@@ -81,6 +87,39 @@ const messages = defineMessages('components.Common.FeatureSwitches', {
     'Finds what Backfill can’t, on its own or when an admin asks. Sends titles, episode lists and release names',
 });
 
+/** The features by what they are for; one named nowhere goes under Other. */
+const NAMED: { title: MessageDescriptor; features: Feature[] }[] = [
+  {
+    title: messages.groupDiscover,
+    features: ['suggestedForYou', 'hideWatched', 'releaseCalendar', 'music'],
+  },
+  {
+    title: messages.groupRequests,
+    features: [
+      'arrivalEstimates',
+      'newSeasons',
+      'listRequests',
+      'watchSuggestions',
+      'deletingSoon',
+    ],
+  },
+  {
+    title: messages.groupTitles,
+    features: ['whoWatched', 'subtitles', 'autoFix', 'siri'],
+  },
+];
+const GROUPS = [
+  ...NAMED,
+  {
+    title: messages.groupOther,
+    features: FEATURES.filter(
+      (feature) =>
+        !isAiFeature(feature) &&
+        !NAMED.some(({ features }) => features.includes(feature))
+    ),
+  },
+];
+
 interface FeatureSwitchesProps {
   /** Turned off here. */
   disabled: readonly string[];
@@ -99,12 +138,12 @@ interface FeatureSwitchesProps {
   forPerson?: boolean;
   /** Features this person has no use for, such as admin tools. */
   hidden?: readonly Feature[];
-  /** Shown in place of a hidden feature's switch, such as where it moved. */
+  /** A row in place of a hidden feature's switch, such as where it moved. */
   instead?: Partial<Record<Feature, ReactNode>>;
   onChange: (feature: Feature, on: boolean) => void;
 }
 
-/** One checkbox per optional feature, in the settings page style. */
+/** A switch per optional feature, in titled cards. */
 const FeatureSwitches = ({
   disabled,
   lockedOff = [],
@@ -151,27 +190,29 @@ const FeatureSwitches = ({
 
   return (
     <>
-      {FEATURES.filter((feature) => !isAiFeature(feature)).map((feature) =>
-        visible.includes(feature) ? (
-          row(feature)
-        ) : instead[feature] ? (
-          <div className="form-row" key={feature}>
-            {instead[feature]}
-          </div>
-        ) : null
-      )}
+      {GROUPS.map(({ title, features }) => {
+        // One switch on its own needs no title.
+        if (visible.length === 1 && features.includes(visible[0])) {
+          return row(visible[0]);
+        }
+        const rows = features.map((feature) =>
+          visible.includes(feature) ? row(feature) : instead[feature]
+        );
+        return rows.some(Boolean) ? (
+          <SettingsGroup key={title.id} title={intl.formatMessage(title)}>
+            {rows}
+          </SettingsGroup>
+        ) : null;
+      })}
       {showAi && (
-        <>
-          <div className="mt-10 mb-4">
-            <h3 className="heading">{intl.formatMessage(messages.ai)}</h3>
-            <p className="description">
-              {intl.formatMessage(
-                aiReady ? messages.aiDescription : messages.aiNotSetUp
-              )}
-            </p>
-          </div>
+        <SettingsGroup
+          title={intl.formatMessage(messages.ai)}
+          description={intl.formatMessage(
+            aiReady ? messages.aiDescription : messages.aiNotSetUp
+          )}
+        >
           {ai.map((feature) => row(feature, !aiReady))}
-        </>
+        </SettingsGroup>
       )}
     </>
   );

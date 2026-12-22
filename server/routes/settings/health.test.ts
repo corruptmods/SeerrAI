@@ -331,6 +331,24 @@ describe('services', () => {
     assert.ok(byId(checks, 'radarr:1').detail, 'says why it failed');
   });
 
+  it('says on its own whether each service answers, for the Services page', async () => {
+    // A full disk is a problem Radarr reports, not an outage.
+    rootFolders = [
+      { id: 1, path: '/m', freeSpace: 1 * GB, totalSpace: 1024 * GB },
+    ];
+    const res = await fetch(
+      `http://127.0.0.1:${port}/api/v1/settings/health/services`
+    );
+    const found = ((await res.json()) as { id: string }[])
+      .filter((service) => service.id !== 'database')
+      .sort((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(found, [
+      { id: 'maintainerr:0', status: 'ok', reachable: true },
+      { id: 'radarr:0', status: 'error', reachable: true },
+      { id: 'radarr:1', status: 'error', reachable: false },
+    ]);
+  });
+
   it('checks Lidarr like Radarr, unless music is turned off for everyone', async () => {
     const settings = getSettings();
     settings.lidarr = [

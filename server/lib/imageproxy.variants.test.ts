@@ -453,6 +453,15 @@ describe('the size limit', () => {
     assert.deepEqual([await left('tmdb'), await left('tvdb')], [['a'], ['b']]);
   });
 
+  it('clears every source at once, and an empty cache too', async () => {
+    await entry('tmdb', 'a', 1 * MB, 1000);
+    await entry('caa', 'b', 1 * MB, 0);
+    await ImageProxy.clearAll();
+    assert.deepEqual([await left('tmdb'), await left('caa')], [[], []]);
+    await promises.rm(imagesDir, { recursive: true, force: true });
+    await ImageProxy.clearAll();
+  });
+
   it('marks an image used when it is served, so it is kept over others', async () => {
     getSettings().main.imageCacheMaxMb = 256;
     const big = await jpeg(64, 64);

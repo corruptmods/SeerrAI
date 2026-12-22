@@ -1451,6 +1451,15 @@ input[type='range']::-moz-range-thumb {
   @apply border-t border-subtle/70 bg-page/40 pl-3 sm:pl-4;
 }
 
+/* A form of its own inside a row that opens. */
+.settings-more-rows form > * + * {
+  @apply border-t border-subtle/70;
+}
+
+.settings-more-rows .actions {
+  @apply mt-0 px-4 py-3;
+}
+
 .settings-more-plain {
   @apply border-t border-subtle/70 bg-page/40 px-4 py-4;
 }
@@ -1674,13 +1683,6 @@ input[type='range']::-moz-range-thumb {
 :root[data-mode='dark']:is(:not([data-theme='classic']), [data-season])
   .cell-head {
   background-color: rgb(var(--gray-700));
-}
-
-:root[data-mode='dark']:is(:not([data-theme='classic']), [data-season])
-  .guide-pills
-  > :not([hidden])
-  ~ :not([hidden]) {
-  border-color: rgb(var(--border-subtle));
 }
 
 /* Menu items and the items of drop-down lists. */

@@ -2,14 +2,23 @@ import EmbyLogo from '@app/assets/services/emby-icon-only.svg';
 import JellyfinLogo from '@app/assets/services/jellyfin-icon.svg';
 import PlexLogo from '@app/assets/services/plex.svg';
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
+import RowMenu from '@app/components/Common/RowMenu';
+import {
+  SettingsGroup,
+  SettingsLinkRow,
+  SettingsRow,
+  SettingsTile,
+  SettingsTiles,
+} from '@app/components/Common/SettingsCards';
 import SiloLogo from '@app/components/Common/SiloLogo';
 import SlideCheckbox from '@app/components/Common/SlideCheckbox';
-import CardFooter from '@app/components/Settings/CardFooter';
+import ServiceState, {
+  useServiceStates,
+} from '@app/components/Settings/ServiceKind/ServiceState';
 import Fade from '@app/components/Settings/SettingsMediaServers/Fade';
 import LibrarySharing from '@app/components/Settings/SettingsMediaServers/LibrarySharing';
 import { SERVER_NAMES } from '@app/components/Settings/SettingsMediaServers/names';
@@ -19,13 +28,7 @@ import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { hasPlexReturn } from '@app/utils/plexSameTab';
-import {
-  ArrowPathIcon,
-  LinkIcon,
-  PencilIcon,
-  StarIcon,
-  TrashIcon,
-} from '@heroicons/react/24/solid';
+import { ArrowPathIcon, StarIcon, TrashIcon } from '@heroicons/react/24/solid';
 import type { MediaServerKind } from '@server/constants/server';
 import type {
   MediaServerRemovalImpact,
@@ -47,7 +50,12 @@ const messages = defineMessages('components.Settings.SettingsMediaServers', {
   lastScan: 'Last scanned {date}',
   neverScanned: 'Not scanned yet',
   allowSignIn: 'Allow sign-in with {server}',
+  connected: 'Connected',
+  signingIn: 'Signing in',
+  availableToConnect: 'Available to connect',
+  moreFor: 'More for {name}',
   connect: 'Connect',
+  connectNamed: 'Connect {name}',
   makePrimary: 'Make Primary',
   remove: 'Remove',
   lastServer:
@@ -207,11 +215,16 @@ const SettingsMediaServers = () => {
     }
   };
 
+  const connected = data?.filter((server) => server.connected) ?? [];
+  const stateOf = useServiceStates(connected.map((server) => server.kind));
+
   if (!data && !error) {
     return <LoadingSpinner />;
   }
 
-  const connectedCount = data?.filter((server) => server.connected).length;
+  const signInServers = connected.filter(
+    (server) => server.signInOffered !== false
+  );
   const removingServer = data?.find((server) => server.kind === removing);
   const nextPrimary = removingServer?.primary
     ? data?.find((server) => server.connected && server.kind !== removing)
@@ -241,50 +254,39 @@ const SettingsMediaServers = () => {
             </Button>
           </Alert>
         )}
-        <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          {data?.map((server) => {
-            const Logo = LOGOS[server.kind];
-            const name = nameOf(server);
-            return (
-              <li
-                key={server.kind}
-                className={`col-span-1 flex flex-col rounded-lg shadow-sm ring-1 ${
-                  server.connected
-                    ? 'bg-gray-800 ring-gray-500'
-                    : 'bg-gray-900 ring-gray-700'
-                }`}
-              >
-                <div className="space-x-4 flex flex-1 items-start justify-between p-6">
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h4 className="min-w-0 leading-5 font-medium wrap-break-word text-strong">
-                        {name}
-                      </h4>
-                      {server.primary && (
-                        <Badge badgeType="primary">
-                          {intl.formatMessage(messages.primary)}
-                        </Badge>
-                      )}
-                      {!server.connected && (
-                        <Badge badgeType="dark">
-                          {intl.formatMessage(messages.notConnected)}
-                        </Badge>
-                      )}
-                    </div>
-                    {server.connected && (
-                      <>
-                        {server.name && server.name !== name && (
-                          <p className="text-sm leading-5 wrap-break-word text-gray-300">
-                            {server.name}
-                          </p>
+        {connected.length > 0 && (
+          <SettingsGroup title={intl.formatMessage(messages.connected)}>
+            {connected.map((server) => {
+              const Logo = LOGOS[server.kind];
+              const name = nameOf(server);
+              return (
+                <div key={server.kind} className="flex items-center pr-2">
+                  <SettingsLinkRow
+                    href={`/settings/${server.kind}`}
+                    icon={
+                      <Logo
+                        aria-hidden="true"
+                        className="service-logo settings-logo"
+                      />
+                    }
+                    title={
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>{name}</span>
+                        {server.primary && connected.length > 1 && (
+                          <span className="rounded-full bg-field px-2 py-px text-xs font-normal text-gray-200">
+                            {intl.formatMessage(messages.primary)}
+                          </span>
                         )}
-                        <p className="mt-1 text-sm leading-5 text-gray-300">
-                          {intl.formatMessage(messages.libraries, {
+                      </span>
+                    }
+                    description={
+                      <>
+                        {[
+                          server.name !== name ? server.name : '',
+                          intl.formatMessage(messages.libraries, {
                             enabled: server.enabledLibraries,
-                          })}
-                        </p>
-                        <p className="mt-1 text-sm leading-5 text-gray-400">
-                          {server.lastScan
+                          }),
+                          server.lastScan
                             ? intl.formatMessage(messages.lastScan, {
                                 date: intl.formatDate(server.lastScan, {
                                   year: 'numeric',
@@ -294,83 +296,107 @@ const SettingsMediaServers = () => {
                                   minute: '2-digit',
                                 }),
                               })
-                            : intl.formatMessage(messages.neverScanned)}
-                        </p>
-                        {server.signInOffered !== false && (
-                          <div className="mt-4 flex items-center gap-3">
-                            <SlideCheckbox
-                              checked={server.signIn}
-                              label={intl.formatMessage(messages.allowSignIn, {
-                                server: name,
-                              })}
-                              onClick={() => setSignIn(server)}
-                            />
-                            <span
-                              className="text-sm text-gray-200"
-                              aria-hidden="true"
-                            >
-                              {intl.formatMessage(messages.allowSignIn, {
-                                server: name,
-                              })}
-                            </span>
-                          </div>
-                        )}
+                            : intl.formatMessage(messages.neverScanned),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        <span className="mt-0.5 block sm:hidden">
+                          <ServiceState state={stateOf(server.kind)} />
+                        </span>
                       </>
-                    )}
-                  </div>
-                  <Logo
-                    aria-hidden="true"
-                    className={`service-logo h-10 w-10 shrink-0 ${
-                      server.connected ? '' : 'opacity-40'
-                    }`}
+                    }
+                  >
+                    <span className="hidden sm:block">
+                      <ServiceState state={stateOf(server.kind)} />
+                    </span>
+                  </SettingsLinkRow>
+                  <RowMenu
+                    label={intl.formatMessage(messages.moreFor, { name })}
+                    items={[
+                      // Only a server people can sign in with can be primary.
+                      ...(!server.primary && server.signInOffered !== false
+                        ? [
+                            {
+                              key: 'primary',
+                              label: intl.formatMessage(messages.makePrimary),
+                              icon: <StarIcon />,
+                              onClick: () => void makePrimary(server),
+                            },
+                          ]
+                        : []),
+                      {
+                        key: 'remove',
+                        label: intl.formatMessage(messages.remove),
+                        icon: <TrashIcon />,
+                        danger: true,
+                        disabled: connected.length === 1,
+                        description:
+                          connected.length === 1
+                            ? intl.formatMessage(messages.lastServer)
+                            : undefined,
+                        onClick: () => setRemoving(server.kind),
+                      },
+                    ]}
                   />
                 </div>
-                <CardFooter
-                  room={3}
-                  actions={
-                    server.connected
-                      ? [
-                          {
-                            label: intl.formatMessage(globalMessages.edit),
-                            icon: PencilIcon,
-                            href: `/settings/${server.kind}`,
-                          },
-                          // Only a server people can sign in with can be primary.
-                          ...(!server.primary && server.signInOffered !== false
-                            ? [
-                                {
-                                  label: intl.formatMessage(
-                                    messages.makePrimary
-                                  ),
-                                  icon: StarIcon,
-                                  onClick: () => makePrimary(server),
-                                },
-                              ]
-                            : []),
-                          {
-                            label: intl.formatMessage(messages.remove),
-                            icon: TrashIcon,
-                            onClick: () => setRemoving(server.kind),
-                            disabled: connectedCount === 1,
-                            title:
-                              connectedCount === 1
-                                ? intl.formatMessage(messages.lastServer)
-                                : undefined,
-                          },
-                        ]
-                      : [
-                          {
-                            label: intl.formatMessage(messages.connect),
-                            icon: LinkIcon,
-                            onClick: () => setConnecting(server.kind),
-                          },
-                        ]
-                  }
-                />
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </SettingsGroup>
+        )}
+        {signInServers.length > 0 && (
+          <SettingsGroup title={intl.formatMessage(messages.signingIn)}>
+            {signInServers.map((server) => {
+              const label = intl.formatMessage(messages.allowSignIn, {
+                server: nameOf(server),
+              });
+              return (
+                <SettingsRow key={server.kind} title={label}>
+                  <SlideCheckbox
+                    checked={server.signIn}
+                    label={label}
+                    onClick={() => void setSignIn(server)}
+                  />
+                </SettingsRow>
+              );
+            })}
+          </SettingsGroup>
+        )}
+        {!!data && connected.length < data.length && (
+          <SettingsTiles
+            title={intl.formatMessage(messages.availableToConnect)}
+          >
+            {data
+              .filter((server) => !server.connected)
+              .map((server) => {
+                const Logo = LOGOS[server.kind];
+                const name = nameOf(server);
+                return (
+                  <SettingsTile
+                    key={server.kind}
+                    icon={
+                      <Logo
+                        aria-hidden="true"
+                        className="service-logo settings-logo"
+                      />
+                    }
+                    title={name}
+                    description={intl.formatMessage(messages.notConnected)}
+                  >
+                    <Button
+                      buttonSize="sm"
+                      buttonType="ghost"
+                      aria-label={intl.formatMessage(messages.connectNamed, {
+                        name,
+                      })}
+                      onClick={() => setConnecting(server.kind)}
+                    >
+                      {intl.formatMessage(messages.connect)}
+                    </Button>
+                  </SettingsTile>
+                );
+              })}
+          </SettingsTiles>
+        )}
       </div>
 
       {data?.some((server) => server.connected) && (

@@ -277,7 +277,7 @@ const Setup = () => {
             />
           )}
           {currentStep === 3 && (
-            <div className="p-2">
+            <div className="p-2" data-seerr="settings">
               {!!mediaServerSettingsError && (
                 <Alert
                   title={intl.formatMessage(messages.librarieserror)}
@@ -314,7 +314,7 @@ const Setup = () => {
             </div>
           )}
           {currentStep === 4 && (
-            <div>
+            <div className="p-2" data-seerr="settings">
               <SettingsServices />
               <div className="actions">
                 <div className="flex justify-end">

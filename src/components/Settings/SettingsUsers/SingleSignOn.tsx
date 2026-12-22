@@ -1,9 +1,12 @@
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
-import CardFooter from '@app/components/Settings/CardFooter';
+import {
+  SettingsLinkRow,
+  SettingsMore,
+  SettingsState,
+} from '@app/components/Common/SettingsCards';
 import CopyButton from '@app/components/Settings/CopyButton';
 import type { ShownOidcProvider } from '@app/components/Settings/OidcProviderModal';
 import useLazyModule from '@app/hooks/useLazyModule';
@@ -27,13 +30,15 @@ import useSWR, { mutate } from 'swr';
 const messages = defineMessages(
   'components.Settings.SettingsUsers.SingleSignOn',
   {
-    title: 'Single Sign-On',
+    title: 'Single sign-on',
+    examples: 'Authentik, Keycloak, Google and others',
+    setUp: '{count, plural, =0 {none set up} other {# set up}}',
     description:
-      'Let people sign in with a provider such as Authentik, Keycloak or Google, and link it in Profile → Linked Accounts.',
+      'Let people sign in with a provider, and link it in Profile → Linked Accounts.',
     needsApplicationUrl:
       'Set the Application URL in Settings → General first. Providers send people back to that address.',
     openGeneral: 'Open Settings → General',
-    addProvider: 'Add Provider',
+    addProvider: 'Add a provider',
     enabled: 'Enabled',
     disabled: 'Disabled',
     signUp: 'New people can sign up',
@@ -60,8 +65,8 @@ interface OidcSettingsResponse {
 const loadModal = () => import('@app/components/Settings/OidcProviderModal');
 
 /*
- * Settings → Users → Single Sign-On: a tile per provider with Edit and
- * Delete, a dashed tile to add one, and a dialog for the details.
+ * Settings → Users → Single sign-on: a row that opens to the providers,
+ * each with Edit and Delete, one to add another, and a dialog for the details.
  */
 const SingleSignOn = () => {
   const intl = useIntl();
@@ -107,12 +112,6 @@ const SingleSignOn = () => {
 
   return (
     <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.title)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.description)}
-        </p>
-      </div>
       {editing && modal && data && (
         <modal.default
           provider={editing.provider}
@@ -147,132 +146,127 @@ const SingleSignOn = () => {
           })}
         </Modal>
       </Transition>
-      <div className="section">
+      <SettingsMore
+        title={intl.formatMessage(messages.title)}
+        description={[
+          intl.formatMessage(messages.examples),
+          data &&
+            intl.formatMessage(messages.setUp, {
+              count: data.providers.length,
+            }),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      >
+        <p className="px-4 py-3 text-[0.8125rem] text-muted">
+          {intl.formatMessage(messages.description)}
+        </p>
         {!data && !error && <LoadingSpinner />}
         {error && !data && (
-          <Alert type="error" title={intl.formatMessage(messages.loadFailed)}>
-            <Button buttonSize="sm" onClick={() => revalidate()}>
-              <ArrowPathIcon />
-              <span>{intl.formatMessage(globalMessages.retry)}</span>
-            </Button>
-          </Alert>
+          <div className="px-4 pt-4">
+            <Alert type="error" title={intl.formatMessage(messages.loadFailed)}>
+              <Button
+                type="button"
+                buttonSize="sm"
+                onClick={() => revalidate()}
+              >
+                <ArrowPathIcon />
+                <span>{intl.formatMessage(globalMessages.retry)}</span>
+              </Button>
+            </Alert>
+          </div>
         )}
         {data && !data.applicationUrl && (
-          <Alert title={intl.formatMessage(messages.needsApplicationUrl)}>
-            <Link href="/settings/main" className="underline">
-              {intl.formatMessage(messages.openGeneral)}
-            </Link>
-          </Alert>
+          <div className="px-4 pt-4">
+            <Alert title={intl.formatMessage(messages.needsApplicationUrl)}>
+              <Link href="/settings/main" className="underline">
+                {intl.formatMessage(messages.openGeneral)}
+              </Link>
+            </Alert>
+          </div>
         )}
-        {data && (
-          <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
-            {data.providers.map((provider) => (
-              <li
-                key={provider.id}
-                className="col-span-1 rounded-lg bg-gray-800 shadow-sm ring-1 ring-gray-500"
-              >
-                <div className="space-x-6 flex w-full items-center justify-between p-6">
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h4 className="min-w-0 leading-5 font-medium wrap-break-word text-strong">
-                        {provider.name}
-                      </h4>
-                      {provider.enabled ? (
-                        <Badge badgeType="success">
-                          {intl.formatMessage(messages.enabled)}
-                        </Badge>
-                      ) : (
-                        <Badge>{intl.formatMessage(messages.disabled)}</Badge>
-                      )}
-                      {provider.newUserSignUp && (
-                        <Badge badgeType="warning">
-                          {intl.formatMessage(messages.signUp)}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
-                      <span className="mr-2 font-bold">
-                        {intl.formatMessage(messages.id)}
-                      </span>
-                      {provider.id}
-                    </p>
-                    <p className="mt-1 text-sm leading-5 wrap-break-word text-gray-300">
-                      <span className="mr-2 font-bold">
-                        {intl.formatMessage(messages.issuer)}
-                      </span>
-                      {provider.issuerUrl}
-                    </p>
-                    {provider.callbackUrl && (
-                      <div className="mt-2 text-sm leading-5 text-gray-300">
-                        <span className="mr-2 font-bold">
-                          {intl.formatMessage(messages.redirectUrl)}
-                        </span>
-                        <div className="form-input-field mt-1">
-                          <input
-                            type="text"
-                            className="rounded-l-only"
-                            value={provider.callbackUrl}
-                            aria-label={intl.formatMessage(
-                              messages.redirectUrl
-                            )}
-                            readOnly
-                          />
-                          <CopyButton
-                            textToCopy={provider.callbackUrl}
-                            toastMessage={intl.formatMessage(
-                              messages.redirectUrlCopied
-                            )}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center opacity-50">
-                    {provider.logoUrl ? (
-                      // A picture the admin chose, from wherever it is kept.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={provider.logoUrl}
-                        alt=""
-                        className="h-10 w-10 object-contain"
-                      />
-                    ) : (
-                      <KeyIcon className="h-10 w-10 text-gray-300" />
-                    )}
-                  </div>
-                </div>
-                <CardFooter
-                  room={2}
-                  actions={[
-                    {
-                      label: intl.formatMessage(globalMessages.edit),
-                      icon: PencilIcon,
-                      onClick: () => setEditing({ provider }),
-                    },
-                    {
-                      label: intl.formatMessage(globalMessages.delete),
-                      icon: TrashIcon,
-                      onClick: () => setDeleting(provider),
-                    },
-                  ]}
-                />
-              </li>
-            ))}
-            <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
-              <div className="flex h-full w-full items-center justify-center">
+        {data?.providers.map((provider) => (
+          <div key={provider.id}>
+            <div className="settings-row flex-wrap">
+              {provider.logoUrl ? (
+                // A picture the admin chose, from wherever it is kept.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={provider.logoUrl} alt="" className="settings-logo" />
+              ) : (
+                <KeyIcon className="settings-logo text-gray-400" />
+              )}
+              <span className="settings-row-text min-w-40">
+                <span className="settings-row-title">{provider.name}</span>
+                <span className="settings-row-description">
+                  {intl.formatMessage(messages.id)} {provider.id}
+                </span>
+                <span className="settings-row-description">
+                  {intl.formatMessage(messages.issuer)} {provider.issuerUrl}
+                </span>
+                {provider.newUserSignUp && (
+                  <span className="settings-row-description">
+                    {intl.formatMessage(messages.signUp)}
+                  </span>
+                )}
+              </span>
+              <div className="settings-row-end">
+                <SettingsState tone={provider.enabled ? 'good' : 'off'}>
+                  {intl.formatMessage(
+                    provider.enabled ? messages.enabled : messages.disabled
+                  )}
+                </SettingsState>
                 <Button
-                  buttonType="ghost"
-                  className="mt-3 mb-3"
-                  onClick={() => setEditing({ provider: null })}
+                  type="button"
+                  buttonSize="sm"
+                  onClick={() => setEditing({ provider })}
                 >
-                  <PlusIcon />
-                  <span>{intl.formatMessage(messages.addProvider)}</span>
+                  <PencilIcon />
+                  <span>{intl.formatMessage(globalMessages.edit)}</span>
+                </Button>
+                <Button
+                  type="button"
+                  buttonSize="sm"
+                  buttonType="danger"
+                  aria-label={intl.formatMessage(globalMessages.delete)}
+                  title={intl.formatMessage(globalMessages.delete)}
+                  onClick={() => setDeleting(provider)}
+                >
+                  <TrashIcon />
                 </Button>
               </div>
-            </li>
-          </ul>
+            </div>
+            {provider.callbackUrl && (
+              <div className="px-4 pb-4 sm:px-[1.125rem]">
+                <span className="settings-row-description mb-1 block text-[0.8125rem] text-muted">
+                  {intl.formatMessage(messages.redirectUrl)}
+                </span>
+                <div className="form-input-field">
+                  <input
+                    type="text"
+                    className="rounded-l-only"
+                    value={provider.callbackUrl}
+                    aria-label={intl.formatMessage(messages.redirectUrl)}
+                    readOnly
+                  />
+                  <CopyButton
+                    textToCopy={provider.callbackUrl}
+                    toastMessage={intl.formatMessage(
+                      messages.redirectUrlCopied
+                    )}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+        {data && (
+          <SettingsLinkRow
+            title={intl.formatMessage(messages.addProvider)}
+            icon={<PlusIcon className="h-5 w-5 flex-none text-gray-400" />}
+            onClick={() => setEditing({ provider: null })}
+          />
         )}
-      </div>
+      </SettingsMore>
     </>
   );
 };

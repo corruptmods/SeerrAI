@@ -12,6 +12,8 @@ import * as Yup from 'yup';
 
 // Message ids predate this modal, so existing translations still apply.
 const messages = defineMessages('components.Settings.SettingsSoulseek', {
+  description:
+    'When the indexers have no release of a song’s single or album, Seerr AI looks for the song on Soulseek through slskd. Only the song’s file is downloaded, and Lidarr imports it. Needs slskd 0.26 or newer.',
   addSoulseek: 'Add Soulseek',
   editSoulseek: 'Edit Soulseek',
   url: 'slskd Address',
@@ -200,6 +202,9 @@ const SoulseekModal = ({ soulseek, onClose, onSave }: SoulseekModalProps) => {
             )}
           >
             <div className="mb-6">
+              <p className="mb-4 text-sm text-muted">
+                {intl.formatMessage(messages.description)}
+              </p>
               <div className="form-row">
                 <label htmlFor="soulseek-url" className="text-label">
                   {intl.formatMessage(messages.url)}

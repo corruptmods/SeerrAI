@@ -1,4 +1,8 @@
 import SensitiveInput from '@app/components/Common/SensitiveInput';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import QuotaSelector from '@app/components/QuotaSelector';
 import defineMessages from '@app/utils/defineMessages';
 import { Field, useFormikContext } from 'formik';
@@ -9,6 +13,14 @@ import * as Yup from 'yup';
 export const messages = defineMessages('components.Settings.SettingsMusic', {
   musicDescription:
     'Where artists, albums and covers come from. MusicBrainz allows one request a second, so busy servers can use their own mirror.',
+  metadata: 'Where Music Comes From',
+  groupRequests: 'Requests',
+  groupPlaylists: 'Playlists',
+  musicbrainz: 'MusicBrainz',
+  musicbrainzPublic: 'The public one',
+  theAudioDb: 'TheAudioDB',
+  ownKey: 'Your own key',
+  freeKey: 'Its free key',
   musicbrainzUrl: 'MusicBrainz Address',
   musicbrainzUrlTip:
     'Leave blank for the public MusicBrainz. A mirror you run has no limit on requests.',
@@ -166,228 +178,273 @@ const MusicSources = ({
 
   return (
     <>
-      <div className="form-row">
-        <label htmlFor="musicbrainzUrl" className="text-label">
-          {intl.formatMessage(messages.musicbrainzUrl)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.musicbrainzUrlTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <div className="form-input-field">
+      <SettingsGroup title={intl.formatMessage(messages.groupRequests)}>
+        <div className="form-row">
+          <label htmlFor="maxAlbumsPerRequest" className="text-label">
+            {intl.formatMessage(messages.maxAlbumsPerRequest)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.maxAlbumsPerRequestTip)}
+            </span>
+          </label>
+          <div className="form-input-area">
             <Field
-              id="musicbrainzUrl"
-              name="musicbrainzUrl"
+              id="maxAlbumsPerRequest"
+              name="maxAlbumsPerRequest"
               type="text"
-              inputMode="url"
-              placeholder="https://musicbrainz.org"
+              inputMode="numeric"
+              className="short"
             />
+            {errors.maxAlbumsPerRequest && touched.maxAlbumsPerRequest && (
+              <div className="error">{errors.maxAlbumsPerRequest}</div>
+            )}
           </div>
-          {errors.musicbrainzUrl && touched.musicbrainzUrl && (
-            <div className="error">{errors.musicbrainzUrl}</div>
-          )}
         </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="contactEmail" className="text-label">
-          {intl.formatMessage(messages.contactEmail)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.contactEmailTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <div className="form-input-field">
-            <Field
-              id="contactEmail"
-              name="contactEmail"
-              type="email"
-              inputMode="email"
-            />
+        <div className="form-row">
+          <label htmlFor="songRequests" className="checkbox-label">
+            {intl.formatMessage(messages.songRequests)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.songRequestsTip)}
+            </span>
+          </label>
+          <div className="form-input-area">
+            <Field type="checkbox" id="songRequests" name="songRequests" />
           </div>
-          {errors.contactEmail && touched.contactEmail && (
-            <div className="error">{errors.contactEmail}</div>
-          )}
         </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="listenBrainz" className="checkbox-label">
-          {intl.formatMessage(messages.listenBrainz)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.listenBrainzTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <Field type="checkbox" id="listenBrainz" name="listenBrainz" />
-        </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="deezer" className="checkbox-label">
-          {intl.formatMessage(messages.deezer)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.deezerTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <Field type="checkbox" id="deezer" name="deezer" />
-        </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="theAudioDbApiKey" className="text-label">
-          {intl.formatMessage(messages.theAudioDbApiKey)}
-          <span className="label-tip">
-            {hasTheAudioDbApiKey
-              ? intl.formatMessage(messages.theAudioDbSaved)
-              : intl.formatMessage(messages.theAudioDbApiKeyTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <div className="form-input-field">
-            <SensitiveInput
-              as="field"
-              id="theAudioDbApiKey"
-              name="theAudioDbApiKey"
-              autoComplete="off"
-              disabled={values.removeTheAudioDbApiKey}
-            />
-          </div>
-          {hasTheAudioDbApiKey && (
-            <label className="mt-2 flex items-center gap-2 text-sm text-gray-300">
-              <Field
-                type="checkbox"
-                id="removeTheAudioDbApiKey"
-                name="removeTheAudioDbApiKey"
-              />
-              {intl.formatMessage(messages.removeKey)}
-            </label>
-          )}
-        </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="maxAlbumsPerRequest" className="text-label">
-          {intl.formatMessage(messages.maxAlbumsPerRequest)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.maxAlbumsPerRequestTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <Field
-            id="maxAlbumsPerRequest"
-            name="maxAlbumsPerRequest"
-            type="text"
-            inputMode="numeric"
-            className="short"
-          />
-          {errors.maxAlbumsPerRequest && touched.maxAlbumsPerRequest && (
-            <div className="error">{errors.maxAlbumsPerRequest}</div>
-          )}
-        </div>
-      </div>
-      <div className="form-row">
-        <label htmlFor="songRequests" className="checkbox-label">
-          {intl.formatMessage(messages.songRequests)}
-          <span className="label-tip">
-            {intl.formatMessage(messages.songRequestsTip)}
-          </span>
-        </label>
-        <div className="form-input-area">
-          <Field type="checkbox" id="songRequests" name="songRequests" />
-        </div>
-      </div>
+
+        {values.songRequests && (
+          <>
+            <div className="form-row">
+              <label htmlFor="songsFromAlbums" className="checkbox-label">
+                {intl.formatMessage(messages.songsFromAlbums)}
+                <span className="label-tip">
+                  {intl.formatMessage(messages.songsFromAlbumsTip)}
+                </span>
+              </label>
+              <div className="form-input-area">
+                <Field
+                  type="checkbox"
+                  id="songsFromAlbums"
+                  name="songsFromAlbums"
+                />
+              </div>
+            </div>
+            <div className="form-row">
+              <label htmlFor="songQuotaLimit" className="text-label">
+                {intl.formatMessage(messages.songQuota)}
+                <span className="label-tip">
+                  {intl.formatMessage(messages.songQuotaTip)}
+                </span>
+              </label>
+              <div className="form-input-area sm:w-auto!">
+                <QuotaSelector
+                  mediaType="song"
+                  limitFieldName="songQuotaLimit"
+                  dayFieldName="songQuotaDays"
+                  defaultLimit={Number(values.songQuotaLimit)}
+                  defaultDays={Number(values.songQuotaDays)}
+                  onChange={setFieldValue}
+                />
+              </div>
+            </div>
+          </>
+        )}
+      </SettingsGroup>
       {values.songRequests && (
-        <div className="form-row">
-          <label htmlFor="songsFromAlbums" className="checkbox-label">
-            {intl.formatMessage(messages.songsFromAlbums)}
-            <span className="label-tip">
-              {intl.formatMessage(messages.songsFromAlbumsTip)}
-            </span>
-          </label>
-          <div className="form-input-area">
-            <Field
-              type="checkbox"
-              id="songsFromAlbums"
-              name="songsFromAlbums"
-            />
-          </div>
-        </div>
-      )}
-      {values.songRequests && (
-        <div className="form-row">
-          <label htmlFor="songQuotaLimit" className="text-label">
-            {intl.formatMessage(messages.songQuota)}
-            <span className="label-tip">
-              {intl.formatMessage(messages.songQuotaTip)}
-            </span>
-          </label>
-          <div className="form-input-area">
-            <QuotaSelector
-              mediaType="song"
-              limitFieldName="songQuotaLimit"
-              dayFieldName="songQuotaDays"
-              defaultLimit={Number(values.songQuotaLimit)}
-              defaultDays={Number(values.songQuotaDays)}
-              onChange={setFieldValue}
-            />
-          </div>
-        </div>
-      )}
-      {values.songRequests && (
-        <div className="form-row">
-          <label htmlFor="playlistImporting" className="checkbox-label">
-            {intl.formatMessage(messages.playlistImporting)}
-            <span className="label-tip">
-              {intl.formatMessage(messages.playlistImportingTip)}
-            </span>
-          </label>
-          <div className="form-input-area">
-            <Field
-              type="checkbox"
-              id="playlistImporting"
-              name="playlistImporting"
-            />
-          </div>
-        </div>
-      )}
-      {values.songRequests && values.playlistImporting && (
-        <div className="form-row">
-          <label htmlFor="playlistOverLimit" className="text-label">
-            {intl.formatMessage(messages.playlistOverLimit)}
-            <span className="label-tip">
-              {intl.formatMessage(messages.playlistOverLimitTip)}
-            </span>
-          </label>
-          <div className="form-input-area">
-            <Field as="select" id="playlistOverLimit" name="playlistOverLimit">
-              <option value="wait">
-                {intl.formatMessage(messages.playlistWait)}
-              </option>
-              <option value="approve">
-                {intl.formatMessage(messages.playlistApprove)}
-              </option>
-            </Field>
-          </div>
-        </div>
-      )}
-      {values.songRequests &&
-        values.playlistImporting &&
-        values.playlistOverLimit === 'approve' && (
+        <SettingsGroup title={intl.formatMessage(messages.groupPlaylists)}>
           <div className="form-row">
-            <label htmlFor="playlistApproveOver" className="text-label">
-              {intl.formatMessage(messages.playlistApproveOver)}
+            <label htmlFor="playlistImporting" className="checkbox-label">
+              {intl.formatMessage(messages.playlistImporting)}
               <span className="label-tip">
-                {intl.formatMessage(messages.playlistApproveOverTip)}
+                {intl.formatMessage(messages.playlistImportingTip)}
               </span>
             </label>
             <div className="form-input-area">
               <Field
-                id="playlistApproveOver"
-                name="playlistApproveOver"
-                type="text"
-                inputMode="numeric"
-                className="short"
+                type="checkbox"
+                id="playlistImporting"
+                name="playlistImporting"
               />
             </div>
           </div>
-        )}
+
+          {values.playlistImporting && (
+            <div className="form-row">
+              <label htmlFor="playlistOverLimit" className="text-label">
+                {intl.formatMessage(messages.playlistOverLimit)}
+                <span className="label-tip">
+                  {intl.formatMessage(messages.playlistOverLimitTip)}
+                </span>
+              </label>
+              <div className="form-input-area">
+                <Field
+                  as="select"
+                  id="playlistOverLimit"
+                  name="playlistOverLimit"
+                >
+                  <option value="wait">
+                    {intl.formatMessage(messages.playlistWait)}
+                  </option>
+                  <option value="approve">
+                    {intl.formatMessage(messages.playlistApprove)}
+                  </option>
+                </Field>
+              </div>
+            </div>
+          )}
+          {values.playlistImporting &&
+            values.playlistOverLimit === 'approve' && (
+              <div className="form-row">
+                <label htmlFor="playlistApproveOver" className="text-label">
+                  {intl.formatMessage(messages.playlistApproveOver)}
+                  <span className="label-tip">
+                    {intl.formatMessage(messages.playlistApproveOverTip)}
+                  </span>
+                </label>
+                <div className="form-input-area">
+                  <Field
+                    id="playlistApproveOver"
+                    name="playlistApproveOver"
+                    type="text"
+                    inputMode="numeric"
+                    className="short"
+                  />
+                </div>
+              </div>
+            )}
+        </SettingsGroup>
+      )}
+      <SettingsGroup
+        title={intl.formatMessage(messages.metadata)}
+        description={intl.formatMessage(messages.musicDescription)}
+      >
+        <div className="form-row">
+          <label htmlFor="listenBrainz" className="checkbox-label">
+            {intl.formatMessage(messages.listenBrainz)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.listenBrainzTip)}
+            </span>
+          </label>
+          <div className="form-input-area">
+            <Field type="checkbox" id="listenBrainz" name="listenBrainz" />
+          </div>
+        </div>
+        <div className="form-row">
+          <label htmlFor="deezer" className="checkbox-label">
+            {intl.formatMessage(messages.deezer)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.deezerTip)}
+            </span>
+          </label>
+          <div className="form-input-area">
+            <Field type="checkbox" id="deezer" name="deezer" />
+          </div>
+        </div>
+
+        <SettingsMore
+          title={intl.formatMessage(messages.musicbrainz)}
+          description={[
+            values.musicbrainzUrl.trim() ||
+              intl.formatMessage(messages.musicbrainzPublic),
+            values.contactEmail.trim(),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          invalid={!!(errors.musicbrainzUrl || errors.contactEmail)}
+        >
+          <div className="form-row">
+            <label htmlFor="musicbrainzUrl" className="text-label">
+              {intl.formatMessage(messages.musicbrainzUrl)}
+              <span className="label-tip">
+                {intl.formatMessage(messages.musicbrainzUrlTip)}
+              </span>
+            </label>
+            <div className="form-input-area">
+              <div className="form-input-field">
+                <Field
+                  id="musicbrainzUrl"
+                  name="musicbrainzUrl"
+                  type="text"
+                  inputMode="url"
+                  placeholder="https://musicbrainz.org"
+                />
+              </div>
+              {errors.musicbrainzUrl && touched.musicbrainzUrl && (
+                <div className="error">{errors.musicbrainzUrl}</div>
+              )}
+            </div>
+          </div>
+          <div className="form-row">
+            <label htmlFor="contactEmail" className="text-label">
+              {intl.formatMessage(messages.contactEmail)}
+              <span className="label-tip">
+                {intl.formatMessage(messages.contactEmailTip)}
+              </span>
+            </label>
+            <div className="form-input-area">
+              <div className="form-input-field">
+                <Field
+                  id="contactEmail"
+                  name="contactEmail"
+                  type="email"
+                  inputMode="email"
+                />
+              </div>
+              {errors.contactEmail && touched.contactEmail && (
+                <div className="error">{errors.contactEmail}</div>
+              )}
+            </div>
+          </div>
+        </SettingsMore>
+        <SettingsMore
+          title={intl.formatMessage(messages.theAudioDb)}
+          description={intl.formatMessage(
+            values.theAudioDbApiKey ||
+              (hasTheAudioDbApiKey && !values.removeTheAudioDbApiKey)
+              ? messages.ownKey
+              : messages.freeKey
+          )}
+        >
+          <div className="form-row">
+            <label htmlFor="theAudioDbApiKey" className="text-label">
+              {intl.formatMessage(messages.theAudioDbApiKey)}
+              <span className="label-tip">
+                {hasTheAudioDbApiKey
+                  ? intl.formatMessage(messages.theAudioDbSaved)
+                  : intl.formatMessage(messages.theAudioDbApiKeyTip)}
+              </span>
+            </label>
+            <div className="form-input-area">
+              <div className="form-input-field">
+                <SensitiveInput
+                  as="field"
+                  id="theAudioDbApiKey"
+                  name="theAudioDbApiKey"
+                  autoComplete="off"
+                  disabled={values.removeTheAudioDbApiKey}
+                />
+              </div>
+            </div>
+          </div>
+
+          {hasTheAudioDbApiKey && (
+            <div className="form-row">
+              <label
+                htmlFor="removeTheAudioDbApiKey"
+                className="checkbox-label"
+              >
+                {intl.formatMessage(messages.removeKey)}
+              </label>
+              <div className="form-input-area">
+                <Field
+                  type="checkbox"
+                  id="removeTheAudioDbApiKey"
+                  name="removeTheAudioDbApiKey"
+                />
+              </div>
+            </div>
+          )}
+        </SettingsMore>
+      </SettingsGroup>
     </>
   );
 };

@@ -1770,11 +1770,11 @@ class Settings {
         'future-seasons': {
           schedule: '0 50 */6 * * *',
         },
-        // No-op unless Auto-Import Plex Users is on.
+        // No-op unless Add Plex users is on.
         'plex-user-import': {
           schedule: '0 25 */1 * * *',
         },
-        // No-op unless Remove Users Who Lose Access is on.
+        // No-op unless Remove people who lose access is on.
         'user-access-check': {
           schedule: '0 35 */1 * * *',
         },

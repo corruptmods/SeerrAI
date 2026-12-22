@@ -294,15 +294,12 @@ const UserApiKeySettings = () => {
       )}
 
       {data && data.keys.length > 0 && (
-        <ul className="space-y-4">
+        <ul className="settings-card">
           {data.keys.map((key) => (
-            <li
-              key={key.id}
-              className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6"
-            >
-              <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gray-700 sm:h-12 sm:w-12">
+            <li key={key.id} className="settings-row flex-wrap sm:flex-nowrap">
+              <div className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-gray-700">
                 <KeyIcon
-                  className={`h-6 w-6 ${
+                  className={`h-5 w-5 ${
                     key.expired
                       ? 'text-gray-400'
                       : 'text-indigo-300 light:text-accent-text'
@@ -312,7 +309,7 @@ const UserApiKeySettings = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 text-lg font-semibold wrap-break-word text-strong">
+                  <span className="min-w-0 font-medium wrap-break-word text-gray-100">
                     {key.name}
                   </span>
                   <Prefix prefix={key.prefix} />
@@ -322,7 +319,7 @@ const UserApiKeySettings = () => {
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-sm text-gray-400">
+                <div className="text-[0.8125rem] text-muted">
                   {intl.formatMessage(messages.made, {
                     date: date(key.createdAt),
                   })}

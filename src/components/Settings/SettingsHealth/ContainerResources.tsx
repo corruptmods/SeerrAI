@@ -1,4 +1,9 @@
 import AreaChart from '@app/components/Common/AreaChart';
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitcher,
+} from '@app/components/Common/SettingsCards';
 import defineMessages from '@app/utils/defineMessages';
 import type {
   ResourceHistory,
@@ -31,6 +36,7 @@ const messages = defineMessages(
     cpuChart: 'CPU use over time',
     memoryChart: 'Memory use over time',
     limit: 'limit',
+    range: 'Time shown',
   }
 );
 
@@ -103,45 +109,31 @@ const ContainerResources = () => {
   const memoryMax = memoryScale(points, current.memory?.limit ?? null);
 
   return (
-    <div className="mb-8 max-w-3xl xl:max-w-none">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold tracking-wider text-gray-400 uppercase">
-          {intl.formatMessage(messages.title)}
-        </h4>
-        {current.inContainer && (
-          <div
-            className="inline-flex overflow-hidden rounded-md border border-gray-600 text-xs"
-            role="group"
-          >
-            {(['hour', 'day'] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={range === option}
-                onClick={() => setRange(option)}
-                className={`px-3 py-1 transition ${
-                  range === option
-                    ? 'bg-accent text-on-accent'
-                    : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                }`}
-              >
-                {intl.formatMessage(
-                  option === 'hour' ? messages.lastHour : messages.lastDay
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {!current.inContainer ? (
-        <p className="mb-3 text-sm text-gray-400">
-          {intl.formatMessage(messages.notContainer)}
-        </p>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow-sm">
-            <div className="text-sm text-gray-400">
+    <SettingsGroup
+      title={intl.formatMessage(messages.title)}
+      description={
+        current.inContainer
+          ? undefined
+          : intl.formatMessage(messages.notContainer)
+      }
+      action={
+        current.inContainer && (
+          <SettingsSwitcher
+            label={intl.formatMessage(messages.range)}
+            choices={[
+              { value: 'hour', label: intl.formatMessage(messages.lastHour) },
+              { value: 'day', label: intl.formatMessage(messages.lastDay) },
+            ]}
+            value={range}
+            onChange={setRange}
+          />
+        )
+      }
+    >
+      {current.inContainer && (
+        <div className="grid md:grid-cols-2">
+          <div className="min-w-0 p-4 sm:px-[1.125rem]">
+            <div className="text-[0.8125rem] text-muted">
               {intl.formatMessage(messages.cpu)}
             </div>
             <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
@@ -150,7 +142,7 @@ const ContainerResources = () => {
                   ? intl.formatMessage(messages.measuring)
                   : percent(current.cpu.percent)}
               </span>
-              <span className="text-sm text-gray-400">
+              <span className="text-[0.8125rem] text-muted">
                 {intl.formatMessage(messages.ofCores, {
                   cores: current.cpu?.cores ?? 0,
                 })}
@@ -165,8 +157,8 @@ const ContainerResources = () => {
             />
           </div>
 
-          <div className="rounded-md border border-gray-700 bg-gray-800 p-4 shadow-sm">
-            <div className="text-sm text-gray-400">
+          <div className="min-w-0 border-subtle/70 p-4 max-md:border-t sm:px-[1.125rem] md:border-l">
+            <div className="text-[0.8125rem] text-muted">
               {intl.formatMessage(messages.memory)}
             </div>
             <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
@@ -174,7 +166,7 @@ const ContainerResources = () => {
                 {current.memory ? bytes(current.memory.used) : '–'}
               </span>
               {current.memory && (
-                <span className="text-sm text-gray-400">
+                <span className="text-[0.8125rem] text-muted">
                   {current.memory.limit
                     ? intl.formatMessage(messages.ofLimit, {
                         limit: bytes(current.memory.limit),
@@ -204,31 +196,24 @@ const ContainerResources = () => {
         </div>
       )}
 
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-        {current.processes && (
-          <div className="flex gap-2">
-            <dt className="text-gray-400">
-              {intl.formatMessage(messages.processes)}
-            </dt>
-            <dd className="text-gray-200">
-              {intl.formatNumber(current.processes.current)}
-            </dd>
-          </div>
-        )}
-        <div className="flex gap-2">
-          <dt className="text-gray-400">
-            {intl.formatMessage(messages.nodeMemory)}
-          </dt>
-          <dd className="text-gray-200">{bytes(current.node.rss)}</dd>
-        </div>
-        <div className="flex gap-2">
-          <dt className="text-gray-400">
-            {intl.formatMessage(messages.uptime)}
-          </dt>
-          <dd className="text-gray-200">{duration(current.uptimeSeconds)}</dd>
-        </div>
-      </dl>
-    </div>
+      {(
+        [
+          [
+            messages.processes,
+            current.processes && intl.formatNumber(current.processes.current),
+          ],
+          [messages.nodeMemory, bytes(current.node.rss)],
+          [messages.uptime, duration(current.uptimeSeconds)],
+        ] as const
+      ).map(
+        ([name, value]) =>
+          value && (
+            <SettingsRow key={name.id} title={intl.formatMessage(name)}>
+              <span className="text-[0.8125rem] text-muted">{value}</span>
+            </SettingsRow>
+          )
+      )}
+    </SettingsGroup>
   );
 };
 

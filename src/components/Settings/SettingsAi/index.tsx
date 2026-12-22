@@ -4,7 +4,10 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
-import AdvancedSection from '@app/components/Settings/AdvancedSection';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import CreditPanel from '@app/components/Settings/SettingsAi/CreditPanel';
 import type { ModelInfo } from '@app/components/Settings/SettingsAi/ModelPicker';
 import ModelPicker from '@app/components/Settings/SettingsAi/ModelPicker';
@@ -27,14 +30,18 @@ import {
   shownEffort,
 } from '@server/constants/features';
 import axios from 'axios';
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { useSWRConfig } from 'swr';
 
 const messages = defineMessages('components.Settings.SettingsAi', {
   ai: 'AI',
-  description:
-    'The model behind the AI features. Each feature sends only what it needs. Turn features on or off in Features.',
+  about:
+    'The model behind the AI features. Each feature sends only what it needs.',
+  enabledNote: 'Turn single features on or off in <link>Features</link>',
+  modelGroup: 'Provider and model',
+  answers: 'Answers',
   enabled: 'Enable AI Features',
   provider: 'Provider',
   anthropic: 'Claude (Anthropic)',
@@ -63,8 +70,11 @@ const messages = defineMessages('components.Settings.SettingsAi', {
   typeModelShort: 'Type a model name',
   modelsFailed: 'The model list could not be loaded: {reason}',
   featureModels: 'Model for Each Feature',
-  featureModelsTip:
-    'Optional. Pick a cheaper or stronger model, and its effort, for each feature. Empty uses the settings above.',
+  featureModelsNone: 'All use the settings above',
+  featureModelsSome:
+    '{count, plural, one {# feature has its own} other {# features have their own}}',
+  featureModelsExplain:
+    'Pick a cheaper or stronger model, and its effort, for a feature. Empty uses the settings above.',
   sameAsAbove: 'Same as above',
   effort: 'Effort',
   effortTip:
@@ -235,6 +245,10 @@ const SettingsAi = () => {
   const isLocal = form.provider === 'openai' && !!form.baseUrl.trim();
   const modelList = models.for === listFor ? models.list : [];
 
+  const ownModels = AI_FEATURES.filter(
+    (feature) => form.featureModels[feature] || form.featureEfforts?.[feature]
+  ).length;
+
   const set = <K extends keyof AiSettingsForm>(
     key: K,
     value: AiSettingsForm[K]
@@ -313,26 +327,42 @@ const SettingsAi = () => {
           intl.formatMessage(globalMessages.settings),
         ]}
       />
-      <div className="mb-6">
+      <div>
         <h3 className="heading">{intl.formatMessage(messages.ai)}</h3>
         <p className="description">
-          {intl.formatMessage(messages.description)}
+          {intl.formatMessage(messages.about)}{' '}
+          {intl.formatMessage(messages.privacy)}
         </p>
       </div>
-      <div className="section">
-        <Alert title={intl.formatMessage(messages.privacy)} type="info" />
-        {problem && <Alert title={problem} type="error" />}
-        <form
-          className="section"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run('save');
-          }}
-        >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run('save');
+        }}
+      >
+        <SettingsGroup>
           <div className="form-row">
-            <label htmlFor="aiEnabled" className="checkbox-label">
-              {intl.formatMessage(messages.enabled)}
-            </label>
+            <div className="checkbox-label flex-1">
+              <label
+                htmlFor="aiEnabled"
+                className="mb-0! font-medium! text-gray-100!"
+              >
+                {intl.formatMessage(messages.enabled)}
+              </label>
+              <span className="label-tip">
+                {intl.formatMessage(messages.enabledNote, {
+                  link: (text: React.ReactNode) => (
+                    <Link
+                      key="link"
+                      href="/settings/features"
+                      className="text-indigo-400 hover:underline light:text-accent-text"
+                    >
+                      {text}
+                    </Link>
+                  ),
+                })}
+              </span>
+            </div>
             <div className="form-input-area">
               <input
                 type="checkbox"
@@ -342,6 +372,8 @@ const SettingsAi = () => {
               />
             </div>
           </div>
+        </SettingsGroup>
+        <SettingsGroup title={intl.formatMessage(messages.modelGroup)}>
           <div className="form-row">
             <label htmlFor="aiProvider" className="text-label">
               {intl.formatMessage(messages.provider)}
@@ -400,12 +432,14 @@ const SettingsAi = () => {
                 )}
               </span>
             </label>
-            <div className="form-input-area">
+            <div
+              className={`form-input-area ${form.hasApiKey && sameTarget && !replacing ? 'sm:w-auto!' : ''}`}
+            >
               {form.hasApiKey && sameTarget && !replacing ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <div
                     id="aiApiKey"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-field-border bg-field px-3 py-2 text-sm text-strong"
+                    className="mr-auto flex min-w-0 items-center gap-2 text-sm text-strong sm:mr-1"
                   >
                     {form.removeApiKey ? (
                       <>
@@ -533,6 +567,8 @@ const SettingsAi = () => {
               )}
             </div>
           </div>
+        </SettingsGroup>
+        <SettingsGroup title={intl.formatMessage(messages.answers)}>
           {defaultEfforts.length > 0 && (
             <div className="form-row">
               <label htmlFor="aiEffort" className="text-label">
@@ -587,111 +623,114 @@ const SettingsAi = () => {
               />
             </div>
           </div>
-          <AdvancedSection>
-            <div className="form-row">
-              <span className="group-label sm:mt-2">
-                {intl.formatMessage(messages.featureModels)}
-                <span className="label-tip">
-                  {intl.formatMessage(messages.featureModelsTip)}
-                </span>
-              </span>
-              <div className="form-input-area space-y-3">
-                {AI_FEATURES.map((feature) => (
-                  <div
-                    key={feature}
-                    className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3"
-                  >
-                    <label
-                      htmlFor={`aiModel-${feature}`}
-                      className="flex-none text-sm text-gray-300 sm:w-44"
+          <SettingsMore
+            title={intl.formatMessage(messages.featureModels)}
+            description={
+              ownModels
+                ? intl.formatMessage(messages.featureModelsSome, {
+                    count: ownModels,
+                  })
+                : intl.formatMessage(messages.featureModelsNone)
+            }
+          >
+            <p className="px-4 py-3 text-[0.8125rem] text-muted sm:px-[1.125rem]">
+              {intl.formatMessage(messages.featureModelsExplain)}
+            </p>
+            {AI_FEATURES.map((feature) => (
+              <div key={feature} className="form-row">
+                <label htmlFor={`aiModel-${feature}`} className="text-label">
+                  {intl.formatMessage(messages[feature])}
+                </label>
+                <div className="form-input-area flex flex-col gap-2 sm:w-[28rem]! sm:flex-row sm:items-start">
+                  <ModelPicker
+                    id={`aiModel-${feature}`}
+                    value={form.featureModels[feature] ?? ''}
+                    onChange={(model) =>
+                      set('featureModels', {
+                        ...form.featureModels,
+                        [feature]: model,
+                      })
+                    }
+                    models={modelList}
+                    loading={listing}
+                    emptyLabel={intl.formatMessage(messages.sameAsAbove)}
+                  />
+                  {effortsOf(feature).length > 0 && (
+                    <select
+                      id={`aiEffort-${feature}`}
+                      className="sm:w-44 sm:flex-none"
+                      aria-label={intl.formatMessage(messages.featureEffort, {
+                        feature: intl.formatMessage(messages[feature]),
+                      })}
+                      value={(() => {
+                        const own = form.featureEfforts?.[feature];
+                        return own
+                          ? (shownEffort(own, effortsOf(feature)) ?? '')
+                          : '';
+                      })()}
+                      onChange={(e) => {
+                        const { [feature]: _old, ...others } =
+                          form.featureEfforts ?? {};
+                        void _old;
+                        set(
+                          'featureEfforts',
+                          e.target.value
+                            ? {
+                                ...others,
+                                [feature]: e.target.value as AiEffort,
+                              }
+                            : others
+                        );
+                      }}
                     >
-                      {intl.formatMessage(messages[feature])}
-                    </label>
-                    <ModelPicker
-                      id={`aiModel-${feature}`}
-                      value={form.featureModels[feature] ?? ''}
-                      onChange={(model) =>
-                        set('featureModels', {
-                          ...form.featureModels,
-                          [feature]: model,
-                        })
-                      }
-                      models={modelList}
-                      loading={listing}
-                      emptyLabel={intl.formatMessage(messages.sameAsAbove)}
-                    />
-                    {effortsOf(feature).length > 0 && (
-                      <select
-                        id={`aiEffort-${feature}`}
-                        className="sm:w-44 sm:flex-none"
-                        aria-label={intl.formatMessage(messages.featureEffort, {
-                          feature: intl.formatMessage(messages[feature]),
-                        })}
-                        value={(() => {
-                          const own = form.featureEfforts?.[feature];
-                          return own
-                            ? (shownEffort(own, effortsOf(feature)) ?? '')
-                            : '';
-                        })()}
-                        onChange={(e) => {
-                          const { [feature]: _old, ...others } =
-                            form.featureEfforts ?? {};
-                          void _old;
-                          set(
-                            'featureEfforts',
-                            e.target.value
-                              ? {
-                                  ...others,
-                                  [feature]: e.target.value as AiEffort,
-                                }
-                              : others
-                          );
-                        }}
-                      >
-                        <option value="">
-                          {intl.formatMessage(messages.sameAsDefault)}
+                      <option value="">
+                        {intl.formatMessage(messages.sameAsDefault)}
+                      </option>
+                      {effortsOf(feature).map((effort) => (
+                        <option key={effort} value={effort}>
+                          {intl.formatMessage(messages[EFFORT_NAMES[effort]])}
                         </option>
-                        {effortsOf(feature).map((effort) => (
-                          <option key={effort} value={effort}>
-                            {intl.formatMessage(messages[EFFORT_NAMES[effort]])}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                ))}
+                      ))}
+                    </select>
+                  )}
+                </div>
               </div>
-            </div>
-          </AdvancedSection>
-          <SaveBar>
-            <div className="flex justify-end">
-              <span className="ml-3 inline-flex rounded-md shadow-xs">
-                <Button
-                  buttonType="warning"
-                  type="button"
-                  disabled={!!busy || !form.model}
-                  onClick={() => run('test')}
-                >
-                  <BeakerIcon />
-                  <span>{intl.formatMessage(messages.test)}</span>
-                </Button>
-              </span>
-              <span className="ml-3 inline-flex rounded-md shadow-xs">
-                <Button buttonType="primary" type="submit" disabled={!!busy}>
-                  <ArrowDownOnSquareIcon />
-                  <span>
-                    {intl.formatMessage(
-                      busy === 'save'
-                        ? globalMessages.saving
-                        : globalMessages.save
-                    )}
-                  </span>
-                </Button>
-              </span>
-            </div>
-          </SaveBar>
-        </form>
-      </div>
+            ))}
+          </SettingsMore>
+        </SettingsGroup>
+        {problem && (
+          <div className="mt-5">
+            <Alert title={problem} type="error" />
+          </div>
+        )}
+        <SaveBar>
+          <div className="flex justify-end">
+            <span className="ml-3 inline-flex rounded-md shadow-xs">
+              <Button
+                buttonType="warning"
+                type="button"
+                disabled={!!busy || !form.model}
+                onClick={() => run('test')}
+              >
+                <BeakerIcon />
+                <span>{intl.formatMessage(messages.test)}</span>
+              </Button>
+            </span>
+            <span className="ml-3 inline-flex rounded-md shadow-xs">
+              <Button buttonType="primary" type="submit" disabled={!!busy}>
+                <ArrowDownOnSquareIcon />
+                <span>
+                  {intl.formatMessage(
+                    busy === 'save'
+                      ? globalMessages.saving
+                      : globalMessages.save
+                  )}
+                </span>
+              </Button>
+            </span>
+          </div>
+        </SaveBar>
+      </form>
       {data?.hasApiKey && <CreditPanel />}
     </>
   );

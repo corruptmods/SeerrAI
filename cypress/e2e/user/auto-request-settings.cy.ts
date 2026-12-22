@@ -1,7 +1,10 @@
 const visitUserEditPage = (email: string): void => {
   cy.visit('/users');
 
-  cy.contains('[data-testid=user-list-row]', email).contains('Edit').click();
+  cy.contains('[data-testid=user-list-row]', email)
+    .find('button[aria-haspopup=menu]')
+    .click();
+  cy.get('[role=menuitem]').contains('Edit').click();
 };
 
 describe('Auto Request Settings', () => {
@@ -28,7 +31,8 @@ describe('Auto Request Settings', () => {
 
     cy.get('[data-testid=settings-nav-desktop').contains('Permissions').click();
 
-    cy.get('#autorequest').should('not.be.checked').click();
+    cy.get('#autorequestmovies').should('not.be.checked').click();
+    cy.get('#autorequesttv').should('not.be.checked').click();
 
     cy.intercept('/api/v1/user/*/settings/permissions').as('userPermissions');
 
@@ -38,7 +42,6 @@ describe('Auto Request Settings', () => {
 
     cy.reload();
 
-    cy.get('#autorequest').should('be.checked');
     cy.get('#autorequestmovies').should('be.checked');
     cy.get('#autorequesttv').should('be.checked');
 
@@ -67,7 +70,8 @@ describe('Auto Request Settings', () => {
 
     cy.get('[data-testid=settings-nav-desktop').contains('Permissions').click();
 
-    cy.get('#autorequest').should('be.checked').click();
+    cy.get('#autorequestmovies').should('be.checked').click();
+    cy.get('#autorequesttv').should('be.checked').click();
 
     cy.contains('Save Changes').click();
   });

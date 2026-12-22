@@ -245,3 +245,30 @@ describe('testing email', () => {
     );
   });
 });
+
+describe('GET /settings/notifications', () => {
+  it('lists each agent, whether it is on and how much it sends', async () => {
+    const { agents } = getSettings().notifications;
+    agents.slack.enabled = true;
+    agents.slack.types =
+      Notification.MEDIA_PENDING | Notification.MEDIA_AVAILABLE;
+    agents.email.options.smtpHost = 'smtp.example.com';
+    const { status, body } = await call('GET', '');
+    assert.equal(status, 200);
+    const list = body as unknown as { id: string }[];
+    const agent = (id: string) => list.find((entry) => entry.id === id);
+    assert.equal(list.length, Object.keys(agents).length);
+    assert.deepEqual(agent('slack'), { id: 'slack', enabled: true, types: 2 });
+    assert.deepEqual(agent('gotify'), {
+      id: 'gotify',
+      enabled: agents.gotify.enabled,
+      types: 0,
+    });
+    assert.equal(
+      (agent('email') as { host?: string }).host,
+      'smtp.example.com'
+    );
+    // Nothing secret comes along.
+    assert.ok(!JSON.stringify(list).includes('webhookUrl'));
+  });
+});

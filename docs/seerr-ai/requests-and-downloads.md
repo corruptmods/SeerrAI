@@ -16,7 +16,7 @@ If Sonarr or Radarr can't find it, [Backfill](./backfill-and-agent.md) and the a
 
 Admins set how many films, seasons and albums each person may request in a period (**Settings → Users**, and on each person's settings). Pending and approved requests count; declined ones don't.
 
-**Send Requests Over the Limit to Admins** (Settings → Users, off by default) lets someone past their limit still request instead of being turned away. Such a request:
+**Over the limit** (Settings → Users, off by default) lets someone past their limit still request instead of being turned away. Such a request:
 
 - waits for an admin, even for someone who is otherwise approved automatically;
 - shows **Over Limit** on its card, the request window says it will wait for an admin, and the "pending" notification to admins says it is over the requester's limit;
@@ -142,5 +142,5 @@ People who can manage the blocklist can blocklist a title nobody has requested, 
 - **Notify me when available:** for a title someone else requested.
 - **Requests page:** filter by several statuses, types and people at once, and search by title: films and series as TMDB finds the words, music by its artist, album or song.
 - **Also add to a list:** the request window can put the title on one of your watch lists.
-- **Requests for titles removed before** (**Settings → Users → Requests for Removed Titles**, off to start): a title removed from the library before, deleted from the media server (by Maintainerr, say) or its files removed from Seerr AI, can **Wait for an admin** when requested again, even from people who auto-approve, or be **Refused**. **After Being Removed** sets how many times first. Admins and request managers aren't affected, and the admin's notification says how often it was removed.
+- **Requests for titles removed before** (**Settings → Users → Titles that were removed before**, off to start): a title removed from the library before, deleted from the media server (by Maintainerr, say) or its files removed from Seerr AI, can **Wait for an admin** when requested again, even from people who auto-approve, or be **Refused**. **After Being Removed** sets how many times first. Admins and request managers aren't affected, and the admin's notification says how often it was removed.
 - **Marking a title available yourself:** a title requested, downloaded another way and then marked available (or found by a scan) completes its pending requests without sending them to Radarr or Sonarr, so it isn't downloaded twice. Request managers can mark titles available as well as admins; **Clear Data** stays with admins.

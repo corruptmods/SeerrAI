@@ -1,33 +1,36 @@
 import Spinner from '@app/assets/spinner.svg';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
-import Table from '@app/components/Common/Table';
-import useLazyModule from '@app/hooks/useLazyModule';
-import useLocale from '@app/hooks/useLocale';
-import useMediaQuery from '@app/hooks/useMediaQuery';
-
+import RowMenu from '@app/components/Common/RowMenu';
+import {
+  SettingsGroup,
+  SettingsMore,
+  SettingsRow,
+} from '@app/components/Common/SettingsCards';
+import OpenRowEnd from '@app/components/Settings/OpenRowEnd';
 import type { ScheduleInterval } from '@app/components/Settings/SettingsJobsCache/schedule';
 import {
   SCHEDULE_CHOICES,
   choiceFor,
   scheduleFor,
 } from '@app/components/Settings/SettingsJobsCache/schedule';
+import useLazyModule from '@app/hooks/useLazyModule';
+import useLocale from '@app/hooks/useLocale';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { formatBytes } from '@app/utils/numberHelpers';
 import { Transition } from '@headlessui/react';
-import { PlayIcon, StopIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { PencilIcon } from '@heroicons/react/24/solid';
+import { PencilIcon } from '@heroicons/react/24/outline';
 import type {
   CacheItem,
   CacheResponse,
 } from '@server/interfaces/api/settingsInterfaces';
 import type { JobId } from '@server/lib/settings';
 import axios from 'axios';
+import type { ReactNode } from 'react';
 import { Fragment, useReducer, useState } from 'react';
 import type { MessageDescriptor } from 'react-intl';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
@@ -37,45 +40,56 @@ const messages: { [messageName: string]: MessageDescriptor } = defineMessages(
   'components.Settings.SettingsJobsCache',
   {
     jobsandcache: 'Jobs & Cache',
-    jobs: 'Jobs',
-    jobsDescription:
-      'Scheduled maintenance jobs. Running one now doesn’t change its schedule.',
-    jobname: 'Job Name',
-    jobtype: 'Type',
-    nextexecution: 'Next Execution',
-    runnow: 'Run Now',
+    pageDescription: 'What runs by itself, and when it runs next.',
+    groupMedia: 'Media servers',
+    groupArr: 'Radarr and Sonarr',
+    groupMore: 'More',
+    groupBackfill: 'Backfill',
+    groupChecks: 'Checks and alerts',
+    groupMusic: 'Music',
+    groupUsers: 'Users',
+    groupUpkeep: 'Upkeep',
+    jobCount: '{count, plural, one {# job} other {# jobs}}',
+    nextRun: 'next {when}',
+    running: 'running now',
+    process: 'Process',
+    command: 'Command',
+    run: 'Run',
+    runJob: 'Run {jobname}',
+    notScheduled: 'Not scheduled',
     jobOff: 'Off',
     jobOffTip: 'Switched off in its settings, so it doesn’t run.',
-    canceljob: 'Cancel Job',
+    cancelJob: 'Cancel {jobname}',
+    jobOptions: 'Options for {jobname}',
+    editSchedule: 'Change how often',
+    fixedSchedule: 'How often can’t be changed',
     jobstarted: '{jobname} started.',
     jobcancelled: '{jobname} canceled.',
     jobStartFailed: '{jobname} could not be started.',
     jobCancelFailed: '{jobname} could not be canceled.',
-    process: 'Process',
-    command: 'Command',
     cache: 'Cache',
     cacheDescription:
-      'Answers from outside services, kept to save time and calls.',
+      'Answers and images from outside services, kept to save time and calls.',
+    clear: 'Clear',
+    clearAll: 'Clear all',
+    clearCache: 'Clear {cachename}',
+    serviceAnswers: 'Service answers',
+    serviceAnswersSummary:
+      '{count, plural, one {# service} other {# services}} · {size}',
+    cacheStats:
+      '{hits, plural, one {# hit} other {# hits}} · {misses, plural, one {# miss} other {# misses}} · {keys, plural, one {# key} other {# keys}} ({ksize}) · {vsize} of answers',
     cacheflushed: '{cachename} cache flushed.',
+    allCachesFlushed: 'Every service’s answers were cleared.',
+    imagesCleared: 'Image cache cleared.',
+    imagesClearFailed: 'The image cache could not be cleared.',
     cacheFlushFailed: '{cachename} cache could not be flushed.',
-    cachename: 'Cache Name',
-    cachehits: 'Hits',
-    cachemisses: 'Misses',
-    cachekeys: 'Total Keys',
-    cacheksize: 'Key Size',
-    cachevsize: 'Value Size',
-    flushcache: 'Flush Cache',
-    dnsCache: 'DNS Cache',
-    dnsCacheDescription: 'DNS lookups, kept to save time and calls.',
+    dnsCache: 'DNS lookups',
+    dnsCacheSummary:
+      '{count, plural, one {# address} other {# addresses}} · {rate} answered from the cache',
+    dnsEntry:
+      '{address} · {hits, plural, one {# hit} other {# hits}} · {misses, plural, one {# miss} other {# misses}} · looked up {when}',
     dnscacheflushed: '{hostname} dns cache flushed.',
-    dnscachename: 'Hostname',
-    dnscacheactiveaddress: 'Active Address',
-    dnscachehits: 'Hits',
-    dnscachemisses: 'Misses',
-    dnscacheage: 'Age',
-    flushdnscache: 'Flush DNS Cache',
-    dnsCacheGlobalStats: 'Global DNS Cache Stats',
-    dnsCacheGlobalStatsDescription: 'Totals across all DNS cache entries.',
+    dnsCacheGlobalStats: 'All lookups together',
     dnsNoCacheEntries: 'No DNS lookups have been cached yet.',
     size: 'Size',
     hits: 'Hits',
@@ -84,6 +98,34 @@ const messages: { [messageName: string]: MessageDescriptor } = defineMessages(
     ipv4Fallbacks: 'IPv4 Fallbacks',
     hitRate: 'Hit Rate',
     unknownJob: 'Unknown Job',
+    recentlyAdded: 'Recently added',
+    fullLibrary: 'Full library',
+    availability: 'Availability',
+    watchlists: 'Watchlists',
+    watchHistory: 'Watch history',
+    radarr: 'Radarr',
+    sonarr: 'Sonarr',
+    downloads: 'Downloads',
+    newEpisodes: 'New episodes',
+    newSeasons: 'New seasons',
+    stuckTitles: 'Stuck titles',
+    backfillDownloads: 'Backfill’s downloads',
+    downloadCheck: 'Download Check',
+    healthAlerts: 'Health alerts',
+    missedNotifications: 'Missed notifications',
+    qualityProfiles: 'Quality profiles',
+    matchCheck: 'Match check',
+    animeCheck: 'Anime check',
+    newMusic: 'New music',
+    fullMusic: 'Full music library',
+    playlists: 'Playlists',
+    plexUsers: 'New Plex users',
+    userAccess: 'Who still has access',
+    plexToken: 'Plex sign-ins',
+    downloadReset: 'Download list reset',
+    imageCleanup: 'Old images',
+    blocklistedTags: 'Blocklisted tags',
+    database: 'Database',
     'plex-recently-added-scan': 'Plex Recently Added Scan',
     'plex-full-scan': 'Plex Full Library Scan',
     'plex-watchlist-sync': 'Watchlist Sync',
@@ -131,12 +173,10 @@ const messages: { [messageName: string]: MessageDescriptor } = defineMessages(
       'Every {jobScheduleMinutes, plural, one {minute} other {{jobScheduleMinutes} minutes}}',
     editJobScheduleSelectorSeconds:
       'Every {jobScheduleSeconds, plural, one {second} other {{jobScheduleSeconds} seconds}}',
-    imagecache: 'Image Cache',
+    imagecache: 'Images',
     imagecacheDescription:
       'When on, outside images are cached in <code>{appDataPath}/cache/images</code>.',
-    imagecachecount: 'Images Cached',
-    imagecachesize: 'Total Cache Size',
-    imagecachetotal: 'All images',
+    imageStats: '{count, plural, one {# image} other {# images}} · {size}',
     imagecachelimit: '{size} of {limit}',
     imagecacheconversion: 'AVIF and WebP copies: {state}',
     imagecacheconversionon: 'made as images are viewed',
@@ -149,13 +189,88 @@ const messages: { [messageName: string]: MessageDescriptor } = defineMessages(
   }
 );
 
+/** Each job's group and its short name there, in the order shown. */
+const JOB_GROUPS = {
+  groupMedia: {
+    'plex-recently-added-scan': 'recentlyAdded',
+    'jellyfin-recently-added-scan': 'recentlyAdded',
+    'emby-recently-added-scan': 'recentlyAdded',
+    'silo-recently-added-scan': 'recentlyAdded',
+    'plex-full-scan': 'fullLibrary',
+    'jellyfin-full-scan': 'fullLibrary',
+    'emby-full-scan': 'fullLibrary',
+    'silo-full-scan': 'fullLibrary',
+    'silo-history-sync': 'watchHistory',
+    'availability-sync': 'availability',
+    'plex-watchlist-sync': 'watchlists',
+  },
+  groupArr: {
+    'radarr-scan': 'radarr',
+    'sonarr-scan': 'sonarr',
+    'download-sync': 'downloads',
+    'episode-sync': 'newEpisodes',
+    'future-seasons': 'newSeasons',
+  },
+  groupBackfill: {
+    'backfill-scan': 'stuckTitles',
+    'backfill-monitor': 'backfillDownloads',
+    'download-check': 'downloadCheck',
+  },
+  groupChecks: {
+    'health-watch': 'healthAlerts',
+    'notification-reconcile': 'missedNotifications',
+    'quality-check': 'qualityProfiles',
+    'plex-match-check': 'matchCheck',
+    'anime-check': 'animeCheck',
+  },
+  groupMusic: {
+    'music-sync': 'newMusic',
+    'music-full-scan': 'fullMusic',
+    'playlist-sync': 'playlists',
+  },
+  groupUsers: {
+    'plex-user-import': 'plexUsers',
+    'user-access-check': 'userAccess',
+  },
+  groupUpkeep: {
+    'database-maintenance': 'database',
+    'image-cache-cleanup': 'imageCleanup',
+    'download-sync-reset': 'downloadReset',
+    'process-blocklisted-tags': 'blocklistedTags',
+    'plex-refresh-token': 'plexToken',
+  },
+} satisfies Record<string, Partial<Record<JobId, string>>>;
+
+type JobGroup = keyof typeof JOB_GROUPS;
+
+/** The groups that open in place, under More. */
+const MORE_GROUPS: JobGroup[] = [
+  'groupBackfill',
+  'groupChecks',
+  'groupMusic',
+  'groupUsers',
+  'groupUpkeep',
+];
+
+const SERVER_NAMES: Record<string, string> = {
+  plex: 'Plex',
+  jellyfin: 'Jellyfin',
+  emby: 'Emby',
+  silo: 'Silo',
+};
+
+/** The media server a library scan is for. */
+const scannedServer = (id: JobId): string | undefined =>
+  /^(plex|jellyfin|emby|silo)-(?:recently-added|full)-scan$/.exec(id)?.[1];
+
 interface Job {
   id: JobId;
   name: string;
   type: 'process' | 'command';
   interval: 'seconds' | 'minutes' | 'hours' | 'days' | 'fixed';
   cronSchedule: string;
-  nextExecutionTime: string;
+  /** None while the scheduler has it stopped. */
+  nextExecutionTime: string | null;
   running: boolean;
   /** Switched off in its settings (e.g. Anime Check while anime is off). */
   off?: boolean;
@@ -231,7 +346,6 @@ const loadCronstrue = () => import('cronstrue/i18n');
 
 const SettingsJobs = () => {
   const intl = useIntl();
-  const isDesktop = useMediaQuery('(min-width: 768px)');
   const { locale } = useLocale();
   const { addToast } = useToasts();
   const {
@@ -318,6 +432,44 @@ const SettingsJobs = () => {
     cacheRevalidate();
   };
 
+  const flushAllCaches = async () => {
+    const caches = cacheData?.apiCaches ?? [];
+    const results = await Promise.allSettled(
+      caches.map((cache) =>
+        axios.post(`/api/v1/settings/cache/${cache.id}/flush`)
+      )
+    );
+    cacheRevalidate();
+    const notCleared = caches.filter(
+      (_, index) => results[index].status === 'rejected'
+    );
+    if (notCleared.length) {
+      return failed(
+        intl.formatMessage(messages.cacheFlushFailed, {
+          cachename: intl.formatList(notCleared.map((cache) => cache.name)),
+        })
+      );
+    }
+    addToast(intl.formatMessage(messages.allCachesFlushed), {
+      appearance: 'success',
+      autoDismiss: true,
+    });
+  };
+
+  const clearImages = async () => {
+    try {
+      await axios.post('/api/v1/settings/cache/images/flush');
+    } catch {
+      return failed(intl.formatMessage(messages.imagesClearFailed));
+    } finally {
+      cacheRevalidate();
+    }
+    addToast(intl.formatMessage(messages.imagesCleared), {
+      appearance: 'success',
+      autoDismiss: true,
+    });
+  };
+
   const flushDnsCache = async (hostname: string) => {
     try {
       await axios.post(`/api/v1/settings/cache/dns/${hostname}/flush`);
@@ -372,6 +524,161 @@ const SettingsJobs = () => {
       setIsSaving(false);
     }
   };
+
+  const jobs = data ?? [];
+  const jobsIn = (group: JobGroup): Job[] => {
+    const known = Object.keys(JOB_GROUPS[group]);
+    const inGroup = jobs
+      .filter((job) => known.includes(job.id))
+      .sort((a, b) => known.indexOf(a.id) - known.indexOf(b.id));
+    // A job no group names is still shown.
+    return group === 'groupUpkeep'
+      ? [
+          ...inGroup,
+          ...jobs.filter(
+            (job) => !Object.values(JOB_GROUPS).some((names) => job.id in names)
+          ),
+        ]
+      : inGroup;
+  };
+  // Scans say whose library they read only when there are several.
+  const severalServers =
+    new Set(jobs.map((job) => scannedServer(job.id)).filter(Boolean)).size > 1;
+
+  const when = (time: string | number) => (
+    <FormattedRelativeTime
+      value={Math.floor((new Date(time).getTime() - Date.now()) / 1000)}
+      updateIntervalInSeconds={1}
+      numeric="auto"
+    />
+  );
+
+  const jobRow = (group: JobGroup, job: Job) => {
+    const names: Partial<Record<JobId, string>> = JOB_GROUPS[group];
+    const fullName = intl.formatMessage(
+      messages[job.id] ?? messages.unknownJob
+    );
+    const short = names[job.id];
+    const server = severalServers ? scannedServer(job.id) : undefined;
+    const next = job.off
+      ? intl.formatMessage(messages.jobOff)
+      : job.nextExecutionTime
+        ? when(job.nextExecutionTime)
+        : intl.formatMessage(messages.notScheduled);
+
+    return (
+      <SettingsRow
+        key={job.id}
+        title={
+          <span className="flex items-center gap-2">
+            {short ? intl.formatMessage(messages[short]) : fullName}
+            {job.running && <Spinner className="h-4 w-4 flex-none" />}
+          </span>
+        }
+        description={
+          <>
+            {server && SERVER_NAMES[server]}
+            {job.off ? (
+              intl.formatMessage(messages.jobOffTip)
+            ) : (
+              // At the end of the row where there is room.
+              <span className="sm:hidden">
+                {server && ' · '}
+                {next}
+              </span>
+            )}
+          </>
+        }
+      >
+        <span className="hidden text-[0.8125rem] text-muted sm:inline">
+          {next}
+        </span>
+        {job.running ? (
+          <Button
+            buttonSize="sm"
+            buttonType="danger"
+            aria-label={intl.formatMessage(messages.cancelJob, {
+              jobname: fullName,
+            })}
+            onClick={() => cancelJob(job)}
+          >
+            {intl.formatMessage(globalMessages.cancel)}
+          </Button>
+        ) : (
+          <Button
+            buttonSize="sm"
+            buttonType="ghost"
+            disabled={job.off}
+            aria-label={intl.formatMessage(messages.runJob, {
+              jobname: fullName,
+            })}
+            onClick={() => runJob(job)}
+          >
+            {intl.formatMessage(messages.run)}
+          </Button>
+        )}
+        <RowMenu
+          label={intl.formatMessage(messages.jobOptions, {
+            jobname: fullName,
+          })}
+          heading={
+            <>
+              <div className="font-medium text-strong">{fullName}</div>
+              {intl.formatMessage(
+                job.type === 'process' ? messages.process : messages.command
+              )}
+              {' · '}
+              <span className="font-mono text-xs">{job.cronSchedule}</span>
+            </>
+          }
+          items={[
+            {
+              key: 'schedule',
+              label: intl.formatMessage(
+                job.interval === 'fixed'
+                  ? messages.fixedSchedule
+                  : messages.editSchedule
+              ),
+              icon: <PencilIcon />,
+              disabled: job.interval === 'fixed',
+              onClick: () => dispatch({ type: 'open', job }),
+            },
+          ]}
+        />
+      </SettingsRow>
+    );
+  };
+
+  /** How many jobs a closed group holds, and when the first of them runs. */
+  const groupSummary = (group: Job[]): ReactNode => {
+    const nextTimes = group
+      .filter((job) => !job.off && job.nextExecutionTime)
+      .map((job) => new Date(job.nextExecutionTime as string).getTime());
+    return (
+      <>
+        {intl.formatMessage(messages.jobCount, { count: group.length })}
+        {group.some((job) => job.running)
+          ? ` · ${intl.formatMessage(messages.running)}`
+          : nextTimes.length > 0 && (
+              <>
+                {' · '}
+                {intl.formatMessage(messages.nextRun, {
+                  when: (
+                    <Fragment key="when">
+                      {when(Math.min(...nextTimes))}
+                    </Fragment>
+                  ),
+                })}
+              </>
+            )}
+      </>
+    );
+  };
+
+  const apiCaches = cacheData?.apiCaches ?? [];
+  const imageCache = cacheData?.imageCache;
+  const dnsCache = cacheData?.dnsCache;
+  const dnsEntries = Object.entries(dnsCache?.entries ?? {});
 
   return (
     <>
@@ -530,456 +837,235 @@ const SettingsJobs = () => {
       </Transition>
 
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.jobs)}</h3>
+        <h3 className="heading">{intl.formatMessage(messages.jobsandcache)}</h3>
         <p className="description">
-          {intl.formatMessage(messages.jobsDescription)}
+          {intl.formatMessage(messages.pageDescription)}
         </p>
       </div>
-      <div className="section">
-        {isDesktop && (
-          <div>
-            <Table>
-              <thead>
-                <tr>
-                  <Table.TH>{intl.formatMessage(messages.jobname)}</Table.TH>
-                  <Table.TH>{intl.formatMessage(messages.jobtype)}</Table.TH>
-                  <Table.TH>
-                    {intl.formatMessage(messages.nextexecution)}
-                  </Table.TH>
-                  <Table.TH />
-                </tr>
-              </thead>
-              <Table.TBody>
-                {data?.map((job) => (
-                  <tr key={`job-list-${job.id}`}>
-                    <Table.TD>
-                      <div className="flex items-center text-sm leading-5 text-strong">
-                        <span>
-                          {intl.formatMessage(
-                            messages[job.id] ?? messages.unknownJob
-                          )}
-                        </span>
-                        {job.running && <Spinner className="ml-2 h-5 w-5" />}
-                      </div>
-                    </Table.TD>
-                    <Table.TD>
-                      <Badge
-                        badgeType={
-                          job.type === 'process' ? 'primary' : 'warning'
-                        }
-                        className="uppercase"
-                      >
-                        {job.type === 'process'
-                          ? intl.formatMessage(messages.process)
-                          : intl.formatMessage(messages.command)}
-                      </Badge>
-                    </Table.TD>
-                    <Table.TD>
-                      <div className="text-sm leading-5 text-strong">
-                        {job.off ? (
-                          <span title={intl.formatMessage(messages.jobOffTip)}>
-                            {intl.formatMessage(messages.jobOff)}
-                          </span>
-                        ) : (
-                          <FormattedRelativeTime
-                            value={Math.floor(
-                              (new Date(job.nextExecutionTime).getTime() -
-                                Date.now()) /
-                                1000
-                            )}
-                            updateIntervalInSeconds={1}
-                            numeric="auto"
-                          />
-                        )}
-                      </div>
-                    </Table.TD>
-                    <Table.TD alignText="right">
-                      {job.interval !== 'fixed' && (
-                        <Button
-                          className="mr-2"
-                          buttonType="warning"
-                          onClick={() => dispatch({ type: 'open', job })}
-                        >
-                          <PencilIcon />
-                          <span>{intl.formatMessage(globalMessages.edit)}</span>
-                        </Button>
-                      )}
-                      {job.running ? (
-                        <Button
-                          buttonType="danger"
-                          onClick={() => cancelJob(job)}
-                        >
-                          <StopIcon />
-                          <span>{intl.formatMessage(messages.canceljob)}</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          buttonType="primary"
-                          disabled={job.off}
-                          onClick={() => runJob(job)}
-                        >
-                          <PlayIcon />
-                          <span>{intl.formatMessage(messages.runnow)}</span>
-                        </Button>
-                      )}
-                    </Table.TD>
-                  </tr>
-                ))}
-              </Table.TBody>
-            </Table>
-          </div>
-        )}
-        {!isDesktop && (
-          <div className="space-y-3">
-            {data?.map((job) => (
-              <div
-                key={`job-card-${job.id}`}
-                className="rounded-lg border border-gray-700 bg-gray-800 p-4"
+
+      {(['groupMedia', 'groupArr'] as const).map((group) => {
+        const inGroup = jobsIn(group);
+        return (
+          inGroup.length > 0 && (
+            <SettingsGroup
+              key={group}
+              title={intl.formatMessage(messages[group])}
+            >
+              {inGroup.map((job) => jobRow(group, job))}
+            </SettingsGroup>
+          )
+        );
+      })}
+
+      {jobs.length > 0 && (
+        <SettingsGroup title={intl.formatMessage(messages.groupMore)}>
+          {MORE_GROUPS.map((group) => {
+            const inGroup = jobsIn(group);
+            return (
+              inGroup.length > 0 && (
+                <SettingsMore
+                  key={group}
+                  title={intl.formatMessage(messages[group])}
+                  description={groupSummary(inGroup)}
+                >
+                  {inGroup.map((job) => jobRow(group, job))}
+                </SettingsMore>
+              )
+            );
+          })}
+        </SettingsGroup>
+      )}
+
+      {cacheData && (
+        <SettingsGroup
+          title={intl.formatMessage(messages.cache)}
+          description={intl.formatMessage(messages.cacheDescription)}
+        >
+          <SettingsMore
+            title={intl.formatMessage(messages.serviceAnswers)}
+            description={intl.formatMessage(messages.serviceAnswersSummary, {
+              count: apiCaches.length,
+              size: formatBytes(
+                apiCaches.reduce(
+                  (sum, { stats }) => sum + stats.ksize + stats.vsize,
+                  0
+                )
+              ),
+            })}
+            end={
+              <>
+                <Button
+                  buttonSize="sm"
+                  buttonType="ghost"
+                  onClick={() => flushAllCaches()}
+                >
+                  {intl.formatMessage(messages.clearAll)}
+                </Button>
+                <OpenRowEnd />
+              </>
+            }
+          >
+            {apiCaches.map((cache) => (
+              <SettingsRow
+                key={cache.id}
+                title={cache.name}
+                description={intl.formatMessage(messages.cacheStats, {
+                  hits: cache.stats.hits,
+                  misses: cache.stats.misses,
+                  keys: cache.stats.keys,
+                  ksize: formatBytes(cache.stats.ksize),
+                  vsize: formatBytes(cache.stats.vsize),
+                })}
               >
-                <div className="space-x-2 flex items-start justify-between">
-                  <div className="flex min-w-0 items-center text-sm leading-5 font-medium text-strong">
-                    <span className="min-w-0 wrap-break-word">
-                      {intl.formatMessage(
-                        messages[job.id] ?? messages.unknownJob
-                      )}
-                    </span>
-                    {job.running && (
-                      <Spinner className="ml-2 h-4 w-4 shrink-0" />
-                    )}
-                  </div>
-                  <Badge
-                    badgeType={job.type === 'process' ? 'primary' : 'warning'}
-                    className="shrink-0 uppercase"
-                  >
-                    {job.type === 'process'
-                      ? intl.formatMessage(messages.process)
-                      : intl.formatMessage(messages.command)}
-                  </Badge>
-                </div>
-                <div className="mt-2 text-sm leading-5 text-gray-300">
-                  {job.off ? (
-                    intl.formatMessage(messages.jobOffTip)
-                  ) : (
-                    <>
-                      {intl.formatMessage(messages.nextexecution)}
-                      {': '}
+                <Button
+                  buttonSize="sm"
+                  buttonType="ghost"
+                  aria-label={intl.formatMessage(messages.clearCache, {
+                    cachename: cache.name,
+                  })}
+                  onClick={() => flushCache(cache)}
+                >
+                  {intl.formatMessage(messages.clear)}
+                </Button>
+              </SettingsRow>
+            ))}
+          </SettingsMore>
+
+          <SettingsMore
+            title={intl.formatMessage(messages.imagecache)}
+            description={
+              cacheData.imageCacheTotal &&
+              intl.formatMessage(messages.imagecachelimit, {
+                size: formatBytes(cacheData.imageCacheTotal.size),
+                limit: formatBytes(cacheData.imageCacheTotal.limit),
+              })
+            }
+            end={
+              <>
+                <Button
+                  buttonSize="sm"
+                  buttonType="ghost"
+                  aria-label={intl.formatMessage(messages.clearCache, {
+                    cachename: intl.formatMessage(messages.imagecache),
+                  })}
+                  onClick={() => clearImages()}
+                >
+                  {intl.formatMessage(messages.clear)}
+                </Button>
+                <OpenRowEnd />
+              </>
+            }
+          >
+            {(
+              [
+                [messages.tmdbcache, imageCache?.tmdb],
+                [messages.tvdbcache, imageCache?.tvdb],
+                [messages.usersavatars, imageCache?.avatar],
+                [messages.musiccache, imageCache?.music],
+              ] as const
+            ).map(([name, stats]) => (
+              <SettingsRow key={name.id} title={intl.formatMessage(name)}>
+                <span className="text-[0.8125rem] text-muted">
+                  {intl.formatMessage(messages.imageStats, {
+                    count: stats?.imageCount ?? 0,
+                    size: formatBytes(stats?.size ?? 0),
+                  })}
+                </span>
+              </SettingsRow>
+            ))}
+            <div className="space-y-1 px-4 py-3 text-[0.8125rem] wrap-break-word text-muted sm:px-[1.125rem]">
+              <p>
+                {intl.formatMessage(messages.imagecacheDescription, {
+                  code: (msg: ReactNode) => <code key="path">{msg}</code>,
+                  appDataPath: appData ? appData.appDataPath : '/app/config',
+                })}
+              </p>
+              {cacheData.imageCacheTotal && (
+                <p>
+                  {intl.formatMessage(messages.imagecacheconversion, {
+                    state: intl.formatMessage(
+                      cacheData.imageCacheTotal.conversion
+                        ? messages.imagecacheconversionon
+                        : messages.imagecacheconversionoff
+                    ),
+                  })}
+                </p>
+              )}
+            </div>
+          </SettingsMore>
+
+          {dnsCache && (
+            <SettingsMore
+              title={intl.formatMessage(messages.dnsCache)}
+              description={intl.formatMessage(messages.dnsCacheSummary, {
+                count: dnsEntries.length,
+                rate: intl.formatNumber(dnsCache.stats.hitRate, {
+                  style: 'percent',
+                  maximumFractionDigits: 0,
+                }),
+              })}
+            >
+              <SettingsRow
+                title={intl.formatMessage(messages.dnsCacheGlobalStats)}
+                description={Object.entries(dnsCache.stats)
+                  .filter(([statName]) => statName !== 'cacheMaxEntries')
+                  .map(
+                    ([statName, statValue]) =>
+                      `${
+                        messages[statName]
+                          ? intl.formatMessage(messages[statName])
+                          : statName
+                      }: ${
+                        statName === 'hitRate'
+                          ? intl.formatNumber(statValue, {
+                              style: 'percent',
+                              maximumFractionDigits: 2,
+                            })
+                          : intl.formatNumber(statValue)
+                      }`
+                  )
+                  .join(' · ')}
+              />
+              {dnsEntries.length === 0 && (
+                <SettingsRow
+                  title={intl.formatMessage(messages.dnsNoCacheEntries)}
+                />
+              )}
+              {dnsEntries.map(([hostname, entry]) => (
+                <SettingsRow
+                  key={hostname}
+                  title={hostname}
+                  description={intl.formatMessage(messages.dnsEntry, {
+                    address: entry.activeAddress,
+                    hits: entry.hits,
+                    misses: entry.misses,
+                    when: (
+                      // When it was looked up, in the reader's language.
                       <FormattedRelativeTime
-                        value={Math.floor(
-                          (new Date(job.nextExecutionTime).getTime() -
-                            Date.now()) /
-                            1000
-                        )}
+                        key="when"
+                        value={-Math.floor(entry.age / 1000)}
                         updateIntervalInSeconds={1}
                         numeric="auto"
                       />
-                    </>
-                  )}
-                </div>
-                <div className="mt-3 space-x-2 flex">
-                  {job.interval !== 'fixed' && (
-                    <Button
-                      className="flex-1 justify-center"
-                      buttonType="warning"
-                      onClick={() => dispatch({ type: 'open', job })}
-                    >
-                      <PencilIcon />
-                      <span>{intl.formatMessage(globalMessages.edit)}</span>
-                    </Button>
-                  )}
-                  {job.running ? (
-                    <Button
-                      className="flex-1 justify-center"
-                      buttonType="danger"
-                      onClick={() => cancelJob(job)}
-                    >
-                      <StopIcon />
-                      <span>{intl.formatMessage(messages.canceljob)}</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      className="flex-1 justify-center"
-                      buttonType="primary"
-                      disabled={job.off}
-                      onClick={() => runJob(job)}
-                    >
-                      <PlayIcon />
-                      <span>{intl.formatMessage(messages.runnow)}</span>
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div>
-        <h3 className="heading">{intl.formatMessage(messages.cache)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.cacheDescription)}
-        </p>
-      </div>
-      <div className="section">
-        <Table>
-          <thead>
-            <tr>
-              <Table.TH>{intl.formatMessage(messages.cachename)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.cachehits)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.cachemisses)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.cachekeys)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.cacheksize)}</Table.TH>
-              <Table.TH>{intl.formatMessage(messages.cachevsize)}</Table.TH>
-              <Table.TH />
-            </tr>
-          </thead>
-          <Table.TBody>
-            {cacheData?.apiCaches?.map((cache) => (
-              <tr key={`cache-list-${cache.id}`}>
-                <Table.TD>{cache.name}</Table.TD>
-                <Table.TD>{intl.formatNumber(cache.stats.hits)}</Table.TD>
-                <Table.TD>{intl.formatNumber(cache.stats.misses)}</Table.TD>
-                <Table.TD>{intl.formatNumber(cache.stats.keys)}</Table.TD>
-                <Table.TD>{formatBytes(cache.stats.ksize)}</Table.TD>
-                <Table.TD>{formatBytes(cache.stats.vsize)}</Table.TD>
-                <Table.TD alignText="right">
-                  <Button buttonType="danger" onClick={() => flushCache(cache)}>
-                    <TrashIcon />
-                    <span>{intl.formatMessage(messages.flushcache)}</span>
-                  </Button>
-                </Table.TD>
-              </tr>
-            ))}
-          </Table.TBody>
-        </Table>
-      </div>
-      {cacheData?.dnsCache != null && (
-        <>
-          <div>
-            <h3 className="heading">{intl.formatMessage(messages.dnsCache)}</h3>
-            <p className="description">
-              {intl.formatMessage(messages.dnsCacheDescription)}
-            </p>
-          </div>
-          <div className="section">
-            <Table>
-              <thead>
-                <tr>
-                  <Table.TH>
-                    {intl.formatMessage(messages.dnscachename)}
-                  </Table.TH>
-                  <Table.TH>
-                    {intl.formatMessage(messages.dnscacheactiveaddress)}
-                  </Table.TH>
-                  <Table.TH>
-                    {intl.formatMessage(messages.dnscachehits)}
-                  </Table.TH>
-                  <Table.TH>
-                    {intl.formatMessage(messages.dnscachemisses)}
-                  </Table.TH>
-                  <Table.TH>
-                    {intl.formatMessage(messages.dnscacheage)}
-                  </Table.TH>
-                  <Table.TH />
-                </tr>
-              </thead>
-              <Table.TBody>
-                {(() => {
-                  if (!cacheData) {
-                    return (
-                      <tr>
-                        <Table.TD colSpan={6} alignText="center">
-                          <LoadingSpinner />
-                        </Table.TD>
-                      </tr>
-                    );
-                  }
-
-                  const entries = Object.entries(
-                    cacheData.dnsCache?.entries ?? {}
-                  );
-
-                  if (entries.length === 0) {
-                    return (
-                      <tr>
-                        <Table.TD colSpan={6} alignText="center">
-                          {intl.formatMessage(messages.dnsNoCacheEntries)}
-                        </Table.TD>
-                      </tr>
-                    );
-                  }
-
-                  return entries.map(([hostname, data]) => (
-                    <tr key={`cache-list-${hostname}`}>
-                      <Table.TD>{hostname}</Table.TD>
-                      <Table.TD>{data.activeAddress}</Table.TD>
-                      <Table.TD>{intl.formatNumber(data.hits)}</Table.TD>
-                      <Table.TD>{intl.formatNumber(data.misses)}</Table.TD>
-                      <Table.TD className="whitespace-nowrap">
-                        {/* When it was looked up, in the reader's language. */}
-                        <FormattedRelativeTime
-                          value={-Math.floor(data.age / 1000)}
-                          updateIntervalInSeconds={1}
-                          numeric="auto"
-                        />
-                      </Table.TD>
-                      <Table.TD alignText="right">
-                        <Button
-                          buttonType="danger"
-                          onClick={() => flushDnsCache(hostname)}
-                        >
-                          <TrashIcon />
-                          <span>
-                            {intl.formatMessage(messages.flushdnscache)}
-                          </span>
-                        </Button>
-                      </Table.TD>
-                    </tr>
-                  ));
-                })()}
-              </Table.TBody>
-            </Table>
-          </div>
-          <div>
-            <h3 className="heading">
-              {intl.formatMessage(messages.dnsCacheGlobalStats)}
-            </h3>
-            <p className="description">
-              {intl.formatMessage(messages.dnsCacheGlobalStatsDescription)}
-            </p>
-          </div>
-          <div className="section">
-            {!cacheData ? (
-              <LoadingSpinner />
-            ) : (
-              <Table>
-                <thead>
-                  <tr>
-                    {Object.entries(cacheData.dnsCache?.stats ?? {})
-                      .filter(([statName]) => statName !== 'cacheMaxEntries')
-                      .map(([statName]) => (
-                        <Table.TH key={`dns-stat-header-${statName}`}>
-                          {messages[statName]
-                            ? intl.formatMessage(messages[statName])
-                            : statName}
-                        </Table.TH>
-                      ))}
-                  </tr>
-                </thead>
-                <Table.TBody>
-                  <tr>
-                    {Object.entries(cacheData.dnsCache?.stats ?? {})
-                      .filter(([statName]) => statName !== 'cacheMaxEntries')
-                      .map(([statName, statValue]) => (
-                        <Table.TD key={`dns-stat-${statName}`}>
-                          {statName === 'hitRate'
-                            ? intl.formatNumber(statValue, {
-                                style: 'percent',
-                                maximumFractionDigits: 2,
-                              })
-                            : intl.formatNumber(statValue)}
-                        </Table.TD>
-                      ))}
-                  </tr>
-                </Table.TBody>
-              </Table>
-            )}
-          </div>
-        </>
-      )}
-      <div className="wrap-break-word">
-        <h3 className="heading">{intl.formatMessage(messages.imagecache)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.imagecacheDescription, {
-            code: (msg: React.ReactNode) => (
-              <code key="code-block" className="bg-gray-800/50">
-                {msg}
-              </code>
-            ),
-            appDataPath: appData ? appData.appDataPath : '/app/config',
-          })}
-        </p>
-      </div>
-      <div className="section">
-        <Table>
-          <thead>
-            <tr>
-              <Table.TH>{intl.formatMessage(messages.cachename)}</Table.TH>
-              <Table.TH>
-                {intl.formatMessage(messages.imagecachecount)}
-              </Table.TH>
-              <Table.TH>{intl.formatMessage(messages.imagecachesize)}</Table.TH>
-            </tr>
-          </thead>
-          <Table.TBody>
-            <tr>
-              <Table.TD>{intl.formatMessage(messages.tmdbcache)}</Table.TD>
-              <Table.TD>
-                {intl.formatNumber(cacheData?.imageCache.tmdb.imageCount ?? 0)}
-              </Table.TD>
-              <Table.TD>
-                {formatBytes(cacheData?.imageCache.tmdb.size ?? 0)}
-              </Table.TD>
-            </tr>
-            <tr>
-              <Table.TD>{intl.formatMessage(messages.tvdbcache)}</Table.TD>
-              <Table.TD>
-                {intl.formatNumber(cacheData?.imageCache.tvdb?.imageCount ?? 0)}
-              </Table.TD>
-              <Table.TD>
-                {formatBytes(cacheData?.imageCache.tvdb?.size ?? 0)}
-              </Table.TD>
-            </tr>
-            <tr>
-              <Table.TD>
-                {intl.formatMessage(messages.usersavatars)} (avatar)
-              </Table.TD>
-              <Table.TD>
-                {intl.formatNumber(
-                  cacheData?.imageCache.avatar.imageCount ?? 0
-                )}
-              </Table.TD>
-              <Table.TD>
-                {formatBytes(cacheData?.imageCache.avatar.size ?? 0)}
-              </Table.TD>
-            </tr>
-            <tr>
-              <Table.TD>{intl.formatMessage(messages.musiccache)}</Table.TD>
-              <Table.TD>
-                {intl.formatNumber(
-                  cacheData?.imageCache.music?.imageCount ?? 0
-                )}
-              </Table.TD>
-              <Table.TD>
-                {formatBytes(cacheData?.imageCache.music?.size ?? 0)}
-              </Table.TD>
-            </tr>
-            {cacheData?.imageCacheTotal && (
-              <tr>
-                <Table.TD className="font-semibold">
-                  {intl.formatMessage(messages.imagecachetotal)}
-                </Table.TD>
-                <Table.TD />
-                <Table.TD className="font-semibold">
-                  {intl.formatMessage(messages.imagecachelimit, {
-                    size: formatBytes(cacheData.imageCacheTotal.size),
-                    limit: formatBytes(cacheData.imageCacheTotal.limit),
+                    ),
                   })}
-                </Table.TD>
-              </tr>
-            )}
-          </Table.TBody>
-        </Table>
-        {cacheData?.imageCacheTotal && (
-          <p className="mt-3 text-sm text-gray-400">
-            {intl.formatMessage(messages.imagecacheconversion, {
-              state: intl.formatMessage(
-                cacheData.imageCacheTotal.conversion
-                  ? messages.imagecacheconversionon
-                  : messages.imagecacheconversionoff
-              ),
-            })}
-          </p>
-        )}
-      </div>
+                >
+                  <Button
+                    buttonSize="sm"
+                    buttonType="ghost"
+                    aria-label={intl.formatMessage(messages.clearCache, {
+                      cachename: hostname,
+                    })}
+                    onClick={() => flushDnsCache(hostname)}
+                  >
+                    {intl.formatMessage(messages.clear)}
+                  </Button>
+                </SettingsRow>
+              ))}
+            </SettingsMore>
+          )}
+        </SettingsGroup>
+      )}
     </>
   );
 };

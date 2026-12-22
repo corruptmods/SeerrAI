@@ -4,15 +4,14 @@ import FeatureSwitches, {
 import { NOT_ON_FEATURES_PAGE } from '@app/components/Common/FeatureSwitches/shown';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
+import { SettingsLinkRow } from '@app/components/Common/SettingsCards';
 import SiriShortcut from '@app/components/Settings/SettingsFeatures/SiriShortcut';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import type { Feature } from '@server/constants/features';
 import axios from 'axios';
-import Link from 'next/link';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { useSWRConfig } from 'swr';
@@ -106,15 +105,12 @@ const SettingsFeatures = () => {
             hidden={NOT_ON_FEATURES_PAGE}
             instead={{
               music: (
-                <p className="sm:col-span-3">
-                  <Link
-                    href="/settings/music"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-400 hover:text-indigo-300 hover:underline light:text-accent-text light:hover:text-accent-text"
-                  >
-                    {intl.formatMessage(messages.musicOwnPage)}
-                    <ArrowRightIcon className="h-4 w-4" />
-                  </Link>
-                </p>
+                <SettingsLinkRow
+                  key="music"
+                  title={intl.formatMessage(globalMessages.music)}
+                  description={intl.formatMessage(messages.musicOwnPage)}
+                  href="/settings/music"
+                />
               ),
             }}
             onChange={change}

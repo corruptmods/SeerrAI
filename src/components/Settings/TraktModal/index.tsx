@@ -10,6 +10,8 @@ import { useIntl } from 'react-intl';
 
 // Message ids predate this modal, so existing translations still apply.
 const messages = defineMessages('components.Settings.SettingsTrakt', {
+  description:
+    'Reads public Trakt lists and watchlists: people can paste a link into Import on any of their lists, and have their own watchlist requested. Each person adds their Trakt username in their profile, and that profile must be public. Nobody signs in to Trakt.',
   addTrakt: 'Add Trakt',
   editTrakt: 'Edit Trakt',
   clientId: 'Client ID',
@@ -126,6 +128,9 @@ const TraktModal = ({
             if (canSave && !busy) void save();
           }}
         >
+          <p className="mb-4 text-sm text-muted">
+            {intl.formatMessage(messages.description)}
+          </p>
           <div className="form-row">
             <label htmlFor="traktClientId" className="text-label">
               {intl.formatMessage(messages.clientId)}

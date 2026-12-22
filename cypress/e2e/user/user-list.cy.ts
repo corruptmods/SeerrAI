@@ -15,7 +15,7 @@ describe('User List', () => {
     cy.get('[data-testid=sidebar-toggle]').click();
     cy.get('[data-testid=sidebar-menu-users-mobile]').click();
 
-    cy.get('[data-testid=page-header]').should('contain', 'User List');
+    cy.get('[data-testid=page-header]').should('contain', 'Users');
   });
 
   it('can find the admin user and friend user in the user list', () => {
@@ -28,7 +28,7 @@ describe('User List', () => {
   it('can create a local user', () => {
     cy.visit('/users');
 
-    cy.contains('Create Local User').click();
+    cy.contains('Add user').click();
 
     cy.get('[data-testid=modal-title]').should('contain', 'Create Local User');
 
@@ -51,8 +51,9 @@ describe('User List', () => {
     cy.visit('/users');
 
     cy.contains('[data-testid=user-list-row]', testUser.emailAddress)
-      .contains('Delete')
+      .find('button[aria-haspopup=menu]')
       .click();
+    cy.get('[role=menuitem]').contains('Delete').click();
 
     cy.get('[data-testid=modal-title]').should('contain', `Delete User`);
 
@@ -68,13 +69,13 @@ describe('User List', () => {
       .should('not.exist');
   });
 
-  it('sorts by column headers and updates request params and row order', () => {
+  it('sorts and updates request params and row order', () => {
     cy.intercept('GET', '/api/v1/user?*').as('userListFetch');
 
     cy.visit('/users');
     cy.wait('@userListFetch');
 
-    cy.get('[data-testid=column-header-displayname]').click();
+    cy.get('#sort').select('displayname-asc');
     cy.wait('@userListFetch').then((interception) => {
       const url = interception.request.url;
       expect(url).to.include('sort=displayname');
@@ -91,7 +92,7 @@ describe('User List', () => {
       expect(displayNames).to.deep.equal(sortedAsc);
     });
 
-    cy.get('[data-testid=column-header-created]').click();
+    cy.get('#sort').select('created-asc');
 
     cy.window().then((win) => {
       const rawSettings = win.localStorage.getItem('ul-filter-settings');

@@ -2,6 +2,10 @@ import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import { aiErrorMessage } from '@app/hooks/useAi';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -41,6 +45,7 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
     'In US dollars, from the billing page. Spending after you save is taken off.',
   balanceSet: 'Last entered: {amount} on {date}.',
   adminKey: 'Admin Key',
+  adminKeyNone: 'Optional: reads what was really spent',
   adminKeyOpenAi:
     'Optional admin key (sk-admin…) to read OpenAI’s spending report. It can manage the organization, so it’s hidden once saved.',
   adminKeyAnthropic:
@@ -55,6 +60,9 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   prices: 'Prices',
   pricesTip:
     'US dollars per million tokens. Used for estimates when there is no admin key. Thinking counts as output.',
+  pricesSummary:
+    '{count, plural, one {# model} other {# models}}, for estimates',
+  pricesMissing: 'Some models have no price',
   pricing: 'Pricing page',
   input: 'Input',
   output: 'Output',
@@ -194,112 +202,118 @@ const CreditPanel = () => {
   ];
 
   return (
-    <div className="mt-10">
-      <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.credit)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.description)}
-        </p>
-      </div>
-      <div className="section">
-        {report.outOfCreditAt && (
-          <Alert
-            type="error"
-            title={intl.formatMessage(messages.outOfCredit, {
-              date: day(report.outOfCreditAt),
-            })}
-          >
-            <a
-              href={links.billing}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-strong underline"
-            >
-              {intl.formatMessage(messages.addCredit)}
-              <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-            </a>
-          </Alert>
-        )}
-        {report.providerProblem && (
-          <Alert
-            type="warning"
-            title={intl.formatMessage(messages.providerProblem, {
-              provider: links.name,
-              reason: report.providerProblem,
-            })}
-          />
-        )}
-        {problem && <Alert title={problem} type="error" />}
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {tiles.map((tile) => (
-            <div
-              key={tile.label}
-              className="rounded-md border border-gray-700 bg-gray-800 px-4 py-3"
-            >
-              <div className="text-sm text-gray-400">{tile.label}</div>
-              <div
-                className={`mt-1 font-semibold ${
-                  tile.muted ? 'text-sm text-gray-400' : 'text-2xl text-strong'
-                }`}
-              >
-                {tile.value}
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-sm text-gray-400">
-          {report.source === 'provider'
-            ? intl.formatMessage(messages.fromProvider, {
-                provider: links.name,
-              })
-            : intl.formatMessage(messages.estimated)}
-          {report.unpriced.length > 0 && (
-            <>
-              {' '}
-              {intl.formatMessage(messages.unpriced, {
-                models: report.unpriced.join(', '),
-              })}
-            </>
-          )}
-        </p>
-
-        <form
-          className="section"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
-          }}
+    <form
+      className="mt-7"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      {report.outOfCreditAt && (
+        <Alert
+          type="error"
+          title={intl.formatMessage(messages.outOfCredit, {
+            date: day(report.outOfCreditAt),
+          })}
         >
-          <div className="form-row">
-            <label htmlFor="aiBalance" className="text-label">
-              {intl.formatMessage(messages.balance)}
-              <span className="label-tip">
-                {intl.formatMessage(messages.balanceTip)}
-              </span>
-            </label>
-            <div className="form-input-area">
-              <input
-                id="aiBalance"
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                className="short"
-                placeholder="0.00"
-                value={balance ?? ''}
-                onChange={(e) => setBalance(decimal(e.target.value))}
-              />
-              {report.balance !== null && report.balanceAt && (
-                <p className="mt-2 text-sm text-gray-400">
-                  {intl.formatMessage(messages.balanceSet, {
-                    amount: money(report.balance),
-                    date: day(report.balanceAt),
-                  })}
-                </p>
-              )}
-            </div>
-          </div>
+          <a
+            href={links.billing}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-semibold text-strong underline"
+          >
+            {intl.formatMessage(messages.addCredit)}
+            <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+          </a>
+        </Alert>
+      )}
+      {report.providerProblem && (
+        <Alert
+          type="warning"
+          title={intl.formatMessage(messages.providerProblem, {
+            provider: links.name,
+            reason: report.providerProblem,
+          })}
+        />
+      )}
+      {problem && <Alert title={problem} type="error" />}
 
+      <SettingsGroup
+        title={intl.formatMessage(messages.credit)}
+        description={intl.formatMessage(messages.description)}
+      >
+        <div className="px-4 py-3.5 sm:px-[1.125rem]">
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            {tiles.map((tile) => (
+              <div key={tile.label}>
+                <dt className="text-[0.8125rem] text-muted">{tile.label}</dt>
+                <dd
+                  className={`mt-0.5 ${
+                    tile.muted
+                      ? 'text-muted'
+                      : 'text-xl font-semibold text-strong'
+                  }`}
+                >
+                  {tile.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2.5 text-[0.8125rem] text-muted">
+            {report.source === 'provider'
+              ? intl.formatMessage(messages.fromProvider, {
+                  provider: links.name,
+                })
+              : intl.formatMessage(messages.estimated)}
+            {report.unpriced.length > 0 && (
+              <>
+                {' '}
+                {intl.formatMessage(messages.unpriced, {
+                  models: report.unpriced.join(', '),
+                })}
+              </>
+            )}
+          </p>
+        </div>
+        <div className="form-row">
+          <label htmlFor="aiBalance" className="text-label">
+            {intl.formatMessage(messages.balance)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.balanceTip)}
+            </span>
+          </label>
+          <div className="form-input-area">
+            <input
+              id="aiBalance"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              className="short"
+              placeholder="0.00"
+              value={balance ?? ''}
+              onChange={(e) => setBalance(decimal(e.target.value))}
+            />
+            {report.balance !== null && report.balanceAt && (
+              <p className="mt-2 text-[0.8125rem] text-muted sm:text-right">
+                {intl.formatMessage(messages.balanceSet, {
+                  amount: money(report.balance),
+                  date: day(report.balanceAt),
+                })}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <SettingsMore
+          title={intl.formatMessage(messages.adminKey)}
+          description={intl.formatMessage(
+            removeAdminKey
+              ? messages.keyRemoving
+              : report.hasAdminKey
+                ? messages.keySaved
+                : messages.adminKeyNone
+          )}
+        >
           <div className="form-row">
             <label htmlFor="aiAdminKey" className="text-label">
               {intl.formatMessage(messages.adminKey)}
@@ -311,12 +325,14 @@ const CreditPanel = () => {
                 )}
               </span>
             </label>
-            <div className="form-input-area">
+            <div
+              className={`form-input-area ${report.hasAdminKey && !replacing ? 'sm:w-auto!' : ''}`}
+            >
               {report.hasAdminKey && !replacing ? (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <div
                     id="aiAdminKey"
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-field-border bg-field px-3 py-2 text-sm text-strong"
+                    className="mr-auto flex min-w-0 items-center gap-2 text-sm text-strong sm:mr-1"
                   >
                     {removeAdminKey ? (
                       <>
@@ -387,93 +403,98 @@ const CreditPanel = () => {
               )}
             </div>
           </div>
+        </SettingsMore>
 
-          {report.models.length > 0 && (
-            <div className="form-row">
-              <span className="group-label sm:mt-2">
-                {intl.formatMessage(messages.prices)}
-                <span className="label-tip">
-                  {intl.formatMessage(messages.pricesTip)}{' '}
-                  <a
-                    href={links.pricing}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 underline hover:text-strong"
-                  >
-                    {intl.formatMessage(messages.pricing)}
-                    <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
-                  </a>
+        {report.models.length > 0 && (
+          <SettingsMore
+            title={intl.formatMessage(messages.prices)}
+            description={
+              report.unpriced.length > 0 ? (
+                <span className="text-warning-text">
+                  {intl.formatMessage(messages.pricesMissing)}
                 </span>
-              </span>
-              <div className="form-input-area space-y-4">
-                {report.models.map((m) => {
-                  const fields = prices[m.model] ?? { input: '', output: '' };
-                  const setField = (key: 'input' | 'output', value: string) =>
-                    setPrices({
-                      ...prices,
-                      [m.model]: { ...fields, [key]: decimal(value) },
-                    });
-                  return (
-                    <div key={m.model}>
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className="text-sm font-semibold break-all text-gray-200">
-                          {m.model}
+              ) : (
+                intl.formatMessage(messages.pricesSummary, {
+                  count: report.models.length,
+                })
+              )
+            }
+          >
+            <p className="px-4 py-3 text-[0.8125rem] text-muted sm:px-[1.125rem]">
+              {intl.formatMessage(messages.pricesTip)}{' '}
+              <a
+                href={links.pricing}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 underline hover:text-strong"
+              >
+                {intl.formatMessage(messages.pricing)}
+                <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+              </a>
+            </p>
+            {report.models.map((m) => {
+              const fields = prices[m.model] ?? { input: '', output: '' };
+              const setField = (key: 'input' | 'output', value: string) =>
+                setPrices({
+                  ...prices,
+                  [m.model]: { ...fields, [key]: decimal(value) },
+                });
+              return (
+                <div key={m.model} className="form-row">
+                  <div className="text-label">
+                    <span className="break-all">{m.model}</span>
+                    <span className="label-tip">
+                      {m.cost !== null &&
+                        m.requests > 0 &&
+                        `${money(m.cost)} · `}
+                      {intl.formatMessage(messages.usage, {
+                        requests: m.requests,
+                        input: intl.formatNumber(m.inputTokens),
+                        output: intl.formatNumber(m.outputTokens),
+                      })}
+                    </span>
+                  </div>
+                  <div className="form-input-area grid grid-cols-2 gap-3">
+                    {(['input', 'output'] as const).map((key) => (
+                      <label key={key} className="block">
+                        <span className="text-xs text-gray-400">
+                          {intl.formatMessage(messages[key])}
                         </span>
-                        {m.cost !== null && m.requests > 0 && (
-                          <span className="text-sm text-gray-300">
-                            {money(m.cost)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-gray-400">
-                        {intl.formatMessage(messages.usage, {
-                          requests: m.requests,
-                          input: intl.formatNumber(m.inputTokens),
-                          output: intl.formatNumber(m.outputTokens),
-                        })}
-                      </div>
-                      <div className="mt-2 grid grid-cols-2 gap-3 sm:max-w-sm">
-                        {(['input', 'output'] as const).map((key) => (
-                          <label key={key} className="block">
-                            <span className="text-xs text-gray-400">
-                              {intl.formatMessage(messages[key])}
-                            </span>
-                            <input
-                              type="text"
-                              inputMode="decimal"
-                              autoComplete="off"
-                              placeholder="0.00"
-                              aria-label={`${m.model} ${intl.formatMessage(messages[key])}`}
-                              value={fields[key]}
-                              onChange={(e) => setField(key, e.target.value)}
-                            />
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          placeholder="0.00"
+                          className="font-normal"
+                          aria-label={`${m.model} ${intl.formatMessage(messages[key])}`}
+                          value={fields[key]}
+                          onChange={(e) => setField(key, e.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </SettingsMore>
+        )}
+      </SettingsGroup>
 
-          <SaveBar>
-            <div className="flex justify-end">
-              <span className="ml-3 inline-flex rounded-md shadow-xs">
-                <Button buttonType="primary" type="submit" disabled={busy}>
-                  <ArrowDownOnSquareIcon />
-                  <span>
-                    {intl.formatMessage(
-                      busy ? globalMessages.saving : globalMessages.save
-                    )}
-                  </span>
-                </Button>
+      <SaveBar>
+        <div className="flex justify-end">
+          <span className="ml-3 inline-flex rounded-md shadow-xs">
+            <Button buttonType="primary" type="submit" disabled={busy}>
+              <ArrowDownOnSquareIcon />
+              <span>
+                {intl.formatMessage(
+                  busy ? globalMessages.saving : globalMessages.save
+                )}
               </span>
-            </div>
-          </SaveBar>
-        </form>
-      </div>
-    </div>
+            </Button>
+          </span>
+        </div>
+      </SaveBar>
+    </form>
   );
 };
 

@@ -156,7 +156,7 @@ const UserSiriSettings = () => {
   const address = (data?.applicationUrl || origin).replace(/\/+$/, '');
 
   const keyRow = data?.key ? (
-    <div className="flex flex-wrap items-center gap-4 rounded-lg bg-gray-800/50 px-4 py-4 shadow-sm ring-1 ring-gray-700">
+    <div className="settings-card flex flex-wrap items-center gap-4 px-4 py-3">
       <KeyIcon
         className="h-6 w-6 flex-none text-indigo-300 light:text-accent-text"
         aria-hidden="true"
@@ -225,7 +225,7 @@ const UserSiriSettings = () => {
       {data && isOwn && (
         <div className="space-y-8 max-w-3xl">
           <section>
-            <h4 className="text-lg font-semibold text-strong">
+            <h4 className="settings-group-title">
               {intl.formatMessage(messages.step1)}
             </h4>
             <p className="mt-1 text-sm text-gray-400">
@@ -257,7 +257,7 @@ const UserSiriSettings = () => {
           </section>
 
           <section className="space-y-3">
-            <h4 className="text-lg font-semibold text-strong">
+            <h4 className="settings-group-title">
               {intl.formatMessage(messages.step2)}
             </h4>
             {address && (

@@ -10,6 +10,12 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
+- **Settings have a new look:** every page is now made of short cards and rows, the pages are grouped in a menu at the side, and what is seldom changed sits in rows that open. Nothing was removed.
+- **Settings → Services** lists what is connected, with whether each one answers, and what can still be added. Settings → Notifications and Media Servers do the same.
+- **Permissions** have levels: Can request, Trusted, Manager and Admin. Pick one, then change any single permission below it, in a table for requesting and short lists for the rest.
+- **The Users list** shows each person's level, requests and sign-in on one row, and works on a phone.
+- **Settings → Jobs & Cache** groups the jobs with when each runs next. All service answers can be cleared at once, and the cached images too.
+- **Settings → Backfill** says which field is wrong and what it accepts.
 - **Slow Radarr or Sonarr:** a request no longer fails because Radarr or Sonarr took too long to answer. Seerr AI checks whether the title was added after all, and otherwise tries again after 15 seconds, 1 minute and 3 minutes, also after a restart. It fails at once only when the server says no, and the title's history says why.
 - **The home page opens faster:** it arrives with its list of rows, and the first rows start loading straight away instead of after the app has started. The Plex Watchlist and Deleting Soon rows read their titles in one request each.
 - Pages with many posters do less work: long lists no longer redraw every card when you scroll, and a card's request and blocklist windows are only set up when opened.
@@ -25,6 +31,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- **Settings pages:** a person's General page no longer counts as unsaved as soon as an admin opens it, jobs that aren't scheduled no longer say they ran decades ago, and the Metadata page has its own browser title.
 - **Requests:** those made without changing the profile, folder or tags follow later changes to the server's defaults and the title's anime setting. Editing a request's seasons keeps the folder a request manager picked. A series can't be requested twice by double-clicking, season limits count what's left, and a collection carries on when one film fails. With TheTVDB as the metadata source, seasons only it lists can be requested. Recent Requests updates right after a request.
 - **Availability:** series partly available keep their other seasons when availability is checked, and nothing is marked removed because Sonarr or a media server is down, briefly lists a show without seasons, or fails to open a title it still lists. An offline library keeps its titles for the full 7 days. With several Radarr or Sonarr servers, a title is linked to the server that has it.
 - **Backfill** no longer skips films and episodes whose own name contains a word like "Menu", "Extras" or "Bonus", finds titles with very short names, and places anime numbered within a season, files holding two episodes and multi-disc albums correctly. It reads NZB files with special letters in their names, recognises .mov and .webm, and imports Usenet downloads when Sonarr or Radarr runs on Windows. The approval window counts only the files you'd take.

@@ -6,7 +6,7 @@ sidebar_position: 2
 
 # Users
 
-## Enable Local Sign-In
+## Local accounts
 
 When enabled, users who have configured passwords will be allowed to sign in using their email address.
 
@@ -14,7 +14,7 @@ When disabled, your mediaserver OAuth becomes the only sign-in option, and any "
 
 This setting is **enabled** by default.
 
-## Enable Jellyfin/Emby/Plex Sign-In
+## Media server sign-in
 
 When enabled, users will be able to sign in to Seerr using their Jellyfin/Emby/Plex credentials, provided they have linked their media server accounts.
 
@@ -22,9 +22,9 @@ When disabled, users will only be able to sign in using their email address. Use
 
 This setting is **enabled** by default.
 
-## Enable New Jellyfin/Emby/Plex Sign-In
+## New media server users {#enable-new-jellyfinembyplex-sign-in}
 
-When enabled, users with access to your media server will be able to sign in to Seerr even if they have not yet been imported. Users will be automatically assigned the permissions configured in the [Default Permissions](#default-permissions) setting upon first sign-in.
+When enabled, users with access to your media server will be able to sign in to Seerr even if they have not yet been imported. Users will be automatically assigned the permissions configured in the [New people start as](#default-permissions) setting upon first sign-in.
 
 This setting is **enabled** by default.
 
@@ -36,10 +36,10 @@ Unless an override is configured, users are granted these global request limits.
 
 Note that users with the **Manage Users** permission are exempt from request limits, since that permission also grants the ability to submit requests on behalf of other users.
 
-## Default Permissions
+## New people start as {#default-permissions}
 
-Select the permissions you would like assigned to new users to have by default upon account creation.
+Choose what new users can do when their account is created: **Can request** (someone approves each one), **Trusted** (approved right away), **Manager** (approves requests and handles issues), or **Custom** to choose each permission.
 
-If [Enable New Jellyfin/Emby/Plex Sign-In](#enable-new-jellyfinembyplex-sign-in) is enabled, any user with access to your media server will be able to sign in to Seerr, and they will be granted the permissions you select here upon first sign-in.
+If [New media server users](#enable-new-jellyfinembyplex-sign-in) is enabled, any user with access to your media server will be able to sign in to Seerr, and they will be granted the permissions you select here upon first sign-in.
 
 This setting only affects new users, and has no impact on existing users. In order to modify permissions for existing users, you will need to edit the users.

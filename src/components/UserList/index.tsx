@@ -1,15 +1,14 @@
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Dropdown from '@app/components/Common/Dropdown';
-import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
+import RowMenu from '@app/components/Common/RowMenu';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
-import Table from '@app/components/Common/Table';
-import AccountTypeBadges from '@app/components/UserList/AccountTypeBadges';
+import { LEVEL_MESSAGES } from '@app/components/PermissionEdit';
+import { levelOf } from '@app/components/PermissionEdit/levels';
 import BulkEditModal from '@app/components/UserList/BulkEditModal';
 import PlexImportModal from '@app/components/UserList/PlexImportModal';
 import { editableIds } from '@app/components/UserList/selection';
@@ -22,19 +21,18 @@ import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { SERVER_NAMES, mainServerOf } from '@app/utils/mediaServerAccounts';
+import {
+  SERVER_NAMES,
+  accountServers,
+  mainServerOf,
+} from '@app/utils/mediaServerAccounts';
 import { Transition } from '@headlessui/react';
 import {
-  BarsArrowDownIcon,
-  BarsArrowUpIcon,
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ChevronUpIcon,
-  InboxArrowDownIcon,
-  MagnifyingGlassIcon,
   PencilIcon,
-  UserPlusIcon,
+  PlusIcon,
+  TrashIcon,
 } from '@heroicons/react/24/solid';
 import { isStandInEmail, shownEmail } from '@server/constants/oidc';
 import type { MediaServerKind } from '@server/constants/server';
@@ -45,6 +43,7 @@ import { Field, Form, Formik } from 'formik';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MessageDescriptor } from 'react-intl';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import isEmail from 'validator/lib/isEmail';
@@ -54,19 +53,23 @@ import JellyfinImportModal from './JellyfinImportModal';
 const messages = defineMessages('components.UserList', {
   pagination: 'Pagination',
   users: 'Users',
-  userlist: 'User List',
-  importfrommediaserver: 'Import {mediaServerName} Users',
-  importusers: 'Import Users',
-  user: 'User',
-  totalrequests: 'Requests',
-  accounttype: 'Type',
-  role: 'Role',
-  created: 'Joined',
-  bulkedit: 'Bulk Edit',
-  devices: 'Devices',
-  nodevices: 'None',
+  people: '{count, plural, one {# person} other {# people}}',
+  importfrommediaserver: 'Import from {mediaServerName}',
+  importusers: 'Import users',
+  adduser: 'Add user',
+  localaccount: 'Local account',
+  requestcount:
+    '{count, plural, =0 {None yet} one {# request} other {# requests}}',
+  joined: 'Joined {date}',
+  devicecount: '{count, plural, one {# device} other {# devices}}',
+  devicesTip: 'Devices that get notifications',
   owner: 'Owner',
-  admin: 'Admin',
+  custom: 'Custom',
+  select: 'Select',
+  stopselecting: 'Done',
+  selectedcount: '{count} selected',
+  bulkedit: 'Edit permissions',
+  moreactions: 'More for {name}',
   deleteuser: 'Delete User',
   userdeleted: 'User deleted successfully!',
   userdeleteerror: 'Something went wrong while deleting the user.',
@@ -95,23 +98,37 @@ const messages = defineMessages('components.UserList', {
   autogeneratepasswordTip: 'Email a server-generated password to the user',
   validationUsername: 'Username required',
   validationEmail: 'Email required',
-  sortBy: 'Sort by {field}',
-  sortByUser: 'Sort by username',
-  sortByRequests: 'Sort by number of requests',
-  sortByType: 'Sort by account type',
-  sortByRole: 'Sort by user role',
-  sortByJoined: 'Sort by join date',
-  toggleSortDirection: 'Click again to sort {direction}',
-  toggleSortDirectionAria: 'Toggle sort direction',
-  ascending: 'ascending',
-  descending: 'descending',
-  searchUsers: 'Search',
-  localLoginDisabled: '<strong>Enable Local Sign-In</strong> is turned off.',
+  sortCreatedAsc: 'Oldest first',
+  sortCreatedDesc: 'Newest first',
+  sortNameAsc: 'Name, A to Z',
+  sortNameDesc: 'Name, Z to A',
+  sortRequestsDesc: 'Most requests',
+  sortRequestsAsc: 'Fewest requests',
+  sortTypeAsc: 'Account type',
+  sortTypeDesc: 'Account type, reversed',
+  sortRoleAsc: 'Role',
+  sortRoleDesc: 'Role, reversed',
+  searchUsers: 'Search people',
+  localLoginDisabled:
+    'Signing in with <strong>Local accounts</strong> is turned off.',
 });
 
 type Sort =
   'created' | 'updated' | 'requests' | 'displayname' | 'usertype' | 'role';
 type SortDirection = 'asc' | 'desc';
+
+const SORTS: [`${Sort}-${SortDirection}`, MessageDescriptor][] = [
+  ['created-asc', messages.sortCreatedAsc],
+  ['created-desc', messages.sortCreatedDesc],
+  ['displayname-asc', messages.sortNameAsc],
+  ['displayname-desc', messages.sortNameDesc],
+  ['requests-desc', messages.sortRequestsDesc],
+  ['requests-asc', messages.sortRequestsAsc],
+  ['role-asc', messages.sortRoleAsc],
+  ['role-desc', messages.sortRoleDesc],
+  ['usertype-asc', messages.sortTypeAsc],
+  ['usertype-desc', messages.sortTypeDesc],
+];
 
 const UserList = () => {
   const intl = useIntl();
@@ -134,12 +151,7 @@ const UserList = () => {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isSearchFocusedRef = useRef(false);
 
-  const defaultSortDirection = (sortKey: Sort): SortDirection =>
-    sortKey === 'requests' || sortKey === 'updated' ? 'desc' : 'asc';
-
-  const [sortDirection, setSortDirection] = useState<SortDirection>(() =>
-    defaultSortDirection('created')
-  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
   const { data: pushCounts } = useSWR<
     { userId: number; deviceCount: number }[]
@@ -158,13 +170,10 @@ const UserList = () => {
     { keepPreviousData: true }
   );
 
-  const handleSortChange = (sortKey: Sort) => {
-    if (currentSort === sortKey) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setCurrentSort(sortKey);
-      setSortDirection(defaultSortDirection(sortKey));
-    }
+  const handleSortChange = (value: string) => {
+    const [sort, direction] = value.split('-') as [Sort, SortDirection];
+    setCurrentSort(sort);
+    setSortDirection(direction);
     updateQueryParams('page', '1');
   };
 
@@ -192,6 +201,7 @@ const UserList = () => {
     isOpen: false,
   });
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [ticked, setTicked] = useState<number[]>([]);
   const editable = useMemo(
     () => editableIds(data?.results ?? [], currentUser?.id),
@@ -227,70 +237,6 @@ const UserList = () => {
       })
     );
   }, [currentSort, currentPageSize, sortDirection]);
-
-  const SortableColumnHeader = ({
-    sortKey,
-    currentSort,
-    sortDirection,
-    onSortChange,
-    children,
-  }: {
-    sortKey: Sort;
-    currentSort: Sort;
-    sortDirection: SortDirection;
-    onSortChange: (sortKey: Sort) => void;
-    children: React.ReactNode;
-  }) => {
-    const intl = useIntl();
-
-    const getTooltip = () => {
-      if (currentSort === sortKey) {
-        return intl.formatMessage(messages.toggleSortDirection, {
-          direction:
-            sortDirection === 'asc'
-              ? intl.formatMessage(messages.descending)
-              : intl.formatMessage(messages.ascending),
-        });
-      }
-
-      switch (sortKey) {
-        case 'displayname':
-          return intl.formatMessage(messages.sortByUser);
-        case 'requests':
-          return intl.formatMessage(messages.sortByRequests);
-        case 'usertype':
-          return intl.formatMessage(messages.sortByType);
-        case 'role':
-          return intl.formatMessage(messages.sortByRole);
-        case 'created':
-          return intl.formatMessage(messages.sortByJoined);
-        default:
-          return intl.formatMessage(messages.sortBy, { field: sortKey });
-      }
-    };
-
-    return (
-      <Table.TH
-        className="cursor-pointer"
-        onClick={() => onSortChange(sortKey)}
-        data-testid={`column-header-${sortKey}`}
-        title={getTooltip()}
-      >
-        <div className="flex items-center">
-          <span>{children}</span>
-          {currentSort === sortKey && (
-            <span className="ml-1">
-              {sortDirection === 'asc' ? (
-                <ChevronUpIcon className="h-4 w-4" />
-              ) : (
-                <ChevronDownIcon className="h-4 w-4" />
-              )}
-            </span>
-          )}
-        </div>
-      </Table.TH>
-    );
-  };
 
   useEffect(() => {
     // Only a typed search resets to page 1; a restored one keeps the page.
@@ -684,6 +630,8 @@ const UserList = () => {
           onCancel={() => setShowBulkEditModal(false)}
           onComplete={() => {
             setShowBulkEditModal(false);
+            setSelecting(false);
+            setTicked([]);
             revalidate();
           }}
           selectedUserIds={selectedUsers}
@@ -721,429 +669,382 @@ const UserList = () => {
         ) : null}
       </Transition>
 
-      <div className="flex flex-col justify-between lg:flex-row lg:items-end">
-        <Header>{intl.formatMessage(messages.userlist)}</Header>
-        <div className="mt-2 flex grow flex-col lg:grow-0 lg:flex-row">
-          <div className="mb-2 flex grow flex-col justify-between sm:flex-row lg:mb-0 lg:grow-0">
-            <Button
-              className="mb-2 grow sm:mr-2 sm:mb-0"
-              buttonType="primary"
-              onClick={() => setCreateModal({ isOpen: true })}
+      <div className="mt-6 max-w-[67.5rem] text-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div>
+            <h2
+              className="text-2xl leading-8 font-bold text-strong"
+              data-testid="page-header"
             >
-              <UserPlusIcon />
-              <span>{intl.formatMessage(messages.createlocaluser)}</span>
-            </Button>
+              {intl.formatMessage(messages.users)}
+            </h2>
+            <p className="text-muted">
+              {intl.formatMessage(messages.people, {
+                count: data.pageInfo.results,
+              })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:gap-2.5">
+            {(selecting || editable.length > 0) && (
+              <Button
+                buttonType="ghost"
+                className="px-3 sm:px-4"
+                onClick={() => {
+                  setSelecting(!selecting);
+                  setTicked([]);
+                }}
+              >
+                {intl.formatMessage(
+                  selecting ? messages.stopselecting : messages.select
+                )}
+              </Button>
+            )}
             {importServers.length === 1 ? (
               <Button
-                className="grow lg:mr-2"
-                buttonType="primary"
+                buttonType="ghost"
+                className="px-3 sm:px-4"
                 onClick={() => setImportFrom(importServers[0])}
               >
-                <InboxArrowDownIcon />
-                <span>
-                  {intl.formatMessage(messages.importfrommediaserver, {
-                    mediaServerName: SERVER_NAMES[importServers[0]],
-                  })}
-                </span>
+                {intl.formatMessage(messages.importfrommediaserver, {
+                  mediaServerName: SERVER_NAMES[importServers[0]],
+                })}
               </Button>
             ) : importServers.length > 1 ? (
-              <div className="grow lg:mr-2">
-                <Dropdown
-                  className="w-full justify-center"
-                  text={
-                    <span className="flex items-center gap-2">
-                      <InboxArrowDownIcon className="h-5 w-5" />
-                      {intl.formatMessage(messages.importusers)}
-                    </span>
-                  }
-                >
-                  {importServers.map((kind) => (
-                    <Dropdown.Item
-                      key={kind}
-                      onClick={() => setImportFrom(kind)}
-                    >
-                      {intl.formatMessage(messages.importfrommediaserver, {
-                        mediaServerName: SERVER_NAMES[kind],
-                      })}
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown>
-              </div>
+              <Dropdown
+                buttonType="ghost"
+                text={intl.formatMessage(messages.importusers)}
+              >
+                {importServers.map((kind) => (
+                  <Dropdown.Item
+                    key={kind}
+                    buttonType="ghost"
+                    onClick={() => setImportFrom(kind)}
+                  >
+                    {intl.formatMessage(messages.importfrommediaserver, {
+                      mediaServerName: SERVER_NAMES[kind],
+                    })}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown>
             ) : null}
-          </div>
-          <div className="mb-2 flex grow flex-col gap-2 sm:flex-row lg:mb-0 lg:grow-0">
-            <div className="flex grow lg:grow-0">
-              <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
-                <MagnifyingGlassIcon className="h-6 w-6" />
-              </span>
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="rounded-r-only min-w-48"
-                placeholder={intl.formatMessage(messages.searchUsers)}
-                value={searchInput}
-                onChange={(e) => {
-                  searchTypedRef.current = true;
-                  setSearchInput(e.target.value);
-                }}
-                onFocus={() => {
-                  isSearchFocusedRef.current = true;
-                }}
-                onBlur={() => {
-                  isSearchFocusedRef.current = false;
-                }}
-                aria-label={intl.formatMessage(messages.searchUsers)}
-              />
-            </div>
-            <div className="flex grow lg:grow-0">
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100"
-                onClick={() => {
-                  setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-                  updateQueryParams('page', '1');
-                }}
-                aria-label={intl.formatMessage(
-                  messages.toggleSortDirectionAria
-                )}
-                title={
-                  sortDirection === 'asc'
-                    ? intl.formatMessage(messages.descending)
-                    : intl.formatMessage(messages.ascending)
-                }
-              >
-                {sortDirection === 'asc' ? (
-                  <BarsArrowUpIcon className="h-6 w-6" />
-                ) : (
-                  <BarsArrowDownIcon className="h-6 w-6" />
-                )}
-              </button>
-              <select
-                id="sort"
-                aria-label={intl.formatMessage(globalMessages.sortBy)}
-                name="sort"
-                onChange={(e) => handleSortChange(e.target.value as Sort)}
-                value={currentSort}
-                className="rounded-r-only"
-              >
-                <option value="displayname">
-                  {intl.formatMessage(messages.username)}
-                </option>
-                <option value="requests">
-                  {intl.formatMessage(messages.totalrequests)}
-                </option>
-                <option value="usertype">
-                  {intl.formatMessage(messages.accounttype)}
-                </option>
-                <option value="role">
-                  {intl.formatMessage(messages.role)}
-                </option>
-                <option value="created">
-                  {intl.formatMessage(messages.created)}
-                </option>
-              </select>
-            </div>
+            <Button
+              buttonType="primary"
+              className="px-3 sm:px-4"
+              onClick={() => setCreateModal({ isOpen: true })}
+            >
+              <PlusIcon />
+              <span>{intl.formatMessage(messages.adduser)}</span>
+            </Button>
           </div>
         </div>
-      </div>
-      <Table>
-        <thead>
-          <tr>
-            <Table.TH>
-              {(data.results ?? []).length > 1 && (
-                <input
-                  type="checkbox"
-                  id="selectAll"
-                  name="selectAll"
-                  aria-label={intl.formatMessage(globalMessages.selectAll)}
-                  checked={isAllUsersSelected}
-                  onChange={() => {
-                    toggleAllUsers();
-                  }}
-                />
-              )}
-            </Table.TH>
-            <SortableColumnHeader
-              sortKey="displayname"
-              currentSort={currentSort}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
+        <div className="mb-3.5 flex flex-col justify-between gap-2.5 sm:flex-row">
+          <input
+            ref={searchInputRef}
+            type="text"
+            className="sm:max-w-[21.25rem]"
+            placeholder={intl.formatMessage(messages.searchUsers)}
+            value={searchInput}
+            onChange={(e) => {
+              searchTypedRef.current = true;
+              setSearchInput(e.target.value);
+            }}
+            onFocus={() => {
+              isSearchFocusedRef.current = true;
+            }}
+            onBlur={() => {
+              isSearchFocusedRef.current = false;
+            }}
+            aria-label={intl.formatMessage(messages.searchUsers)}
+          />
+          <select
+            id="sort"
+            name="sort"
+            aria-label={intl.formatMessage(globalMessages.sortBy)}
+            className="flex-none sm:w-52"
+            onChange={(e) => handleSortChange(e.target.value)}
+            value={`${currentSort}-${sortDirection}`}
+          >
+            {SORTS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {intl.formatMessage(label)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {selecting && (
+          <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-accent bg-accent/12 px-4 py-2.5 sm:px-[1.125rem]">
+            <label className="mb-0 flex cursor-pointer items-center gap-3 font-medium text-strong">
+              <input
+                type="checkbox"
+                id="selectAll"
+                name="selectAll"
+                checked={isAllUsersSelected}
+                disabled={editable.length === 0}
+                onChange={() => toggleAllUsers()}
+              />
+              {intl.formatMessage(globalMessages.selectAll)}
+            </label>
+            <span className="text-muted" aria-live="polite">
+              {intl.formatMessage(messages.selectedcount, {
+                count: selectedUsers.length,
+              })}
+            </span>
+            <Button
+              buttonType="primary"
+              buttonSize="sm"
+              className="ml-auto"
+              onClick={() => setShowBulkEditModal(true)}
+              disabled={selectedUsers.length === 0}
             >
-              {intl.formatMessage(messages.user)}
-            </SortableColumnHeader>
-            <SortableColumnHeader
-              sortKey="requests"
-              currentSort={currentSort}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-            >
-              {intl.formatMessage(messages.totalrequests)}
-            </SortableColumnHeader>
-            <SortableColumnHeader
-              sortKey="usertype"
-              currentSort={currentSort}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-            >
-              {intl.formatMessage(messages.accounttype)}
-            </SortableColumnHeader>
-            <SortableColumnHeader
-              sortKey="role"
-              currentSort={currentSort}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-            >
-              {intl.formatMessage(messages.role)}
-            </SortableColumnHeader>
-            <SortableColumnHeader
-              sortKey="created"
-              currentSort={currentSort}
-              sortDirection={sortDirection}
-              onSortChange={handleSortChange}
-            >
-              {intl.formatMessage(messages.created)}
-            </SortableColumnHeader>
-            <Table.TH>{intl.formatMessage(messages.devices)}</Table.TH>
-            <Table.TH className="w-1/12 min-w-[12rem] text-right whitespace-nowrap">
-              {(data.results ?? []).length > 1 && (
-                <div className="flex justify-end">
-                  <Button
-                    buttonType="warning"
-                    className="w-full"
-                    onClick={() => setShowBulkEditModal(true)}
-                    disabled={selectedUsers.length === 0}
-                  >
-                    <PencilIcon />
-                    <span>{intl.formatMessage(messages.bulkedit)}</span>
-                  </Button>
-                </div>
-              )}
-            </Table.TH>
-          </tr>
-        </thead>
-        <Table.TBody>
-          {data?.results.map((user) => (
-            <tr key={`user-list-${user.id}`} data-testid="user-list-row">
-              <Table.TD>
-                {isUserPermsEditable(user.id) && (
-                  <input
-                    type="checkbox"
-                    id={`user-list-select-${user.id}`}
-                    name={`user-list-select-${user.id}`}
-                    aria-label={intl.formatMessage(globalMessages.selectItem, {
-                      name: user.displayName,
-                    })}
-                    checked={isUserSelected(user.id)}
-                    onChange={() => {
-                      toggleUser(user.id);
-                    }}
-                  />
-                )}
-              </Table.TD>
-              <Table.TD>
-                <div className="flex items-center">
+              <PencilIcon />
+              <span>{intl.formatMessage(messages.bulkedit)}</span>
+            </Button>
+          </div>
+        )}
+        {data.results.length === 0 ? (
+          <p className="py-10 text-center text-muted">
+            {intl.formatMessage(globalMessages.noresults)}
+          </p>
+        ) : (
+          <ul className="settings-card">
+            {data.results.map((user) => {
+              const accountName =
+                user.username ||
+                user.jellyfinUsername ||
+                user.embyUsername ||
+                user.siloUsername ||
+                user.plexUsername;
+              const name =
+                accountName ||
+                (isStandInEmail(user.email) ? `#${user.id}` : user.email);
+              const level = levelOf(
+                user.permissions,
+                settings.currentSettings.musicReady
+              );
+              const devices =
+                pushCounts?.find((entry) => entry.userId === user.id)
+                  ?.deviceCount ?? 0;
+              const requests = intl.formatMessage(messages.requestcount, {
+                count: user.requestCount,
+              });
+              // One before its first sign-in has its main server all the same.
+              const main = mainServerOf(user);
+              const servers = [
+                ...(main ? [main] : []),
+                ...accountServers(user).filter((kind) => kind !== main),
+              ];
+
+              return (
+                <li
+                  key={`user-list-${user.id}`}
+                  data-testid="user-list-row"
+                  className="settings-row"
+                >
+                  {selecting && (
+                    <input
+                      type="checkbox"
+                      id={`user-list-select-${user.id}`}
+                      name={`user-list-select-${user.id}`}
+                      className={
+                        isUserPermsEditable(user.id) ? '' : 'invisible'
+                      }
+                      disabled={!isUserPermsEditable(user.id)}
+                      aria-label={intl.formatMessage(
+                        globalMessages.selectItem,
+                        { name: user.displayName }
+                      )}
+                      checked={isUserSelected(user.id)}
+                      onChange={() => toggleUser(user.id)}
+                    />
+                  )}
                   {/* Hidden from keyboard and AT: duplicates the name link. */}
                   <Link
                     href={`/users/${user.id}`}
-                    className="h-10 w-10 shrink-0"
+                    className="h-9 w-9 flex-none self-start md:self-center"
                     tabIndex={-1}
                     aria-hidden
                   >
                     <CachedImage
                       type="avatar"
-                      className="h-10 w-10 rounded-full object-cover"
+                      className="h-9 w-9 rounded-full object-cover"
                       src={user.avatar}
                       alt=""
-                      width={40}
-                      height={40}
+                      width={36}
+                      height={36}
                     />
                   </Link>
-                  <div className="ml-4">
-                    <Link
-                      href={`/users/${user.id}`}
-                      className="text-base leading-5 font-bold transition duration-300 hover:underline"
-                      data-testid="user-list-username-link"
-                    >
-                      {user.username ||
-                        user.jellyfinUsername ||
-                        user.embyUsername ||
-                        user.siloUsername ||
-                        user.plexUsername ||
-                        (isStandInEmail(user.email)
-                          ? `#${user.id}`
-                          : user.email)}
-                    </Link>
-                    {shownEmail(
-                      user.username ||
-                        user.jellyfinUsername ||
-                        user.embyUsername ||
-                        user.siloUsername ||
-                        user.plexUsername,
-                      user.email
-                    ) && (
-                      <div className="text-sm leading-5 text-gray-300">
-                        {user.email}
-                      </div>
-                    )}
+                  <div className="min-w-0 flex-1 md:flex md:items-center md:gap-4">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/users/${user.id}`}
+                        className="settings-row-title hover:underline"
+                        data-testid="user-list-username-link"
+                      >
+                        {name}
+                      </Link>
+                      <span className="settings-row-description">
+                        {servers.length
+                          ? servers.map((kind) => SERVER_NAMES[kind]).join(', ')
+                          : intl.formatMessage(messages.localaccount)}
+                        {shownEmail(accountName, user.email) &&
+                          ` · ${user.email}`}
+                        {devices > 0 && (
+                          <span title={intl.formatMessage(messages.devicesTip)}>
+                            {' · '}
+                            {intl.formatMessage(messages.devicecount, {
+                              count: devices,
+                            })}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-[0.8125rem] text-muted md:mt-0 md:flex-none md:flex-nowrap md:gap-4">
+                      <span className="md:w-26">
+                        {user.id === 1
+                          ? intl.formatMessage(messages.owner)
+                          : intl.formatMessage(
+                              level
+                                ? LEVEL_MESSAGES[level].label
+                                : messages.custom
+                            )}
+                      </span>
+                      <span className="md:w-28">
+                        {user.id === currentUser?.id ||
+                        currentHasPermission(
+                          [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+                          { type: 'or' }
+                        ) ? (
+                          <Link
+                            href={`/users/${user.id}/requests`}
+                            className="hover:text-strong hover:underline"
+                          >
+                            {requests}
+                          </Link>
+                        ) : (
+                          requests
+                        )}
+                      </span>
+                      <span
+                        className="md:w-32"
+                        title={intl.formatDate(user.createdAt, {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
+                        })}
+                      >
+                        {intl.formatMessage(messages.joined, {
+                          date: intl.formatDate(user.createdAt, {
+                            year: 'numeric',
+                            month: 'short',
+                          }),
+                        })}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </Table.TD>
-              <Table.TD>
-                {user.id === currentUser?.id ||
-                currentHasPermission(
-                  [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                  { type: 'or' }
-                ) ? (
-                  <Link
-                    href={`/users/${user.id}/requests`}
-                    className="text-sm leading-5 transition duration-300 hover:underline"
-                  >
-                    {user.requestCount}
-                  </Link>
-                ) : (
-                  user.requestCount
-                )}
-              </Table.TD>
-              <Table.TD>
-                <AccountTypeBadges user={user} />
-              </Table.TD>
-              <Table.TD>
-                {user.id === 1
-                  ? intl.formatMessage(messages.owner)
-                  : hasPermission(Permission.ADMIN, user.permissions)
-                    ? intl.formatMessage(messages.admin)
-                    : intl.formatMessage(messages.user)}
-              </Table.TD>
-              <Table.TD>
-                {intl.formatDate(user.createdAt, {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </Table.TD>
-              <Table.TD>
-                {(() => {
-                  const count =
-                    pushCounts?.find((entry) => entry.userId === user.id)
-                      ?.deviceCount ?? 0;
-
-                  return count > 0 ? (
-                    <Badge badgeType="success">{count}</Badge>
-                  ) : (
-                    <Badge badgeType="default">
-                      {intl.formatMessage(messages.nodevices)}
-                    </Badge>
-                  );
-                })()}
-              </Table.TD>
-              <Table.TD alignText="right">
-                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 sm:gap-2">
-                  <Button
-                    buttonType="warning"
-                    disabled={user.id === 1 && currentUser?.id !== 1}
-                    onClick={() =>
-                      router.push(
-                        '/users/[userId]/settings',
-                        `/users/${user.id}/settings`
-                      )
-                    }
-                  >
-                    {intl.formatMessage(globalMessages.edit)}
-                  </Button>
-                  <Button
-                    buttonType="danger"
-                    disabled={
-                      user.id === 1 ||
-                      (currentUser?.id !== 1 &&
-                        hasPermission(Permission.ADMIN, user.permissions))
-                    }
-                    onClick={() => {
-                      setFromMediaServer(false);
-                      setDeleteModal({ isOpen: true, user });
-                    }}
-                  >
-                    {intl.formatMessage(globalMessages.delete)}
-                  </Button>
-                </div>
-              </Table.TD>
-            </tr>
-          ))}
-          <tr className="bg-gray-700">
-            <Table.TD colSpan={8} noPadding>
-              <nav
-                className="space-y-3 space-x-4 flex w-screen flex-col items-center px-6 py-3 sm:space-y-0 sm:flex-row lg:w-full"
-                aria-label={intl.formatMessage(messages.pagination)}
-              >
-                <div className="hidden lg:flex lg:flex-1">
-                  <p className="text-sm">
-                    {data.results.length > 0 &&
-                      intl.formatMessage(globalMessages.showingresults, {
-                        from: pageIndex * currentPageSize + 1,
-                        to:
-                          data.results.length < currentPageSize
-                            ? pageIndex * currentPageSize + data.results.length
-                            : (pageIndex + 1) * currentPageSize,
-                        total: data.pageInfo.results,
-                        strong: (msg: React.ReactNode) => (
-                          <span className="font-medium">{msg}</span>
-                        ),
-                      })}
-                  </p>
-                </div>
-                <div className="flex justify-center sm:flex-1 sm:justify-start lg:justify-center">
-                  <span className="-mt-3 items-center text-sm sm:mt-0 sm:-ml-4 lg:ml-0">
-                    {intl.formatMessage(globalMessages.resultsperpage, {
-                      pageSize: (
-                        <select
-                          id="pageSize"
-                          aria-label={intl.formatMessage(
-                            globalMessages.pageSize
-                          )}
-                          name="pageSize"
-                          onChange={(e) => {
-                            setCurrentPageSize(Number(e.target.value));
-                            router
-                              .push(router.pathname)
-                              .then(() => window.scrollTo(0, 0));
-                          }}
-                          value={currentPageSize}
-                          className="short inline"
-                        >
-                          <option value="5">5</option>
-                          <option value="10">10</option>
-                          <option value="25">25</option>
-                          <option value="50">50</option>
-                          <option value="100">100</option>
-                        </select>
-                      ),
+                  <RowMenu
+                    label={intl.formatMessage(messages.moreactions, {
+                      name: user.displayName,
                     })}
-                  </span>
-                </div>
-                <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
-                  <Button
-                    disabled={!hasPrevPage}
-                    onClick={() =>
-                      updateQueryParams('page', (page - 1).toString())
-                    }
-                  >
-                    <ChevronLeftIcon />
-                    <span>{intl.formatMessage(globalMessages.previous)}</span>
-                  </Button>
-                  <Button
-                    disabled={!hasNextPage}
-                    onClick={() =>
-                      updateQueryParams('page', (page + 1).toString())
-                    }
-                  >
-                    <span>{intl.formatMessage(globalMessages.next)}</span>
-                    <ChevronRightIcon />
-                  </Button>
-                </div>
-              </nav>
-            </Table.TD>
-          </tr>
-        </Table.TBody>
-      </Table>
+                    items={[
+                      {
+                        key: 'edit',
+                        label: intl.formatMessage(globalMessages.edit),
+                        icon: <PencilIcon />,
+                        disabled: user.id === 1 && currentUser?.id !== 1,
+                        onClick: () =>
+                          router.push(
+                            '/users/[userId]/settings',
+                            `/users/${user.id}/settings`
+                          ),
+                      },
+                      {
+                        key: 'delete',
+                        label: intl.formatMessage(globalMessages.delete),
+                        icon: <TrashIcon />,
+                        danger: true,
+                        disabled:
+                          user.id === 1 ||
+                          (currentUser?.id !== 1 &&
+                            hasPermission(Permission.ADMIN, user.permissions)),
+                        onClick: () => {
+                          setFromMediaServer(false);
+                          setDeleteModal({ isOpen: true, user });
+                        },
+                      },
+                    ]}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {(data.pageInfo.results > 5 || page > 1) && (
+          <nav
+            className="mt-4 flex flex-col items-center gap-3 text-muted sm:flex-row"
+            aria-label={intl.formatMessage(messages.pagination)}
+          >
+            <div className="hidden lg:flex lg:flex-1">
+              <p className="text-sm">
+                {data.results.length > 0 &&
+                  intl.formatMessage(globalMessages.showingresults, {
+                    from: pageIndex * currentPageSize + 1,
+                    to:
+                      data.results.length < currentPageSize
+                        ? pageIndex * currentPageSize + data.results.length
+                        : (pageIndex + 1) * currentPageSize,
+                    total: data.pageInfo.results,
+                    strong: (msg: React.ReactNode) => (
+                      <span className="font-medium">{msg}</span>
+                    ),
+                  })}
+              </p>
+            </div>
+            <div className="flex justify-center sm:flex-1 sm:justify-start lg:justify-center">
+              <span>
+                {intl.formatMessage(globalMessages.resultsperpage, {
+                  pageSize: (
+                    <select
+                      id="pageSize"
+                      aria-label={intl.formatMessage(globalMessages.pageSize)}
+                      name="pageSize"
+                      onChange={(e) => {
+                        setCurrentPageSize(Number(e.target.value));
+                        router
+                          .push(router.pathname)
+                          .then(() => window.scrollTo(0, 0));
+                      }}
+                      value={currentPageSize}
+                      className="short inline"
+                    >
+                      <option value="5">5</option>
+                      <option value="10">10</option>
+                      <option value="25">25</option>
+                      <option value="50">50</option>
+                      <option value="100">100</option>
+                    </select>
+                  ),
+                })}
+              </span>
+            </div>
+            <div className="space-x-2 flex flex-auto justify-center sm:flex-1 sm:justify-end">
+              <Button
+                disabled={!hasPrevPage}
+                onClick={() => updateQueryParams('page', (page - 1).toString())}
+              >
+                <ChevronLeftIcon />
+                <span>{intl.formatMessage(globalMessages.previous)}</span>
+              </Button>
+              <Button
+                disabled={!hasNextPage}
+                onClick={() => updateQueryParams('page', (page + 1).toString())}
+              >
+                <span>{intl.formatMessage(globalMessages.next)}</span>
+                <ChevronRightIcon />
+              </Button>
+            </div>
+          </nav>
+        )}
+      </div>
     </>
   );
 };

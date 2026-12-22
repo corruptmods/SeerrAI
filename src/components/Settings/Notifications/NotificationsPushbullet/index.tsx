@@ -150,7 +150,6 @@ const NotificationsPushbullet = () => {
             <div className="form-row">
               <label htmlFor="enabled" className="checkbox-label">
                 {intl.formatMessage(messages.agentEnabled)}
-                <span className="label-required">*</span>
               </label>
               <div className="form-input-area">
                 <Field type="checkbox" id="enabled" name="enabled" />

@@ -1,6 +1,9 @@
 import Button from '@app/components/Common/Button';
 import SaveBar from '@app/components/Common/SaveBar';
-import SlideCheckbox from '@app/components/Common/SlideCheckbox';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -18,8 +21,9 @@ const messages = defineMessages('components.Themes.ServerCss', {
   serverCss: 'Server CSS',
   description:
     'Styles for everyone, sign-in page included. @import works, such as for a theme.park theme.',
-  placeholder:
-    '@import url("https://theme-park.dev/css/base/overseerr/nord.css");\n\n/* Rounder buttons for everyone */\n[data-seerr="button"] {\n  border-radius: 999px;\n}',
+  styles: 'Styles for everyone',
+  noStyles: 'None added',
+  lines: '{count, plural, one {# line} other {# lines}}',
   hooksTitle: 'Styles that survive updates',
   hooks:
     'Only use the names in the <link>list of style hooks</link>, such as <code>data-seerr="title-card"</code>. Anything else may change in a future version.',
@@ -33,6 +37,14 @@ const messages = defineMessages('components.Themes.ServerCss', {
   saved: 'Server CSS saved.',
   failed: 'Something went wrong while saving the Server CSS.',
 });
+
+/** Kept out of the messages, which read { and } as their own. */
+const EXAMPLE = `@import url("https://theme-park.dev/css/base/overseerr/nord.css");
+
+/* Rounder buttons for everyone */
+[data-seerr="button"] {
+  border-radius: 999px;
+}`;
 
 const HOOKS_URL = `${PROJECT_URL}/blob/${PROJECT_BRANCH}/docs/seerr-ai/themes.md#style-hooks`;
 
@@ -125,86 +137,107 @@ const ServerCss = () => {
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="mt-10 flex max-w-4xl flex-col gap-4"
+      className="mt-10"
       data-seerr="setting-section"
     >
-      <h4 id={`${id}-heading`} className="text-lg font-semibold text-strong">
-        {intl.formatMessage(messages.serverCss)}
-      </h4>
-      <label htmlFor={`${id}-css`} className="font-normal">
-        {intl.formatMessage(messages.description)}
-      </label>
-      <textarea
-        id={`${id}-css`}
-        rows={9}
-        value={css}
-        onChange={(e) => {
-          setCss(e.target.value);
-          setTyped(true);
-        }}
-        placeholder={intl.formatMessage(messages.placeholder)}
-        spellCheck={false}
-        autoComplete="off"
-        aria-invalid={tooLarge}
-        className="font-mono text-xs leading-relaxed"
-      />
-      {tooLarge && (
-        <p className="text-sm text-danger-text">
-          {intl.formatMessage(messages.tooLarge)}
-        </p>
-      )}
-      <div className="grid gap-3 text-sm text-muted sm:grid-cols-2">
-        <div className="rounded-lg border border-subtle bg-surface p-3">
-          <div className="mb-1 font-semibold text-strong">
-            {intl.formatMessage(messages.hooksTitle)}
+      <SettingsGroup
+        title={
+          <span id={`${id}-heading`}>
+            {intl.formatMessage(messages.serverCss)}
+          </span>
+        }
+      >
+        <SettingsMore
+          plain
+          title={intl.formatMessage(messages.styles)}
+          description={
+            css.trim()
+              ? intl.formatMessage(messages.lines, {
+                  count: css.trim().split('\n').length,
+                })
+              : intl.formatMessage(messages.noStyles)
+          }
+          invalid={tooLarge}
+        >
+          <div className="flex flex-col gap-4">
+            <label htmlFor={`${id}-css`} className="font-normal">
+              {intl.formatMessage(messages.description)}
+            </label>
+            <textarea
+              id={`${id}-css`}
+              rows={9}
+              value={css}
+              onChange={(e) => {
+                setCss(e.target.value);
+                setTyped(true);
+              }}
+              placeholder={EXAMPLE}
+              spellCheck={false}
+              autoComplete="off"
+              aria-invalid={tooLarge}
+              className="font-mono text-xs leading-relaxed"
+            />
+            {tooLarge && (
+              <p className="text-sm text-danger-text">
+                {intl.formatMessage(messages.tooLarge)}
+              </p>
+            )}
+            <div className="grid gap-3 text-sm text-muted sm:grid-cols-2">
+              <div className="rounded-lg border border-subtle bg-surface p-3">
+                <div className="mb-1 font-semibold text-strong">
+                  {intl.formatMessage(messages.hooksTitle)}
+                </div>
+                {intl.formatMessage(messages.hooks, {
+                  link: (text) => (
+                    <a
+                      href={HOOKS_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-accent-text hover:underline"
+                    >
+                      {text}
+                    </a>
+                  ),
+                  code,
+                })}
+              </div>
+              <div className="rounded-lg border border-subtle bg-surface p-3">
+                <div className="mb-1 font-semibold text-strong">
+                  {intl.formatMessage(messages.safeTitle)}
+                </div>
+                {intl.formatMessage(messages.safe, {
+                  code,
+                  link: (text) => (
+                    <a
+                      href={safeModeHref(router.asPath)}
+                      className="font-semibold text-accent-text hover:underline"
+                    >
+                      {text}
+                    </a>
+                  ),
+                })}
+              </div>
+            </div>
           </div>
-          {intl.formatMessage(messages.hooks, {
-            link: (text) => (
-              <a
-                href={HOOKS_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-accent-text hover:underline"
-              >
-                {text}
-              </a>
-            ),
-            code,
-          })}
-        </div>
-        <div className="rounded-lg border border-subtle bg-surface p-3">
-          <div className="mb-1 font-semibold text-strong">
-            {intl.formatMessage(messages.safeTitle)}
-          </div>
-          {intl.formatMessage(messages.safe, {
-            code,
-            link: (text) => (
-              <a
-                href={safeModeHref(router.asPath)}
-                className="font-semibold text-accent-text hover:underline"
-              >
-                {text}
-              </a>
-            ),
-          })}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-4 rounded-lg border border-subtle bg-surface p-4">
-        <div>
-          <div className="font-medium text-strong">
+        </SettingsMore>
+        <div className="form-row">
+          <label htmlFor={`${id}-personal`} className="checkbox-label">
             {intl.formatMessage(messages.personalCss)}
-          </div>
-          <div className="text-sm text-muted">
-            {intl.formatMessage(messages.personalCssHint)}
+            <span className="label-tip">
+              {intl.formatMessage(messages.personalCssHint)}
+            </span>
+          </label>
+          <div className="form-input-area">
+            <input
+              type="checkbox"
+              id={`${id}-personal`}
+              checked={personalCss}
+              onChange={(e) => setPersonalCss(e.target.checked)}
+            />
           </div>
         </div>
-        <SlideCheckbox
-          checked={personalCss}
-          onClick={() => setPersonalCss(!personalCss)}
-          label={intl.formatMessage(messages.personalCss)}
-        />
-      </div>
-      <SaveBar>
+      </SettingsGroup>
+      <SaveBar dirty={css !== data.css || personalCss !== data.personalCss}>
         <div className="flex justify-end">
           <Button
             type="button"

@@ -2,7 +2,10 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import LanguageSelector from '@app/components/LanguageSelector';
+import { LEVEL_MESSAGES } from '@app/components/PermissionEdit';
+import { levelOf } from '@app/components/PermissionEdit/levels';
 import QuotaSelector from '@app/components/QuotaSelector';
 import RegionSelector from '@app/components/RegionSelector';
 import AccountTypeBadges from '@app/components/UserList/AccountTypeBadges';
@@ -24,7 +27,6 @@ import type { AvailableLocale } from '@server/types/languages';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import isEmail from 'validator/lib/isEmail';
@@ -42,8 +44,6 @@ const messages = defineMessages(
     accounttype: 'Account Type',
     role: 'Role',
     owner: 'Owner',
-    admin: 'Admin',
-    user: 'User',
     toastSettingsSuccess: 'Settings saved successfully!',
     toastSettingsFailure: 'Something went wrong while saving settings.',
     toastSettingsFailureEmail: 'That email is already used by another user.',
@@ -60,7 +60,12 @@ const messages = defineMessages(
     movierequestlimit: 'Movie Request Limit',
     seriesrequestlimit: 'Series Request Limit',
     musicrequestlimit: 'Album Request Limit',
-    enableOverride: 'Override Global Limit',
+    enableOverride: 'A limit of their own',
+    groupAccount: 'Account',
+    groupLanguage: 'Language and region',
+    groupLimits: 'Limits',
+    groupRequests: 'Requesting',
+    custom: 'Custom',
     applanguage: 'Display Language',
     languageDefault: 'Default ({language})',
     validationemailrequired: 'Email required',
@@ -96,9 +101,6 @@ const UserGeneralSettings = () => {
   const intl = useIntl();
   const { addToast } = useToasts();
   const { locale, setLocale } = useLocale();
-  const [movieQuotaEnabled, setMovieQuotaEnabled] = useState(false);
-  const [tvQuotaEnabled, setTvQuotaEnabled] = useState(false);
-  const [musicQuotaEnabled, setMusicQuotaEnabled] = useState(false);
   const router = useRouter();
   const {
     user,
@@ -173,18 +175,6 @@ const UserGeneralSettings = () => {
         ? traktOnly
         : plexOnly;
 
-  useEffect(() => {
-    setMovieQuotaEnabled(
-      data?.movieQuotaLimit != undefined && data?.movieQuotaDays != undefined
-    );
-    setTvQuotaEnabled(
-      data?.tvQuotaLimit != undefined && data?.tvQuotaDays != undefined
-    );
-    setMusicQuotaEnabled(
-      data?.musicQuotaLimit != undefined && data?.musicQuotaDays != undefined
-    );
-  }, [data]);
-
   if (!data && !error) {
     return <LoadingSpinner />;
   }
@@ -192,6 +182,8 @@ const UserGeneralSettings = () => {
   if (!data) {
     return <ErrorPage statusCode={500} />;
   }
+
+  const level = levelOf(user?.permissions ?? 0, currentSettings.musicReady);
 
   return (
     <>
@@ -214,12 +206,20 @@ const UserGeneralSettings = () => {
           discoverRegion: data?.discoverRegion,
           streamingRegion: data?.streamingRegion,
           originalLanguage: data?.originalLanguage,
-          movieQuotaLimit: data?.movieQuotaLimit,
-          movieQuotaDays: data?.movieQuotaDays,
-          tvQuotaLimit: data?.tvQuotaLimit,
-          tvQuotaDays: data?.tvQuotaDays,
-          musicQuotaLimit: data?.musicQuotaLimit ?? undefined,
-          musicQuotaDays: data?.musicQuotaDays ?? undefined,
+          movieQuotaEnabled:
+            data?.movieQuotaLimit != undefined &&
+            data?.movieQuotaDays != undefined,
+          movieQuotaLimit: data?.movieQuotaLimit ?? 0,
+          movieQuotaDays: data?.movieQuotaDays ?? 7,
+          tvQuotaEnabled:
+            data?.tvQuotaLimit != undefined && data?.tvQuotaDays != undefined,
+          tvQuotaLimit: data?.tvQuotaLimit ?? 0,
+          tvQuotaDays: data?.tvQuotaDays ?? 7,
+          musicQuotaEnabled:
+            data?.musicQuotaLimit != undefined &&
+            data?.musicQuotaDays != undefined,
+          musicQuotaLimit: data?.musicQuotaLimit ?? 0,
+          musicQuotaDays: data?.musicQuotaDays ?? 7,
           playlistLink: data?.playlistLink !== false,
           watchlistSyncMovies: data?.watchlistSyncMovies,
           watchlistSyncTv: data?.watchlistSyncTv,
@@ -242,16 +242,20 @@ const UserGeneralSettings = () => {
               discoverRegion: values.discoverRegion,
               streamingRegion: values.streamingRegion,
               originalLanguage: values.originalLanguage,
-              movieQuotaLimit: movieQuotaEnabled
+              movieQuotaLimit: values.movieQuotaEnabled
                 ? values.movieQuotaLimit
                 : null,
-              movieQuotaDays: movieQuotaEnabled ? values.movieQuotaDays : null,
-              tvQuotaLimit: tvQuotaEnabled ? values.tvQuotaLimit : null,
-              tvQuotaDays: tvQuotaEnabled ? values.tvQuotaDays : null,
-              musicQuotaLimit: musicQuotaEnabled
+              movieQuotaDays: values.movieQuotaEnabled
+                ? values.movieQuotaDays
+                : null,
+              tvQuotaLimit: values.tvQuotaEnabled ? values.tvQuotaLimit : null,
+              tvQuotaDays: values.tvQuotaEnabled ? values.tvQuotaDays : null,
+              musicQuotaLimit: values.musicQuotaEnabled
                 ? values.musicQuotaLimit
                 : null,
-              musicQuotaDays: musicQuotaEnabled ? values.musicQuotaDays : null,
+              musicQuotaDays: values.musicQuotaEnabled
+                ? values.musicQuotaDays
+                : null,
               playlistLink: values.playlistLink,
               watchlistSyncMovies: values.watchlistSyncMovies,
               watchlistSyncTv: values.watchlistSyncTv,
@@ -316,173 +320,180 @@ const UserGeneralSettings = () => {
         }) => {
           return (
             <Form className="section">
-              <div className="form-row">
-                <label className="text-label">
-                  {intl.formatMessage(messages.accounttype)}
-                </label>
-                <div className="mb-1 text-sm leading-5 font-medium text-gray-400 sm:mt-2">
-                  <div className="flex max-w-lg items-center">
-                    {user && <AccountTypeBadges user={user} />}
+              <SettingsGroup title={intl.formatMessage(messages.groupAccount)}>
+                <div className="form-row">
+                  <label className="text-label">
+                    {intl.formatMessage(messages.accounttype)}
+                  </label>
+                  <div className="text-muted">
+                    <div>{user && <AccountTypeBadges user={user} />}</div>
                   </div>
                 </div>
-              </div>
-              <div className="form-row">
-                <label className="text-label">
-                  {intl.formatMessage(messages.role)}
-                </label>
-                <div className="mb-1 text-sm leading-5 font-medium text-gray-400 sm:mt-2">
-                  <div className="flex max-w-lg items-center">
-                    {user?.id === 1
-                      ? intl.formatMessage(messages.owner)
-                      : hasPermission(Permission.ADMIN)
-                        ? intl.formatMessage(messages.admin)
-                        : intl.formatMessage(messages.user)}
+                <div className="form-row">
+                  <label className="text-label">
+                    {intl.formatMessage(messages.role)}
+                  </label>
+                  <div className="text-muted">
+                    <div>
+                      {user?.id === 1
+                        ? intl.formatMessage(messages.owner)
+                        : intl.formatMessage(
+                            level
+                              ? LEVEL_MESSAGES[level].label
+                              : messages.custom
+                          )}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="displayName" className="text-label">
-                  {intl.formatMessage(messages.displayName)}
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <Field
-                      id="displayName"
-                      name="displayName"
-                      type="text"
-                      placeholder={
-                        user?.jellyfinUsername ||
-                        user?.embyUsername ||
-                        user?.siloUsername ||
-                        user?.plexUsername ||
-                        user?.email
-                      }
-                    />
+                <div className="form-row">
+                  <label htmlFor="displayName" className="text-label">
+                    {intl.formatMessage(messages.displayName)}
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field
+                        id="displayName"
+                        name="displayName"
+                        type="text"
+                        placeholder={
+                          user?.jellyfinUsername ||
+                          user?.embyUsername ||
+                          user?.siloUsername ||
+                          user?.plexUsername ||
+                          user?.email
+                        }
+                      />
+                    </div>
+                    {errors.displayName &&
+                      touched.displayName &&
+                      typeof errors.displayName === 'string' && (
+                        <div className="error">{errors.displayName}</div>
+                      )}
                   </div>
-                  {errors.displayName &&
-                    touched.displayName &&
-                    typeof errors.displayName === 'string' && (
-                      <div className="error">{errors.displayName}</div>
+                </div>
+                <div className="form-row">
+                  <label htmlFor="email" className="text-label">
+                    {intl.formatMessage(messages.email)}
+                    {user?.warnings.find((w) => w === 'userEmailRequired') && (
+                      <span className="label-required">*</span>
                     )}
-                </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="email" className="text-label">
-                  {intl.formatMessage(messages.email)}
-                  {user?.warnings.find((w) => w === 'userEmailRequired') && (
-                    <span className="label-required">*</span>
-                  )}
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <Field
-                      id="email"
-                      name="email"
-                      type="text"
-                      placeholder="example@domain.com"
-                      // Plex users' email comes from Plex.
-                      disabled={user?.userType === UserType.PLEX}
-                      className={
-                        user?.warnings.find((w) => w === 'userEmailRequired')
-                          ? 'border-2 border-red-400 focus:border-blue-600'
-                          : ''
-                      }
-                    />
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field
+                        id="email"
+                        name="email"
+                        type="text"
+                        placeholder="example@domain.com"
+                        // Plex users' email comes from Plex.
+                        disabled={user?.userType === UserType.PLEX}
+                        className={
+                          user?.warnings.find((w) => w === 'userEmailRequired')
+                            ? 'border-2 border-red-400 focus:border-blue-600'
+                            : ''
+                        }
+                      />
+                    </div>
+                    {errors.email && touched.email && (
+                      <div className="error">{errors.email}</div>
+                    )}
                   </div>
-                  {errors.email && touched.email && (
-                    <div className="error">{errors.email}</div>
-                  )}
                 </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="locale" className="text-label">
-                  {intl.formatMessage(messages.applanguage)}
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <Field as="select" id="locale" name="locale">
-                      <option value="" lang={locale}>
-                        {intl.formatMessage(messages.languageDefault, {
-                          language:
-                            availableLanguages[currentSettings.locale].display,
-                        })}
-                      </option>
-                      {(
-                        Object.keys(
-                          availableLanguages
-                        ) as (keyof typeof availableLanguages)[]
-                      ).map((key) => (
-                        <option
-                          key={key}
-                          value={availableLanguages[key].code}
-                          lang={availableLanguages[key].code}
-                        >
-                          {availableLanguages[key].display}
+              </SettingsGroup>
+              <SettingsGroup title={intl.formatMessage(messages.groupLanguage)}>
+                <div className="form-row">
+                  <label htmlFor="locale" className="text-label">
+                    {intl.formatMessage(messages.applanguage)}
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field as="select" id="locale" name="locale">
+                        <option value="" lang={locale}>
+                          {intl.formatMessage(messages.languageDefault, {
+                            language:
+                              availableLanguages[currentSettings.locale]
+                                .display,
+                          })}
                         </option>
-                      ))}
-                    </Field>
+                        {(
+                          Object.keys(
+                            availableLanguages
+                          ) as (keyof typeof availableLanguages)[]
+                        ).map((key) => (
+                          <option
+                            key={key}
+                            value={availableLanguages[key].code}
+                            lang={availableLanguages[key].code}
+                          >
+                            {availableLanguages[key].display}
+                          </option>
+                        ))}
+                      </Field>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="discoverRegion" className="text-label">
-                  <span>{intl.formatMessage(messages.discoverRegion)}</span>
-                  <span className="label-tip">
-                    {intl.formatMessage(messages.discoverRegionTip)}
-                  </span>
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field relative z-[22]">
-                    <RegionSelector
-                      name="discoverRegion"
-                      value={values.discoverRegion ?? ''}
-                      isUserSetting
-                      onChange={setFieldValue}
-                    />
+                <div className="form-row">
+                  <label htmlFor="discoverRegion" className="text-label">
+                    <span>{intl.formatMessage(messages.discoverRegion)}</span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.discoverRegionTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field relative z-[22]">
+                      <RegionSelector
+                        name="discoverRegion"
+                        value={values.discoverRegion ?? ''}
+                        isUserSetting
+                        onChange={setFieldValue}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="originalLanguage" className="text-label">
-                  <span>{intl.formatMessage(messages.originallanguage)}</span>
-                  <span className="label-tip">
-                    {intl.formatMessage(messages.originallanguageTip)}
-                  </span>
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field relative z-[21]">
-                    <LanguageSelector
-                      setFieldValue={setFieldValue}
-                      serverValue={currentSettings.originalLanguage}
-                      value={values.originalLanguage}
-                      isUserSettings
-                    />
+                <div className="form-row">
+                  <label htmlFor="originalLanguage" className="text-label">
+                    <span>{intl.formatMessage(messages.originallanguage)}</span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.originallanguageTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field relative z-[21]">
+                      <LanguageSelector
+                        setFieldValue={setFieldValue}
+                        serverValue={currentSettings.originalLanguage}
+                        value={values.originalLanguage}
+                        isUserSettings
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="streamingRegion" className="text-label">
-                  <span>{intl.formatMessage(messages.streamingRegion)}</span>
-                  <span className="label-tip">
-                    {intl.formatMessage(messages.streamingRegionTip)}
-                  </span>
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field relative z-20">
-                    <RegionSelector
-                      name="streamingRegion"
-                      value={values.streamingRegion || ''}
-                      isUserSetting
-                      onChange={setFieldValue}
-                      regionType="streaming"
-                      disableAll
-                    />
+                <div className="form-row">
+                  <label htmlFor="streamingRegion" className="text-label">
+                    <span>{intl.formatMessage(messages.streamingRegion)}</span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.streamingRegionTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field relative z-20">
+                      <RegionSelector
+                        name="streamingRegion"
+                        value={values.streamingRegion || ''}
+                        isUserSetting
+                        onChange={setFieldValue}
+                        regionType="streaming"
+                        disableAll
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              </SettingsGroup>
               {currentHasPermission(Permission.MANAGE_USERS) &&
                 !hasPermission(Permission.MANAGE_USERS) && (
-                  <>
+                  <SettingsGroup
+                    title={intl.formatMessage(messages.groupLimits)}
+                  >
                     <div className="form-row">
                       <label htmlFor="movieQuotaLimit" className="text-label">
                         <span>
@@ -490,23 +501,28 @@ const UserGeneralSettings = () => {
                         </span>
                       </label>
                       <div className="form-input-area">
-                        <div className="flex flex-col">
-                          <div className="mb-4 flex items-center">
-                            <input
-                              type="checkbox"
-                              id="movieQuotaOverride"
-                              checked={movieQuotaEnabled}
-                              onChange={() => setMovieQuotaEnabled((s) => !s)}
-                            />
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-center justify-between gap-3 sm:justify-end">
                             <label
                               htmlFor="movieQuotaOverride"
-                              className="ml-2 text-gray-300"
+                              className="text-[0.8125rem] text-muted"
                             >
                               {intl.formatMessage(messages.enableOverride)}
                             </label>
+                            <input
+                              type="checkbox"
+                              id="movieQuotaOverride"
+                              checked={values.movieQuotaEnabled}
+                              onChange={() =>
+                                setFieldValue(
+                                  'movieQuotaEnabled',
+                                  !values.movieQuotaEnabled
+                                )
+                              }
+                            />
                           </div>
                           <QuotaSelector
-                            isDisabled={!movieQuotaEnabled}
+                            isDisabled={!values.movieQuotaEnabled}
                             dayFieldName="movieQuotaDays"
                             limitFieldName="movieQuotaLimit"
                             mediaType="movie"
@@ -514,12 +530,12 @@ const UserGeneralSettings = () => {
                             defaultDays={values.movieQuotaDays}
                             defaultLimit={values.movieQuotaLimit}
                             dayOverride={
-                              !movieQuotaEnabled
+                              !values.movieQuotaEnabled
                                 ? data?.globalMovieQuotaDays
                                 : undefined
                             }
                             limitOverride={
-                              !movieQuotaEnabled
+                              !values.movieQuotaEnabled
                                 ? data?.globalMovieQuotaLimit
                                 : undefined
                             }
@@ -534,23 +550,28 @@ const UserGeneralSettings = () => {
                         </span>
                       </label>
                       <div className="form-input-area">
-                        <div className="flex flex-col">
-                          <div className="mb-4 flex items-center">
-                            <input
-                              type="checkbox"
-                              id="tvQuotaOverride"
-                              checked={tvQuotaEnabled}
-                              onChange={() => setTvQuotaEnabled((s) => !s)}
-                            />
+                        <div className="flex flex-col gap-3">
+                          <div className="flex items-center justify-between gap-3 sm:justify-end">
                             <label
                               htmlFor="tvQuotaOverride"
-                              className="ml-2 text-gray-300"
+                              className="text-[0.8125rem] text-muted"
                             >
                               {intl.formatMessage(messages.enableOverride)}
                             </label>
+                            <input
+                              type="checkbox"
+                              id="tvQuotaOverride"
+                              checked={values.tvQuotaEnabled}
+                              onChange={() =>
+                                setFieldValue(
+                                  'tvQuotaEnabled',
+                                  !values.tvQuotaEnabled
+                                )
+                              }
+                            />
                           </div>
                           <QuotaSelector
-                            isDisabled={!tvQuotaEnabled}
+                            isDisabled={!values.tvQuotaEnabled}
                             dayFieldName="tvQuotaDays"
                             limitFieldName="tvQuotaLimit"
                             mediaType="tv"
@@ -558,12 +579,12 @@ const UserGeneralSettings = () => {
                             defaultDays={values.tvQuotaDays}
                             defaultLimit={values.tvQuotaLimit}
                             dayOverride={
-                              !tvQuotaEnabled
+                              !values.tvQuotaEnabled
                                 ? data?.globalTvQuotaDays
                                 : undefined
                             }
                             limitOverride={
-                              !tvQuotaEnabled
+                              !values.tvQuotaEnabled
                                 ? data?.globalTvQuotaLimit
                                 : undefined
                             }
@@ -579,23 +600,28 @@ const UserGeneralSettings = () => {
                           </span>
                         </label>
                         <div className="form-input-area">
-                          <div className="flex flex-col">
-                            <div className="mb-4 flex items-center">
-                              <input
-                                type="checkbox"
-                                id="musicQuotaOverride"
-                                checked={musicQuotaEnabled}
-                                onChange={() => setMusicQuotaEnabled((s) => !s)}
-                              />
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-center justify-between gap-3 sm:justify-end">
                               <label
                                 htmlFor="musicQuotaOverride"
-                                className="ml-2 text-gray-300"
+                                className="text-[0.8125rem] text-muted"
                               >
                                 {intl.formatMessage(messages.enableOverride)}
                               </label>
+                              <input
+                                type="checkbox"
+                                id="musicQuotaOverride"
+                                checked={values.musicQuotaEnabled}
+                                onChange={() =>
+                                  setFieldValue(
+                                    'musicQuotaEnabled',
+                                    !values.musicQuotaEnabled
+                                  )
+                                }
+                              />
                             </div>
                             <QuotaSelector
-                              isDisabled={!musicQuotaEnabled}
+                              isDisabled={!values.musicQuotaEnabled}
                               dayFieldName="musicQuotaDays"
                               limitFieldName="musicQuotaLimit"
                               mediaType="music"
@@ -603,12 +629,12 @@ const UserGeneralSettings = () => {
                               defaultDays={values.musicQuotaDays}
                               defaultLimit={values.musicQuotaLimit}
                               dayOverride={
-                                !musicQuotaEnabled
+                                !values.musicQuotaEnabled
                                   ? data?.globalMusicQuotaDays
                                   : undefined
                               }
                               limitOverride={
-                                !musicQuotaEnabled
+                                !values.musicQuotaEnabled
                                   ? data?.globalMusicQuotaLimit
                                   : undefined
                               }
@@ -638,142 +664,160 @@ const UserGeneralSettings = () => {
                           </div>
                         </div>
                       )}
-                  </>
+                  </SettingsGroup>
                 )}
-              {traktName && (
-                <div className="form-row">
-                  <label htmlFor="traktUsername" className="text-label">
-                    <span>{intl.formatMessage(messages.traktusername)}</span>
-                    <span className="label-tip">
-                      {[
-                        intl.formatMessage(messages.traktusernamepublic),
-                        autoRequests &&
-                          intl.formatMessage(messages.traktusernametip),
-                        currentSettings.traktHistory &&
-                          intl.formatMessage(messages.traktusernamehistorytip),
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field
-                        id="traktUsername"
-                        name="traktUsername"
-                        type="text"
-                        autoComplete="off"
-                      />
+              {(traktName ||
+                (autoRequests && (plexWatchlist || traktWatchlist))) && (
+                <SettingsGroup
+                  title={intl.formatMessage(messages.groupRequests)}
+                >
+                  {traktName && (
+                    <div className="form-row">
+                      <label htmlFor="traktUsername" className="text-label">
+                        <span>
+                          {intl.formatMessage(messages.traktusername)}
+                        </span>
+                        <span className="label-tip">
+                          {[
+                            intl.formatMessage(messages.traktusernamepublic),
+                            autoRequests &&
+                              intl.formatMessage(messages.traktusernametip),
+                            currentSettings.traktHistory &&
+                              intl.formatMessage(
+                                messages.traktusernamehistorytip
+                              ),
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
+                        </span>
+                      </label>
+                      <div className="form-input-area">
+                        <div className="form-input-field">
+                          <Field
+                            id="traktUsername"
+                            name="traktUsername"
+                            type="text"
+                            autoComplete="off"
+                          />
+                        </div>
+                        {errors.traktUsername &&
+                          touched.traktUsername &&
+                          typeof errors.traktUsername === 'string' && (
+                            <div className="error">{errors.traktUsername}</div>
+                          )}
+                      </div>
                     </div>
-                    {errors.traktUsername &&
-                      touched.traktUsername &&
-                      typeof errors.traktUsername === 'string' && (
-                        <div className="error">{errors.traktUsername}</div>
-                      )}
-                  </div>
-                </div>
+                  )}
+                  {hasPermission(
+                    [Permission.AUTO_REQUEST, Permission.AUTO_REQUEST_MOVIE],
+                    { type: 'or' }
+                  ) &&
+                    (plexWatchlist || traktWatchlist) && (
+                      <div className="form-row">
+                        <label
+                          htmlFor="watchlistSyncMovies"
+                          className="checkbox-label"
+                        >
+                          <span>
+                            {intl.formatMessage(
+                              messages.plexwatchlistsyncmovies
+                            )}
+                          </span>
+                          <span className="label-tip">
+                            {intl.formatMessage(
+                              syncTip(
+                                messages.plexwatchlistsyncmoviestip,
+                                messages.traktwatchlistsyncmoviestip,
+                                messages.bothwatchlistsyncmoviestip
+                              ),
+                              {
+                                PlexWatchlistSupportLink: (
+                                  msg: React.ReactNode
+                                ) => (
+                                  <a
+                                    href="https://support.plex.tv/articles/universal-watchlist/"
+                                    className="text-strong transition duration-300 hover:underline"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {msg}
+                                  </a>
+                                ),
+                              }
+                            )}
+                          </span>
+                        </label>
+                        <div className="form-input-area">
+                          <Field
+                            type="checkbox"
+                            id="watchlistSyncMovies"
+                            name="watchlistSyncMovies"
+                            onChange={() => {
+                              setFieldValue(
+                                'watchlistSyncMovies',
+                                !values.watchlistSyncMovies
+                              );
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  {hasPermission(
+                    [Permission.AUTO_REQUEST, Permission.AUTO_REQUEST_TV],
+                    { type: 'or' }
+                  ) &&
+                    (plexWatchlist || traktWatchlist) && (
+                      <div className="form-row">
+                        <label
+                          htmlFor="watchlistSyncTv"
+                          className="checkbox-label"
+                        >
+                          <span>
+                            {intl.formatMessage(
+                              messages.plexwatchlistsyncseries
+                            )}
+                          </span>
+                          <span className="label-tip">
+                            {intl.formatMessage(
+                              syncTip(
+                                messages.plexwatchlistsyncseriestip,
+                                messages.traktwatchlistsyncseriestip,
+                                messages.bothwatchlistsyncseriestip
+                              ),
+                              {
+                                PlexWatchlistSupportLink: (
+                                  msg: React.ReactNode
+                                ) => (
+                                  <a
+                                    href="https://support.plex.tv/articles/universal-watchlist/"
+                                    className="text-strong transition duration-300 hover:underline"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {msg}
+                                  </a>
+                                ),
+                              }
+                            )}
+                          </span>
+                        </label>
+                        <div className="form-input-area">
+                          <Field
+                            type="checkbox"
+                            id="watchlistSyncTv"
+                            name="watchlistSyncTv"
+                            onChange={() => {
+                              setFieldValue(
+                                'watchlistSyncTv',
+                                !values.watchlistSyncTv
+                              );
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                </SettingsGroup>
               )}
-              {hasPermission(
-                [Permission.AUTO_REQUEST, Permission.AUTO_REQUEST_MOVIE],
-                { type: 'or' }
-              ) &&
-                (plexWatchlist || traktWatchlist) && (
-                  <div className="form-row">
-                    <label
-                      htmlFor="watchlistSyncMovies"
-                      className="checkbox-label"
-                    >
-                      <span>
-                        {intl.formatMessage(messages.plexwatchlistsyncmovies)}
-                      </span>
-                      <span className="label-tip">
-                        {intl.formatMessage(
-                          syncTip(
-                            messages.plexwatchlistsyncmoviestip,
-                            messages.traktwatchlistsyncmoviestip,
-                            messages.bothwatchlistsyncmoviestip
-                          ),
-                          {
-                            PlexWatchlistSupportLink: (
-                              msg: React.ReactNode
-                            ) => (
-                              <a
-                                href="https://support.plex.tv/articles/universal-watchlist/"
-                                className="text-strong transition duration-300 hover:underline"
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {msg}
-                              </a>
-                            ),
-                          }
-                        )}
-                      </span>
-                    </label>
-                    <div className="form-input-area">
-                      <Field
-                        type="checkbox"
-                        id="watchlistSyncMovies"
-                        name="watchlistSyncMovies"
-                        onChange={() => {
-                          setFieldValue(
-                            'watchlistSyncMovies',
-                            !values.watchlistSyncMovies
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
-              {hasPermission(
-                [Permission.AUTO_REQUEST, Permission.AUTO_REQUEST_TV],
-                { type: 'or' }
-              ) &&
-                (plexWatchlist || traktWatchlist) && (
-                  <div className="form-row">
-                    <label htmlFor="watchlistSyncTv" className="checkbox-label">
-                      <span>
-                        {intl.formatMessage(messages.plexwatchlistsyncseries)}
-                      </span>
-                      <span className="label-tip">
-                        {intl.formatMessage(
-                          syncTip(
-                            messages.plexwatchlistsyncseriestip,
-                            messages.traktwatchlistsyncseriestip,
-                            messages.bothwatchlistsyncseriestip
-                          ),
-                          {
-                            PlexWatchlistSupportLink: (
-                              msg: React.ReactNode
-                            ) => (
-                              <a
-                                href="https://support.plex.tv/articles/universal-watchlist/"
-                                className="text-strong transition duration-300 hover:underline"
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {msg}
-                              </a>
-                            ),
-                          }
-                        )}
-                      </span>
-                    </label>
-                    <div className="form-input-area">
-                      <Field
-                        type="checkbox"
-                        id="watchlistSyncTv"
-                        name="watchlistSyncTv"
-                        onChange={() => {
-                          setFieldValue(
-                            'watchlistSyncTv',
-                            !values.watchlistSyncTv
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
               {choosesProfiles && (
                 <DefaultProfiles
                   value={values.defaultProfiles}

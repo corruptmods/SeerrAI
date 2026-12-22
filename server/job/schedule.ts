@@ -166,7 +166,7 @@ const mediaServerJobs = (kind: MediaServerKind): JobSpec[] => {
         log: 'info',
         run: () => refreshToken.run(),
       },
-      // Creates accounts for new Plex friends when Auto-Import Plex Users is
+      // Creates accounts for new Plex friends when Add Plex users is
       // on.
       {
         id: 'plex-user-import',

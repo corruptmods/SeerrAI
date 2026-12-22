@@ -155,7 +155,7 @@ const UserLibrarySettings = () => {
           {intl.formatMessage(messages.noAccounts)}
         </p>
       )}
-      <div className="section space-y-8 max-w-3xl">
+      <div className="section space-y-7">
         {data?.map((account) => {
           const server = SERVER_NAMES[account.kind];
           const choice = choices[account.kind];
@@ -166,7 +166,7 @@ const UserLibrarySettings = () => {
             >
               <h4
                 id={`libs-${account.kind}`}
-                className="text-lg font-semibold text-gray-200"
+                className="settings-group-title mb-2"
               >
                 {server}
               </h4>
@@ -181,67 +181,73 @@ const UserLibrarySettings = () => {
                   />
                 </div>
               ) : !account.person ? (
-                <p className="mt-2 text-sm text-gray-400">
+                <p className="text-muted">
                   {intl.formatMessage(messages.notShared, { server })}
                 </p>
               ) : account.person.admin ? (
-                <p className="mt-2 text-sm text-gray-400">
+                <p className="text-muted">
                   {intl.formatMessage(messages.admin, { server })}
                 </p>
               ) : (
                 choice && (
-                  <div className="space-y-3 mt-3">
+                  <>
                     {account.person.disabled && (
-                      <p className="text-sm text-yellow-300 light:text-warning-text">
+                      <p className="mb-2 text-yellow-300 light:text-warning-text">
                         {intl.formatMessage(messages.disabled, { server })}
                       </p>
                     )}
-                    {account.canGiveAll && (
-                      <label className="flex items-center gap-3 text-sm font-medium text-strong">
-                        <input
-                          type="checkbox"
-                          checked={choice.all}
-                          onChange={() =>
-                            setChoices((current) => ({
-                              ...current,
-                              [account.kind]: {
-                                all: !choice.all,
-                                libraries: choice.all
-                                  ? choice.libraries
-                                  : account.libraries.map((l) => l.id),
-                              },
-                            }))
-                          }
-                        />
-                        {intl.formatMessage(messages.everyLibrary)}
-                      </label>
-                    )}
-                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {account.libraries.map((library) => (
-                        <li key={library.id}>
-                          <label className="flex items-center gap-3 text-sm text-gray-200">
-                            <input
-                              type="checkbox"
-                              checked={
-                                choice.all ||
-                                choice.libraries.includes(library.id)
-                              }
-                              disabled={choice.all}
-                              onChange={() => toggle(account.kind, library.id)}
-                            />
-                            <span className="min-w-0 wrap-break-word">
-                              {library.title}
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="settings-card">
+                      {account.canGiveAll && (
+                        <label className="settings-row cursor-pointer">
+                          <span className="settings-row-text settings-row-title">
+                            {intl.formatMessage(messages.everyLibrary)}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={choice.all}
+                            onChange={() =>
+                              setChoices((current) => ({
+                                ...current,
+                                [account.kind]: {
+                                  all: !choice.all,
+                                  libraries: choice.all
+                                    ? choice.libraries
+                                    : account.libraries.map((l) => l.id),
+                                },
+                              }))
+                            }
+                          />
+                        </label>
+                      )}
+                      <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+                        {account.libraries.map((library) => (
+                          <li key={library.id}>
+                            <label className="settings-row cursor-pointer">
+                              <span className="settings-row-text settings-row-title">
+                                {library.title}
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={
+                                  choice.all ||
+                                  choice.libraries.includes(library.id)
+                                }
+                                disabled={choice.all}
+                                onChange={() =>
+                                  toggle(account.kind, library.id)
+                                }
+                              />
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                     {empty.includes(account.kind) && (
-                      <p className="text-sm text-red-400 light:text-danger-text">
+                      <p className="mt-2 text-red-400 light:text-danger-text">
                         {intl.formatMessage(messages.keepOne, { server })}
                       </p>
                     )}
-                  </div>
+                  </>
                 )
               )}
             </section>

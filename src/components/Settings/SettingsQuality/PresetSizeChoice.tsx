@@ -1,3 +1,4 @@
+import { presetLabel } from '@app/components/Settings/SettingsQuality/labels';
 import defineMessages from '@app/utils/defineMessages';
 import { episodeCapMbMin, filmCapGb } from '@server/lib/quality/presets';
 import type {
@@ -82,60 +83,62 @@ const PresetSizeChoice = ({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-      <label
-        htmlFor={`${id}-size`}
-        className="mb-0! basis-full text-xs text-gray-400 sm:basis-auto"
-      >
-        {intl.formatMessage(messages.fileSize)}
-      </label>
-      <select
-        id={`${id}-size`}
-        className="min-w-0 flex-1 py-1! text-sm sm:w-80! sm:flex-none"
-        value={typeof size === 'number' ? 'own' : size}
-        onChange={(e) => choose(e.target.value)}
-      >
-        <option value="small">
-          {intl.formatMessage(messages.small, {
-            limit: limit(capOf('small')),
-          })}
-        </option>
-        <option value="balanced">
-          {intl.formatMessage(messages.balanced, {
-            limit: limit(capOf('balanced')),
-          })}
-        </option>
-        <option value="best">{intl.formatMessage(messages.best)}</option>
-        <option value="own">{intl.formatMessage(messages.own)}</option>
-      </select>
-      {typeof size === 'number' && (
-        <span className="flex items-center gap-2">
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={MAX_OWN_SIZE}
-            step={1}
-            aria-label={intl.formatMessage(
-              kind === 'radarr' ? messages.unitGbFilm : messages.unitMbMinute
-            )}
-            className="w-24! py-1! text-sm"
-            value={typed}
-            onChange={(e) => type(e.target.value)}
-            onBlur={() => setTyped(String(size))}
-          />
-          <span className="text-xs text-gray-400">
-            {intl.formatMessage(
-              kind === 'radarr' ? messages.unitGbFilm : messages.unitMbMinute
-            )}
+    <div className="form-row">
+      <label htmlFor={`${id}-size`} className="text-label">
+        {presetLabel(intl, preset)}
+        <span className="sr-only">
+          {' '}
+          {intl.formatMessage(messages.fileSize)}
+        </span>
+        {kind === 'radarr' && size !== 'best' && (
+          <span className="label-tip">
+            {intl.formatMessage(messages.filmOver)}
           </span>
-        </span>
-      )}
-      {kind === 'radarr' && size !== 'best' && (
-        <span className="basis-full text-xs text-gray-400">
-          {intl.formatMessage(messages.filmOver)}
-        </span>
-      )}
+        )}
+      </label>
+      <div className="form-input-area">
+        <select
+          id={`${id}-size`}
+          value={typeof size === 'number' ? 'own' : size}
+          onChange={(e) => choose(e.target.value)}
+        >
+          <option value="small">
+            {intl.formatMessage(messages.small, {
+              limit: limit(capOf('small')),
+            })}
+          </option>
+          <option value="balanced">
+            {intl.formatMessage(messages.balanced, {
+              limit: limit(capOf('balanced')),
+            })}
+          </option>
+          <option value="best">{intl.formatMessage(messages.best)}</option>
+          <option value="own">{intl.formatMessage(messages.own)}</option>
+        </select>
+        {typeof size === 'number' && (
+          <span className="mt-2 flex items-center justify-end gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_OWN_SIZE}
+              step={1}
+              aria-label={intl.formatMessage(
+                kind === 'radarr' ? messages.unitGbFilm : messages.unitMbMinute
+              )}
+              className="w-24!"
+              value={typed}
+              onChange={(e) => type(e.target.value)}
+              onBlur={() => setTyped(String(size))}
+            />
+            <span className="text-[0.8125rem] text-muted">
+              {intl.formatMessage(
+                kind === 'radarr' ? messages.unitGbFilm : messages.unitMbMinute
+              )}
+            </span>
+          </span>
+        )}
+      </div>
     </div>
   );
 };

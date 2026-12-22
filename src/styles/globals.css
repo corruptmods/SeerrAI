@@ -686,7 +686,8 @@ ul.cards-horizontal {
 
 @keyframes spotlight-timer {
   from {
-    transform: translateX(-100%);
+    /* The pill's full width (w-8), not a share of it: it is still growing. */
+    transform: translateX(-2rem);
   }
 }
 

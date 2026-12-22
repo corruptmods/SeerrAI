@@ -282,7 +282,7 @@ const Spotlight = () => {
                 onClick={() => setPosition(index)}
               >
                 <span
-                  className={`block h-[7px] overflow-hidden rounded-full transition-all group-focus-visible:ring-2 group-focus-visible:ring-indigo-500 sm:shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${
+                  className={`block h-[7px] overflow-hidden rounded-full transition-[width,opacity] group-focus-visible:ring-2 group-focus-visible:ring-indigo-500 sm:shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${
                     index === current
                       ? 'w-8 bg-gray-100/35 sm:bg-white/35'
                       : 'w-[7px] bg-gray-100 opacity-40 group-hover:opacity-80 sm:bg-white'
@@ -291,10 +291,11 @@ const Spotlight = () => {
                   {index === current && (
                     // Fills up while the title shows; full, the next one comes.
                     // Anew for each title, so one picked or swiped to stays its
-                    // full time.
+                    // full time. As wide as the whole pill from the start: it
+                    // starts empty while the pill is still growing.
                     <span
                       key={position}
-                      className="spotlight-timer block h-full rounded-full bg-gray-100 sm:bg-white"
+                      className="spotlight-timer block h-full w-8 rounded-full bg-gray-100 sm:bg-white"
                       style={{
                         animationPlayState: turning ? 'running' : 'paused',
                       }}

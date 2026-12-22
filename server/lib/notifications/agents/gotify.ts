@@ -8,6 +8,7 @@ import {
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
 import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import { requestStatusText } from '@server/lib/notifications/requestStatusText';
 import type { NotificationAgentGotify } from '@server/lib/settings';
 import { GOTIFY_DEFAULT_PRIORITY, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -67,26 +68,7 @@ class GotifyAgent
     if (payload.request) {
       message += `\n**${intl.formatMessage(globalMessages.requestedBy)}:** ${escapeMarkdown(payload.request.requestedBy.displayName)}  `;
 
-      let status = '';
-      switch (type) {
-        case Notification.MEDIA_PENDING:
-          status = intl.formatMessage(globalMessages.pendingApproval);
-          break;
-        case Notification.MEDIA_APPROVED:
-        case Notification.MEDIA_AUTO_APPROVED:
-          status = intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_AVAILABLE:
-          status = intl.formatMessage(globalMessages.available);
-          break;
-        case Notification.MEDIA_DECLINED:
-          status = intl.formatMessage(globalMessages.declined);
-          break;
-        case Notification.MEDIA_FAILED:
-        case Notification.REQUEST_FAILED:
-          status = intl.formatMessage(globalMessages.failed);
-          break;
-      }
+      const status = requestStatusText(type, payload, intl);
 
       if (status) {
         message += `\n**${intl.formatMessage(globalMessages.requestStatus)}:** ${status}  `;

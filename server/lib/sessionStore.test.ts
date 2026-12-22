@@ -247,4 +247,34 @@ describe('signing out', () => {
       {}
     );
   });
+
+  it('is not undone by a request still under way', async () => {
+    const { repository, base } = await startSessions();
+    const cookie = cookieFrom(
+      await fetch(`${base}/sign-in`, { method: 'POST' })
+    );
+    const [{ id, json }] = await repository.find();
+    const store = sessionStoreFor(repository);
+    await new Promise((resolve) => store.destroy(id, resolve));
+    const error = await new Promise((resolve) =>
+      store.set(id, JSON.parse(json), resolve)
+    );
+    assert.equal(error, undefined);
+    assert.deepEqual(
+      await (await fetch(`${base}/page`, { headers: { cookie } })).json(),
+      {}
+    );
+  });
+
+  it('leaves expired sessions to be deleted as others are saved', async () => {
+    const { repository, base } = await startSessions();
+    for (const id of ['glasswing', 'harbour', 'lantern']) {
+      await repository.insert({ id, json: '{}', expiredAt: 1 });
+    }
+    await repository.softDelete({ id: 'glasswing' });
+    await fetch(`${base}/sign-in`, { method: 'POST' });
+    assert.equal(await repository.count({ withDeleted: true }), 2);
+    await fetch(`${base}/sign-in`, { method: 'POST' });
+    assert.equal(await repository.count({ withDeleted: true }), 2);
+  });
 });

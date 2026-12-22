@@ -274,14 +274,6 @@ router.get('/plex/:plexAvatarId', async (req, res, next) => {
 const SILO_ACCOUNT_ID = /^[A-Za-z0-9._:-]{1,128}$/;
 
 /**
- * A Silo account's picture: its chosen (else primary) profile's, read with
- * the server key. Silo may name a signed address that expires, so where the
- * picture lives is read again every couple of minutes (once however many ask
- * meanwhile, never waiting out a rate limit); the cache keeps it by the
- * picture, not by that address. The key goes only to Silo itself. Only
- * accounts someone here has; others get the stand-in.
- */
-/**
  * The fetcher for a Silo picture stored elsewhere (a signed storage address).
  * This page is public, so the address may lead to a public host or to Silo's
  * own, never to another address on this machine or the local network.
@@ -297,6 +289,14 @@ const offSiloPictures = async (
   });
 };
 
+/**
+ * A Silo account's picture: its chosen (else primary) profile's, read with
+ * the server key. Silo may name a signed address that expires, so where the
+ * picture lives is read again every couple of minutes (once however many ask
+ * meanwhile, never waiting out a rate limit); the cache keeps it by the
+ * picture, not by that address. The key goes only to Silo itself. Only
+ * accounts someone here has; others get the stand-in.
+ */
 router.get('/silo/:accountId', async (req, res, next) => {
   const accountId = req.params.accountId;
   if (!SILO_ACCOUNT_ID.test(accountId)) {

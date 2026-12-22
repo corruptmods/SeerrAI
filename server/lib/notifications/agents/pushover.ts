@@ -1,5 +1,4 @@
 import { IssueStatus, IssueTypeName } from '@server/constants/issue';
-import { MediaStatus } from '@server/constants/media';
 import type { PushoverPriority } from '@server/constants/pushover';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
@@ -11,7 +10,8 @@ import {
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
-import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import { notificationUrl } from '@server/lib/notifications/mediaPage';
+import { requestStatusText } from '@server/lib/notifications/requestStatusText';
 import type { NotificationAgentPushover } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -128,33 +128,13 @@ class PushoverAgent
     if (payload.request) {
       message += `<small>\n\n<b>${intl.formatMessage(globalMessages.requestedBy)}:</b> ${escapeHtml(payload.request.requestedBy.displayName)}</small>`;
 
-      let status = '';
-      switch (type) {
-        case Notification.MEDIA_AUTO_REQUESTED:
-          status =
-            payload.media?.status === MediaStatus.PENDING
-              ? intl.formatMessage(globalMessages.pendingApproval)
-              : intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_PENDING:
-          status = intl.formatMessage(globalMessages.pendingApproval);
-          break;
-        case Notification.MEDIA_APPROVED:
-        case Notification.MEDIA_AUTO_APPROVED:
-          status = intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_AVAILABLE:
-          status = intl.formatMessage(globalMessages.available);
-          break;
-        case Notification.MEDIA_DECLINED:
-          status = intl.formatMessage(globalMessages.declined);
-          priority = 1;
-          break;
-        case Notification.MEDIA_FAILED:
-        case Notification.REQUEST_FAILED:
-          status = intl.formatMessage(globalMessages.failed);
-          priority = 1;
-          break;
+      const status = requestStatusText(type, payload, intl);
+      if (
+        type === Notification.MEDIA_DECLINED ||
+        type === Notification.MEDIA_FAILED ||
+        type === Notification.REQUEST_FAILED
+      ) {
+        priority = 1;
       }
 
       if (status) {
@@ -194,15 +174,7 @@ class PushoverAgent
       message = message.replace(summary, '');
     }
 
-    const url = applicationUrl
-      ? payload.actionUrl
-        ? `${applicationUrl}${payload.actionUrl}`
-        : payload.issue
-          ? `${applicationUrl}/issues/${payload.issue.id}`
-          : payload.media
-            ? `${applicationUrl}${mediaPagePath(payload.media, payload.request)}`
-            : undefined
-      : undefined;
+    const url = notificationUrl(applicationUrl, payload);
     const url_title = url
       ? payload.actionUrl && payload.actionUrlTitle
         ? `${payload.actionUrlTitle} in ${applicationTitle}`

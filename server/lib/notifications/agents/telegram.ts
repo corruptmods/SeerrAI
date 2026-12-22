@@ -1,5 +1,4 @@
 import { IssueStatus, IssueTypeName } from '@server/constants/issue';
-import { MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import { getIntl } from '@server/i18n';
@@ -10,8 +9,9 @@ import {
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
-import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import { notificationUrl } from '@server/lib/notifications/mediaPage';
 import requestActionMessages from '@server/lib/notifications/requestActionMessages';
+import { requestStatusText } from '@server/lib/notifications/requestStatusText';
 import { callbackDataFor } from '@server/lib/notifications/telegramButtons';
 import { REQUEST_ACTIONS } from '@server/lib/requestStatusChange';
 import type { NotificationAgentTelegram } from '@server/lib/settings';
@@ -155,32 +155,7 @@ class TelegramAgent
         intl.formatMessage(globalMessages.requestedBy)
       )}:\* ${this.escapeText(payload.request?.requestedBy.displayName)}`;
 
-      let status = '';
-      switch (type) {
-        case Notification.MEDIA_AUTO_REQUESTED:
-          status =
-            payload.media?.status === MediaStatus.PENDING
-              ? intl.formatMessage(globalMessages.pendingApproval)
-              : intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_PENDING:
-          status = intl.formatMessage(globalMessages.pendingApproval);
-          break;
-        case Notification.MEDIA_APPROVED:
-        case Notification.MEDIA_AUTO_APPROVED:
-          status = intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_AVAILABLE:
-          status = intl.formatMessage(globalMessages.available);
-          break;
-        case Notification.MEDIA_DECLINED:
-          status = intl.formatMessage(globalMessages.declined);
-          break;
-        case Notification.MEDIA_FAILED:
-        case Notification.REQUEST_FAILED:
-          status = intl.formatMessage(globalMessages.failed);
-          break;
-      }
+      const status = requestStatusText(type, payload, intl);
 
       if (status) {
         message += `\n\*${this.escapeText(
@@ -222,15 +197,7 @@ class TelegramAgent
       )}`;
     }
 
-    const url = applicationUrl
-      ? payload.actionUrl
-        ? `${applicationUrl}${payload.actionUrl}`
-        : payload.issue
-          ? `${applicationUrl}/issues/${payload.issue.id}`
-          : payload.media
-            ? `${applicationUrl}${mediaPagePath(payload.media, payload.request)}`
-            : undefined
-      : undefined;
+    const url = notificationUrl(applicationUrl, payload);
 
     if (url) {
       message += `\n\n\[${this.escapeText(

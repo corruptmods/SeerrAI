@@ -8,7 +8,8 @@ import {
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
-import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import { notificationUrl } from '@server/lib/notifications/mediaPage';
+import { requestStatusText } from '@server/lib/notifications/requestStatusText';
 import type { NotificationAgentSlack } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -96,26 +97,7 @@ class SlackAgent
         verbatim: true,
       });
 
-      let status = '';
-      switch (type) {
-        case Notification.MEDIA_PENDING:
-          status = intl.formatMessage(globalMessages.pendingApproval);
-          break;
-        case Notification.MEDIA_APPROVED:
-        case Notification.MEDIA_AUTO_APPROVED:
-          status = intl.formatMessage(globalMessages.processing);
-          break;
-        case Notification.MEDIA_AVAILABLE:
-          status = intl.formatMessage(globalMessages.available);
-          break;
-        case Notification.MEDIA_DECLINED:
-          status = intl.formatMessage(globalMessages.declined);
-          break;
-        case Notification.MEDIA_FAILED:
-        case Notification.REQUEST_FAILED:
-          status = intl.formatMessage(globalMessages.failed);
-          break;
-      }
+      const status = requestStatusText(type, payload, intl);
 
       if (status) {
         fields.push({
@@ -220,15 +202,7 @@ class SlackAgent
       });
     }
 
-    const url = applicationUrl
-      ? payload.actionUrl
-        ? `${applicationUrl}${payload.actionUrl}`
-        : payload.issue
-          ? `${applicationUrl}/issues/${payload.issue.id}`
-          : payload.media
-            ? `${applicationUrl}${mediaPagePath(payload.media, payload.request)}`
-            : undefined
-      : undefined;
+    const url = notificationUrl(applicationUrl, payload);
 
     if (url) {
       blocks.push({

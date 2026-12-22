@@ -1075,17 +1075,6 @@ export interface MainSettings {
   matchFixAuto?: boolean;
 }
 
-export interface ProxySettings {
-  enabled: boolean;
-  hostname: string;
-  port: number;
-  useSsl: boolean;
-  user: string;
-  password: string;
-  bypassFilter: string;
-  bypassLocalAddresses: boolean;
-}
-
 export interface DnsCacheSettings {
   enabled: boolean;
   forceMinTtl?: number;

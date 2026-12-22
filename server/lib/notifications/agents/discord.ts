@@ -14,7 +14,7 @@ import {
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
-import { mediaPagePath } from '@server/lib/notifications/mediaPage';
+import { notificationUrl } from '@server/lib/notifications/mediaPage';
 import type { NotificationAgentDiscord } from '@server/lib/settings';
 import { NotificationAgentKey, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -242,15 +242,7 @@ class DiscordAgent
       color = EmbedColors.ORANGE;
     }
 
-    const url = applicationUrl
-      ? payload.actionUrl
-        ? `${applicationUrl}${payload.actionUrl}`
-        : payload.issue
-          ? `${applicationUrl}/issues/${payload.issue.id}`
-          : payload.media
-            ? `${applicationUrl}${mediaPagePath(payload.media, payload.request)}`
-            : undefined
-      : undefined;
+    const url = notificationUrl(applicationUrl, payload);
 
     const event = eventText(payload, intl);
 

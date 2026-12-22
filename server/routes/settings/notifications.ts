@@ -40,245 +40,56 @@ const sendTestNotification = async (agent: NotificationAgent, user: User) => {
 // Seerr AI's own Discord bot, with its setup steps.
 notificationRoutes.use('/discord-bot', discordBotRoutes);
 
-notificationRoutes.get('/discord', (_req, res) => {
-  const settings = getSettings();
+/** Agents whose settings are saved as sent, with the name used in errors. */
+const AGENTS = {
+  discord: { Agent: DiscordAgent, name: 'Discord' },
+  slack: { Agent: SlackAgent, name: 'Slack' },
+  telegram: { Agent: TelegramAgent, name: 'Telegram' },
+  pushbullet: { Agent: PushbulletAgent, name: 'Pushbullet' },
+  pushover: { Agent: PushoverAgent, name: 'Pushover' },
+  email: { Agent: EmailAgent, name: 'email' },
+  webpush: { Agent: WebPushAgent, name: 'web push' },
+  gotify: { Agent: GotifyAgent, name: 'Gotify' },
+  ntfy: { Agent: NtfyAgent, name: 'ntfy' },
+};
 
-  res.status(200).json(settings.notifications.agents.discord);
-});
+for (const key of Object.keys(AGENTS) as (keyof typeof AGENTS)[]) {
+  const { Agent, name } = AGENTS[key];
 
-notificationRoutes.post('/discord', async (req, res) => {
-  const settings = getSettings();
+  notificationRoutes.get(`/${key}`, (_req, res) => {
+    res.status(200).json(getSettings().notifications.agents[key]);
+  });
 
-  settings.notifications.agents.discord = req.body;
-  await settings.save();
+  notificationRoutes.post(`/${key}`, async (req, res) => {
+    const settings = getSettings();
 
-  res.status(200).json(settings.notifications.agents.discord);
-});
+    settings.notifications.agents[key] = req.body;
+    await settings.save();
+    if (key === 'telegram') {
+      // Approve and Decline presses are polled for only while wanted.
+      telegramButtons.refresh();
+    }
 
-notificationRoutes.post('/discord/test', async (req, res, next) => {
-  if (!req.user) {
+    res.status(200).json(settings.notifications.agents[key]);
+  });
+
+  notificationRoutes.post(`/${key}/test`, async (req, res, next) => {
+    if (!req.user) {
+      return next({
+        status: 500,
+        message: 'User information is missing from the request.',
+      });
+    }
+
+    if (await sendTestNotification(new Agent(req.body), req.user)) {
+      return res.status(204).send();
+    }
     return next({
       status: 500,
-      message: 'User information is missing from the request.',
+      message: `Failed to send ${name} notification.`,
     });
-  }
-
-  const discordAgent = new DiscordAgent(req.body);
-  if (await sendTestNotification(discordAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Discord notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/slack', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.slack);
-});
-
-notificationRoutes.post('/slack', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.slack = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.slack);
-});
-
-notificationRoutes.post('/slack/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const slackAgent = new SlackAgent(req.body);
-  if (await sendTestNotification(slackAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Slack notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/telegram', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.telegram);
-});
-
-notificationRoutes.post('/telegram', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.telegram = req.body;
-  await settings.save();
-  // Approve and Decline presses are polled for only while wanted.
-  telegramButtons.refresh();
-
-  res.status(200).json(settings.notifications.agents.telegram);
-});
-
-notificationRoutes.post('/telegram/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const telegramAgent = new TelegramAgent(req.body);
-  if (await sendTestNotification(telegramAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Telegram notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/pushbullet', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.pushbullet);
-});
-
-notificationRoutes.post('/pushbullet', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.pushbullet = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.pushbullet);
-});
-
-notificationRoutes.post('/pushbullet/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const pushbulletAgent = new PushbulletAgent(req.body);
-  if (await sendTestNotification(pushbulletAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Pushbullet notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/pushover', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.pushover);
-});
-
-notificationRoutes.post('/pushover', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.pushover = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.pushover);
-});
-
-notificationRoutes.post('/pushover/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const pushoverAgent = new PushoverAgent(req.body);
-  if (await sendTestNotification(pushoverAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Pushover notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/email', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.email);
-});
-
-notificationRoutes.post('/email', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.email = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.email);
-});
-
-notificationRoutes.post('/email/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const emailAgent = new EmailAgent(req.body);
-  if (await sendTestNotification(emailAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send email notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/webpush', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.webpush);
-});
-
-notificationRoutes.post('/webpush', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.webpush = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.webpush);
-});
-
-notificationRoutes.post('/webpush/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const webpushAgent = new WebPushAgent(req.body);
-  if (await sendTestNotification(webpushAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send web push notification.',
-    });
-  }
-});
+  });
+}
 
 notificationRoutes.get('/webhook', (_req, res) => {
   const settings = getSettings();
@@ -368,74 +179,6 @@ notificationRoutes.post('/webhook/test', async (req, res, next) => {
     }
   } catch (e) {
     next({ status: 500, message: e.message });
-  }
-});
-
-notificationRoutes.get('/gotify', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.gotify);
-});
-
-notificationRoutes.post('/gotify', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.gotify = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.gotify);
-});
-
-notificationRoutes.post('/gotify/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const gotifyAgent = new GotifyAgent(req.body);
-  if (await sendTestNotification(gotifyAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send Gotify notification.',
-    });
-  }
-});
-
-notificationRoutes.get('/ntfy', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.notifications.agents.ntfy);
-});
-
-notificationRoutes.post('/ntfy', async (req, res) => {
-  const settings = getSettings();
-
-  settings.notifications.agents.ntfy = req.body;
-  await settings.save();
-
-  res.status(200).json(settings.notifications.agents.ntfy);
-});
-
-notificationRoutes.post('/ntfy/test', async (req, res, next) => {
-  if (!req.user) {
-    return next({
-      status: 500,
-      message: 'User information is missing from the request.',
-    });
-  }
-
-  const ntfyAgent = new NtfyAgent(req.body);
-  if (await sendTestNotification(ntfyAgent, req.user)) {
-    return res.status(204).send();
-  } else {
-    return next({
-      status: 500,
-      message: 'Failed to send ntfy notification.',
-    });
   }
 });
 

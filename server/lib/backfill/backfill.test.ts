@@ -13,12 +13,7 @@ import {
   releaseGroup,
   releaseTags,
 } from '@server/lib/backfill/naming';
-import {
-  nzbWith,
-  packingOf,
-  parseNzb,
-  readNzb,
-} from '@server/lib/backfill/nzb';
+import { nzbWith, packingOf, readNzb } from '@server/lib/backfill/nzb';
 import type { PlanEntry } from '@server/lib/backfill/plan';
 import {
   decide,
@@ -265,6 +260,9 @@ const ben = (value: unknown): Buffer => {
     Buffer.from('e'),
   ]);
 };
+
+/** The files an NZB names. */
+const parseNzb = (data: string) => readNzb(data).files;
 
 describe('Backfill: torrents and NZBs', () => {
   it('lists a torrent’s files, folder first, and works out its hash', () => {

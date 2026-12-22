@@ -3029,11 +3029,6 @@ class Backfill {
   }
 
   /**
-   * Removes magnet probes orphaned by a restart. Only torrents in Backfill's
-   * category that downloaded nothing, belong to no download, aren't being
-   * read now, and are old enough to be orphaned.
-   */
-  /**
    * Removes downloads that finished jobs kept, once KEPT_DOWNLOAD_MS has
    * passed, unless a running job or song fetch uses the same one. A job's
    * download id is cleared once its download is gone, so it is checked once.
@@ -3118,6 +3113,11 @@ class Backfill {
     return !!(await usenetClientFor(client).getJob(job.downloadId!));
   }
 
+  /**
+   * Removes magnet probes orphaned by a restart. Only torrents in Backfill's
+   * category that downloaded nothing, belong to no download, aren't being
+   * read now, and are old enough to be orphaned.
+   */
   private async sweepProbes(now = Date.now()): Promise<number> {
     // A clock set back counts as due rather than waiting out the gap.
     if (now >= this.sweptAt && now - this.sweptAt < PROBE_SWEEP_EVERY_MS) {

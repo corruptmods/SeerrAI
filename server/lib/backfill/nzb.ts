@@ -136,9 +136,6 @@ export const nzbWith = (
   return `${xml.slice(0, first)}${kept.join('\n')}${xml.slice(last)}`;
 };
 
-export const parseNzb = (data: Buffer | string): NzbFile[] =>
-  readNzb(data).files;
-
 /** Audio files, which a music post names as a video post names its videos. */
 const AUDIO = /\.(flac|mp3|m4a|aac|ogg|oga|opus|wav|aiff?|alac|ape|wv|wma)$/i;
 const ARCHIVE = /\.(rar|r\d{2}|7z|zip|\d{3})$/i;

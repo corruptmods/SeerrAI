@@ -199,3 +199,14 @@ describe('a server listed twice', () => {
     assert.deepEqual([...asked].sort(), ['lidarr', 'radarr', 'sonarr']);
   });
 });
+
+describe('a server listed twice that never answered', () => {
+  it('leaves the others’ downloads readable', async () => {
+    const settings = getSettings();
+    settings.radarr.push({ ...settings.radarr[0], id: 1 });
+    await downloadTracker.resetDownloadTracker();
+    down = new Set(['radarr']);
+    await pass();
+    assert.deepEqual(downloadTracker.locate('Glasswing').servers, []);
+  });
+});

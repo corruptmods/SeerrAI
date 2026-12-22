@@ -65,11 +65,6 @@ import { z } from 'zod';
  */
 
 /**
- * On its own (no admin in the conversation) the agent takes only what the
- * title's quality profile takes, as Backfill's own searches do. A release
- * Sonarr or Radarr would turn down for its quality is left for an admin.
- */
-/**
  * On its own, an episode Sonarr still has its first hours with, unless
  * Catch New Episodes handed it over.
  */
@@ -103,6 +98,11 @@ const filmTooNew = async (
   );
 };
 
+/**
+ * On its own (no admin in the conversation) the agent takes only what the
+ * title's quality profile takes, as Backfill's own searches do. A release
+ * Sonarr or Radarr would turn down for its quality is left for an admin.
+ */
 const outsideProfile = (
   state: AgentState,
   profile: SonarrQualityProfile,

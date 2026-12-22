@@ -1,4 +1,3 @@
-import { rowPageUrl } from '@app/components/MediaSlider/rowPageUrl';
 import ShowMoreCard from '@app/components/MediaSlider/ShowMoreCard';
 import PersonCard from '@app/components/PersonCard';
 import Slider from '@app/components/Slider';
@@ -8,6 +7,7 @@ import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
 import useSettings from '@app/hooks/useSettings';
 import useTitleChanged, { pageHolds } from '@app/hooks/useTitleChanged';
 import { useUser } from '@app/hooks/useUser';
+import { rowPageUrl } from '@app/utils/homeRows';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import { Permission } from '@server/lib/permissions';

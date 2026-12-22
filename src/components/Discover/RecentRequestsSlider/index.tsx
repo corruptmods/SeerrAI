@@ -1,11 +1,11 @@
 import { sliderTitles } from '@app/components/Discover/constants';
-import { recentRequestsUrl } from '@app/components/Discover/homeRows';
 import RequestCard from '@app/components/RequestCard';
 import PlaylistRequestCard from '@app/components/RequestCard/PlaylistRequestCard';
 import Slider from '@app/components/Slider';
 import useTitleBatch from '@app/hooks/useTitleBatch';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { recentRequestsUrl } from '@app/utils/homeRows';
 import {
   ArrowRightCircleIcon,
   ExclamationTriangleIcon,

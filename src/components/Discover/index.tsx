@@ -13,7 +13,6 @@ import RecentlyAddedSlider from '@app/components/Discover/RecentlyAddedSlider';
 import StudioSlider from '@app/components/Discover/StudioSlider';
 import TvGenreSlider from '@app/components/Discover/TvGenreSlider';
 import { sliderTitles } from '@app/components/Discover/constants';
-import { firstRowUrls, posterRow } from '@app/components/Discover/homeRows';
 import MediaSlider from '@app/components/MediaSlider';
 import MusicSlider from '@app/components/Music/MusicSlider';
 import {
@@ -28,6 +27,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { firstRowUrls, posterRow } from '@app/utils/homeRows';
 import { Transition } from '@headlessui/react';
 import {
   ArrowDownOnSquareIcon,
@@ -43,7 +43,7 @@ import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import { localDay } from '@server/lib/seasons';
 import axios from 'axios';
 import Head from 'next/head';
-import { useEffect, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -106,6 +106,9 @@ const mergeRefreshedSliders = (
   return [...added, ...kept];
 };
 
+/** Rows a direct visit starts with: some are hidden when empty. */
+const FIRST_SLIDERS = 5;
+
 interface DiscoverProps {
   /** Sent with the page on a direct visit, so it arrives with its rows. */
   firstRows?: { sliders: DiscoverSlider[]; today: string };
@@ -116,6 +119,10 @@ const Discover = ({ firstRows }: DiscoverProps) => {
   // The server's day until the page has started, so both draw the same.
   const [started, setStarted] = useState(false);
   useEffect(() => setStarted(true), []);
+  // A direct visit starts with the rows on screen; the rest follow once those
+  // are up, in the background, as every row drawn delays the first posters.
+  const [allRows, setAllRows] = useState(!firstRows);
+  useEffect(() => startTransition(() => setAllRows(true)), []);
   const today = firstRows && !started ? firstRows.today : localDay(new Date());
   const featureIsOn = useFeatureCheck();
   const { user, hasPermission, revalidate: revalidateUser } = useUser();
@@ -169,7 +176,9 @@ const Discover = ({ firstRows }: DiscoverProps) => {
   }, [savedNetworks, isEditing]);
   // Coming back after a reload or resume: the scroll, once the rows are laid
   // out (each row keeps its sideways scroll itself).
-  usePageReturn('home', { isReady: () => !!discoverData || !!discoverError });
+  usePageReturn('home', {
+    isReady: () => allRows && (!!discoverData || !!discoverError),
+  });
 
   const layoutChanged = () => isAdmin && !Object.is(discoverData, sliders);
   const hiddenChanged = () =>
@@ -255,6 +264,9 @@ const Discover = ({ firstRows }: DiscoverProps) => {
     }
   };
 
+  const shownSliders = discoverData?.filter(
+    (slider) => slider.enabled && !hiddenForMe(slider.id)
+  );
   if (!discoverData && !discoverError) {
     return <SliderRowsSkeleton />;
   }
@@ -388,7 +400,9 @@ const Discover = ({ firstRows }: DiscoverProps) => {
           isAdmin
           ? sliders
           : sliders.filter((slider) => slider.enabled)
-        : discoverData
+        : allRows
+          ? shownSliders
+          : shownSliders?.slice(0, FIRST_SLIDERS)
       )?.map((slider, index) => {
         let sliderComponent: React.ReactNode;
 

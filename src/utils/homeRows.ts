@@ -4,9 +4,8 @@ import {
   streamingServiceQuery,
 } from '@server/constants/streamingServices';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
-import { encodeURIExtraParams } from '../../utils/tmdbSearch';
-import { rowPageUrl } from '../MediaSlider/rowPageUrl';
-import { animeQuery } from './animeChoices';
+import { seasonKey, seasonOf } from '@server/utils/animeSeason';
+import { encodeURIExtraParams } from './tmdbSearch';
 
 export const RECENTLY_ADDED_URL =
   '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded';
@@ -39,6 +38,12 @@ export interface PosterRow {
   linkUrl: string;
   hideWhenEmpty?: boolean;
 }
+
+/** One page of a poster row; also what the home page preloads. */
+export const rowPageUrl = (
+  { url, extraParams }: { url: string; extraParams?: string },
+  page: number
+): string => `${url}?page=${page}${extraParams ? `&${extraParams}` : ''}`;
 
 /**
  * What a home page row of posters shows, or undefined for rows with their own
@@ -108,16 +113,16 @@ export const posterRow = (
         extraParams: `firstAirDateGte=${today}`,
         linkUrl: `/discover/tv?firstAirDateGte=${today}`,
       };
-    case DiscoverSliderType.ANIME: {
-      const { show, season } = animeQuery('this', new Date(`${today}T12:00`));
+    case DiscoverSliderType.ANIME:
       return {
         sliderKey: 'anime',
         title: 'anime',
         url: '/api/v1/discover/anime',
-        extraParams: `show=${show}&season=${season}`,
+        extraParams: `show=airing&season=${seasonKey(
+          seasonOf(new Date(`${today}T12:00`))
+        )}`,
         linkUrl: '/discover/anime',
       };
-    }
     case DiscoverSliderType.TMDB_MOVIE_KEYWORD:
       return own(
         '/api/v1/discover/movies',

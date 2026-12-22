@@ -1,12 +1,12 @@
 import { DiscoverSliderType } from '@server/constants/discover';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { rowPageUrl } from '../MediaSlider/rowPageUrl';
 import {
   firstRowUrls,
   posterRow,
   RECENTLY_ADDED_URL,
   recentRequestsUrl,
+  rowPageUrl,
 } from './homeRows';
 
 const TODAY = '2026-11-05';

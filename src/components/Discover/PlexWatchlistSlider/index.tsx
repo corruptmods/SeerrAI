@@ -1,9 +1,9 @@
-import { WATCHLIST_URL } from '@app/components/Discover/homeRows';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import useTitleBatch from '@app/hooks/useTitleBatch';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { WATCHLIST_URL } from '@app/utils/homeRows';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import type { WatchlistItem } from '@server/interfaces/api/discoverInterfaces';

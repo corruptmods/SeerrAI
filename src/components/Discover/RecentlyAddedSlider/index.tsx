@@ -1,9 +1,9 @@
-import { RECENTLY_ADDED_URL } from '@app/components/Discover/homeRows';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import useTitleBatch from '@app/hooks/useTitleBatch';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
 import type { VideoMediaType } from '@server/constants/media';
 import type { MediaResultsResponse } from '@server/interfaces/api/mediaInterfaces';
 import { useIntl } from 'react-intl';

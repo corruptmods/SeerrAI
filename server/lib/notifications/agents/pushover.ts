@@ -349,9 +349,9 @@ class PushoverAgent
             if (
               user.settings?.pushoverApplicationToken &&
               user.settings?.pushoverUserKey &&
-              user.settings.pushoverApplicationToken !==
-                settings.options.accessToken &&
-              user.settings.pushoverUserKey !== settings.options.userToken
+              (user.settings.pushoverApplicationToken !==
+                settings.options.accessToken ||
+                user.settings.pushoverUserKey !== settings.options.userToken)
             ) {
               logger.debug('Sending Pushover notification', {
                 label: 'Notifications',
@@ -371,6 +371,7 @@ class PushoverAgent
                   ...notificationPayload,
                   token: user.settings.pushoverApplicationToken,
                   user: user.settings.pushoverUserKey,
+                  sound: user.settings.pushoverSound,
                 } as PushoverPayload);
               } catch (e) {
                 logger.error('Error sending Pushover notification', {

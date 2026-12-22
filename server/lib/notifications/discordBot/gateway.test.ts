@@ -322,6 +322,34 @@ describe('the Discord Gateway', () => {
     assert.equal(ws.closedWith, 1000);
   });
 
+  it('starts over when the address to resume at stays out of reach', async () => {
+    const run = start();
+    await handshake(await socket(1));
+    await until(() => run.events.includes('ready'), 'READY');
+    FakeSocket.all[0].receive({ op: GatewayOp.RECONNECT });
+
+    // Stopped whatever happens, or a failure would leave it reconnecting.
+    try {
+      // Every try at the session's own address fails.
+      let tries = 1;
+      for (; tries < 20; tries++) {
+        const ws = await socket(tries + 1);
+        if (!ws.url.startsWith('wss://resume.test')) {
+          break;
+        }
+        ws.drop(1006);
+      }
+      assert.ok(tries < 20, 'never asked Discord for its address again');
+      assert.equal(
+        rest.calls.filter((call) => call.path === '/gateway/bot').length,
+        2
+      );
+    } finally {
+      run.controller.abort();
+      await run.finished;
+    }
+  });
+
   it('gives up on a connection that never says Hello', async () => {
     const controller = new AbortController();
     const gateway = new Gateway(

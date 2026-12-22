@@ -2539,7 +2539,12 @@ class Settings {
     let data;
     try {
       data = await fs.readFile(SETTINGS_PATH, 'utf-8');
-    } catch {
+    } catch (e) {
+      // Only a missing file is a new install: saving over one that can't be
+      // read just now would replace every setting with the defaults.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw e;
+      }
       await this.save();
     }
 

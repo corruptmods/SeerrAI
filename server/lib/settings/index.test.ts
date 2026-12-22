@@ -100,3 +100,17 @@ describe('settings files', { skip: process.platform === 'win32' }, () => {
     assert.equal(loaded.animeOn, false);
   });
 });
+
+describe('loading settings', () => {
+  it('leaves a settings.json it can’t read alone', async (t) => {
+    await fs.writeFile(SETTINGS_PATH, JSON.stringify(installed()));
+    const before = await fs.readFile(SETTINGS_PATH, 'utf-8');
+    const read = t.mock.method(fs, 'readFile', async () => {
+      throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+    });
+
+    await assert.rejects(new Settings().load(), /permission denied/);
+    read.mock.restore();
+    assert.equal(await fs.readFile(SETTINGS_PATH, 'utf-8'), before);
+  });
+});

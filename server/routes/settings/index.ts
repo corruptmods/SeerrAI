@@ -70,6 +70,7 @@ import { requireMusicSettings } from '@server/middleware/music';
 import { perUserRateLimit } from '@server/middleware/perUserRateLimit';
 import { refuseSealedValues } from '@server/middleware/refuseSealed';
 import discoverSettingRoutes from '@server/routes/settings/discover';
+import { canMakePermissionsChange } from '@server/routes/user';
 import { appDataPath } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import { dnsCache } from '@server/utils/dnsCache';
@@ -197,8 +198,23 @@ settingsRoutes.post('/main', async (req, res, next) => {
     });
   }
 
-  // The primary media server is changed only under Settings → Media Servers.
-  const update = omit(req.body, 'mediaServerType');
+  // Only the owner may make new accounts admins, as with any other account.
+  const defaultsAsked = (req.body as { defaultPermissions?: number })
+    .defaultPermissions;
+  if (
+    defaultsAsked !== undefined &&
+    defaultsAsked !== settings.main.defaultPermissions &&
+    !canMakePermissionsChange(defaultsAsked, req.user)
+  ) {
+    return next({
+      status: 403,
+      message: 'You do not have permission to grant this level of access',
+    });
+  }
+
+  // The primary media server is changed only under Settings → Media Servers,
+  // the API key only by making a new one.
+  const update = omit(req.body, 'mediaServerType', 'apiKey');
   settings.main = merge(settings.main, update);
   // This one sign-in switch applies to each connected server's own.
   applyMediaServerLogin(update.mediaServerLogin);
@@ -1057,7 +1073,13 @@ settingsRoutes.get(
         .forEach((line) => {
           if (!line.length) return;
 
-          const logMessage = JSON.parse(line);
+          let logMessage;
+          try {
+            logMessage = JSON.parse(line);
+          } catch {
+            // A line cut short by a crash or a full disk.
+            return;
+          }
 
           if (!filter.includes(logMessage.level)) {
             return;

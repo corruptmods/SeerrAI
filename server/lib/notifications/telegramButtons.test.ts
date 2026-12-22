@@ -321,6 +321,39 @@ describe('a Telegram button press', () => {
     );
   });
 
+  it('says so when the change fails, and leaves the buttons', async (t) => {
+    await makeUser('manager', Permission.MANAGE_REQUESTS, '501');
+    const request = await seedPending();
+    t.mock.method(getRepository(MediaRequest), 'findOne', async () => {
+      throw new Error('database is locked');
+    });
+
+    await assert.rejects(
+      telegramButtons.handle('b', pressOf(501, `sai:approve:${request.id}`))
+    );
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].method, 'answerCallbackQuery');
+    assert.match(String(sent[0].body.text), /^Something went wrong/);
+  });
+
+  it('still updates the message when the press can no longer be answered', async () => {
+    await makeUser('manager', Permission.MANAGE_REQUESTS, '501');
+    const request = await seedPending();
+    post.mock.mockImplementationOnce(async () => {
+      throw new Error('query is too old');
+    });
+
+    await telegramButtons.handle(
+      'b',
+      pressOf(501, `sai:decline:${request.id}`)
+    );
+    assert.equal(
+      (await stored(request.id)).status,
+      MediaRequestStatus.DECLINED
+    );
+    assert.equal(sentOf('editMessageText').length, 1);
+  });
+
   it('only answers a press it doesn’t recognise', async () => {
     const pending = await seedPending();
 

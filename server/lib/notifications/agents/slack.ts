@@ -4,6 +4,7 @@ import globalMessages from '@server/i18n/globalMessages';
 import {
   declineReasonOf,
   escapeSlack,
+  fitText,
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
@@ -14,6 +15,12 @@ import logger from '@server/logger';
 import { Notification, hasNotificationType } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
 import { BaseAgent } from './agent';
+
+/** Slack refuses the whole message when a block's text is over its limit. */
+const HEADER_LIMIT = 150;
+const SECTION_LIMIT = 3000;
+const FIELD_LIMIT = 2000;
+const BUTTON_LIMIT = 75;
 
 interface EmbedField {
   type: 'plain_text' | 'mrkdwn';
@@ -117,9 +124,10 @@ class SlackAgent
         });
       }
     } else if (payload.comment) {
+      const heading = `*${intl.formatMessage(globalMessages.commentFrom, { userName: escapeSlack(payload.comment.user.displayName) })}*\n`;
       fields.push({
         type: 'mrkdwn',
-        text: `*${intl.formatMessage(globalMessages.commentFrom, { userName: escapeSlack(payload.comment.user.displayName) })}*\n${escapeSlack(payload.comment.message)}`,
+        text: `${heading}${fitText(payload.comment.message, FIELD_LIMIT - heading.length, escapeSlack)}`,
         verbatim: true,
       });
     } else if (payload.issue) {
@@ -147,7 +155,7 @@ class SlackAgent
     for (const extra of payload.extra ?? []) {
       fields.push({
         type: 'mrkdwn',
-        text: `*${extra.name}*\n${extra.value}`,
+        text: fitText(`*${extra.name}*\n${extra.value}`, FIELD_LIMIT),
       });
     }
 
@@ -169,7 +177,7 @@ class SlackAgent
       type: 'header',
       text: {
         type: 'plain_text',
-        text: payload.subject,
+        text: fitText(payload.subject, HEADER_LIMIT),
       },
     });
 
@@ -178,7 +186,7 @@ class SlackAgent
         type: 'section',
         text: {
           type: 'mrkdwn',
-          text: escapeSlack(payload.message),
+          text: fitText(payload.message, SECTION_LIMIT, escapeSlack),
           verbatim: true,
         },
         accessory:
@@ -232,7 +240,7 @@ class SlackAgent
             url,
             text: {
               type: 'plain_text',
-              text:
+              text: fitText(
                 payload.actionUrl && payload.actionUrlTitle
                   ? `${payload.actionUrlTitle} in ${applicationTitle}`
                   : intl.formatMessage(
@@ -241,6 +249,8 @@ class SlackAgent
                         : globalMessages.viewMedia,
                       { applicationTitle }
                     ),
+                BUTTON_LIMIT
+              ),
             },
           },
         ],
@@ -282,10 +292,22 @@ class SlackAgent
       subject: payload.subject,
     });
     try {
-      await notificationHttp.post(
-        settings.options.webhookUrl,
-        this.buildEmbed(type, payload)
-      );
+      const embed = this.buildEmbed(type, payload);
+      try {
+        await notificationHttp.post(settings.options.webhookUrl, embed);
+      } catch (e) {
+        // Slack refuses the message when it can't fetch the poster.
+        if (
+          e?.response?.status !== 400 ||
+          !embed.blocks.some((block) => block.accessory)
+        ) {
+          throw e;
+        }
+        await notificationHttp.post(
+          settings.options.webhookUrl,
+          this.buildEmbed(type, { ...payload, image: undefined })
+        );
+      }
 
       return true;
     } catch (e) {

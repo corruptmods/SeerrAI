@@ -4,7 +4,10 @@ import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import { getIntl } from '@server/i18n';
 import globalMessages from '@server/i18n/globalMessages';
-import { declineReasonOf } from '@server/lib/notifications/declineReason';
+import {
+  declineReasonOf,
+  fitText,
+} from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
 import { mediaPagePath } from '@server/lib/notifications/mediaPage';
@@ -48,6 +51,10 @@ interface TelegramPhotoPayload {
 
 /** Telegram's photo caption length limit. */
 const CAPTION_LIMIT = 1024;
+/** Telegram's message length limit, counted without the escapes. */
+const TEXT_LIMIT = 4096;
+/** What each longer text is cut to when a message is over the limit. */
+const CUT_TEXT_LIMIT = 1000;
 
 class TelegramAgent
   extends BaseAgent<NotificationAgentTelegram>
@@ -125,7 +132,8 @@ class TelegramAgent
   private getNotificationPayload(
     type: Notification,
     payload: NotificationPayload,
-    locale?: AvailableLocale
+    locale?: AvailableLocale,
+    longest = Infinity
   ): Partial<TelegramMessagePayload | TelegramPhotoPayload> {
     const intl = getIntl(locale);
     const settings = getSettings();
@@ -139,7 +147,7 @@ class TelegramAgent
       event ? `${event} - ${payload.subject}` : payload.subject
     )}\*`;
     if (payload.message) {
-      message += `\n${this.escapeText(payload.message)}`;
+      message += `\n${this.escapeText(fitText(payload.message, longest))}`;
     }
 
     if (payload.request) {
@@ -191,7 +199,7 @@ class TelegramAgent
         intl.formatMessage(globalMessages.commentFrom, {
           userName: payload.comment.user.displayName,
         })
-      )}:\* ${this.escapeText(payload.comment.message)}`;
+      )}:\* ${this.escapeText(fitText(payload.comment.message, longest))}`;
     } else if (payload.issue) {
       message += `\n\n\*${this.escapeText(
         intl.formatMessage(globalMessages.reportedBy)
@@ -210,7 +218,7 @@ class TelegramAgent
 
     for (const extra of payload.extra ?? []) {
       message += `\n\*${this.escapeText(extra.name)}:\* ${this.escapeText(
-        extra.value
+        fitText(extra.value, longest)
       )}`;
     }
 
@@ -238,6 +246,13 @@ class TelegramAgent
     }
     /* eslint-enable */
 
+    if (
+      longest === Infinity &&
+      message.replace(/\\(.)/g, '$1').length > TEXT_LIMIT
+    ) {
+      return this.getNotificationPayload(type, payload, locale, CUT_TEXT_LIMIT);
+    }
+
     // Captions allow 1,024 characters, text 4,096. The escaped length is never
     // below Telegram's count, so a possibly too-long caption goes as text.
     return embedPoster && payload.image && message.length <= CAPTION_LIMIT
@@ -252,6 +267,41 @@ class TelegramAgent
         };
   }
 
+  /** Sends to one chat. */
+  private async post(
+    type: Notification,
+    payload: NotificationPayload,
+    locale: AvailableLocale | undefined,
+    chat: Partial<TelegramMessagePayload>
+  ): Promise<void> {
+    const post = (
+      built: Partial<TelegramMessagePayload | TelegramPhotoPayload>
+    ) =>
+      notificationHttp.post(
+        `${this.baseUrl}bot${this.getSettings().options.botAPI}/${
+          'photo' in built ? 'sendPhoto' : 'sendMessage'
+        }`,
+        { ...built, ...chat }
+      );
+
+    const built = this.getNotificationPayload(type, payload, locale);
+    try {
+      await post(built);
+    } catch (e) {
+      // Telegram refuses the message when it can't fetch the poster.
+      if (!('photo' in built) || e?.response?.status !== 400) {
+        throw e;
+      }
+      await post(
+        this.getNotificationPayload(
+          type,
+          { ...payload, image: undefined },
+          locale
+        )
+      );
+    }
+  }
+
   public async send(
     type: Notification,
     payload: NotificationPayload
@@ -259,12 +309,6 @@ class TelegramAgent
     // One recipient's failure must not keep the others from hearing.
     let sent = true;
     const settings = this.getSettings();
-    const endpoint = (
-      built: Partial<TelegramMessagePayload | TelegramPhotoPayload>
-    ) =>
-      `${this.baseUrl}bot${settings.options.botAPI}/${
-        'photo' in built ? 'sendPhoto' : 'sendMessage'
-      }`;
 
     // Send system notification
     if (
@@ -279,15 +323,12 @@ class TelegramAgent
       });
 
       try {
-        const notificationPayload = this.getNotificationPayload(type, payload);
-
-        await notificationHttp.post(endpoint(notificationPayload), {
-          ...notificationPayload,
+        await this.post(type, payload, undefined, {
           chat_id: settings.options.chatId,
           message_thread_id: settings.options.messageThreadId,
           disable_notification: !!settings.options.sendSilently,
           reply_markup: this.approvalKeyboard(type, payload),
-        } as TelegramMessagePayload | TelegramPhotoPayload);
+        });
       } catch (e) {
         logger.error('Error sending Telegram notification', {
           label: 'Notifications',
@@ -319,20 +360,18 @@ class TelegramAgent
         });
 
         try {
-          const notificationPayload = this.getNotificationPayload(
+          await this.post(
             type,
             payload,
-            payload.notifyUser.settings?.locale as AvailableLocale
+            payload.notifyUser.settings?.locale as AvailableLocale,
+            {
+              chat_id: payload.notifyUser.settings.telegramChatId,
+              message_thread_id:
+                payload.notifyUser.settings.telegramMessageThreadId,
+              disable_notification:
+                !!payload.notifyUser.settings.telegramSendSilently,
+            }
           );
-
-          await notificationHttp.post(endpoint(notificationPayload), {
-            ...notificationPayload,
-            chat_id: payload.notifyUser.settings.telegramChatId,
-            message_thread_id:
-              payload.notifyUser.settings.telegramMessageThreadId,
-            disable_notification:
-              !!payload.notifyUser.settings.telegramSendSilently,
-          } as TelegramMessagePayload | TelegramPhotoPayload);
         } catch (e) {
           logger.error('Error sending Telegram notification', {
             label: 'Notifications',
@@ -374,23 +413,21 @@ class TelegramAgent
               });
 
               try {
-                const notificationPayload = this.getNotificationPayload(
+                await this.post(
                   type,
                   payload,
-                  user.settings?.locale as AvailableLocale
+                  user.settings?.locale as AvailableLocale,
+                  {
+                    chat_id: user.settings.telegramChatId,
+                    message_thread_id: user.settings.telegramMessageThreadId,
+                    disable_notification: !!user.settings?.telegramSendSilently,
+                    reply_markup: this.approvalKeyboard(
+                      type,
+                      payload,
+                      user.settings?.locale as AvailableLocale
+                    ),
+                  }
                 );
-
-                await notificationHttp.post(endpoint(notificationPayload), {
-                  ...notificationPayload,
-                  chat_id: user.settings.telegramChatId,
-                  message_thread_id: user.settings.telegramMessageThreadId,
-                  disable_notification: !!user.settings?.telegramSendSilently,
-                  reply_markup: this.approvalKeyboard(
-                    type,
-                    payload,
-                    user.settings?.locale as AvailableLocale
-                  ),
-                } as TelegramMessagePayload | TelegramPhotoPayload);
               } catch (e) {
                 logger.error('Error sending Telegram notification', {
                   label: 'Notifications',

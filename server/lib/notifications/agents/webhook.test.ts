@@ -164,6 +164,19 @@ describe('webhook templates', () => {
     });
   });
 
+  it('sends the extra details as they are', async (t) => {
+    const extra = [{ name: 'Songs', value: '{{subject}}' }];
+    const { body } = await send(t, {
+      template: { '{{extra}}': [], title: '{{subject}}' },
+      payload: { subject: 'Glasswing', extra },
+    });
+    assert.deepEqual(body, {
+      title: 'Glasswing',
+      extra: [{ name: 'Songs', value: '{{subject}}' }],
+    });
+    assert.equal(extra[0].value, '{{subject}}', 'other agents read these too');
+  });
+
   it('fills every copy of a variable', async (t) => {
     const { body } = await send(t, {
       template: { text: '{{subject}} and {{subject}}, {{unknown_key}}' },

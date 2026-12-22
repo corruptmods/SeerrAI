@@ -39,12 +39,7 @@ class GotifyAgent
   public shouldSend(): boolean {
     const settings = this.getSettings();
 
-    if (
-      settings.enabled &&
-      settings.options.url &&
-      settings.options.token &&
-      settings.options.priority !== undefined
-    ) {
+    if (settings.enabled && settings.options.url && settings.options.token) {
       return true;
     }
 

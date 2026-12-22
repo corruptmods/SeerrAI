@@ -105,6 +105,12 @@ export const DEFAULT_GATEWAY_WAITS: GatewayWaits = {
   invalidSessionMs: [1_000, 5_000],
 };
 
+/**
+ * Failed connections in a row before asking Discord for its address again and
+ * starting a new session: the address a session resumes at can go away.
+ */
+const START_OVER_AFTER = 5;
+
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     if (ms <= 0 || signal.aborted) {
@@ -219,6 +225,10 @@ export class Gateway {
         this.forget();
       }
       failures = outcome.healthy ? 1 : failures + 1;
+      if (failures % START_OVER_AFTER === 0) {
+        this.forget();
+        url = undefined;
+      }
       this.hooks.onTrouble(outcome.detail);
 
       const [least, most] = this.waits.invalidSessionMs;

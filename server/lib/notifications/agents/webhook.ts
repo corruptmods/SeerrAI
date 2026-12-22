@@ -154,9 +154,10 @@ class WebhookAgent
   ): Record<string, unknown> {
     Object.keys(finalPayload).forEach((key) => {
       if (key === '{{extra}}') {
+        // Values, not template: nothing in them is filled.
         finalPayload.extra = payload.extra ?? [];
         delete finalPayload[key];
-        key = 'extra';
+        return;
       } else if (key === '{{media}}') {
         if (payload.media) {
           finalPayload.media = finalPayload[key];

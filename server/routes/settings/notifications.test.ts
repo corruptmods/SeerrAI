@@ -1,6 +1,7 @@
 import { initI18n } from '@server/i18n';
 import PreparedEmail from '@server/lib/email';
 import { Notification } from '@server/lib/notifications';
+import GotifyAgent from '@server/lib/notifications/agents/gotify';
 import type { AllSettings } from '@server/lib/settings';
 import Settings, { getSettings } from '@server/lib/settings';
 import settingsRoutes from '@server/routes/settings';
@@ -161,6 +162,13 @@ describe('Gotify priority', () => {
     }
     assert.equal(getSettings().notifications.agents.gotify.options.priority, 5);
     assert.equal(gotifyMessages.length, 0);
+  });
+
+  it('may be left out, and Gotify still sends', async () => {
+    // JSON leaves out undefined.
+    const saved = await call('POST', '/gotify', gotify(undefined));
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(new GotifyAgent().shouldSend(), true);
   });
 
   it('starts at 5 on a new server, and a saved one is kept', () => {

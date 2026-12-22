@@ -10,6 +10,7 @@ import globalMessages from '@server/i18n/globalMessages';
 import {
   declineReasonOf,
   escapeMarkdown,
+  fitText,
 } from '@server/lib/notifications/declineReason';
 import { eventText } from '@server/lib/notifications/eventTitles';
 import notificationHttp from '@server/lib/notifications/http';
@@ -25,6 +26,15 @@ import {
 } from '..';
 import type { NotificationAgent, NotificationPayload } from './agent';
 import { BaseAgent } from './agent';
+
+/** Discord refuses the whole message when an embed is over any of these. */
+const EMBED_LIMITS = {
+  title: 256,
+  description: 4096,
+  fieldName: 256,
+  fieldValue: 1024,
+  total: 6000,
+};
 
 const isValidSnowflake = (id: string): boolean =>
   DISCORD_SNOWFLAKE_REGEX.test(id);
@@ -165,10 +175,17 @@ class DiscordAgent
       }
     } else if (payload.comment) {
       fields.push({
-        name: intl.formatMessage(globalMessages.commentFrom, {
-          userName: payload.comment.user.displayName,
-        }),
-        value: escapeMarkdown(payload.comment.message),
+        name: fitText(
+          intl.formatMessage(globalMessages.commentFrom, {
+            userName: payload.comment.user.displayName,
+          }),
+          EMBED_LIMITS.fieldName
+        ),
+        value: fitText(
+          payload.comment.message,
+          EMBED_LIMITS.fieldValue,
+          escapeMarkdown
+        ),
         inline: false,
       });
     } else if (payload.issue) {
@@ -210,7 +227,7 @@ class DiscordAgent
     for (const extra of payload.extra ?? []) {
       fields.push({
         name: extra.name,
-        value: extra.value,
+        value: fitText(extra.value, EMBED_LIMITS.fieldValue),
         inline: true,
       });
     }
@@ -237,15 +254,30 @@ class DiscordAgent
 
     const event = eventText(payload, intl);
 
+    const title = fitText(
+      event ? `${event}: ${payload.subject}` : payload.subject,
+      EMBED_LIMITS.title
+    );
+    // Discord also refuses a field with nothing in it.
+    const filled = fields.filter((field) => field.value.trim());
+    const used = filled.reduce(
+      (length, field) => length + field.name.length + field.value.length,
+      title.length
+    );
+
     return {
-      title: event ? `${event}: ${payload.subject}` : payload.subject,
+      title,
       url,
       description: payload.message
-        ? escapeMarkdown(payload.message)
+        ? fitText(
+            payload.message,
+            Math.min(EMBED_LIMITS.description, EMBED_LIMITS.total - used),
+            escapeMarkdown
+          )
         : undefined,
       color,
       timestamp: new Date().toISOString(),
-      fields,
+      fields: filled,
       thumbnail:
         embedPoster && payload.image
           ? {

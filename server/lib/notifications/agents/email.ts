@@ -126,6 +126,8 @@ class EmailAgent
       type === Notification.PLAYLIST_UPDATE ||
       type === Notification.LEAVING_SOON ||
       type === Notification.FOLLOWED_SERIES ||
+      type === Notification.LIST_ACTIVITY ||
+      type === Notification.PLEX_REAUTH ||
       payload.digest
     ) {
       return {

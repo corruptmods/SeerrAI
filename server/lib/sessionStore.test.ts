@@ -222,3 +222,29 @@ describe('renewing session expiry', () => {
     );
   });
 });
+
+describe('signing out', () => {
+  it('says so when the session could not be ended', async () => {
+    const { repository, base } = await startSessions();
+    const cookie = cookieFrom(
+      await fetch(`${base}/sign-in`, { method: 'POST' })
+    );
+    const [{ id }] = await repository.find();
+    const store = sessionStoreFor(repository);
+    const destroy = () =>
+      new Promise((resolve) => store.destroy(id, (error) => resolve(error)));
+
+    const softDelete = mock.method(repository, 'softDelete', async () => {
+      throw new Error('sorry, too many clients already');
+    });
+    assert.match(String(await destroy()), /too many clients/);
+    softDelete.mock.restore();
+
+    assert.equal(await destroy(), undefined);
+    assert.equal(await repository.count(), 0, 'gone once it calls back');
+    assert.deepEqual(
+      await (await fetch(`${base}/page`, { headers: { cookie } })).json(),
+      {}
+    );
+  });
+});

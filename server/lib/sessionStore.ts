@@ -25,6 +25,12 @@ const storedTtlSeconds = (session: { userId?: number }): number => {
 /** Sessions remembered at once; the oldest are forgotten (and renewed). */
 const MAX_REMEMBERED = 10_000;
 
+const logQueryFailure = (error: unknown) =>
+  logger.error('Session store query failed', {
+    label: 'Server',
+    errorMessage: error instanceof Error ? error.message : String(error),
+  });
+
 /** Session store backed by the database via TypeORM. */
 export const sessionStoreFor = (repository: Repository<Session>): Store => {
   const store = new TypeormStore({
@@ -35,11 +41,7 @@ export const sessionStoreFor = (repository: Repository<Session>): Store => {
     // Without this, one failed query (Postgres briefly out of connections)
     // marks the store gone for good and nobody can sign in until restart. The
     // failed request still fails; the next retries the database.
-    onError: (_store, error) =>
-      logger.error('Session store query failed', {
-        label: 'Server',
-        errorMessage: error instanceof Error ? error.message : String(error),
-      }),
+    onError: (_store, error) => logQueryFailure(error),
   }).connect(repository);
 
   // When each session's expiry was last written, and for which lifetime. A
@@ -91,12 +93,18 @@ export const sessionStoreFor = (repository: Repository<Session>): Store => {
     });
   };
 
-  const destroy = store.destroy;
+  // The library's own calls back before the row is written, whether or not
+  // that works.
   store.destroy = (sid: string | string[], callback) => {
-    for (const id of Array.isArray(sid) ? sid : [sid]) {
-      forget(id);
-    }
-    destroy(sid, callback);
+    const ids = Array.isArray(sid) ? sid : [sid];
+    ids.forEach((id) => forget(id));
+    Promise.all(ids.map((id) => repository.softDelete({ id }))).then(
+      () => callback?.(),
+      (error) => {
+        logQueryFailure(error);
+        callback?.(error);
+      }
+    );
   };
 
   return store as Store;

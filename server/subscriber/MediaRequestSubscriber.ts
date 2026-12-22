@@ -18,7 +18,12 @@ import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
-import { failRequest, sendApproved, unsentRequests } from '@server/lib/arrSend';
+import {
+  failRequest,
+  prepareLater,
+  sendApproved,
+  unsentRequests,
+} from '@server/lib/arrSend';
 import { markAwaitingSonarr } from '@server/lib/awaitingSeasons';
 import { seriesRequestHere } from '@server/lib/episodeRequests';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
@@ -809,6 +814,13 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           mediaId: entity.media.id,
         });
       } catch (e) {
+        if (
+          prepareLater(entity, e, (request) =>
+            this.sendToRadarr(request, getRepository(MediaRequest).manager)
+          )
+        ) {
+          return;
+        }
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
@@ -1147,6 +1159,13 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           mediaId: entity.media.id,
         });
       } catch (e) {
+        if (
+          prepareLater(entity, e, (request) =>
+            this.sendToSonarr(request, getRepository(MediaRequest).manager)
+          )
+        ) {
+          return;
+        }
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },

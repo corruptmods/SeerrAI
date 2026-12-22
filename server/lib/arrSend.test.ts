@@ -1,3 +1,4 @@
+import ExternalAPI from '@server/api/externalapi';
 import RadarrAPI from '@server/api/servarr/radarr';
 import {
   MediaRequestStatus,
@@ -12,6 +13,7 @@ import { User } from '@server/entity/User';
 import {
   isBeingSent,
   mayPass,
+  prepareLater,
   refusalReason,
   sendApproved,
   sendWaits,
@@ -19,6 +21,7 @@ import {
 } from '@server/lib/arrSend';
 import { Notification } from '@server/lib/notifications';
 import { RadarrScanner } from '@server/lib/scanners/radarr';
+import { getSettings } from '@server/lib/settings';
 import {
   MediaRequestSubscriber,
   resumeUnsentRequests,
@@ -222,6 +225,64 @@ describe('sending an approved request', () => {
     assert.strictEqual(await statusOf(request.id), MediaRequestStatus.DECLINED);
   });
 
+  it('tries again when TMDB does not answer, before failing it', async () => {
+    const { request } = await approved();
+    const settings = getSettings();
+    const { radarr } = settings;
+    settings.radarr = [
+      { id: 0, name: 'Radarr', isDefault: true, is4k: false } as never,
+    ];
+    const reads = mock.method(
+      ExternalAPI.prototype as unknown as { get: () => Promise<unknown> },
+      'get',
+      async () => {
+        throw timedOut();
+      }
+    );
+    try {
+      await new MediaRequestSubscriber().sendToRadarr(
+        request,
+        getRepository(MediaRequest).manager
+      );
+      assert.ok(isBeingSent(request.id));
+      assert.strictEqual(
+        await statusOf(request.id),
+        MediaRequestStatus.APPROVED
+      );
+      for (let i = 0; i < 200 && isBeingSent(request.id); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.strictEqual(reads.mock.callCount(), 3);
+      assert.strictEqual(await statusOf(request.id), MediaRequestStatus.FAILED);
+      assert.deepStrictEqual(
+        told.filter((type) => type === Notification.MEDIA_FAILED).length,
+        1
+      );
+    } finally {
+      settings.radarr = radarr;
+    }
+  });
+
+  it('sends a series once TMDB answers again', async () => {
+    const { request } = await approved();
+    let sends = 0;
+    const again = async (current: MediaRequest) => {
+      sends++;
+      assert.strictEqual(current.id, request.id);
+      if (sends === 1) prepareLater(current, timedOut(), again);
+    };
+    assert.ok(prepareLater(request, timedOut(), again));
+    for (let i = 0; i < 200 && isBeingSent(request.id); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.strictEqual(sends, 2);
+    assert.strictEqual(isBeingSent(request.id), false);
+    assert.strictEqual(
+      prepareLater(request, new Error('Not found'), again),
+      false
+    );
+  });
+
   it('sends after a restart what never reached Radarr', async () => {
     const { media, request } = await approved();
     const send = mock.method(
@@ -263,6 +324,15 @@ describe('why Radarr did not take a request', () => {
         'Radarr'
       ),
       'Radarr did not take the request: Root folder does not exist'
+    );
+    assert.strictEqual(
+      refusalReason(
+        new Error('Failed to add series', {
+          cause: new Error('Series not found'),
+        }),
+        'Sonarr'
+      ),
+      'Sonarr did not take the request: Series not found'
     );
   });
 

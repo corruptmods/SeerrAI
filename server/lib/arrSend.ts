@@ -15,9 +15,12 @@ export const sendWaits = { ms: [15_000, 60_000, 180_000] };
 /** Requests being sent, or waiting for another try. */
 const sending = new Set<number>();
 
+/** Tries so far for requests whose details couldn't be read from TMDB. */
+const preparing = new Map<number, number>();
+
 /** Whether a request is still on its way to Radarr or Sonarr. */
 export const isBeingSent = (requestId: number): boolean =>
-  sending.has(requestId);
+  sending.has(requestId) || preparing.has(requestId);
 
 const pause = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -59,7 +62,13 @@ export const refusalReason = (e: unknown, app: string): string => {
     .map((item) => item?.errorMessage ?? item?.message)
     .filter((text) => typeof text === 'string' && text)
     .join(' ');
-  const message = said || (e instanceof Error ? e.message : String(e));
+  // Our API clients wrap what went wrong: the innermost error says it.
+  let cause = e;
+  while (!error && cause instanceof Error && cause.cause instanceof Error) {
+    cause = cause.cause;
+  }
+  const message =
+    said || (cause instanceof Error ? cause.message : String(cause));
   return `${app} did not take the request: ${message}`;
 };
 
@@ -79,6 +88,59 @@ export const failRequest = async (
   if (await claimDelivery(request.id, Notification.MEDIA_FAILED)) {
     MediaRequest.sendNotification(request, media, Notification.MEDIA_FAILED);
   }
+};
+
+/**
+ * For a request that couldn't be got ready to send, since TMDB didn't answer:
+ * `again` starts it over after a wait, as with a busy Radarr or Sonarr.
+ * False when that won't help or the tries are used up, so it has failed.
+ */
+export const prepareLater = (
+  request: MediaRequest,
+  e: unknown,
+  again: (request: MediaRequest) => Promise<void>
+): boolean => {
+  const { id } = request;
+  const tries = preparing.get(id) ?? 0;
+  const wait = sendWaits.ms[tries];
+  if (wait === undefined || !mayPass(e)) {
+    preparing.delete(id);
+    return false;
+  }
+  preparing.set(id, tries + 1);
+  logger.warn(
+    `A request's details could not be read; trying again in ${Math.round(wait / 1000)} seconds`,
+    {
+      label: 'Media Request',
+      requestId: id,
+      errorMessage: e instanceof Error ? e.message : String(e),
+    }
+  );
+  void (async () => {
+    try {
+      await pause(wait);
+      // Read again: it may have been declined, deleted or edited meanwhile.
+      const current = await getRepository(MediaRequest).findOne({
+        where: { id, status: MediaRequestStatus.APPROVED },
+        relations: { media: true, requestedBy: true },
+      });
+      if (current) {
+        await again(current);
+      }
+    } catch (error) {
+      logger.error('Could not try a request again', {
+        label: 'Media Request',
+        requestId: id,
+        errorMessage: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      // Kept only while another try is waiting.
+      if (preparing.get(id) === tries + 1) {
+        preparing.delete(id);
+      }
+    }
+  })();
+  return true;
 };
 
 /**

@@ -22,7 +22,7 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
 
   private async sendIssueNotification(entity: Issue, type: Notification) {
     let title: string;
-    let image: string;
+    let image: string | undefined;
     const tmdb = new TheMovieDb();
 
     try {
@@ -32,14 +32,21 @@ export class IssueSubscriber implements EntitySubscriberInterface<Issue> {
         title = `${movie.title}${
           movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
         }`;
-        image = `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`;
+        image = movie.poster_path
+          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`
+          : undefined;
+      } else if (entity.media.mediaType === MediaType.MUSIC) {
+        // An artist is not on TMDB; the row has the name.
+        title = entity.media.foreignTitle || 'Music';
       } else {
         const tvshow = await tmdb.getTvShow({ tvId: entity.media.tmdbId });
 
         title = `${tvshow.name}${
           tvshow.first_air_date ? ` (${tvshow.first_air_date.slice(0, 4)})` : ''
         }`;
-        image = `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tvshow.poster_path}`;
+        image = tvshow.poster_path
+          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tvshow.poster_path}`
+          : undefined;
       }
 
       const [firstComment] = sortBy(entity.comments, 'id');

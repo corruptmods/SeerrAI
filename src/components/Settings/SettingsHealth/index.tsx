@@ -887,35 +887,37 @@ const CheckRow = ({
                   </li>
                 ))}
               </ul>
-              {check.group !== 'services' && pages > 1 && (
-                <nav
-                  className="mt-1 flex items-center justify-between py-1 text-xs"
-                  aria-label={intl.formatMessage(messages.pageOf, {
-                    page,
-                    pages,
-                  })}
-                >
-                  <button
-                    type="button"
-                    className="py-1 pr-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
-                    disabled={page === 1}
-                    onClick={() => setPage(page - 1)}
+              {check.group !== 'services' &&
+                check.group !== 'security' &&
+                pages > 1 && (
+                  <nav
+                    className="mt-1 flex items-center justify-between py-1 text-xs"
+                    aria-label={intl.formatMessage(messages.pageOf, {
+                      page,
+                      pages,
+                    })}
                   >
-                    ‹ {intl.formatMessage(messages.previous)}
-                  </button>
-                  <span className="text-gray-400">
-                    {intl.formatMessage(messages.pageOf, { page, pages })}
-                  </span>
-                  <button
-                    type="button"
-                    className="py-1 pl-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
-                    disabled={page >= pages}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    {intl.formatMessage(messages.next)} ›
-                  </button>
-                </nav>
-              )}
+                    <button
+                      type="button"
+                      className="py-1 pr-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
+                      disabled={page === 1}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      ‹ {intl.formatMessage(messages.previous)}
+                    </button>
+                    <span className="text-gray-400">
+                      {intl.formatMessage(messages.pageOf, { page, pages })}
+                    </span>
+                    <button
+                      type="button"
+                      className="py-1 pl-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
+                      disabled={page >= pages}
+                      onClick={() => setPage(page + 1)}
+                    >
+                      {intl.formatMessage(messages.next)} ›
+                    </button>
+                  </nav>
+                )}
               {check.id === 'stuckProcessing' &&
                 check.items.some((item) => item.searchable) && (
                   <SearchAll

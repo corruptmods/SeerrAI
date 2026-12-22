@@ -192,9 +192,8 @@ const fromTmdb = async (
 
 /**
  * A set's titles, oldest first, with library status. Null when TMDB has
- * nothing by that name.
+ * nothing by that name, undefined when it did not answer.
  */
-/** The set; null when TMDB has none, undefined when it did not answer. */
 export const titlesFromSource = async (
   user: User,
   source: TitleSource,

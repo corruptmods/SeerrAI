@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Bildirim Almak İçin Bildirimleri Açın",
   "components.RequestButton.notifyingme": "Size Bildirim Gönderilecek",
   "components.RequestButton.notifyme": "Mevcut Olduğunda Bana Bildir",
+  "components.RequestButton.notifymeShort": "Bana Bildir",
+  "components.RequestButton.notifyingmeShort": "Bildirilecek",
   "components.RequestEta.airs": "Talep edilen sonraki bölüm {date} yayınlanacak",
   "components.RequestEta.cinemas": "Sinemalarda: {date}",
   "components.RequestEta.details": "Bulundu — torrent bilgileri alınıyor",

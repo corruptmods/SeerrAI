@@ -2861,6 +2861,8 @@
   "components.RequestButton.enablenotifications": "Kapcsolja be az értesítéseket",
   "components.RequestButton.notifyingme": "Értesítést fog kapni",
   "components.RequestButton.notifyme": "Értesítsen, ha elérhető",
+  "components.RequestButton.notifymeShort": "Értesítés",
+  "components.RequestButton.notifyingmeShort": "Értesítjük",
   "components.RequestEta.airs": "A következő kért epizód adásba kerül: {date}",
   "components.RequestEta.cinemas": "Mozikban: {date}",
   "components.RequestEta.details": "Megtalálva – a torrent adatainak lekérése",

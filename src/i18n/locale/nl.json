@@ -2861,6 +2861,8 @@
   "components.RequestButton.enablenotifications": "Schakel meldingen in om een melding te krijgen",
   "components.RequestButton.notifyingme": "Je krijgt een melding",
   "components.RequestButton.notifyme": "Meld het als het beschikbaar is",
+  "components.RequestButton.notifymeShort": "Meld het",
+  "components.RequestButton.notifyingmeShort": "Melding aan",
   "components.RequestEta.airs": "Volgende aangevraagde aflevering wordt uitgezonden op {date}",
   "components.RequestEta.cinemas": "In de bioscoop vanaf {date}",
   "components.RequestEta.details": "Gevonden — details van de torrent ophalen",

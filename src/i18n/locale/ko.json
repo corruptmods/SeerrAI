@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "알림을 받으려면 알림을 켜세요",
   "components.RequestButton.notifyingme": "알림을 보내 드립니다",
   "components.RequestButton.notifyme": "시청 가능해지면 알림 받기",
+  "components.RequestButton.notifymeShort": "알림 받기",
+  "components.RequestButton.notifyingmeShort": "알림 켜짐",
   "components.RequestEta.airs": "요청한 다음 에피소드 방영일: {date}",
   "components.RequestEta.cinemas": "{date} 극장 개봉",
   "components.RequestEta.details": "찾음 — 토렌트 정보를 가져오는 중",

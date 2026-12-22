@@ -2864,6 +2864,8 @@
   "components.RequestButton.enablenotifications": "Slå notifikationer til for at få besked",
   "components.RequestButton.notifyingme": "Du får besked",
   "components.RequestButton.notifyme": "Giv mig besked, når den er tilgængelig",
+  "components.RequestButton.notifymeShort": "Giv besked",
+  "components.RequestButton.notifyingmeShort": "Du får besked",
   "components.RequestEta.airs": "Næste anmodede episode sendes {date}",
   "components.RequestEta.cinemas": "I biografen {date}",
   "components.RequestEta.details": "Fundet — henter torrentens detaljer",

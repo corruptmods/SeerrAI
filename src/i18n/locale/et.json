@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Teavituste saamiseks luba teavitused",
   "components.RequestButton.notifyingme": "Sind teavitatakse",
   "components.RequestButton.notifyme": "Teavita mind, kui on saadaval",
+  "components.RequestButton.notifymeShort": "Teavita mind",
+  "components.RequestButton.notifyingmeShort": "Teavitame",
   "components.RequestEta.airs": "Järgmine taotletud osa jõuab eetrisse {date}",
   "components.RequestEta.cinemas": "Kinodes {date}",
   "components.RequestEta.details": "Leitud — torrenti andmete hankimine",

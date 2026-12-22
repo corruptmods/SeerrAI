@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Notifikatiounen aschalten, fir benoriichtegt ze ginn",
   "components.RequestButton.notifyingme": "Dir gitt benoriichtegt",
   "components.RequestButton.notifyme": "Benoriichtegen, wann disponibel",
+  "components.RequestButton.notifymeShort": "Virmierken",
+  "components.RequestButton.notifyingmeShort": "Virgemierkt",
   "components.RequestEta.airs": "Déi nächst ugefrot Episod gëtt {date} ausgestraalt",
   "components.RequestEta.cinemas": "Am Kino {date}",
   "components.RequestEta.details": "Fonnt — d’Detailer vum Torrent ginn ofgeruff",

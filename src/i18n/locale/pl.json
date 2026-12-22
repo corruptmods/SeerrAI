@@ -2861,6 +2861,8 @@
   "components.RequestButton.enablenotifications": "Włącz powiadomienia, aby je otrzymywać",
   "components.RequestButton.notifyingme": "Otrzymasz powiadomienie",
   "components.RequestButton.notifyme": "Powiadom mnie, gdy będzie dostępne",
+  "components.RequestButton.notifymeShort": "Powiadom",
+  "components.RequestButton.notifyingmeShort": "Powiadomimy",
   "components.RequestEta.airs": "Następny odcinek, o który poproszono, zostanie wyemitowany {date}",
   "components.RequestEta.cinemas": "W kinach {date}",
   "components.RequestEta.details": "Znaleziono — pobieranie szczegółów torrenta",

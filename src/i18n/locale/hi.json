@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "सूचना पाने के लिए सूचनाएँ चालू करें",
   "components.RequestButton.notifyingme": "आपको सूचना दी जाएगी",
   "components.RequestButton.notifyme": "उपलब्ध होने पर मुझे बताएँ",
+  "components.RequestButton.notifymeShort": "मुझे बताएँ",
+  "components.RequestButton.notifyingmeShort": "सूचना चालू",
   "components.RequestEta.airs": "अगला अनुरोधित एपिसोड {date} को प्रसारित होगा",
   "components.RequestEta.cinemas": "{date} को सिनेमाघरों में",
   "components.RequestEta.details": "मिल गया — टोरेंट की जानकारी ली जा रही है",

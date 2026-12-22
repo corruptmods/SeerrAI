@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Rmed ilɣa akken ad k-d-yaweḍ walɣu",
   "components.RequestButton.notifyingme": "Ad k-d-yaweḍ walɣu",
   "components.RequestButton.notifyme": "Ssen-iyi-d mi ara yili",
+  "components.RequestButton.notifymeShort": "Ssen-iyi-d",
+  "components.RequestButton.notifyingmeShort": "Ad k-nɛeggen",
   "components.RequestEta.airs": "Aḥric i d-iteddun yettwasutren ad d-yeffeɣ {date}",
   "components.RequestEta.cinemas": "Deg tzeqqa n sinima {date}",
   "components.RequestEta.details": "Yettwaf — tawwin n telqayin n torrent",

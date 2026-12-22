@@ -31,7 +31,9 @@ import useSWR, { useSWRConfig } from 'swr';
 const messages = defineMessages('components.RequestButton', {
   viewrequest: 'View Request',
   notifyme: 'Notify Me When Available',
+  notifymeShort: 'Notify Me',
   notifyingme: 'You Will Be Notified',
+  notifyingmeShort: 'Notifying You',
   enablenotifications: 'Enable Notifications To Be Notified',
   viewrequest4k: 'View 4K Request',
   requestmore: 'Request More',
@@ -53,6 +55,8 @@ const messages = defineMessages('components.RequestButton', {
 interface ButtonOption {
   id: string;
   text: string;
+  /** For a phone, where the button has half the row and a long one wraps. */
+  short?: string;
   action: () => void;
   svg?: React.ReactNode;
 }
@@ -197,6 +201,7 @@ const RequestButton = ({
     buttons.push({
       id: 'enable-notifications',
       text: intl.formatMessage(messages.enablenotifications),
+      short: intl.formatMessage(messages.notifymeShort),
       action: async () => {
         // Ask for push here if possible; otherwise (refused, not installed,
         // unsupported) send them to notification settings.
@@ -227,12 +232,14 @@ const RequestButton = ({
         ? {
             id: 'unwatch-request',
             text: intl.formatMessage(messages.notifyingme),
+            short: intl.formatMessage(messages.notifyingmeShort),
             action: () => run(() => unwatchRequest(watchableRequest.id)),
             svg: <BellSlashIcon />,
           }
         : {
             id: 'watch-request',
             text: intl.formatMessage(messages.notifyme),
+            short: intl.formatMessage(messages.notifymeShort),
             action: () => run(() => watchRequest(watchableRequest.id)),
             svg: <BellAlertIcon />,
           }
@@ -250,6 +257,7 @@ const RequestButton = ({
       buttons.push({
         id: 'active-request',
         text: intl.formatMessage(messages.viewrequest),
+        short: intl.formatMessage(globalMessages.view),
         action: () => {
           setEditRequest(true);
           setShowRequestModal(true);
@@ -267,6 +275,7 @@ const RequestButton = ({
         {
           id: 'approve-request',
           text: intl.formatMessage(messages.approverequest),
+          short: intl.formatMessage(globalMessages.approve),
           action: () => {
             approveRequest(activeRequest);
           },
@@ -275,6 +284,7 @@ const RequestButton = ({
         {
           id: 'decline-request',
           text: intl.formatMessage(messages.declinerequest),
+          short: intl.formatMessage(globalMessages.decline),
           action: () => {
             declineRequests([activeRequest]);
           },
@@ -293,6 +303,7 @@ const RequestButton = ({
           text: intl.formatMessage(messages.approverequests, {
             requestCount: activeRequests.length,
           }),
+          short: intl.formatMessage(globalMessages.approve),
           action: () => {
             approveRequests(activeRequests);
           },
@@ -303,6 +314,7 @@ const RequestButton = ({
           text: intl.formatMessage(messages.declinerequests, {
             requestCount: activeRequests.length,
           }),
+          short: intl.formatMessage(globalMessages.decline),
           action: () => {
             declineRequests(activeRequests);
           },
@@ -320,6 +332,7 @@ const RequestButton = ({
       buttons.push({
         id: 'active-4k-request',
         text: intl.formatMessage(messages.viewrequest4k),
+        short: `${intl.formatMessage(globalMessages.view)} 4K`,
         action: () => {
           setEditRequest(true);
           setShowRequest4kModal(true);
@@ -337,6 +350,7 @@ const RequestButton = ({
         {
           id: 'approve-4k-request',
           text: intl.formatMessage(messages.approverequest4k),
+          short: `${intl.formatMessage(globalMessages.approve)} 4K`,
           action: () => {
             approveRequest(active4kRequest);
           },
@@ -345,6 +359,7 @@ const RequestButton = ({
         {
           id: 'decline-4k-request',
           text: intl.formatMessage(messages.declinerequest4k),
+          short: `${intl.formatMessage(globalMessages.decline)} 4K`,
           action: () => {
             declineRequests([active4kRequest]);
           },
@@ -363,6 +378,7 @@ const RequestButton = ({
           text: intl.formatMessage(messages.approve4krequests, {
             requestCount: active4kRequests.length,
           }),
+          short: `${intl.formatMessage(globalMessages.approve)} 4K`,
           action: () => {
             approveRequests(active4kRequests);
           },
@@ -373,6 +389,7 @@ const RequestButton = ({
           text: intl.formatMessage(messages.decline4krequests, {
             requestCount: active4kRequests.length,
           }),
+          short: `${intl.formatMessage(globalMessages.decline)} 4K`,
           action: () => {
             declineRequests(active4kRequests);
           },
@@ -472,6 +489,7 @@ const RequestButton = ({
     buttons.push({
       id: 'request-more-4k',
       text: intl.formatMessage(messages.requestmore4k),
+      short: `${intl.formatMessage(globalMessages.request)} 4K`,
       action: () => {
         setEditRequest(false);
         setShowRequest4kModal(true);
@@ -529,7 +547,16 @@ const RequestButton = ({
         text={
           <>
             {buttonOne.svg}
-            <span>{buttonOne.text}</span>
+            {buttonOne.short ? (
+              <>
+                <span className="sm:hidden" aria-hidden>
+                  {buttonOne.short}
+                </span>
+                <span className="max-sm:sr-only">{buttonOne.text}</span>
+              </>
+            ) : (
+              <span>{buttonOne.text}</span>
+            )}
           </>
         }
         onClick={buttonOne.action}

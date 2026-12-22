@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "開啟通知以接收提醒",
   "components.RequestButton.notifyingme": "屆時會通知您",
   "components.RequestButton.notifyme": "可觀看時通知我",
+  "components.RequestButton.notifymeShort": "通知我",
+  "components.RequestButton.notifyingmeShort": "將通知您",
   "components.RequestEta.airs": "已請求的下一集將於 {date}播出",
   "components.RequestEta.cinemas": "{date}院線上映",
   "components.RequestEta.details": "已找到 — 正在取得種子的詳細資訊",

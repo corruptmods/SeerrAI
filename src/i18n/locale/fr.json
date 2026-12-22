@@ -2863,6 +2863,8 @@
   "components.RequestButton.enablenotifications": "Activez les notifications pour être prévenu",
   "components.RequestButton.notifyingme": "Vous serez notifié",
   "components.RequestButton.notifyme": "Me prévenir quand c’est disponible",
+  "components.RequestButton.notifymeShort": "Me prévenir",
+  "components.RequestButton.notifyingmeShort": "Alerte activée",
   "components.RequestEta.airs": "Prochain épisode demandé diffusé {date}",
   "components.RequestEta.cinemas": "Au cinéma {date}",
   "components.RequestEta.details": "Trouvé — récupération des informations du torrent",

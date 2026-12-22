@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Bật thông báo để được báo",
   "components.RequestButton.notifyingme": "Bạn sẽ được thông báo",
   "components.RequestButton.notifyme": "Báo cho tôi khi có sẵn",
+  "components.RequestButton.notifymeShort": "Báo cho tôi",
+  "components.RequestButton.notifyingmeShort": "Sẽ thông báo",
   "components.RequestEta.airs": "Tập được yêu cầu tiếp theo phát sóng {date}",
   "components.RequestEta.cinemas": "Ra rạp {date}",
   "components.RequestEta.details": "Đã tìm thấy — đang lấy thông tin torrent",

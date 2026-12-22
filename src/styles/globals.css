@@ -1068,7 +1068,7 @@ h1 .media-year {
 @media (max-width: 639px) {
   .title-actions {
     display: grid;
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
     width: 100%;
   }
 
@@ -1164,6 +1164,17 @@ h1 .media-year {
     }
   }
 
+  /* Play and Request stay one line high, whatever the language. */
+  .title-action:is(.title-action-play, .title-action-request)
+    > .relative
+    > .button-md:first-child
+    > span:not(.sr-only) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* From the left of its button: from the arrow, it left the screen. */
   .title-action-play > .relative > .relative {
     position: static;
@@ -1173,6 +1184,16 @@ h1 .media-year {
     right: auto;
     left: 0;
     margin-right: 0;
+  }
+}
+
+/* Narrow phones: the words get the icons' room. */
+@media (min-width: 360px) and (max-width: 385px) {
+  .title-action:is(.title-action-play, .title-action-request)
+    > .relative
+    > .button-md:first-child
+    > svg {
+    display: none;
   }
 }
 

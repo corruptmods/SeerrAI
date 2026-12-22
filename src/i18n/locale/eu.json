@@ -2850,6 +2850,8 @@
   "components.RequestButton.enablenotifications": "Gaitu jakinarazpenak abisua jasotzeko",
   "components.RequestButton.notifyingme": "Abisua jasoko duzu",
   "components.RequestButton.notifyme": "Abisatu eskuragarri dagoenean",
+  "components.RequestButton.notifymeShort": "Abisatu",
+  "components.RequestButton.notifyingmeShort": "Abisatuko",
   "components.RequestEta.airs": "Eskatutako hurrengo atala: {date}",
   "components.RequestEta.cinemas": "Zinemetan: {date}",
   "components.RequestEta.details": "Aurkituta — torrentaren xehetasunak eskuratzen",

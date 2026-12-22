@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Slå på varsler for å bli varslet",
   "components.RequestButton.notifyingme": "Du blir varslet",
   "components.RequestButton.notifyme": "Varsle meg når den er tilgjengelig",
+  "components.RequestButton.notifymeShort": "Varsle meg",
+  "components.RequestButton.notifyingmeShort": "Du blir varslet",
   "components.RequestEta.airs": "Neste forespurte episode sendes {date}",
   "components.RequestEta.cinemas": "På kino {date}",
   "components.RequestEta.details": "Funnet – henter detaljene for torrenten",

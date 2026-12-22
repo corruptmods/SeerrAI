@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Ενεργοποιήστε τις ειδοποιήσεις για να ενημερωθείτε",
   "components.RequestButton.notifyingme": "Θα ενημερωθείτε",
   "components.RequestButton.notifyme": "Ειδοποίηση όταν είναι διαθέσιμο",
+  "components.RequestButton.notifymeShort": "Ειδοποίηση",
+  "components.RequestButton.notifyingmeShort": "Ενεργή",
   "components.RequestEta.airs": "Το επόμενο επεισόδιο που ζητήθηκε προβάλλεται {date}",
   "components.RequestEta.cinemas": "Στους κινηματογράφους {date}",
   "components.RequestEta.details": "Βρέθηκε — λήψη των στοιχείων του torrent",

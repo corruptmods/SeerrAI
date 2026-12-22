@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Activați notificările pentru a fi anunțat",
   "components.RequestButton.notifyingme": "Veți fi anunțat",
   "components.RequestButton.notifyme": "Anunță-mă când e disponibil",
+  "components.RequestButton.notifymeShort": "Anunță-mă",
+  "components.RequestButton.notifyingmeShort": "Vă anunțăm",
   "components.RequestEta.airs": "Următorul episod solicitat se difuzează pe {date}",
   "components.RequestEta.cinemas": "În cinematografe pe {date}",
   "components.RequestEta.details": "Găsit — se obțin detaliile torrentului",

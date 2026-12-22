@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Įjunkite pranešimus, kad gautumėte žinią",
   "components.RequestButton.notifyingme": "Jums bus pranešta",
   "components.RequestButton.notifyme": "Pranešti, kai bus pasiekiama",
+  "components.RequestButton.notifymeShort": "Pranešti",
+  "components.RequestButton.notifyingmeShort": "Pranešime",
   "components.RequestEta.airs": "Kitas rezervuotas epizodas rodomas {date}",
   "components.RequestEta.cinemas": "Kino teatruose {date}",
   "components.RequestEta.details": "Rasta – gaunama torrent informacija",

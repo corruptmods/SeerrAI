@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Aktivizoni njoftimet për t’u njoftuar",
   "components.RequestButton.notifyingme": "Do të njoftoheni",
   "components.RequestButton.notifyme": "Më njofto kur të jetë i disponueshëm",
+  "components.RequestButton.notifymeShort": "Më njofto",
+  "components.RequestButton.notifyingmeShort": "Njoftim aktiv",
   "components.RequestEta.airs": "Episodi i ardhshëm i kërkuar transmetohet {date}",
   "components.RequestEta.cinemas": "Në kinema {date}",
   "components.RequestEta.details": "U gjet — po merren detajet e torrentit",

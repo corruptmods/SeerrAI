@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Uključite obaveštenja da biste bili obavešteni",
   "components.RequestButton.notifyingme": "Bićete obavešteni",
   "components.RequestButton.notifyme": "Obavesti me kada bude dostupno",
+  "components.RequestButton.notifymeShort": "Obavesti me",
+  "components.RequestButton.notifyingmeShort": "Javićemo",
   "components.RequestEta.airs": "Sledeća zatražena epizoda se emituje {date}",
   "components.RequestEta.cinemas": "U bioskopima {date}",
   "components.RequestEta.details": "Pronađeno — preuzimaju se detalji torenta",

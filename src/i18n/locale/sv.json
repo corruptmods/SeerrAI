@@ -2864,6 +2864,8 @@
   "components.RequestButton.enablenotifications": "Aktivera aviseringar för att bli meddelad",
   "components.RequestButton.notifyingme": "Du kommer att bli meddelad",
   "components.RequestButton.notifyme": "Meddela mig när den är tillgänglig",
+  "components.RequestButton.notifymeShort": "Meddela mig",
+  "components.RequestButton.notifyingmeShort": "Du får besked",
   "components.RequestEta.airs": "Nästa begärda avsnitt sänds {date}",
   "components.RequestEta.cinemas": "På bio {date}",
   "components.RequestEta.details": "Hittad – hämtar torrentens detaljer",

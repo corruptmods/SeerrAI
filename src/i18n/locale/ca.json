@@ -2840,6 +2840,8 @@
   "components.RequestButton.enablenotifications": "Activeu les notificacions per rebre avisos",
   "components.RequestButton.notifyingme": "Rebreu un avís",
   "components.RequestButton.notifyme": "Avisa'm quan estigui disponible",
+  "components.RequestButton.notifymeShort": "Avisa'm",
+  "components.RequestButton.notifyingmeShort": "T'avisarem",
   "components.RequestEta.airs": "El proper episodi sol·licitat s'emet {date}",
   "components.RequestEta.cinemas": "Als cinemes {date}",
   "components.RequestEta.details": "Trobat — obtenint els detalls del torrent",

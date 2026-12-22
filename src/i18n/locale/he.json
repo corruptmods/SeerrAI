@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "הפעל התראות כדי לקבל עדכון",
   "components.RequestButton.notifyingme": "תקבל התראה",
   "components.RequestButton.notifyme": "עדכן אותי כשזמין",
+  "components.RequestButton.notifymeShort": "עדכן אותי",
+  "components.RequestButton.notifyingmeShort": "נעדכן אותך",
   "components.RequestEta.airs": "הפרק המבוקש הבא ישודר {date}",
   "components.RequestEta.cinemas": "בבתי הקולנוע {date}",
   "components.RequestEta.details": "נמצא — מקבל את פרטי הטורנט",

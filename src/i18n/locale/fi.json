@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Ota ilmoitukset käyttöön saadaksesi ilmoituksen",
   "components.RequestButton.notifyingme": "Saat ilmoituksen",
   "components.RequestButton.notifyme": "Ilmoita, kun saatavilla",
+  "components.RequestButton.notifymeShort": "Ilmoita",
+  "components.RequestButton.notifyingmeShort": "Ilmoitamme",
   "components.RequestEta.airs": "Seuraava pyydetty jakso esitetään {date}",
   "components.RequestEta.cinemas": "Elokuvateattereissa {date}",
   "components.RequestEta.details": "Löytyi — haetaan torrentin tietoja",

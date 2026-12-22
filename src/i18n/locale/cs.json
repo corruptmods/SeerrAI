@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Zapněte oznámení, abyste dostali upozornění",
   "components.RequestButton.notifyingme": "Dostanete upozornění",
   "components.RequestButton.notifyme": "Upozornit mě, až bude dostupné",
+  "components.RequestButton.notifymeShort": "Upozornit",
+  "components.RequestButton.notifyingmeShort": "Upozorníme",
   "components.RequestEta.airs": "Další epizoda, o kterou jste žádali, se vysílá {date}",
   "components.RequestEta.cinemas": "V kinech {date}",
   "components.RequestEta.details": "Nalezeno — načítají se údaje torrentu",

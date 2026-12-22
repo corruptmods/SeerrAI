@@ -2858,6 +2858,8 @@
   "components.RequestButton.enablenotifications": "Включите уведомления, чтобы получить оповещение",
   "components.RequestButton.notifyingme": "Вы получите уведомление",
   "components.RequestButton.notifyme": "Уведомить, когда будет доступно",
+  "components.RequestButton.notifymeShort": "Уведомить",
+  "components.RequestButton.notifyingmeShort": "Уведомим",
   "components.RequestEta.airs": "Следующий запрошенный эпизод выйдет {date}",
   "components.RequestEta.cinemas": "В кинотеатрах {date}",
   "components.RequestEta.details": "Найдено — получение данных торрента",

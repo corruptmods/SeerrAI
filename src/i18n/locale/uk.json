@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Увімкніть сповіщення, щоб отримати повідомлення",
   "components.RequestButton.notifyingme": "Ви отримаєте сповіщення",
   "components.RequestButton.notifyme": "Повідомити, коли буде доступно",
+  "components.RequestButton.notifymeShort": "Повідомити",
+  "components.RequestButton.notifyingmeShort": "Сповістимо",
   "components.RequestEta.airs": "Наступний запитаний епізод виходить {date}",
   "components.RequestEta.cinemas": "У кінотеатрах {date}",
   "components.RequestEta.details": "Знайдено — отримуємо дані торрента",

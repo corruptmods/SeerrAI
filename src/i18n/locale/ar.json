@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "فعّل الإشعارات لتصلك التنبيهات",
   "components.RequestButton.notifyingme": "سيصلك إشعار",
   "components.RequestButton.notifyme": "أعلمني عند توفره",
+  "components.RequestButton.notifymeShort": "أعلمني",
+  "components.RequestButton.notifyingmeShort": "سنُعلمك",
   "components.RequestEta.airs": "تُعرض الحلقة المطلوبة التالية {date}",
   "components.RequestEta.cinemas": "في دور السينما {date}",
   "components.RequestEta.details": "عُثر عليه — جارٍ جلب تفاصيل التورنت",

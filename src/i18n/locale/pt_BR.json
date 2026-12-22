@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Ative as notificações para ser avisado",
   "components.RequestButton.notifyingme": "Você será notificado",
   "components.RequestButton.notifyme": "Avise-me quando estiver disponível",
+  "components.RequestButton.notifymeShort": "Avise-me",
+  "components.RequestButton.notifyingmeShort": "Vamos avisar",
   "components.RequestEta.airs": "O próximo episódio solicitado vai ao ar em {date}",
   "components.RequestEta.cinemas": "Nos cinemas em {date}",
   "components.RequestEta.details": "Encontrado — obtendo os detalhes do torrent",

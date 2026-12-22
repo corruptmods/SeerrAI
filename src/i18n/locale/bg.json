@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Включете известията, за да бъдете уведомени",
   "components.RequestButton.notifyingme": "Ще бъдете уведомени",
   "components.RequestButton.notifyme": "Уведоми ме, когато е налично",
+  "components.RequestButton.notifymeShort": "Уведоми ме",
+  "components.RequestButton.notifyingmeShort": "Следите",
   "components.RequestEta.airs": "Следващият заявен епизод се излъчва {date}",
   "components.RequestEta.cinemas": "В кината {date}",
   "components.RequestEta.details": "Намерено — получават се данните за торента",

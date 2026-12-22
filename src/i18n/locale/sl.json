@@ -2830,6 +2830,8 @@
   "components.RequestButton.enablenotifications": "Omogočite obvestila, da boste obveščeni",
   "components.RequestButton.notifyingme": "Obveščeni boste",
   "components.RequestButton.notifyme": "Obvesti me, ko bo na voljo",
+  "components.RequestButton.notifymeShort": "Obvesti me",
+  "components.RequestButton.notifyingmeShort": "Obvestimo",
   "components.RequestEta.airs": "Naslednja zahtevana epizoda bo predvajana {date}",
   "components.RequestEta.cinemas": "V kinematografih {date}",
   "components.RequestEta.details": "Najdeno – pridobivanje podrobnosti torrenta",

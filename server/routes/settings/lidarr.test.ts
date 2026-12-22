@@ -325,7 +325,14 @@ describe('music settings', () => {
     await call('POST', '/settings/music', { musicbrainzUrl: '' });
     assert.equal(getSettings().music.deezer, false);
 
+    // Nor may an old key that couldn't be decrypted come back.
+    const forget = mock.method(getSettings(), 'forgetUnreadable');
     await call('POST', '/settings/music', { removeTheAudioDbApiKey: true });
+    assert.deepEqual(
+      forget.mock.calls.map((made) => made.arguments),
+      [['music.theAudioDbApiKey']]
+    );
+    forget.mock.restore();
     assert.equal(getSettings().music.theAudioDbApiKey, '');
     assert.equal(
       (await call('GET', '/settings/music')).body[

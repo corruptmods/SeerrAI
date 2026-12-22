@@ -118,6 +118,9 @@ musicSettingsRoutes.post('/', async (req, res, next) => {
     // Set separately, in Settings → Services.
     soulseek: saved.soulseek,
   };
+  if (body.removeTheAudioDbApiKey) {
+    settings.forgetUnreadable('music.theAudioDbApiKey');
+  }
   await settings.save();
   return res.status(200).json(shown(settings.music));
 });

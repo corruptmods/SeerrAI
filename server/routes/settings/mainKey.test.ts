@@ -8,6 +8,7 @@ import { setupTestDb } from '@server/test/db';
 import express from 'express';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
@@ -141,17 +142,18 @@ describe('saving the main settings', () => {
 
 describe('the logs page', () => {
   it('skips a line cut short, rather than showing nothing', async () => {
-    const dir = path.join(process.env.CONFIG_DIRECTORY as string, 'logs');
-    await fs.mkdir(dir, { recursive: true });
-    const file = path.join(dir, '.machinelogs.json');
-    const before = await fs.readFile(file, 'utf-8').catch(() => undefined);
+    // Its own config directory, whether or not the run has one set.
+    const before = process.env.CONFIG_DIRECTORY;
+    const config = await fs.mkdtemp(path.join(os.tmpdir(), 'seerr-logs-'));
+    process.env.CONFIG_DIRECTORY = config;
     const line = (message: string) =>
       JSON.stringify({ level: 'info', label: 'Server', message });
-    await fs.writeFile(
-      file,
-      `${line('Glasswing')}\n{"level":"info","mess\n${line('Lantern Song')}\n`
-    );
     try {
+      await fs.mkdir(path.join(config, 'logs'));
+      await fs.writeFile(
+        path.join(config, 'logs', '.machinelogs.json'),
+        `${line('Glasswing')}\n{"level":"info","mess\n${line('Lantern Song')}\n`
+      );
       const res = await request(app).get('/api/v1/settings/logs').set(as(1));
       assert.equal(res.status, 200);
       assert.deepEqual(
@@ -159,9 +161,12 @@ describe('the logs page', () => {
         ['Lantern Song', 'Glasswing']
       );
     } finally {
-      await (before === undefined
-        ? fs.rm(file, { force: true })
-        : fs.writeFile(file, before));
+      if (before === undefined) {
+        delete process.env.CONFIG_DIRECTORY;
+      } else {
+        process.env.CONFIG_DIRECTORY = before;
+      }
+      await fs.rm(config, { recursive: true, force: true });
     }
   });
 });

@@ -670,8 +670,26 @@ ul.cards-horizontal {
   @apply relative mt-6 mb-4 flex;
 }
 
-/* Behind the words on the home page's big title: from the side, or from below
- * on a phone. */
+/* As far from the search bar, whose border is 1px into the page, as the first
+ * row's name is from it. */
+.spotlight-frame {
+  margin-top: calc(1.5rem + 1px);
+}
+
+/* How long each title stays: its dot fills up, then the next one comes. With
+ * reduced motion it stays full, and nothing changes by itself. */
+@media (prefers-reduced-motion: no-preference) {
+  .spotlight-timer {
+    animation: spotlight-timer 6s linear both;
+  }
+}
+
+@keyframes spotlight-timer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
 /* Swiped sideways between titles (useSwipe); up and down still scrolls. */
 .spotlight {
   touch-action: pan-y pinch-zoom;
@@ -697,6 +715,8 @@ ul.cards-horizontal {
   transition: transform 250ms ease-out;
 }
 
+/* Behind the words on the home page's big title: from the side, or from below
+ * on a phone. */
 .spotlight-shade {
   background: linear-gradient(
     0deg,
@@ -1850,6 +1870,10 @@ input[type='range']::-moz-range-thumb {
 
 :root[data-spacing='compact'] .slider-header {
   @apply mt-4 mb-2;
+}
+
+:root[data-spacing='compact'] .spotlight-frame {
+  margin-top: calc(1rem + 1px);
 }
 
 :root[data-spacing='compact'] .sidebar nav > * + * {

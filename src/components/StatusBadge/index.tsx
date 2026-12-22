@@ -69,6 +69,8 @@ interface StatusBadgeProps {
   artistId?: string;
   title?: string | string[];
   statusLabelOverride?: string;
+  /** The size and shape of a Button, where one would otherwise be. */
+  asButton?: boolean;
 }
 
 const StatusBadge = ({
@@ -83,6 +85,7 @@ const StatusBadge = ({
   artistId,
   title,
   statusLabelOverride,
+  asButton = false,
 }: StatusBadgeProps) => {
   const intl = useIntl();
   const { user, hasPermission } = useUser();
@@ -285,6 +288,7 @@ const StatusBadge = ({
     const badge = (
       <Badge
         badgeType={badgeType}
+        asButton={asButton}
         href={
           tapForDetails
             ? undefined
@@ -297,11 +301,11 @@ const StatusBadge = ({
         className={`${
           inProgress &&
           'relative bg-gray-700/80! px-0! text-strong! hover:bg-gray-700!'
-        } max-w-full min-w-0 overflow-hidden`}
+        }${asButton ? '' : 'min-w-0'} max-w-full overflow-hidden`}
       >
         {inProgress && badgeDownloadProgress}
         <div
-          className={`relative z-20 flex min-w-0 items-center ${inProgress && 'px-2'}`}
+          className={`relative z-20 flex min-w-0 items-center ${inProgress && (asButton ? 'px-4' : 'px-2')}`}
         >
           <span className="truncate">
             {intl.formatMessage(is4k ? messages.status4k : messages.status, {
@@ -345,7 +349,9 @@ const StatusBadge = ({
         {tapForDetails ? (
           <button
             type="button"
-            className="rounded-full"
+            className={
+              asButton ? 'max-w-full min-w-0 rounded-md' : 'rounded-full'
+            }
             aria-label={intl.formatMessage(messages.showDownload, {
               status: downloadLabel,
             })}
@@ -381,7 +387,7 @@ const StatusBadge = ({
     case MediaStatus.PENDING:
       return (
         <Tooltip content={mediaLinkDescription}>
-          <Badge badgeType="warning" href={mediaLink}>
+          <Badge badgeType="warning" asButton={asButton} href={mediaLink}>
             {intl.formatMessage(is4k ? messages.status4k : messages.status, {
               status: intl.formatMessage(globalMessages.pending),
             })}
@@ -392,7 +398,7 @@ const StatusBadge = ({
     case MediaStatus.BLOCKLISTED:
       return (
         <Tooltip content={mediaLinkDescription}>
-          <Badge badgeType="danger" href={mediaLink}>
+          <Badge badgeType="danger" asButton={asButton} href={mediaLink}>
             {intl.formatMessage(is4k ? messages.status4k : messages.status, {
               status:
                 statusLabelOverride ??

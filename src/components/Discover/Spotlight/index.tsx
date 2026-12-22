@@ -21,7 +21,7 @@ import type {
 } from '@server/models/Search';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
@@ -40,11 +40,8 @@ const titleSize = (name: string) =>
       ? 'text-2xl sm:text-3xl'
       : 'text-3xl sm:text-4xl';
 
-/** How long each title stays before the next. */
-const TURN_MS = 6_000;
-
 const FRAME =
-  'relative mt-2 h-[20.5rem] overflow-hidden rounded-2xl ring-1 ring-subtle sm:h-[18.75rem]';
+  'spotlight-frame relative h-[20.5rem] overflow-hidden rounded-2xl ring-1 ring-subtle sm:h-[18.75rem]';
 
 type Title = MovieResult | TvResult;
 
@@ -123,7 +120,7 @@ const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
         draggable={false}
       />
       <div className="spotlight-shade absolute inset-0" aria-hidden="true" />
-      <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
+      <div className="absolute inset-x-0 bottom-0 p-5 pb-8 sm:p-8">
         <div className="max-w-xl min-w-0">
           <p className="text-xs font-semibold tracking-wider text-default uppercase">
             {intl.formatMessage(messages.trendingNow)}
@@ -150,14 +147,19 @@ const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
               {title.overview}
             </p>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="mt-4 flex items-center gap-2 sm:gap-2.5">
             {requestable ? (
-              <Button buttonType="primary" onClick={onRequest}>
+              <Button
+                buttonType="primary"
+                className="min-w-30"
+                onClick={onRequest}
+              >
                 <ArrowDownTrayIcon />
                 <span>{intl.formatMessage(globalMessages.request)}</span>
               </Button>
             ) : (
               <StatusBadge
+                asButton
                 status={status}
                 downloadItem={downloads}
                 inProgress={downloads.length > 0}
@@ -171,7 +173,7 @@ const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
               passHref
               legacyBehavior
             >
-              <Button as="a">
+              <Button as="a" className="flex-none">
                 <span>{intl.formatMessage(messages.details)}</span>
               </Button>
             </Link>
@@ -213,21 +215,6 @@ const Spotlight = () => {
 
   const turning =
     count > 1 && inView && !pointed && !focused && !swiping && !requesting;
-  useEffect(() => {
-    if (
-      !turning ||
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        setPosition((now) => now + 1);
-      }
-    }, TURN_MS);
-    return () => clearInterval(timer);
-    // Anew after each title, so one picked or swiped to stays its full time.
-  }, [turning, position]);
 
   if (!title) {
     // Its place is kept while loading, so the rows below don't move.
@@ -282,7 +269,7 @@ const Spotlight = () => {
           ) : null;
         })}
         {titles.length > 1 && (
-          <div className="spotlight-dots absolute right-5 bottom-5 z-20 flex transition-opacity sm:right-8 sm:bottom-8">
+          <div className="spotlight-dots absolute right-5 bottom-0 z-20 flex transition-opacity sm:right-8 sm:bottom-8">
             {titles.map((item, index) => (
               <button
                 key={`${item.mediaType}-${item.id}`}
@@ -295,12 +282,27 @@ const Spotlight = () => {
                 onClick={() => setPosition(index)}
               >
                 <span
-                  className={`block h-[7px] rounded-full bg-gray-100 transition-all group-focus-visible:ring-2 group-focus-visible:ring-indigo-500 sm:bg-white sm:shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${
+                  className={`block h-[7px] overflow-hidden rounded-full transition-all group-focus-visible:ring-2 group-focus-visible:ring-indigo-500 sm:shadow-[0_0_3px_rgb(0_0_0_/_0.8)] ${
                     index === current
-                      ? 'w-5'
-                      : 'w-[7px] opacity-40 group-hover:opacity-80'
+                      ? 'w-8 bg-gray-100/35 sm:bg-white/35'
+                      : 'w-[7px] bg-gray-100 opacity-40 group-hover:opacity-80 sm:bg-white'
                   }`}
-                />
+                >
+                  {index === current && (
+                    // Fills up while the title shows; full, the next one comes.
+                    // Anew for each title, so one picked or swiped to stays its
+                    // full time.
+                    <span
+                      key={position}
+                      className="spotlight-timer block h-full rounded-full bg-gray-100 sm:bg-white"
+                      style={{
+                        animationPlayState: turning ? 'running' : 'paused',
+                      }}
+                      onAnimationEnd={() => setPosition((now) => now + 1)}
+                      data-testid="spotlight-timer"
+                    />
+                  )}
+                </span>
               </button>
             ))}
           </div>

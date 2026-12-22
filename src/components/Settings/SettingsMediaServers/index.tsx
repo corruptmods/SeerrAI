@@ -10,6 +10,7 @@ import PageTitle from '@app/components/Common/PageTitle';
 import SiloLogo from '@app/components/Common/SiloLogo';
 import SlideCheckbox from '@app/components/Common/SlideCheckbox';
 import CardFooter from '@app/components/Settings/CardFooter';
+import Fade from '@app/components/Settings/SettingsMediaServers/Fade';
 import LibrarySharing from '@app/components/Settings/SettingsMediaServers/LibrarySharing';
 import { SERVER_NAMES } from '@app/components/Settings/SettingsMediaServers/names';
 import useLazyModule, { preloadModule } from '@app/hooks/useLazyModule';
@@ -18,7 +19,6 @@ import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { hasPlexReturn } from '@app/utils/plexSameTab';
-import { Transition } from '@headlessui/react';
 import {
   ArrowPathIcon,
   LinkIcon,
@@ -89,28 +89,6 @@ const ENDPOINT = '/api/v1/settings/media-servers';
 
 const loadConnect = () =>
   import('@app/components/Settings/SettingsMediaServers/ConnectModal');
-
-/** A dialog that fades in and out. */
-const Fade = ({
-  show,
-  children,
-}: {
-  show: boolean;
-  children: React.ReactNode;
-}) => (
-  <Transition
-    as="div"
-    show={show}
-    enter="transition-opacity duration-300"
-    enterFrom="opacity-0"
-    enterTo="opacity-100"
-    leave="transition-opacity duration-300"
-    leaveFrom="opacity-100"
-    leaveTo="opacity-0"
-  >
-    {children}
-  </Transition>
-);
 
 const SettingsMediaServers = () => {
   const intl = useIntl();

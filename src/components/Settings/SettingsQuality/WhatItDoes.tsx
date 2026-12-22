@@ -2,6 +2,7 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SlideOver from '@app/components/Common/SlideOver';
+import { errorOf } from '@app/components/Settings/errorOf';
 import {
   formatLabel,
   presetLabel,
@@ -137,10 +138,6 @@ interface WhatItDoesProps {
   choices: DraftChoices;
   onClose: () => void;
 }
-
-const errorOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
 
 const WhatItDoes = ({
   kind,

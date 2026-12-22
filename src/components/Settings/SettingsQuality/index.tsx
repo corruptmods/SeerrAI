@@ -15,6 +15,7 @@ import {
   presetLabel,
   profileLabel,
 } from '@app/components/Settings/SettingsQuality/labels';
+import { errorOf } from '@app/components/Settings/errorOf';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
@@ -250,10 +251,6 @@ const draftOf = (s: ServerView): Draft => ({
   requestPreset: s.requestPreset,
   animeRequestPreset: s.animeRequestPreset,
 });
-
-const errorOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
 
 const relative = (iso: string) => (
   <FormattedRelativeTime

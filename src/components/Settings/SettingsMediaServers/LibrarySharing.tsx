@@ -3,10 +3,11 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import Fade from '@app/components/Settings/SettingsMediaServers/Fade';
+import { errorOf } from '@app/components/Settings/errorOf';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import {
   ArrowPathIcon,
   ArrowUturnLeftIcon,
@@ -89,10 +90,6 @@ const messages = defineMessages(
   }
 );
 
-const errorOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
-
 const relative = (iso: string) => (
   <FormattedRelativeTime
     value={Math.floor((new Date(iso).getTime() - Date.now()) / 1000)}
@@ -106,28 +103,6 @@ interface LibrarySharingProps {
   /** Why a connected server isn't listed (Silo without the scope). */
   notes?: string[];
 }
-
-/** A dialog that fades in and out. */
-const Fade = ({
-  show,
-  children,
-}: {
-  show: boolean;
-  children: React.ReactNode;
-}) => (
-  <Transition
-    as="div"
-    show={show}
-    enter="transition-opacity duration-300"
-    enterFrom="opacity-0"
-    enterTo="opacity-100"
-    leave="transition-opacity duration-300"
-    leaveFrom="opacity-100"
-    leaveTo="opacity-0"
-  >
-    {children}
-  </Transition>
-);
 
 /**
  * Settings → Media Servers: each server's libraries, how many people have each,

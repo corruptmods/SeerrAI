@@ -77,39 +77,16 @@ const SettingsLink = ({
   );
 };
 
-const SettingsTabs = ({
-  tabType = 'default',
-  settingsRoutes,
-}: {
-  tabType?: 'default' | 'button';
-  settingsRoutes: SettingsRoute[];
-}) => {
-  const intl = useIntl();
+export const usePrefetchRoutes = (routes: string[]) => {
   const router = useRouter();
-  const { user: currentUser } = useUser();
-  // A page can have two tab sets (Settings, then a section's), so each
-  // dropdown label needs its own id.
-  const selectId = useId();
-
-  const visibleRoutes = settingsRoutes.filter(
-    (route) =>
-      !route.hidden &&
-      (!route.requiredPermission ||
-        hasPermission(
-          route.requiredPermission,
-          currentUser?.permissions ?? 0,
-          route.permissionType
-        ))
-  );
-
   /*
-   * Prefetch the other visible sections' code once this one settles (over
-   * half a megabyte for Services). Links prefetch themselves, but on a phone
-   * these tabs are a dropdown. Next.js only downloads, and the service worker
+   * Prefetch the other sections' code once this one settles (over
+   * half a megabyte for Services). Links on screen prefetch themselves, but on a
+   * phone these are a dropdown or a page away. Next.js only downloads, and the service worker
    * keeps it across restarts, so this costs once per update. One page at a
    * time after a pause; stops on unmount.
    */
-  const visiblePaths = visibleRoutes.map((route) => route.route).join('|');
+  const visiblePaths = routes.join('|');
 
   useEffect(() => {
     if (!visiblePaths) {
@@ -137,6 +114,34 @@ const SettingsTabs = ({
     // The router object changes on every navigation; the list does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visiblePaths]);
+};
+
+const SettingsTabs = ({
+  tabType = 'default',
+  settingsRoutes,
+}: {
+  tabType?: 'default' | 'button';
+  settingsRoutes: SettingsRoute[];
+}) => {
+  const intl = useIntl();
+  const router = useRouter();
+  const { user: currentUser } = useUser();
+  // A page can have two tab sets (Settings, then a section's), so each
+  // dropdown label needs its own id.
+  const selectId = useId();
+
+  const visibleRoutes = settingsRoutes.filter(
+    (route) =>
+      !route.hidden &&
+      (!route.requiredPermission ||
+        hasPermission(
+          route.requiredPermission,
+          currentUser?.permissions ?? 0,
+          route.permissionType
+        ))
+  );
+
+  usePrefetchRoutes(visibleRoutes.map((route) => route.route));
 
   return (
     <>

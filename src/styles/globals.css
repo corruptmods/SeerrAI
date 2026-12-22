@@ -1407,6 +1407,208 @@ input[type='range']::-moz-range-thumb {
 }
 
 /*
+ * Settings pages (SettingsLayout, UserSettings): rows in cards, the label on
+ * the left and its control on the right, checkboxes drawn as switches. A page
+ * groups its rows with SettingsGroup; rows outside one that follow each other
+ * make a card of their own.
+ */
+[data-seerr='settings'] {
+  @apply max-w-[51.25rem] text-sm;
+}
+
+[data-seerr='settings'] > .section,
+[data-seerr='settings'] .section .section {
+  @apply mt-0;
+}
+
+.settings-group {
+  @apply mt-7;
+}
+
+.settings-group-header {
+  @apply mb-2 flex items-center justify-between gap-4;
+}
+
+.settings-group-title {
+  @apply text-[0.9375rem] font-semibold text-strong;
+  line-height: 1.375rem;
+}
+
+.settings-group-description {
+  @apply text-[0.8125rem] text-muted;
+}
+
+.settings-card > * + *,
+.settings-more-rows > * + * {
+  @apply border-t border-subtle/70;
+}
+
+.settings-card {
+  @apply rounded-xl border border-subtle bg-surface/55;
+}
+
+.settings-more-rows {
+  @apply border-t border-subtle/70 bg-page/40 pl-3 sm:pl-4;
+}
+
+.settings-more-plain {
+  @apply border-t border-subtle/70 bg-page/40 px-4 py-4;
+}
+
+.settings-card > :first-child,
+.settings-card > :first-child > :first-child > .settings-row {
+  @apply rounded-t-xl;
+}
+
+.settings-card > :last-child {
+  @apply rounded-b-xl;
+}
+
+.settings-row {
+  @apply flex w-full min-w-0 items-center gap-4 px-4 py-3 text-left sm:px-[1.125rem];
+  min-height: 3.375rem;
+}
+
+.settings-row-open {
+  @apply cursor-pointer transition-colors hover:bg-surface-raised/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset;
+}
+
+.settings-row-text {
+  @apply block min-w-0 flex-1;
+}
+
+.settings-row .settings-row-title,
+.settings-tile .settings-row-title {
+  @apply block font-medium break-words whitespace-normal text-gray-100;
+}
+
+.settings-row .settings-row-description,
+.settings-tile .settings-row-description {
+  @apply block text-[0.8125rem] font-normal break-words whitespace-normal text-muted;
+}
+
+.settings-row-end {
+  @apply flex flex-none items-center gap-3;
+}
+
+.settings-row-chevron {
+  @apply h-4 w-4 flex-none text-gray-500 transition-transform;
+}
+
+.settings-logo {
+  @apply h-7 w-7 flex-none object-contain;
+}
+
+.settings-tile {
+  @apply flex items-center gap-3 rounded-xl border border-subtle px-3.5 py-2.5;
+}
+
+/* Form rows. */
+[data-seerr='settings'] .form-row {
+  @apply mt-0 flex max-w-none flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-[1.125rem];
+  min-height: 3.375rem;
+}
+
+[data-seerr='settings'] .form-row:not(.settings-card *, .settings-more *) {
+  @apply border-x border-t border-subtle bg-surface/55;
+}
+
+[data-seerr='settings']
+  .form-row:not(.settings-card *, .settings-more *, .form-row + .form-row) {
+  @apply mt-5 rounded-t-xl;
+}
+
+[data-seerr='settings']
+  .form-row:not(.settings-card *, .settings-more *, :has(+ .form-row)) {
+  @apply rounded-b-xl border-b;
+}
+
+[data-seerr='settings'] .form-row > label,
+[data-seerr='settings'] .form-row > .group-label,
+[data-seerr='settings'] .form-row > .text-label {
+  @apply mt-0 mb-0 min-w-0 flex-1 font-medium text-gray-100;
+}
+
+[data-seerr='settings'] .form-row .label-tip {
+  @apply text-[0.8125rem] font-normal text-muted;
+}
+
+[data-seerr='settings'] .form-row > .form-input-area {
+  @apply w-full min-w-0 flex-none sm:w-[17rem];
+}
+
+[data-seerr='settings'] .form-input-field {
+  @apply max-w-none;
+}
+
+/* A switch keeps to the end of its row, on a phone too. */
+[data-seerr='settings']
+  .form-row:has(> .form-input-area > input[type='checkbox']:only-child) {
+  @apply flex-nowrap;
+
+  & > .form-input-area {
+    @apply flex w-auto justify-end;
+  }
+}
+
+/* What needs the whole width goes under its label: long text, lists. */
+[data-seerr='settings'] .form-row.form-row-wide,
+[data-seerr='settings'] .form-row:has(textarea),
+[data-seerr='settings']
+  .form-row:has(> .form-input-area input[type='checkbox'] ~ *),
+[data-seerr='settings'] .form-row:has(> .form-input-area > .max-w-lg) {
+  @apply block;
+
+  & > .form-input-area {
+    @apply mt-2.5 w-full;
+  }
+}
+
+[data-seerr='settings'] input.short,
+[data-seerr='settings'] select.short {
+  @apply flex-none sm:ml-auto;
+}
+
+[data-seerr='settings'] input[type='text'],
+[data-seerr='settings'] input[type='password'],
+[data-seerr='settings'] input[type='email'],
+[data-seerr='settings'] input[type='url'],
+[data-seerr='settings'] input[type='number'],
+[data-seerr='settings'] select,
+[data-seerr='settings'] textarea {
+  @apply rounded-lg;
+}
+
+[data-seerr='settings'] .rounded-l-only {
+  @apply rounded-r-none;
+}
+
+[data-seerr='settings'] .rounded-r-only {
+  @apply rounded-l-none;
+}
+
+/* Switches. Tick boxes in a table pick its rows, so they stay as they are. */
+[data-seerr='settings'] input[type='checkbox']:not(table *) {
+  @apply h-6 w-10 flex-none cursor-pointer rounded-full border-0 bg-gray-600 disabled:cursor-not-allowed disabled:opacity-45;
+  background-image: radial-gradient(
+    circle closest-side,
+    white 94%,
+    transparent 100%
+  );
+  background-size: 18px 18px;
+  background-position: 3px center;
+  background-repeat: no-repeat;
+  transition:
+    background-position 0.15s ease-in-out,
+    background-color 0.15s ease-in-out;
+
+  &:checked {
+    @apply bg-accent;
+    background-position: calc(100% - 3px) center;
+  }
+}
+
+/*
  * Compact spacing (Profile → Settings → Appearance): less room between
  * rows, cards, form fields and menu items, so more fits on the screen.
  */
@@ -1416,6 +1618,16 @@ input[type='range']::-moz-range-thumb {
 
 :root[data-spacing='compact'] .form-row {
   @apply mt-3 sm:mt-3;
+}
+
+:root[data-spacing='compact'] [data-seerr='settings'] .form-row,
+:root[data-spacing='compact'] .settings-row {
+  @apply py-2;
+  min-height: 2.75rem;
+}
+
+:root[data-spacing='compact'] .settings-group {
+  @apply mt-5;
 }
 
 :root[data-spacing='compact'] ul.cards-vertical,

@@ -4,10 +4,13 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import LanguageSelector from '@app/components/LanguageSelector';
 import RegionSelector from '@app/components/RegionSelector';
 import CopyButton from '@app/components/Settings/CopyButton';
-import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import { availableLanguages } from '@app/context/LanguageContext';
 import { isStatusKey } from '@app/hooks/useAppStatus';
 import useLocale from '@app/hooks/useLocale';
@@ -34,63 +37,74 @@ import * as Yup from 'yup';
 
 const messages = defineMessages('components.Settings.SettingsMain', {
   general: 'General',
-  generalsettings: 'General Settings',
-  generalsettingsDescription:
-    'Configure global and default settings for Seerr AI.',
-  apikey: 'API Key',
+  generalsettings: 'General',
+  generalsettingsDescription: 'The basics, and what people see in Discover.',
+  apikey: 'API key',
+  apikeyTip: 'For apps and scripts',
   apikeyCopied: 'Copied API key to clipboard.',
   regenerateApiKey: 'Regenerate API Key',
-  applicationTitle: 'Application Title',
-  applicationurl: 'Application URL',
-  discoverRegion: 'Discover Region',
-  discoverRegionTip: 'Filter content by regional availability',
-  originallanguage: 'Discover Language',
-  originallanguageTip: 'Filter content by original language',
-  blocklistRegion: 'Blocklist Region',
+  applicationTitle: 'Title',
+  applicationurl: 'Address',
+  applicationurlTip: 'The link people open, used in notifications',
+  discoverRegion: 'Region',
+  discoverRegionTip: 'Show only titles available there',
+  originallanguage: 'Original language',
+  originallanguageTip: 'Show only titles made in these languages',
+  blocklistRegion: 'Region',
   blocklistRegionTip:
-    'Region used when scanning for blocklisted content. Separate from the Discover region.',
-  blocklistLanguage: 'Blocklist Language',
+    'Only looks for titles available there. Separate from Discover’s.',
+  blocklistLanguage: 'Language',
   blocklistLanguageTip:
-    'Language used when scanning for blocklisted content. Separate from the Discover language.',
-  blocklistedTags: 'Blocklist Content with Tags',
+    'Only looks for titles in these languages. Separate from Discover’s.',
+  blocklistedTags: 'Tags',
   blocklistedTagsTip:
     'Automatically blocklist titles with these tags ("Process Blocklisted Tags" job)',
-  blocklistedTagsLimit: 'Limit Content Blocklisted per Tag',
+  blocklistedTagsLimit: 'Pages per tag',
   blocklistedTagsLimitTip:
     'How many pages per sort the "Process Blocklisted Tags" job blocklists. More pages are more thorough but use more space.',
-  streamingRegion: 'Streaming Region',
-  streamingRegionTip: 'Show streaming sites by regional availability',
-  hideBlocklisted: 'Hide Blocklisted Items',
-  hideBlocklistedTip:
-    'Hide blocklisted titles from Discover, even for people with "Manage Blocklist"',
+  streamingRegion: 'Streaming region',
+  streamingRegionTip: 'Which streaming services are shown',
+  hideBlocklisted: 'Hide blocklisted titles',
+  hideBlocklistedTip: 'Even for people who manage the blocklist',
   toastApiKeySuccess: 'New API key generated successfully!',
   toastApiKeyFailure: 'Something went wrong while generating a new API key.',
   toastSettingsSuccess: 'Settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
-  hideAvailable: 'Hide Available Media',
-  hideAvailableTip: 'Hide available titles from Discover, not from search',
-  hideRequested: 'Hide Requested Media',
-  hideRequestedTip: 'Hide requested titles from Discover, not from search',
-  limitToLibraries: 'Show People Only What Their Libraries Hold',
+  hideAvailable: 'Hide titles that are available',
+  hideAvailableTip: 'Search still finds them',
+  hideRequested: 'Hide titles already requested',
+  hideRequestedTip: 'Search still finds them',
+  limitToLibraries: 'Follow each person’s libraries',
   limitToLibrariesTip:
-    'Recently Added, availability and play links follow each person’s media server libraries. Admins and people who manage requests or users see everything.',
-  cacheImages: 'Enable Image Caching',
+    'Show people only what their media server shares with them. Admins and people who manage requests or users see everything.',
+  cacheImages: 'Keep images on this server',
   cacheImagesTip:
-    'Save outside images on this server. Needs a lot of disk space.',
-  imageCacheMaxMb: 'Image Cache Size Limit',
+    'Saves posters and pictures here instead of loading them from outside. Needs disk space.',
+  imageCacheMaxMb: 'Space for images',
   imageCacheMaxMbTip:
     'In MB. Past this, the least recently viewed images go first.',
   validationImageCacheMaxMb: 'Must be a whole number of MB, at least {min}',
   validationApplicationTitle: 'You must provide an application title',
   validationApplicationUrl: 'You must provide a valid URL',
   validationApplicationUrlTrailingSlash: 'URL must not end in a trailing slash',
-  partialRequestsEnabled: 'Allow Partial Series Requests',
-  enableSpecialEpisodes: 'Allow Special Episodes Requests',
-  locale: 'Display Language',
+  partialRequestsEnabled: 'Partial series',
+  partialRequestsEnabledTip: 'People can pick single seasons',
+  enableSpecialEpisodes: 'Special episodes',
+  locale: 'Display language',
   youtubeUrl: 'YouTube URL',
   youtubeUrlTip: 'For a self-hosted YouTube instance',
-  versionCheck: 'Version Check',
-  versionCheckTip: 'Automatically check for new versions on GitHub.',
+  versionCheck: 'Check for new versions',
+  versionCheckTip: 'Looks on GitHub',
+  groupApplication: 'Application',
+  groupDiscover: 'Discover',
+  groupRequests: 'Requests',
+  blocklistByTag: 'Blocklist by tag',
+  tagCount: '{count, plural, =0 {No tags} one {# tag} other {# tags}}',
+  everyRegion: 'all regions and languages',
+  someRegions: 'some regions or languages',
+  imagesAndTrailers: 'Images and trailers',
+  imagesAndTrailersNow:
+    '{caching, select, on {Images kept here} other {Images loaded from outside}} · {youtube}',
   validationUrl: 'You must provide a valid URL',
 });
 
@@ -187,7 +201,7 @@ const SettingsMain = () => {
           intl.formatMessage(globalMessages.settings),
         ]}
       />
-      <div className="mb-6">
+      <div>
         <h3 className="heading">
           {intl.formatMessage(messages.generalsettings)}
         </h3>
@@ -195,97 +209,167 @@ const SettingsMain = () => {
           {intl.formatMessage(messages.generalsettingsDescription)}
         </p>
       </div>
-      <div className="section">
-        <Formik
-          initialValues={{
-            applicationTitle: data?.applicationTitle,
-            applicationUrl: data?.applicationUrl,
-            hideAvailable: data?.hideAvailable,
-            hideBlocklisted: data?.hideBlocklisted,
-            hideRequested: data?.hideRequested,
-            limitToLibraries: data?.limitToLibraries,
-            locale: data?.locale ?? 'en',
-            discoverRegion: data?.discoverRegion,
-            originalLanguage: data?.originalLanguage,
-            streamingRegion: data?.streamingRegion || 'US',
-            blocklistRegion: data?.blocklistRegion || '',
-            blocklistLanguage: data?.blocklistLanguage || '',
-            blocklistedTags: data?.blocklistedTags,
-            blocklistedTagsLimit: data?.blocklistedTagsLimit ?? 50,
-            partialRequestsEnabled: data?.partialRequestsEnabled,
-            enableSpecialEpisodes: data?.enableSpecialEpisodes,
-            cacheImages: data?.cacheImages,
-            imageCacheMaxMb:
-              data?.imageCacheMaxMb ?? DEFAULT_IMAGE_CACHE_MAX_MB,
-            youtubeUrl: data?.youtubeUrl,
-            versionCheck: data?.versionCheck,
-          }}
-          enableReinitialize
-          validationSchema={MainSettingsSchema}
-          onSubmit={async (values) => {
-            try {
-              await axios.post('/api/v1/settings/main', {
-                applicationTitle: values.applicationTitle,
-                applicationUrl: values.applicationUrl,
-                hideAvailable: values.hideAvailable,
-                hideBlocklisted: values.hideBlocklisted,
-                hideRequested: values.hideRequested,
-                limitToLibraries: values.limitToLibraries,
-                locale: values.locale,
-                discoverRegion: values.discoverRegion,
-                streamingRegion: values.streamingRegion,
-                originalLanguage: values.originalLanguage,
-                blocklistRegion: values.blocklistRegion,
-                blocklistLanguage: values.blocklistLanguage,
-                blocklistedTags: values.blocklistedTags,
-                blocklistedTagsLimit: values.blocklistedTagsLimit,
-                partialRequestsEnabled: values.partialRequestsEnabled,
-                enableSpecialEpisodes: values.enableSpecialEpisodes,
-                cacheImages: values.cacheImages,
-                imageCacheMaxMb: Number(values.imageCacheMaxMb),
-                youtubeUrl: values.youtubeUrl,
-                versionCheck: values?.versionCheck,
-              });
-              mutate('/api/v1/settings/public');
-              mutate(isStatusKey);
+      <Formik
+        initialValues={{
+          applicationTitle: data?.applicationTitle,
+          applicationUrl: data?.applicationUrl,
+          hideAvailable: data?.hideAvailable,
+          hideBlocklisted: data?.hideBlocklisted,
+          hideRequested: data?.hideRequested,
+          limitToLibraries: data?.limitToLibraries,
+          locale: data?.locale ?? 'en',
+          discoverRegion: data?.discoverRegion,
+          originalLanguage: data?.originalLanguage,
+          streamingRegion: data?.streamingRegion || 'US',
+          blocklistRegion: data?.blocklistRegion || '',
+          blocklistLanguage: data?.blocklistLanguage || '',
+          blocklistedTags: data?.blocklistedTags,
+          blocklistedTagsLimit: data?.blocklistedTagsLimit ?? 50,
+          partialRequestsEnabled: data?.partialRequestsEnabled,
+          enableSpecialEpisodes: data?.enableSpecialEpisodes,
+          cacheImages: data?.cacheImages,
+          imageCacheMaxMb: data?.imageCacheMaxMb ?? DEFAULT_IMAGE_CACHE_MAX_MB,
+          youtubeUrl: data?.youtubeUrl,
+          versionCheck: data?.versionCheck,
+        }}
+        enableReinitialize
+        validationSchema={MainSettingsSchema}
+        onSubmit={async (values) => {
+          try {
+            await axios.post('/api/v1/settings/main', {
+              applicationTitle: values.applicationTitle,
+              applicationUrl: values.applicationUrl,
+              hideAvailable: values.hideAvailable,
+              hideBlocklisted: values.hideBlocklisted,
+              hideRequested: values.hideRequested,
+              limitToLibraries: values.limitToLibraries,
+              locale: values.locale,
+              discoverRegion: values.discoverRegion,
+              streamingRegion: values.streamingRegion,
+              originalLanguage: values.originalLanguage,
+              blocklistRegion: values.blocklistRegion,
+              blocklistLanguage: values.blocklistLanguage,
+              blocklistedTags: values.blocklistedTags,
+              blocklistedTagsLimit: values.blocklistedTagsLimit,
+              partialRequestsEnabled: values.partialRequestsEnabled,
+              enableSpecialEpisodes: values.enableSpecialEpisodes,
+              cacheImages: values.cacheImages,
+              imageCacheMaxMb: Number(values.imageCacheMaxMb),
+              youtubeUrl: values.youtubeUrl,
+              versionCheck: values?.versionCheck,
+            });
+            mutate('/api/v1/settings/public');
+            mutate(isStatusKey);
 
-              if (setLocale) {
-                setLocale(
-                  (userData?.locale
-                    ? userData.locale
-                    : values.locale) as AvailableLocale
-                );
-              }
-
-              addToast(intl.formatMessage(messages.toastSettingsSuccess), {
-                autoDismiss: true,
-                appearance: 'success',
-              });
-            } catch {
-              addToast(intl.formatMessage(messages.toastSettingsFailure), {
-                autoDismiss: true,
-                appearance: 'error',
-              });
-            } finally {
-              revalidate();
+            if (setLocale) {
+              setLocale(
+                (userData?.locale
+                  ? userData.locale
+                  : values.locale) as AvailableLocale
+              );
             }
-          }}
-        >
-          {({
-            errors,
-            touched,
-            isSubmitting,
-            isValid,
-            values,
-            setFieldValue,
-          }) => {
-            return (
-              <Form className="section" data-testid="settings-main-form">
+
+            addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+              autoDismiss: true,
+              appearance: 'success',
+            });
+          } catch {
+            addToast(intl.formatMessage(messages.toastSettingsFailure), {
+              autoDismiss: true,
+              appearance: 'error',
+            });
+          } finally {
+            revalidate();
+          }
+        }}
+      >
+        {({
+          errors,
+          touched,
+          isSubmitting,
+          isValid,
+          values,
+          setFieldValue,
+        }) => {
+          return (
+            <Form data-testid="settings-main-form">
+              <SettingsGroup
+                title={intl.formatMessage(messages.groupApplication)}
+              >
+                <div className="form-row">
+                  <label htmlFor="applicationTitle" className="text-label">
+                    {intl.formatMessage(messages.applicationTitle)}
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field
+                        id="applicationTitle"
+                        name="applicationTitle"
+                        type="text"
+                      />
+                    </div>
+                    {errors.applicationTitle &&
+                      touched.applicationTitle &&
+                      typeof errors.applicationTitle === 'string' && (
+                        <div className="error">{errors.applicationTitle}</div>
+                      )}
+                  </div>
+                </div>
+                <div className="form-row">
+                  <label htmlFor="applicationUrl" className="text-label">
+                    {intl.formatMessage(messages.applicationurl)}
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.applicationurlTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field
+                        id="applicationUrl"
+                        name="applicationUrl"
+                        type="text"
+                        inputMode="url"
+                      />
+                    </div>
+                    {errors.applicationUrl &&
+                      touched.applicationUrl &&
+                      typeof errors.applicationUrl === 'string' && (
+                        <div className="error">{errors.applicationUrl}</div>
+                      )}
+                  </div>
+                </div>
+                <div className="form-row">
+                  <label htmlFor="locale" className="text-label">
+                    {intl.formatMessage(messages.locale)}
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <Field as="select" id="locale" name="locale">
+                        {(
+                          Object.keys(
+                            availableLanguages
+                          ) as (keyof typeof availableLanguages)[]
+                        ).map((key) => (
+                          <option
+                            key={key}
+                            value={availableLanguages[key].code}
+                            lang={availableLanguages[key].code}
+                          >
+                            {availableLanguages[key].display}
+                          </option>
+                        ))}
+                      </Field>
+                    </div>
+                  </div>
+                </div>
                 {/* The server API key acts as the owner: only theirs to see. */}
                 {currentUser?.id === 1 && (
                   <div className="form-row">
                     <label htmlFor="apiKey" className="text-label">
                       {intl.formatMessage(messages.apikey)}
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.apikeyTip)}
+                      </span>
                     </label>
                     <div className="form-input-area">
                       <div className="form-input-field">
@@ -321,115 +405,25 @@ const SettingsMain = () => {
                   </div>
                 )}
                 <div className="form-row">
-                  <label htmlFor="applicationTitle" className="text-label">
-                    {intl.formatMessage(messages.applicationTitle)}
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field
-                        id="applicationTitle"
-                        name="applicationTitle"
-                        type="text"
-                      />
-                    </div>
-                    {errors.applicationTitle &&
-                      touched.applicationTitle &&
-                      typeof errors.applicationTitle === 'string' && (
-                        <div className="error">{errors.applicationTitle}</div>
-                      )}
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="applicationUrl" className="text-label">
-                    {intl.formatMessage(messages.applicationurl)}
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field
-                        id="applicationUrl"
-                        name="applicationUrl"
-                        type="text"
-                        inputMode="url"
-                      />
-                    </div>
-                    {errors.applicationUrl &&
-                      touched.applicationUrl &&
-                      typeof errors.applicationUrl === 'string' && (
-                        <div className="error">{errors.applicationUrl}</div>
-                      )}
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="cacheImages" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.cacheImages)}
-                    </span>
-                    <SettingsBadge badgeType="experimental" />
+                  <label htmlFor="versionCheck" className="text-label">
+                    {intl.formatMessage(messages.versionCheck)}
                     <span className="label-tip">
-                      {intl.formatMessage(messages.cacheImagesTip)}
+                      {intl.formatMessage(messages.versionCheckTip)}
                     </span>
                   </label>
                   <div className="form-input-area">
                     <Field
                       type="checkbox"
-                      id="cacheImages"
-                      name="cacheImages"
+                      id="versionCheck"
+                      name="versionCheck"
                       onChange={() => {
-                        setFieldValue('cacheImages', !values.cacheImages);
+                        setFieldValue('versionCheck', !values.versionCheck);
                       }}
                     />
                   </div>
                 </div>
-                {values.cacheImages && (
-                  <div className="form-row">
-                    <label htmlFor="imageCacheMaxMb" className="text-label">
-                      {intl.formatMessage(messages.imageCacheMaxMb)}
-                      <span className="label-tip">
-                        {intl.formatMessage(messages.imageCacheMaxMbTip)}
-                      </span>
-                    </label>
-                    <div className="form-input-area">
-                      <div className="form-input-field">
-                        <Field
-                          id="imageCacheMaxMb"
-                          name="imageCacheMaxMb"
-                          type="text"
-                          inputMode="numeric"
-                          className="short"
-                        />
-                      </div>
-                      {errors.imageCacheMaxMb &&
-                        touched.imageCacheMaxMb &&
-                        typeof errors.imageCacheMaxMb === 'string' && (
-                          <div className="error">{errors.imageCacheMaxMb}</div>
-                        )}
-                    </div>
-                  </div>
-                )}
-                <div className="form-row">
-                  <label htmlFor="locale" className="text-label">
-                    {intl.formatMessage(messages.locale)}
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field as="select" id="locale" name="locale">
-                        {(
-                          Object.keys(
-                            availableLanguages
-                          ) as (keyof typeof availableLanguages)[]
-                        ).map((key) => (
-                          <option
-                            key={key}
-                            value={availableLanguages[key].code}
-                            lang={availableLanguages[key].code}
-                          >
-                            {availableLanguages[key].display}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                  </div>
-                </div>
+              </SettingsGroup>
+              <SettingsGroup title={intl.formatMessage(messages.groupDiscover)}>
                 <div className="form-row">
                   <label htmlFor="discoverRegion" className="text-label">
                     <span>{intl.formatMessage(messages.discoverRegion)}</span>
@@ -484,92 +478,10 @@ const SettingsMain = () => {
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="blocklistRegion" className="text-label">
-                    <span>{intl.formatMessage(messages.blocklistRegion)}</span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.blocklistRegionTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <RegionSelector
-                        value={values.blocklistRegion}
-                        name="blocklistRegion"
-                        onChange={setFieldValue}
-                        regionType="discover"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="blocklistLanguage" className="text-label">
-                    <span>
-                      {intl.formatMessage(messages.blocklistLanguage)}
-                    </span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.blocklistLanguageTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field relative z-20">
-                      <LanguageSelector
-                        setFieldValue={setFieldValue}
-                        serverValue={data?.blocklistLanguage}
-                        value={values.blocklistLanguage}
-                        fieldName="blocklistLanguage"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="blocklistedTags" className="text-label">
-                    <span>{intl.formatMessage(messages.blocklistedTags)}</span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.blocklistedTagsTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field relative z-10">
-                      <BlocklistedTagsSelector
-                        defaultValue={values.blocklistedTags}
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="blocklistedTagsLimit" className="text-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.blocklistedTagsLimit)}
-                    </span>
-                    <SettingsBadge badgeType="advanced" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.blocklistedTagsLimitTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      id="blocklistedTagsLimit"
-                      name="blocklistedTagsLimit"
-                      type="text"
-                      inputMode="numeric"
-                      className="short"
-                      placeholder={50}
-                    />
-                    {errors.blocklistedTagsLimit &&
-                      touched.blocklistedTagsLimit &&
-                      typeof errors.blocklistedTagsLimit === 'string' && (
-                        <div className="error">
-                          {errors.blocklistedTagsLimit}
-                        </div>
-                      )}
-                  </div>
-                </div>
-                <div className="form-row">
                   <label htmlFor="hideAvailable" className="checkbox-label">
                     <span className="mr-2">
                       {intl.formatMessage(messages.hideAvailable)}
                     </span>
-                    <SettingsBadge badgeType="experimental" />
                     <span className="label-tip">
                       {intl.formatMessage(messages.hideAvailableTip)}
                     </span>
@@ -581,6 +493,26 @@ const SettingsMain = () => {
                       name="hideAvailable"
                       onChange={() => {
                         setFieldValue('hideAvailable', !values.hideAvailable);
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="form-row">
+                  <label htmlFor="hideRequested" className="checkbox-label">
+                    <span className="mr-2">
+                      {intl.formatMessage(messages.hideRequested)}
+                    </span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.hideRequestedTip)}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <Field
+                      type="checkbox"
+                      id="hideRequested"
+                      name="hideRequested"
+                      onChange={() => {
+                        setFieldValue('hideRequested', !values.hideRequested);
                       }}
                     />
                   </div>
@@ -609,26 +541,6 @@ const SettingsMain = () => {
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="hideRequested" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.hideRequested)}
-                    </span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.hideRequestedTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="hideRequested"
-                      name="hideRequested"
-                      onChange={() => {
-                        setFieldValue('hideRequested', !values.hideRequested);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
                   <label htmlFor="limitToLibraries" className="checkbox-label">
                     <span className="mr-2">
                       {intl.formatMessage(messages.limitToLibraries)}
@@ -651,13 +563,16 @@ const SettingsMain = () => {
                     />
                   </div>
                 </div>
+              </SettingsGroup>
+              <SettingsGroup title={intl.formatMessage(messages.groupRequests)}>
                 <div className="form-row">
                   <label
                     htmlFor="partialRequestsEnabled"
                     className="checkbox-label"
                   >
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.partialRequestsEnabled)}
+                    {intl.formatMessage(messages.partialRequestsEnabled)}
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.partialRequestsEnabledTip)}
                     </span>
                   </label>
                   <div className="form-input-area">
@@ -697,70 +612,216 @@ const SettingsMain = () => {
                     />
                   </div>
                 </div>
-                <div className="form-row">
-                  <label htmlFor="youtubeUrl" className="text-label">
-                    {intl.formatMessage(messages.youtubeUrl)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.youtubeUrlTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
+              </SettingsGroup>
+              <SettingsGroup>
+                <SettingsMore
+                  title={intl.formatMessage(messages.blocklistByTag)}
+                  description={[
+                    intl.formatMessage(messages.tagCount, {
+                      count: (values.blocklistedTags ?? '')
+                        .split(',')
+                        .filter(Boolean).length,
+                    }),
+                    values.blocklistRegion || values.blocklistLanguage
+                      ? intl.formatMessage(messages.someRegions)
+                      : intl.formatMessage(messages.everyRegion),
+                  ].join(' · ')}
+                  invalid={!!errors.blocklistedTagsLimit}
+                >
+                  <div className="form-row">
+                    <label htmlFor="blocklistedTags" className="text-label">
+                      <span>
+                        {intl.formatMessage(messages.blocklistedTags)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.blocklistedTagsTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <div className="form-input-field relative z-10">
+                        <BlocklistedTagsSelector
+                          defaultValue={values.blocklistedTags}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <label htmlFor="blocklistRegion" className="text-label">
+                      <span>
+                        {intl.formatMessage(messages.blocklistRegion)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.blocklistRegionTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <div className="form-input-field">
+                        <RegionSelector
+                          value={values.blocklistRegion}
+                          name="blocklistRegion"
+                          onChange={setFieldValue}
+                          regionType="discover"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <label htmlFor="blocklistLanguage" className="text-label">
+                      <span>
+                        {intl.formatMessage(messages.blocklistLanguage)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.blocklistLanguageTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <div className="form-input-field relative z-20">
+                        <LanguageSelector
+                          setFieldValue={setFieldValue}
+                          serverValue={data?.blocklistLanguage}
+                          value={values.blocklistLanguage}
+                          fieldName="blocklistLanguage"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="form-row">
+                    <label
+                      htmlFor="blocklistedTagsLimit"
+                      className="text-label"
+                    >
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.blocklistedTagsLimit)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.blocklistedTagsLimitTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
                       <Field
-                        id="youtubeUrl"
-                        name="youtubeUrl"
+                        id="blocklistedTagsLimit"
+                        name="blocklistedTagsLimit"
                         type="text"
-                        inputMode="url"
+                        inputMode="numeric"
+                        className="short"
+                        placeholder={50}
+                      />
+                      {errors.blocklistedTagsLimit &&
+                        touched.blocklistedTagsLimit &&
+                        typeof errors.blocklistedTagsLimit === 'string' && (
+                          <div className="error">
+                            {errors.blocklistedTagsLimit}
+                          </div>
+                        )}
+                    </div>
+                  </div>
+                </SettingsMore>
+                <SettingsMore
+                  title={intl.formatMessage(messages.imagesAndTrailers)}
+                  description={intl.formatMessage(
+                    messages.imagesAndTrailersNow,
+                    {
+                      caching: values.cacheImages ? 'on' : 'off',
+                      youtube: values.youtubeUrl || 'YouTube',
+                    }
+                  )}
+                  invalid={!!errors.imageCacheMaxMb || !!errors.youtubeUrl}
+                >
+                  <div className="form-row">
+                    <label htmlFor="cacheImages" className="checkbox-label">
+                      <span className="mr-2">
+                        {intl.formatMessage(messages.cacheImages)}
+                      </span>
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.cacheImagesTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <Field
+                        type="checkbox"
+                        id="cacheImages"
+                        name="cacheImages"
+                        onChange={() => {
+                          setFieldValue('cacheImages', !values.cacheImages);
+                        }}
                       />
                     </div>
-                    {errors.youtubeUrl &&
-                      touched.youtubeUrl &&
-                      typeof errors.youtubeUrl === 'string' && (
-                        <div className="error">{errors.youtubeUrl}</div>
-                      )}
                   </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="versionCheck" className="text-label">
-                    {intl.formatMessage(messages.versionCheck)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.versionCheckTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="versionCheck"
-                      name="versionCheck"
-                      onChange={() => {
-                        setFieldValue('versionCheck', !values.versionCheck);
-                      }}
-                    />
-                  </div>
-                </div>
-                <SaveBar>
-                  <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-xs">
-                      <Button
-                        buttonType="primary"
-                        type="submit"
-                        disabled={isSubmitting || !isValid}
-                      >
-                        <ArrowDownOnSquareIcon />
-                        <span>
-                          {isSubmitting
-                            ? intl.formatMessage(globalMessages.saving)
-                            : intl.formatMessage(globalMessages.save)}
+                  {values.cacheImages && (
+                    <div className="form-row">
+                      <label htmlFor="imageCacheMaxMb" className="text-label">
+                        {intl.formatMessage(messages.imageCacheMaxMb)}
+                        <span className="label-tip">
+                          {intl.formatMessage(messages.imageCacheMaxMbTip)}
                         </span>
-                      </Button>
-                    </span>
+                      </label>
+                      <div className="form-input-area">
+                        <div className="form-input-field">
+                          <Field
+                            id="imageCacheMaxMb"
+                            name="imageCacheMaxMb"
+                            type="text"
+                            inputMode="numeric"
+                            className="short"
+                          />
+                        </div>
+                        {errors.imageCacheMaxMb &&
+                          touched.imageCacheMaxMb &&
+                          typeof errors.imageCacheMaxMb === 'string' && (
+                            <div className="error">
+                              {errors.imageCacheMaxMb}
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  )}
+                  <div className="form-row">
+                    <label htmlFor="youtubeUrl" className="text-label">
+                      {intl.formatMessage(messages.youtubeUrl)}
+                      <span className="label-tip">
+                        {intl.formatMessage(messages.youtubeUrlTip)}
+                      </span>
+                    </label>
+                    <div className="form-input-area">
+                      <div className="form-input-field">
+                        <Field
+                          id="youtubeUrl"
+                          name="youtubeUrl"
+                          type="text"
+                          inputMode="url"
+                        />
+                      </div>
+                      {errors.youtubeUrl &&
+                        touched.youtubeUrl &&
+                        typeof errors.youtubeUrl === 'string' && (
+                          <div className="error">{errors.youtubeUrl}</div>
+                        )}
+                    </div>
                   </div>
-                </SaveBar>
-              </Form>
-            );
-          }}
-        </Formik>
-      </div>
+                </SettingsMore>
+              </SettingsGroup>
+              <SaveBar>
+                <div className="flex justify-end">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
+                    <Button
+                      buttonType="primary"
+                      type="submit"
+                      disabled={isSubmitting || !isValid}
+                    >
+                      <ArrowDownOnSquareIcon />
+                      <span>
+                        {isSubmitting
+                          ? intl.formatMessage(globalMessages.saving)
+                          : intl.formatMessage(globalMessages.save)}
+                      </span>
+                    </Button>
+                  </span>
+                </div>
+              </SaveBar>
+            </Form>
+          );
+        }}
+      </Formik>
     </>
   );
 };

@@ -30,7 +30,7 @@ import type {
   RunnableScanner,
   StatusBase,
 } from '@server/lib/scanners/baseScanner';
-import BaseScanner from '@server/lib/scanners/baseScanner';
+import BaseScanner, { unanswered } from '@server/lib/scanners/baseScanner';
 import { LibraryItems } from '@server/lib/scanners/libraryItems';
 import type { ItemLabel } from '@server/lib/scanners/unidentified';
 import {
@@ -339,6 +339,7 @@ class JellyfinScanner
 
   private async processJellyfinShow(jellyfinitem: JellyfinLibraryItem) {
     let tvShow: TmdbTvScanDetails | TmdbTvDetails | null = null;
+    let failure: Error | undefined;
 
     try {
       const Id =
@@ -364,6 +365,7 @@ class JellyfinScanner
             ),
           });
         } catch (e) {
+          if (unanswered(e)) failure = e;
           this.log(
             `Couldn't find ${nameOf(labelOf(metadata))} on TMDB by its TMDB id`,
             'debug',
@@ -378,6 +380,7 @@ class JellyfinScanner
             tvdbId: Number(metadata.ProviderIds.Tvdb),
           });
         } catch (e) {
+          if (unanswered(e)) failure = e;
           this.log(
             `Couldn't find ${nameOf(labelOf(metadata))} on TMDB by its TVDB id`,
             'debug',
@@ -397,6 +400,7 @@ class JellyfinScanner
               tvdbId: result.tvdbId,
             });
           } catch (e) {
+            if (unanswered(e)) failure = e;
             this.log(
               `Couldn't find ${nameOf(labelOf(metadata))} on TMDB by its AniDB id`,
               'debug',
@@ -551,6 +555,9 @@ class JellyfinScanner
             },
           }
         );
+      } else if (failure) {
+        // Not known to be missing from TMDB: a failure, not an unknown show.
+        throw failure;
       } else {
         this.log(
           `No information found for the show: ${metadata.Name}`,

@@ -2352,6 +2352,39 @@ describe('relinking a file that holds several episodes', () => {
       relinkEpisodeFile(linked.sonarr, 7, 6, [1, 3], noWait),
       /in a row/
     );
+
+    // Linked to 1 and 2: given 2 and 3, episode 1 would lose its file.
+    const partly = fakeSonarr(
+      [episode(11, 1, 1), episode(12, 2, 1), episode(13, 3, 0)],
+      files
+    );
+    await assert.rejects(
+      relinkEpisodeFile(partly.sonarr, 7, 6, [2, 3], noWait),
+      /also linked to S06E01/
+    );
+    assert.deepEqual(partly.calls.imported, []);
+  });
+
+  it('says the file is linked when only the rename fails', async () => {
+    const { sonarr } = fakeSonarr(
+      [episode(11, 1, 1), episode(12, 2, 0)],
+      [
+        {
+          id: 1,
+          seasonNumber: 6,
+          relativePath: 'Season 6/a.mkv',
+          size: 1,
+          quality,
+        },
+      ]
+    );
+    sonarr.renameFiles = async () => {
+      throw new Error('Sonarr stopped');
+    };
+    const result = await relinkEpisodeFile(sonarr, 7, 6, [1, 2], noWait);
+    assert.equal(result.changed, true);
+    assert.equal(result.renamed, false);
+    assert.equal(result.to, 'Season 6/a.mkv');
   });
 });
 

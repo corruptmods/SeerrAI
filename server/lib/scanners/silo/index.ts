@@ -14,7 +14,7 @@ import type {
   RunnableScanner,
   StatusBase,
 } from '@server/lib/scanners/baseScanner';
-import BaseScanner from '@server/lib/scanners/baseScanner';
+import BaseScanner, { unanswered } from '@server/lib/scanners/baseScanner';
 import { LibraryItems } from '@server/lib/scanners/libraryItems';
 import {
   countSeasons,
@@ -81,6 +81,8 @@ export class SiloScanner
   private unidentified: UnidentifiedTitles;
   /** Titles in the current library that failed for a real reason. */
   private failures = 0;
+  /** One of them failed for want of an answer: the next scan tries again. */
+  private retry = false;
   /** The Silo this scan began on (siloEpoch). */
   private epoch?: SiloEpoch;
 
@@ -111,6 +113,7 @@ export class SiloScanner
 
   private failed(item: SiloCatalogItem, e: Error) {
     this.failures += 1;
+    this.retry ||= unanswered(e);
     const label = labelOf(item);
     this.log(`Failed to process Silo item ${nameOf(label)}`, 'error', {
       errorMessage: e.message,
@@ -181,12 +184,14 @@ export class SiloScanner
     item: SiloCatalogItem
   ): Promise<TmdbTvScanDetails | TmdbTvDetails | undefined> {
     let tvShow: TmdbTvScanDetails | TmdbTvDetails | undefined;
+    let failure: Error | undefined;
     const tmdbId = Number(item.tmdb_id || NaN);
     const tvdbId = Number(item.tvdb_id || NaN);
     if (tmdbId) {
       try {
         tvShow = await this.tmdb.getTvShowForScan({ tvId: tmdbId });
       } catch (e) {
+        if (unanswered(e)) failure = e;
         this.log(
           `Couldn't find ${nameOf(labelOf(item))} on TMDB by its TMDB id`,
           'debug',
@@ -198,6 +203,7 @@ export class SiloScanner
       try {
         tvShow = await this.tmdb.getShowByTvdbIdForScan({ tvdbId });
       } catch (e) {
+        if (unanswered(e)) failure = e;
         this.log(
           `Couldn't find ${nameOf(labelOf(item))} on TMDB by its TVDB id`,
           'debug',
@@ -206,6 +212,8 @@ export class SiloScanner
       }
     }
     if (!tvShow) {
+      // Not known to be missing from TMDB: a failure, not an unknown show.
+      if (failure) throw failure;
       return undefined;
     }
     const provider = detectAnime(tvShow)
@@ -299,6 +307,7 @@ export class SiloScanner
     const startedAt = Date.now();
     const episodes: SiloCatalogItem[] = [];
     const titles = new Map<string, SiloCatalogItem[]>();
+    const asked = new Map<Library, number>();
     for (const library of this.libraries) {
       this.currentLibrary = library;
       this.log(`Listing Silo library: ${library.name}`, 'info');
@@ -327,7 +336,7 @@ export class SiloScanner
         );
       }
       titles.set(library.id, listed);
-      library.lastScan = askedAt;
+      asked.set(library, askedAt);
     }
     await this.storeEpisodes(episodes);
     this.sameSilo();
@@ -341,10 +350,14 @@ export class SiloScanner
       this.log(`Beginning to process library: ${library.name}`, 'info');
       this.items = titles.get(library.id) ?? [];
       this.failures = 0;
+      this.retry = false;
       this.sameSilo();
       await this.libraryItems?.begin(library.id);
       await this.loop(this.processItem.bind(this), { sessionId });
       await this.settleLibraryItems(library);
+      // Only now: a scan stopped before would leave what was added since the
+      // last one to the next full scan.
+      if (!this.retry) library.lastScan = asked.get(library);
     }
     await getSettings().save();
   }
@@ -399,11 +412,12 @@ export class SiloScanner
         );
       }
       this.items = items;
+      this.retry = false;
       this.sameSilo();
       await this.libraryItems?.begin(library.id);
       await this.loop(this.processItem.bind(this), { sessionId });
       this.libraryItems?.end();
-      library.lastScan = askedAt;
+      if (!this.retry) library.lastScan = askedAt;
     }
     await getSettings().save();
   }

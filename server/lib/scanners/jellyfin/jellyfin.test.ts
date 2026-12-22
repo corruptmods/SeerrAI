@@ -38,6 +38,7 @@ import { getSettings, MetadataProviderType } from '@server/lib/settings';
 import logger from '@server/logger';
 import { setupTestDb } from '@server/test/db';
 import { runWithMockTimers } from '@server/test/runWithMockTimers';
+import { AxiosError } from 'axios';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -905,6 +906,27 @@ describe('Jellyfin Scanner', () => {
       await runWithMockTimers(() => embyFullScanner.run());
 
       assert.deepEqual(await held(), ['7101 emby ab12 std em-series']);
+    });
+
+    it('keeps it for a series TMDB could not be asked about', async () => {
+      configureJellyfinWithLibrary();
+      getLibraryContentsImpl = async () => [fakeJellyfinSeriesItem('jf-6901')];
+      getItemDataImpl = async (id) => fakeJellyfinShowMetadata(id, '6901');
+      getSeasonsImpl = async () => [fakeJellyfinSeason(1, 'jf-6901-1')];
+      getEpisodesImpl = async () => fakeJellyfinEpisodes(10);
+      getTvShowImpl = async () => fakeTmdbShow(6901);
+      await runWithMockTimers(() => jellyfinFullScanner.run());
+      const held = () =>
+        getRepository(MediaLibraryItem).countBy({ itemId: 'jf-6901' });
+      assert.equal(await held(), 1);
+
+      getTvShowImpl = async () => {
+        throw new Error('TMDB failed', {
+          cause: new AxiosError('connect ECONNREFUSED'),
+        });
+      };
+      await runWithMockTimers(() => jellyfinFullScanner.run());
+      assert.equal(await held(), 1);
     });
 
     it('records a 4K-only Jellyfin movie as its 4K copy', async () => {

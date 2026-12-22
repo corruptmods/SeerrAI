@@ -3,6 +3,8 @@ import type { MediaServerKind } from '@server/constants/server';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import BaseScanner from '@server/lib/scanners/baseScanner';
+import type { SonarrSettings } from '@server/lib/settings';
+import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -36,12 +38,13 @@ class ProbeScanner extends BaseScanner<unknown> {
     tmdbId: number,
     mediaServer?: MediaServerKind,
     id?: string,
-    episodes = 8
+    episodes = 8,
+    episodes4k = 0
   ) {
     return this.processShow(
       tmdbId,
       undefined,
-      [{ seasonNumber: 1, totalEpisodes: 8, episodes, episodes4k: 0 }],
+      [{ seasonNumber: 1, totalEpisodes: 8, episodes, episodes4k }],
       { mediaServer, itemId: id, title: `Show ${tmdbId}` }
     );
   }
@@ -57,6 +60,25 @@ const scanners = () => {
 };
 
 describe('scans from several media servers', () => {
+  it('takes a 4K series from the title it left too', async () => {
+    getSettings().sonarr = [{ id: 9, is4k: true } as SonarrSettings];
+    try {
+      const { jellyfin } = scanners();
+      await jellyfin.seeShow(101, 'jellyfin', 'series-1', 8, 8);
+      // Jellyfin re-matched it to another series.
+      await jellyfin.seeShow(202, 'jellyfin', 'series-1', 8, 8);
+    } finally {
+      getSettings().sonarr = [];
+    }
+
+    const left = await getRepository(Media).findOneOrFail({
+      where: { tmdbId: 101, mediaType: MediaType.TV },
+    });
+    assert.equal(left.jellyfinMediaId, null);
+    assert.equal(left.jellyfinMediaId4k, null);
+    assert.equal(left.status4k, MediaStatus.UNKNOWN);
+  });
+
   it('adds a title found by two scans at the same moment once', async () => {
     const { plex, jellyfin, emby } = scanners();
     await Promise.all([

@@ -34,7 +34,7 @@ export interface RelinkResult {
   fileId: number;
   /** False if already linked to all of them. */
   changed: boolean;
-  /** Moves only: false if Sonarr could not rename it after the move. */
+  /** False if Sonarr could not rename it after the change. */
   renamed?: boolean;
 }
 
@@ -60,6 +60,29 @@ const waitFor = async (
     await sleep(WAIT_MS);
   }
   throw new RelinkError(`Sonarr's ${what} did not finish in time.`);
+};
+
+/**
+ * Has Sonarr rename a file whose links were changed. The change stands either
+ * way: a failed rename only leaves the old name.
+ */
+const renameInPlace = async (
+  sonarr: BackfillSonarr,
+  seriesId: number,
+  fileId: number,
+  from: string,
+  sleep: (ms: number) => Promise<void>
+): Promise<{ to: string; renamed: boolean }> => {
+  try {
+    const id = await sonarr.renameFiles(seriesId, [fileId]);
+    await waitFor(sonarr, id, 'rename', sleep);
+    const file = (await sonarr.getEpisodeFiles(seriesId)).find(
+      (f) => f.id === fileId
+    );
+    return { to: file?.relativePath ?? from, renamed: true };
+  } catch {
+    return { to: from, renamed: false };
+  }
 };
 
 export const relinkEpisodeFile = async (
@@ -120,6 +143,17 @@ export const relinkEpisodeFile = async (
   if (targets.every((e) => e.episodeFileId === file.id)) {
     return { from, to: from, episodes: range, fileId: file.id, changed: false };
   }
+  // Sonarr links it to exactly the episodes given: any other would lose it.
+  const left = episodes.filter(
+    (e) => e.episodeFileId === file.id && !targets.includes(e)
+  );
+  if (left.length) {
+    throw new RelinkError(
+      `The file is also linked to ${left
+        .map((e) => label(e.seasonNumber, [e.episodeNumber]))
+        .join(', ')}. Give every episode it holds.`
+    );
+  }
   const path =
     file.path ?? `${series.path.replace(/[\\/]+$/, '')}/${file.relativePath}`;
 
@@ -150,18 +184,9 @@ export const relinkEpisodeFile = async (
       `Sonarr did not link the file to ${range}; it is unchanged. Look at it in Sonarr's manual import.`
     );
   }
-  await waitFor(
-    sonarr,
-    await sonarr.renameFiles(seriesId, [relinked.id]),
-    'rename',
-    sleep
-  );
-  const renamed = (await sonarr.getEpisodeFiles(seriesId)).find(
-    (f) => f.id === relinked.id
-  );
   return {
     from,
-    to: renamed?.relativePath ?? from,
+    ...(await renameInPlace(sonarr, seriesId, relinked.id, from, sleep)),
     episodes: range,
     fileId: relinked.id,
     changed: true,
@@ -258,23 +283,11 @@ export const moveEpisodeFile = async (
       `Sonarr did not move the file of ${fromName} to ${to} as expected. Look at both episodes in Sonarr.`
     );
   }
-  // Moved either way: a failed rename only leaves the old name.
-  const renamedOk = await sonarr
-    .renameFiles(seriesId, [moved.id])
-    .then((id) => waitFor(sonarr, id, 'rename', sleep))
-    .then(
-      () => true,
-      () => false
-    );
-  const renamed = renamedOk
-    ? (await sonarr.getEpisodeFiles(seriesId)).find((f) => f.id === moved.id)
-    : undefined;
   return {
     from,
-    to: renamed?.relativePath ?? from,
+    ...(await renameInPlace(sonarr, seriesId, moved.id, from, sleep)),
     episodes: to,
     fileId: moved.id,
     changed: true,
-    renamed: renamedOk,
   };
 };

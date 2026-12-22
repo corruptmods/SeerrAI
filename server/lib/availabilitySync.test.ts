@@ -1264,29 +1264,6 @@ describe('AvailabilitySync', () => {
       assert.ok(!notFound(new ApiError(404, ApiErrorCode.Unknown)));
     });
 
-    it("doesn't take another series' seasons cached under the same server and id", async () => {
-      configureSonarr([{ syncEnabled: true }, { syncEnabled: true }]);
-      Reflect.set(availabilitySync, 'sonarrServers', getSettings().sonarr);
-      // Another title's series, on Sonarr 0 under id 300.
-      Reflect.set(availabilitySync, 'sonarrSeasonsCache', {
-        '0-300': { tvdbId: 1111, seasons: fakeSonarrSeasons(1, { 1: 10 }) },
-      });
-      const seasonExists = (tvdbId: number) => {
-        const media = new Media();
-        media.mediaType = MediaType.TV;
-        media.tvdbId = tvdbId;
-        media.externalServiceId = 300;
-        media.serviceId = 1;
-        return Reflect.apply(
-          Reflect.get(availabilitySync, 'seasonExistsInSonarr'),
-          availabilitySync,
-          [media, new Season({ seasonNumber: 1 }), false]
-        ) as Promise<boolean>;
-      };
-      assert.strictEqual(await seasonExists(2222), false);
-      assert.strictEqual(await seasonExists(1111), true);
-    });
-
     describe('a season on its way when the show leaves Sonarr', () => {
       const seedShow = async (tmdbId: number) => {
         const media = new Media();

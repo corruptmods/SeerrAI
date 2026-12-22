@@ -257,9 +257,9 @@ class RadarrScanner
             continue;
           }
 
-          media.status = MediaStatus.UNKNOWN;
-          await mediaRepository.save(media);
-          await this.declineOrphanedRequests(media, false);
+          if (!(await this.resetOrphan(media.id, false))) {
+            continue;
+          }
           this.log(
             `Movie ${media.tmdbId} not found in any Radarr server. Status reset to UNKNOWN.`,
             'info'
@@ -291,9 +291,9 @@ class RadarrScanner
             continue;
           }
 
-          media.status4k = MediaStatus.UNKNOWN;
-          await mediaRepository.save(media);
-          await this.declineOrphanedRequests(media, true);
+          if (!(await this.resetOrphan(media.id, true))) {
+            continue;
+          }
           this.log(
             `Movie ${media.tmdbId} not found in any 4K Radarr server. 4K status reset to UNKNOWN.`,
             'info'

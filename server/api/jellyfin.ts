@@ -671,7 +671,11 @@ class JellyfinAPI extends ExternalAPI {
         },
       });
 
-      return itemResponse.Items?.[0];
+      // Something else than an item list (a proxy's page) is no answer.
+      if (!Array.isArray(itemResponse?.Items)) {
+        throw new Error('not a list of items');
+      }
+      return itemResponse.Items[0];
     } catch (e) {
       if (availabilitySync.running) {
         if (e.response?.status === 500) {

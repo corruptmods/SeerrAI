@@ -553,6 +553,29 @@ describe('Radarr Scanner', () => {
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
     });
 
+    it('keeps a movie that became available while Radarr was asked', async () => {
+      const mediaRepository = getRepository(Media);
+      const { id } = await mediaRepository.save(
+        new Media({
+          tmdbId: 913,
+          mediaType: MediaType.MOVIE,
+          status: MediaStatus.PROCESSING,
+        })
+      );
+
+      configureRadarr([{ syncEnabled: true }]);
+      getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 111 })];
+      getLibraryMoviesByTmdbIdImpl = async () => {
+        await mediaRepository.update(id, { status: MediaStatus.AVAILABLE });
+        return [];
+      };
+
+      await radarrScanner.run();
+
+      const updated = await mediaRepository.findOneByOrFail({ id });
+      assert.strictEqual(updated.status, MediaStatus.AVAILABLE);
+    });
+
     it('resets a movie when the server returns no row matching its id', async () => {
       const mediaRepository = getRepository(Media);
 

@@ -166,3 +166,23 @@ describe('libraries when /Library/MediaFolders is refused', () => {
     assert.equal(gone.length, 2);
   });
 });
+
+describe('one Jellyfin item', () => {
+  afterEach(() => mock.restoreAll());
+
+  const answering = (data: unknown) => {
+    const jellyfin = new JellyfinAPI('http://jellyfin.invalid:8096');
+    mock.method(
+      (jellyfin as unknown as { axios: AxiosInstance }).axios,
+      'get',
+      async () => ({ data })
+    );
+    return jellyfin;
+  };
+
+  it('is gone only when Jellyfin answers with a list without it', async () => {
+    assert.equal(await answering({ Items: [] }).getItemData('a'), undefined);
+    // A proxy's sign-in page, answered with 200.
+    await assert.rejects(answering('<html></html>').getItemData('a'));
+  });
+});

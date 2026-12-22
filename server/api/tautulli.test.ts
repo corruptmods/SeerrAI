@@ -49,3 +49,24 @@ describe('plays from Tautulli since a time', () => {
     );
   });
 });
+
+describe('an error Tautulli answers with a 200', () => {
+  it('is not read as nothing watched', async () => {
+    const api = new TautulliAPI({
+      hostname: 'tautulli.invalid',
+      port: 8181,
+      apiKey: 'x',
+    });
+    (api as unknown as { axios: { get: unknown } }).axios.get = async () => ({
+      data: {
+        response: { result: 'error', message: 'Invalid apikey', data: {} },
+      },
+    });
+
+    await assert.rejects(api.getTitleHistory('1', false), /Invalid apikey/);
+    await assert.rejects(
+      api.getUserHistory({ id: 1, plexId: 7 } as User),
+      /Invalid apikey/
+    );
+  });
+});

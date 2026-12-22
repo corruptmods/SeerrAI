@@ -325,6 +325,13 @@ const JellyfinImportModal: React.FC<JellyfinImportProps> = ({
             </div>
           </div>
         </>
+      ) : error && !data ? (
+        <Alert
+          title={intl.formatMessage(messages.importfromJellyfinerror, {
+            mediaServerName,
+          })}
+          type="error"
+        />
       ) : (
         <Alert
           title={intl.formatMessage(messages.noJellyfinuserstoimport, {

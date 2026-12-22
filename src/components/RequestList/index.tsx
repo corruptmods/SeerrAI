@@ -6,6 +6,7 @@ import { CardListSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestItem from '@app/components/RequestList/RequestItem';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useFeature from '@app/hooks/useFeature';
 import useRequestEtas from '@app/hooks/useRequestEtas';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
@@ -116,7 +117,7 @@ const RequestList = () => {
 
   const { data: userData } = useSWR<{
     results: { id: number; displayName: string }[];
-  }>(canFilterByUser ? '/api/v1/user?take=100&sort=displayname' : null);
+  }>(canFilterByUser ? '/api/v1/user?take=1000&sort=displayname' : null);
 
   useEffect(() => {
     const words = searchText.trim();
@@ -147,7 +148,7 @@ const RequestList = () => {
             canFilterByUser && currentRequestedBy.length
             ? `&requestedBy=${encodeURIComponent(currentRequestedBy.join(','))}`
             : ''
-    }${search ? `&search=${encodeURIComponent(search)}` : ''}`,
+    }${search ? `&search=${encodeURIExtraParams(search)}` : ''}`,
     // Keep the list (and the box's focus) while the next search loads.
     { keepPreviousData: true }
   );
@@ -489,6 +490,7 @@ const RequestList = () => {
                   setCurrentFilters([]);
                   setCurrentMediaTypes([]);
                   setCurrentRequestedBy([]);
+                  resetPage();
                 }}
               >
                 {intl.formatMessage(messages.showallrequests)}

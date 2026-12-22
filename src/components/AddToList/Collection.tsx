@@ -55,6 +55,7 @@ const AddCollectionToList = ({
   const [isOpen, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState<number[]>([]);
+  const [isCreating, setCreating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(containerRef, () => setOpen(false));
@@ -160,7 +161,8 @@ const AddCollectionToList = ({
 
   const createAndAdd = async () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || isCreating) return;
+    setCreating(true);
     try {
       const { data } = await axios.post<{ id: number }>('/api/v1/list', {
         name,
@@ -169,6 +171,8 @@ const AddCollectionToList = ({
       await addTo(data.id, name);
     } catch (e) {
       reportError(e);
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -256,7 +260,7 @@ const AddCollectionToList = ({
             <button
               aria-label={intl.formatMessage(listMessages.create)}
               className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
-              disabled={!newName.trim()}
+              disabled={!newName.trim() || isCreating}
               onClick={createAndAdd}
               type="button"
             >

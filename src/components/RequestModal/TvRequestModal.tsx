@@ -26,6 +26,7 @@ import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { addToLists } from '@app/utils/addToLists';
 import defineMessages from '@app/utils/defineMessages';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { retryErrorMessage } from '@app/utils/requestServerIssue';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
@@ -37,7 +38,7 @@ import { Permission } from '@server/lib/permissions';
 import type { TvDetails } from '@server/models/Tv';
 import { seasonTaken } from '@server/utils/seasonCoverage';
 import axios from 'axios';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { useSWRConfig } from 'swr';
 
@@ -110,6 +111,7 @@ const TvRequestModal = ({
   is4k = false,
   preselect,
 }: RequestModalProps) => {
+  const [isUpdating, setIsUpdating] = useState(false);
   const settings = useSettings();
   const isAnime = useIsAnime();
   const { addToast } = useToasts();
@@ -196,7 +198,14 @@ const TvRequestModal = ({
     selectedSeasons.length +
     (editRequest?.seasons ?? []).length;
   // The limit stops picking, unless requests past it wait for an admin.
-  const limitBlocks = !!quota?.tv.limit && !quota?.overQuotaWaits;
+  const limitBlocks =
+    !!quota?.tv.limit &&
+    !quota?.overQuotaWaits &&
+    !requestOverrides?.ignoreQuota;
+
+  useEffect(() => {
+    onUpdating?.(isUpdating);
+  }, [isUpdating, onUpdating]);
 
   // 202: every season asked for is already requested or available. Not an
   // error; refetch so the list shows what covers them.
@@ -216,10 +225,7 @@ const TvRequestModal = ({
       return;
     }
 
-    if (onUpdating) {
-      onUpdating(true);
-      globalMutate('/api/v1/request/count');
-    }
+    setIsUpdating(true);
 
     try {
       if (selectedSeasons.length > 0) {
@@ -249,8 +255,7 @@ const TvRequestModal = ({
       } else {
         await axios.delete(`/api/v1/request/${editRequest.id}`);
       }
-      globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      globalMutate('/api/v1/request/count');
+      refreshRequests();
 
       addToast(
         <span>
@@ -301,9 +306,7 @@ const TvRequestModal = ({
         }
       );
     } finally {
-      if (onUpdating) {
-        onUpdating(false);
-      }
+      setIsUpdating(false);
     }
   };
 
@@ -315,10 +318,7 @@ const TvRequestModal = ({
       return;
     }
 
-    if (onUpdating) {
-      onUpdating(true);
-      globalMutate('/api/v1/request/count');
-    }
+    setIsUpdating(true);
 
     try {
       let overrideParams = {};
@@ -347,7 +347,7 @@ const TvRequestModal = ({
         ...(pickEpisodes ? { episodes: selectedEpisodes } : {}),
         ...overrideParams,
       });
-      globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+      refreshRequests();
 
       // Nothing requested, so skip lists and follow.
       if (response.status === 202) {
@@ -402,9 +402,7 @@ const TvRequestModal = ({
         autoDismiss: true,
       });
     } finally {
-      if (onUpdating) {
-        onUpdating(false);
-      }
+      setIsUpdating(false);
     }
   };
 
@@ -695,16 +693,14 @@ const TvRequestModal = ({
                     )
       }
       okDisabled={
-        editRequest
-          ? false
-          : !settings.currentSettings.partialRequestsEnabled &&
-              limitBlocks &&
-              unrequestedSeasons.length > (quota?.tv.limit ?? 0) &&
-              !requestOverrides?.ignoreQuota
-            ? true
-            : unrequestedSeasons.length === 0 ||
-              (settings.currentSettings.partialRequestsEnabled &&
-                selectedSeasons.length === 0)
+        isUpdating ||
+        (!editRequest &&
+          ((!settings.currentSettings.partialRequestsEnabled &&
+            limitBlocks &&
+            unrequestedSeasons.length > (quota?.tv.remaining ?? 0)) ||
+            unrequestedSeasons.length === 0 ||
+            (settings.currentSettings.partialRequestsEnabled &&
+              selectedSeasons.length === 0)))
       }
       okButtonType={
         editRequest

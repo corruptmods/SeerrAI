@@ -9,6 +9,7 @@ import IssueComment from '@app/components/IssueDetails/IssueComment';
 import IssueDescription from '@app/components/IssueDetails/IssueDescription';
 import { issueOptions } from '@app/components/IssueModal/constants';
 import usePlayLinks from '@app/hooks/usePlayLinks';
+import useRequestAction from '@app/hooks/useRequestAction';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -78,13 +79,16 @@ const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
 
 const IssueDetails = () => {
   const { addToast } = useToasts();
+  const { run } = useRequestAction();
   const router = useRouter();
   const intl = useIntl();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const { user: currentUser, hasPermission } = useUser();
-  const { data: issueData, mutate: revalidateIssue } = useSWR<Issue>(
-    `/api/v1/issue/${router.query.issueId}`
-  );
+  const {
+    data: issueData,
+    error: issueError,
+    mutate: revalidateIssue,
+  } = useSWR<Issue>(`/api/v1/issue/${router.query.issueId}`);
   const { data, error } = useSWR<MovieDetails | TvDetails>(
     issueData?.media.tmdbId
       ? `/api/v1/${issueData.media.mediaType}/${issueData.media.tmdbId}`
@@ -101,7 +105,7 @@ const IssueDetails = () => {
     (opt) => opt.issueType === issueData?.issueType
   );
 
-  if (!data && !error) {
+  if (!data && !error && !(issueError && !issueData)) {
     return <LoadingSpinner />;
   }
 
@@ -462,11 +466,15 @@ const IssueDetails = () => {
                 }}
                 validationSchema={CommentSchema}
                 onSubmit={async (values, { resetForm }) => {
-                  await axios.post(`/api/v1/issue/${issueData?.id}/comment`, {
-                    message: values.message,
-                  });
-                  revalidateIssue();
-                  resetForm();
+                  const sent = await run(() =>
+                    axios.post(`/api/v1/issue/${issueData.id}/comment`, {
+                      message: values.message,
+                    })
+                  );
+                  if (sent) {
+                    revalidateIssue();
+                    resetForm();
+                  }
                 }}
               >
                 {({ isValid, isSubmitting, values, handleSubmit }) => {

@@ -9,7 +9,7 @@ import { MediaStatus } from '@server/constants/media';
 import type { MovieResult, TvResult } from '@server/models/Search';
 import axios from 'axios';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 
@@ -140,7 +140,15 @@ const AiBulkSheet = ({
           .map(keyOf)
       )
   );
-  const [target, setTarget] = useState<number | 'new'>('new');
+  const [chosenTarget, setTarget] = useState<number | 'new'>();
+  // Until one is picked, an existing list matching the AI's suggested name.
+  const target =
+    chosenTarget ??
+    lists?.find(
+      (list) =>
+        list.name.trim().toLowerCase() === suggestedName?.trim().toLowerCase()
+    )?.id ??
+    'new';
   const [name, setName] = useState(suggestedName ?? '');
   const [alsoRequest, setAlsoRequest] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,20 +163,6 @@ const AiBulkSheet = ({
     requestFailed: number;
     results?: RequestResult[];
   }>();
-
-  // Select an existing list matching the AI's suggested name.
-  useEffect(() => {
-    if (!lists || !suggestedName) {
-      return;
-    }
-    const match = lists.find(
-      (list) =>
-        list.name.trim().toLowerCase() === suggestedName.trim().toLowerCase()
-    );
-    if (match) {
-      setTarget(match.id);
-    }
-  }, [lists, suggestedName]);
 
   const picked = useMemo(
     () => titles.filter((t) => chosen.has(keyOf(t))),
@@ -243,6 +237,9 @@ const AiBulkSheet = ({
           );
           listId = created.data.id;
           listName = created.data.name;
+          // A retry after a failed import uses this list, not another new one.
+          setTarget(listId);
+          await mutate('/api/v1/list');
         }
         const result = await axios.post<{ added: number; skipped: number }>(
           `/api/v1/list/${listId}/import`,

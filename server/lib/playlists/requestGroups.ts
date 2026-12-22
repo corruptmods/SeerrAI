@@ -112,6 +112,8 @@ export const playlistRequestGroups = async (
       approval: count('approval'),
       waiting: count('queued', 'limit', 'matching'),
       failed: count('failed', 'notGot'),
+      declined: count('declined'),
+      unmatched: count('unmatched'),
       albums: covers,
       latestAt: (latest.get(list.id) ?? new Date()).toISOString(),
     });

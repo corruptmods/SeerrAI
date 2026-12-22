@@ -14,6 +14,7 @@ import useRetryRequest from '@app/hooks/useRetryRequest';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { albumCoverUrl } from '@server/api/coverartarchive';
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
@@ -322,8 +323,7 @@ export const useMusicRequest = (request: Request, inView: boolean) => {
   const remove = () =>
     run(async () => {
       await axios.delete(`/api/v1/request/${request.id}`);
-      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      mutate('/api/v1/request/count');
+      refreshRequests();
     }, messages.failedmodify);
 
   return {

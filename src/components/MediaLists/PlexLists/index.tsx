@@ -165,7 +165,7 @@ const PlexLists = () => {
         )}
       </h2>
 
-      {error ? (
+      {error && !data ? (
         <p className="mb-4 text-sm text-yellow-400 light:text-warning-text">
           {intl.formatMessage(messages.failed, { detail: detailOf(error) })}
         </p>

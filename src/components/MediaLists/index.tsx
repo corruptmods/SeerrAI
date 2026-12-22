@@ -9,6 +9,7 @@ import ShareListModal from '@app/components/MediaLists/ShareListModal';
 import useFeature from '@app/hooks/useFeature';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import {
   FilmIcon,
@@ -68,7 +69,7 @@ const MediaLists = () => {
   const create = async () => {
     const name = newName.trim();
 
-    if (!name) {
+    if (!name || isCreating) {
       return;
     }
 
@@ -227,7 +228,13 @@ const MediaLists = () => {
           </div>
         ) : (
           <p className="text-muted">
-            {intl.formatMessage(musicOn ? messages.empty : messages.emptyWatch)}
+            {intl.formatMessage(
+              !lists
+                ? globalMessages.error
+                : musicOn
+                  ? messages.empty
+                  : messages.emptyWatch
+            )}
           </p>
         )}
         <PlexLists />

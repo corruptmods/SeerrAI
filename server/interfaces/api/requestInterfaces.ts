@@ -34,6 +34,9 @@ export interface PlaylistRequestGroup {
   waiting: number;
   /** Couldn't be requested or downloaded. */
   failed: number;
+  declined: number;
+  /** Not found on MusicBrainz, so never requested. */
+  unmatched: number;
   /** Album ids for card covers. */
   albums: string[];
   /** Latest request time. */

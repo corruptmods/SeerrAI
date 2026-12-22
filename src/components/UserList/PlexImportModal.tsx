@@ -304,6 +304,11 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
             </div>
           </div>
         </>
+      ) : error && !data ? (
+        <Alert
+          title={intl.formatMessage(messages.importfromplexerror)}
+          type="error"
+        />
       ) : (
         <Alert title={intl.formatMessage(messages.nouserstoimport)} type="info">
           {intl.formatMessage(messages.syncnotice)}

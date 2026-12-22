@@ -2,6 +2,7 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import useAi from '@app/hooks/useAi';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import axios from 'axios';
@@ -63,7 +64,7 @@ const ShareListModal = ({
     results: Person[];
   }>(
     `/api/v1/user?take=${PAGE_SIZE}&sort=displayname${
-      query ? `&q=${encodeURIComponent(query)}` : ''
+      query ? `&q=${encodeURIExtraParams(query)}` : ''
     }`
   );
 

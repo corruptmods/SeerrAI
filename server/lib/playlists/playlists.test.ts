@@ -1258,6 +1258,19 @@ describe('a playlist’s requests in a row of requests', () => {
     assert.equal(seen.listId, list.id);
     assert.equal(seen.canOpen, false);
   });
+
+  it('say when nothing more can arrive', async () => {
+    const list = await linked();
+    await getRepository(SongRequest)
+      .createQueryBuilder()
+      .update()
+      .set({ status: MediaRequestStatus.DECLINED })
+      .execute();
+    const [group] = await playlistRequestGroups(requests(), user, 10);
+    assert.equal(group.listId, list.id);
+    assert.equal(group.declined, 2);
+    assert.equal(group.unmatched, 1);
+  });
 });
 
 describe('a song Deezer lists', () => {

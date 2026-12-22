@@ -224,13 +224,13 @@ const RequestButton = ({
         ? {
             id: 'unwatch-request',
             text: intl.formatMessage(messages.notifyingme),
-            action: () => unwatchRequest(watchableRequest.id),
+            action: () => run(() => unwatchRequest(watchableRequest.id)),
             svg: <BellSlashIcon />,
           }
         : {
             id: 'watch-request',
             text: intl.formatMessage(messages.notifyme),
-            action: () => watchRequest(watchableRequest.id),
+            action: () => run(() => watchRequest(watchableRequest.id)),
             svg: <BellAlertIcon />,
           }
     );

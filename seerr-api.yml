@@ -17966,6 +17966,10 @@ paths:
                           type: integer
                         failed:
                           type: integer
+                        declined:
+                          type: integer
+                        unmatched:
+                          type: integer
                         albums:
                           type: array
                           items:

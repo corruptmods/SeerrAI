@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Modal from '@app/components/Common/Modal';
+import useRequestAction from '@app/hooks/useRequestAction';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -48,6 +49,7 @@ const IssueComment = ({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const { hasPermission } = useUser();
+  const { run } = useRequestAction();
 
   const EditCommentSchema = Yup.object().shape({
     newMessage: Yup.string().required(
@@ -56,13 +58,9 @@ const IssueComment = ({
   });
 
   const deleteComment = async () => {
-    try {
-      await axios.delete(`/api/v1/issueComment/${comment.id}`);
-    } catch {
-      // Ignored; onUpdate refreshes the list either way.
-    } finally {
-      onUpdate?.();
-    }
+    await run(() => axios.delete(`/api/v1/issueComment/${comment.id}`));
+    setShowDeleteModal(false);
+    onUpdate?.();
   };
 
   return (
@@ -184,13 +182,16 @@ const IssueComment = ({
               <Formik
                 initialValues={{ newMessage: comment.message }}
                 onSubmit={async (values) => {
-                  await axios.put(`/api/v1/issueComment/${comment.id}`, {
-                    message: values.newMessage,
-                  });
+                  const saved = await run(() =>
+                    axios.put(`/api/v1/issueComment/${comment.id}`, {
+                      message: values.newMessage,
+                    })
+                  );
 
-                  onUpdate?.();
-
-                  setIsEditing(false);
+                  if (saved) {
+                    onUpdate?.();
+                    setIsEditing(false);
+                  }
                 }}
                 validationSchema={EditCommentSchema}
               >

@@ -57,6 +57,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
   const [isOpen, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState<number[]>([]);
+  const [isCreating, setCreating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   // The menu opens toward the side of the screen with room: a button in the
   // left half of a phone's two-column row would push it off the left edge.
@@ -147,27 +148,31 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
   const createAndAdd = async () => {
     const name = newName.trim();
 
-    if (!name) {
+    if (!name || isCreating) {
       return;
     }
 
+    setCreating(true);
     try {
       const { data } = await axios.post<{ id: number }>('/api/v1/list', {
         name,
       });
+      setNewName('');
       const { data: added } = await axios.post<ListAddResult>(
         `/api/v1/list/${data.id}/item`,
         { tmdbId, mediaType }
       );
-      setNewName('');
       await reportRequest(added.request);
+    } catch (e) {
+      reportError(e);
+    } finally {
+      // Also when only the add failed: the new list is there to try again.
       await Promise.all([
         revalidateLists(),
         revalidateMembership(),
         globalMutate(MARKERS_KEY),
-      ]);
-    } catch (e) {
-      reportError(e);
+      ]).catch(() => undefined);
+      setCreating(false);
     }
   };
 
@@ -231,7 +236,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
         <button
           aria-label={intl.formatMessage(messages.create)}
           className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
-          disabled={!newName.trim()}
+          disabled={!newName.trim() || isCreating}
           onClick={createAndAdd}
           type="button"
         >

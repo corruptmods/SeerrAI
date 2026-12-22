@@ -10,6 +10,7 @@ import IssueBlock from '@app/components/IssueBlock';
 import AnimeSetting from '@app/components/ManageSlideOver/AnimeSetting';
 import MediaHistory from '@app/components/ManageSlideOver/MediaHistory';
 import RequestBlock from '@app/components/RequestBlock';
+import useRequestAction from '@app/hooks/useRequestAction';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -107,6 +108,7 @@ const ManageSlideOver = ({
   const { user: currentUser, hasPermission } = useUser();
   const intl = useIntl();
   const { addToast } = useToasts();
+  const { run, isBusy } = useRequestAction();
   const settings = useSettings();
   const { data: watchData } = useSWR<MediaWatchDataResponse>(
     // Plays come from Tautulli, which is Plex-only.
@@ -209,12 +211,14 @@ const ManageSlideOver = ({
 
   const markAvailable = async (is4k = false) => {
     if (data.mediaInfo) {
-      await axios.post(`/api/v1/media/${data.mediaInfo?.id}/available`, {
-        is4k,
-        ...(mediaType === 'tv' && {
-          seasons: data.seasons.filter((season) => season.seasonNumber !== 0),
-        }),
-      });
+      await run(() =>
+        axios.post(`/api/v1/media/${data.mediaInfo?.id}/available`, {
+          is4k,
+          ...(mediaType === 'tv' && {
+            seasons: data.seasons.filter((season) => season.seasonNumber !== 0),
+          }),
+        })
+      );
       revalidate();
     }
   };
@@ -716,6 +720,7 @@ const ManageSlideOver = ({
                 {data?.mediaInfo.status !== MediaStatus.AVAILABLE && (
                   <Button
                     onClick={() => markAvailable()}
+                    disabled={isBusy}
                     className="w-full"
                     buttonType="success"
                   >
@@ -730,9 +735,12 @@ const ManageSlideOver = ({
                   </Button>
                 )}
                 {data?.mediaInfo.status4k !== MediaStatus.AVAILABLE &&
-                  settings.currentSettings.series4kEnabled && (
+                  (mediaType === 'movie'
+                    ? settings.currentSettings.movie4kEnabled
+                    : settings.currentSettings.series4kEnabled) && (
                     <Button
                       onClick={() => markAvailable(true)}
+                      disabled={isBusy}
                       className="w-full"
                       buttonType="success"
                     >

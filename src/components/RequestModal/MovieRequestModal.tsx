@@ -18,6 +18,7 @@ import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { addToLists } from '@app/utils/addToLists';
 import defineMessages from '@app/utils/defineMessages';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { retryErrorMessage } from '@app/utils/requestServerIssue';
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
@@ -118,8 +119,7 @@ const MovieRequestModal = ({
         seriesType: animeChoice.seriesType,
         ...overrideParams,
       });
-      globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      globalMutate('/api/v1/request/count');
+      refreshRequests();
 
       if (response.data) {
         // The request already succeeded; list errors must not undo that.
@@ -169,8 +169,7 @@ const MovieRequestModal = ({
       const response = await axios.delete<MediaRequest>(
         `/api/v1/request/${editRequest?.id}`
       );
-      globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      globalMutate('/api/v1/request/count');
+      refreshRequests();
 
       if (response.status === 204) {
         if (onComplete) {
@@ -187,6 +186,10 @@ const MovieRequestModal = ({
         );
       }
     } catch {
+      addToast(intl.formatMessage(messages.errorediting), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
       setIsUpdating(false);
     }
   };
@@ -213,8 +216,7 @@ const MovieRequestModal = ({
       } else if (alsoApproveRequest) {
         await axios.post(`/api/v1/request/${editRequest?.id}/approve`);
       }
-      globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      globalMutate('/api/v1/request/count');
+      refreshRequests();
 
       addToast(
         <span>

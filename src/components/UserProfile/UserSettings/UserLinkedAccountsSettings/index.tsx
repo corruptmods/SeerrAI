@@ -240,6 +240,7 @@ const UserLinkedAccountsSettings = () => {
     usableProviderLinks.some((other) => other.provider !== link.provider);
 
   const deleteProviderLink = async (link: ProviderLink) => {
+    setError(null);
     try {
       await axios.delete(
         `/api/v1/user/${user?.id}/settings/linked-accounts/oidc/${encodeURIComponent(
@@ -254,6 +255,7 @@ const UserLinkedAccountsSettings = () => {
   };
 
   const deleteRequest = async (account: MediaServerKind) => {
+    setError(null);
     try {
       await axios.delete(
         `/api/v1/user/${user?.id}/settings/linked-accounts/${account}`

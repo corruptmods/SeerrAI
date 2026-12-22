@@ -48,6 +48,8 @@ const QuotaSelector = ({
   const initialLimit = defaultLimit ?? 0;
   const [quotaDays, setQuotaDays] = useState(initialDays);
   const [quotaLimit, setQuotaLimit] = useState(initialLimit);
+  const shownLimit = limitOverride ?? quotaLimit;
+  const shownDays = dayOverride ?? quotaDays;
   const intl = useIntl();
 
   useEffect(() => {
@@ -73,7 +75,7 @@ const QuotaSelector = ({
             <select
               id={limitFieldName}
               className="short inline"
-              value={limitOverride ?? quotaLimit}
+              value={shownLimit}
               onChange={(e) => setQuotaLimit(Number(e.target.value))}
               disabled={isDisabled}
             >
@@ -92,7 +94,7 @@ const QuotaSelector = ({
               id={dayFieldName}
               aria-label={intl.formatMessage(messages.perDays)}
               className="short inline"
-              value={dayOverride ?? quotaDays}
+              value={shownDays}
               onChange={(e) => setQuotaDays(Number(e.target.value))}
               disabled={isDisabled}
             >
@@ -106,17 +108,13 @@ const QuotaSelector = ({
               ))}
             </select>
           ),
-          movies: intl.formatMessage(messages.movies, { count: quotaLimit }),
-          seasons: intl.formatMessage(messages.seasons, { count: quotaLimit }),
-          albums: intl.formatMessage(messages.albums, { count: quotaLimit }),
-          songs: intl.formatMessage(messages.songs, { count: quotaLimit }),
-          days: intl.formatMessage(messages.days, { count: quotaDays }),
+          movies: intl.formatMessage(messages.movies, { count: shownLimit }),
+          seasons: intl.formatMessage(messages.seasons, { count: shownLimit }),
+          albums: intl.formatMessage(messages.albums, { count: shownLimit }),
+          songs: intl.formatMessage(messages.songs, { count: shownLimit }),
+          days: intl.formatMessage(messages.days, { count: shownDays }),
           quotaUnits: function quotaUnits(msg) {
-            return (
-              <span className={limitOverride || quotaLimit ? '' : 'hidden'}>
-                {msg}
-              </span>
-            );
+            return <span className={shownLimit ? '' : 'hidden'}>{msg}</span>;
           },
         }
       )}

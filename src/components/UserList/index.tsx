@@ -12,7 +12,9 @@ import Table from '@app/components/Common/Table';
 import AccountTypeBadges from '@app/components/UserList/AccountTypeBadges';
 import BulkEditModal from '@app/components/UserList/BulkEditModal';
 import PlexImportModal from '@app/components/UserList/PlexImportModal';
+import { editableIds } from '@app/components/UserList/selection';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
@@ -42,7 +44,7 @@ import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import isEmail from 'validator/lib/isEmail';
@@ -151,7 +153,7 @@ const UserList = () => {
     `/api/v1/user?take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&sort=${currentSort}&sortDirection=${sortDirection}${
-      searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''
+      searchQuery ? `&q=${encodeURIExtraParams(searchQuery)}` : ''
     }`,
     { keepPreviousData: true }
   );
@@ -190,7 +192,16 @@ const UserList = () => {
     isOpen: false,
   });
   const [showBulkEditModal, setShowBulkEditModal] = useState(false);
-  const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
+  const [ticked, setTicked] = useState<number[]>([]);
+  const editable = useMemo(
+    () => editableIds(data?.results ?? [], currentUser?.id),
+    [data, currentUser?.id]
+  );
+  // Only people on this page: others can't be seen, or may be gone.
+  const selectedUsers = useMemo(
+    () => ticked.filter((id) => editable.includes(id)),
+    [ticked, editable]
+  );
 
   useEffect(() => {
     const filterString = window.localStorage.getItem('ul-filter-settings');
@@ -332,33 +343,15 @@ const UserList = () => {
 
   const isUserPermsEditable = (userId: number) =>
     userId !== 1 && userId !== currentUser?.id;
-  const isAllUsersSelected = () => {
-    return (
-      selectedUsers.length ===
-      data?.results.filter((user) => user.id !== currentUser?.id).length
-    );
-  };
+  const isAllUsersSelected =
+    editable.length > 0 && selectedUsers.length === editable.length;
   const isUserSelected = (userId: number) => selectedUsers.includes(userId);
-  const toggleAllUsers = () => {
-    if (
-      data &&
-      selectedUsers.length >= 0 &&
-      selectedUsers.length < data?.results.length - 1
-    ) {
-      setSelectedUsers(
-        data.results
-          .filter((user) => isUserPermsEditable(user.id))
-          .map((u) => u.id)
-      );
-    } else {
-      setSelectedUsers([]);
-    }
-  };
+  const toggleAllUsers = () => setTicked(isAllUsersSelected ? [] : editable);
   const toggleUser = (userId: number) => {
     if (selectedUsers.includes(userId)) {
-      setSelectedUsers((users) => users.filter((u) => u !== userId));
+      setTicked((users) => users.filter((u) => u !== userId));
     } else {
-      setSelectedUsers((users) => [...users, userId]);
+      setTicked((users) => [...users, userId]);
     }
   };
 
@@ -401,7 +394,7 @@ const UserList = () => {
       intl.formatMessage(messages.validationUsername)
     ),
     email: Yup.string()
-      .required()
+      .required(intl.formatMessage(messages.validationEmail))
       .test(
         'email',
         intl.formatMessage(messages.validationEmail),
@@ -454,7 +447,7 @@ const UserList = () => {
             setDeleteModal({ isOpen: false, user: deleteModal.user })
           }
           title={intl.formatMessage(messages.deleteuser)}
-          subTitle={deleteModal.user?.username}
+          subTitle={deleteModal.user?.displayName}
         >
           {intl.formatMessage(messages.deleteconfirm)}
           {canRemoveFromServer && deleteServer && (
@@ -863,7 +856,7 @@ const UserList = () => {
                   id="selectAll"
                   name="selectAll"
                   aria-label={intl.formatMessage(globalMessages.selectAll)}
-                  checked={isAllUsersSelected()}
+                  checked={isAllUsersSelected}
                   onChange={() => {
                     toggleAllUsers();
                   }}

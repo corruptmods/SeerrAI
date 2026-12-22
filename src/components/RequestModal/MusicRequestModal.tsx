@@ -26,6 +26,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { retryErrorMessage } from '@app/utils/requestServerIssue';
 import {
   MediaRequestStatus,
@@ -48,7 +49,7 @@ import type {
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
 
 const messages = defineMessages('components.RequestModal.MusicRequestModal', {
@@ -117,7 +118,6 @@ const MusicRequestModal = ({
   const intl = useIntl();
   const { user, hasPermission } = useUser();
   const { addToast } = useToasts();
-  const { mutate: globalMutate } = useSWRConfig();
   const [isUpdating, setIsUpdating] = useState(false);
   const [showOther, setShowOther] = useState(false);
   const [selected, setSelected] = useState<string[] | null>(
@@ -282,11 +282,6 @@ const MusicRequestModal = ({
         '')
       : (artist?.name ?? '');
 
-  const refresh = () => {
-    globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-    globalMutate('/api/v1/request/count');
-  };
-
   const choices = () =>
     advanced
       ? {
@@ -311,7 +306,7 @@ const MusicRequestModal = ({
             : undefined,
         ignoreQuota: overrides.ignoreQuota || undefined,
       });
-      refresh();
+      refreshRequests();
       addToast(
         <span>
           {intl.formatMessage(messages.requestSuccess, {
@@ -349,7 +344,7 @@ const MusicRequestModal = ({
       } else if (alsoApprove) {
         await axios.post(`/api/v1/request/${editRequest.id}/approve`);
       }
-      refresh();
+      refreshRequests();
       addToast(
         <span>
           {intl.formatMessage(
@@ -394,7 +389,7 @@ const MusicRequestModal = ({
     setIsUpdating(true);
     try {
       await axios.delete(`/api/v1/request/${editRequest.id}`);
-      refresh();
+      refreshRequests();
       addToast(
         <span>
           {intl.formatMessage(messages.requestCancel, {
@@ -406,6 +401,10 @@ const MusicRequestModal = ({
       );
       onComplete?.(MediaStatus.UNKNOWN);
     } catch {
+      addToast(intl.formatMessage(messages.errorediting), {
+        appearance: 'error',
+        autoDismiss: true,
+      });
       setIsUpdating(false);
     }
   };

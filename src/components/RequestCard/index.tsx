@@ -26,6 +26,7 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { pictureLoading } from '@app/utils/nearScreen';
 import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { withProperties } from '@app/utils/typeHelpers';
 import {
   ArrowPathIcon,
@@ -105,8 +106,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
     run(async () => {
       await axios.delete(`/api/v1/media/${requestData?.media.id}`);
       mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      mutate('/api/v1/request/count');
+      refreshRequests();
     }, messages.failedmodify);
 
   return (
@@ -306,8 +306,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
   const deleteRequest = () =>
     run(async () => {
       await axios.delete(`/api/v1/request/${request.id}`);
-      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      mutate('/api/v1/request/count');
+      refreshRequests();
     }, messages.failedmodify);
 
   const { retry: retryRequest, isRetrying } = useRetryRequest(

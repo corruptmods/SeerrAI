@@ -14,6 +14,7 @@ import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { pageOf } from '@server/utils/pagination';
 import { Router } from 'express';
+import type { FindOptionsWhere } from 'typeorm';
 
 const issueRoutes = Router();
 
@@ -176,61 +177,19 @@ issueRoutes.get('/count', async (req, res, next) => {
       [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
       { type: 'or' }
     );
-    const query = () => {
-      const counted = issueRepository.createQueryBuilder('issue');
-      return seesAll
-        ? counted
-        : counted.andWhere('issue.createdById = :userId', {
-            userId: req.user?.id,
-          });
-    };
-
-    const totalCount = await query().getCount();
-
-    const videoCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.VIDEO,
-      })
-      .getCount();
-
-    const audioCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.AUDIO,
-      })
-      .getCount();
-
-    const subtitlesCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.SUBTITLES,
-      })
-      .getCount();
-
-    const othersCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.OTHER,
-      })
-      .getCount();
-
-    const openCount = await query()
-      .andWhere('issue.status = :issueStatus', {
-        issueStatus: IssueStatus.OPEN,
-      })
-      .getCount();
-
-    const closedCount = await query()
-      .andWhere('issue.status = :issueStatus', {
-        issueStatus: IssueStatus.RESOLVED,
-      })
-      .getCount();
+    const count = (where: FindOptionsWhere<Issue> = {}) =>
+      issueRepository.countBy(
+        seesAll ? where : { ...where, createdBy: { id: req.user?.id ?? 0 } }
+      );
 
     return res.status(200).json({
-      total: totalCount,
-      video: videoCount,
-      audio: audioCount,
-      subtitles: subtitlesCount,
-      others: othersCount,
-      open: openCount,
-      closed: closedCount,
+      total: await count(),
+      video: await count({ issueType: IssueType.VIDEO }),
+      audio: await count({ issueType: IssueType.AUDIO }),
+      subtitles: await count({ issueType: IssueType.SUBTITLES }),
+      others: await count({ issueType: IssueType.OTHER }),
+      open: await count({ status: IssueStatus.OPEN }),
+      closed: await count({ status: IssueStatus.RESOLVED }),
     });
   } catch (e) {
     logger.debug('Something went wrong retrieving issue counts.', {

@@ -317,18 +317,18 @@ export class User {
    * Email, Plex id and Plex sign-in state require Manage Users (User.filter);
    * /auth/me adds back the signed-in user's own.
    */
-  /** Settings fields holding a notification service's token. */
-  static readonly hiddenSettingsFields: string[] = [
-    'pushbulletAccessToken',
-    'pushoverApplicationToken',
-    'pushoverUserKey',
-  ];
-
   static readonly serializationExcludedFields: string[] = [
     'settings',
     'email',
     'plexId',
     'plexTokenExpiredAt',
+  ];
+
+  /** Settings fields holding a notification service's token. */
+  static readonly hiddenSettingsFields: string[] = [
+    'pushbulletAccessToken',
+    'pushoverApplicationToken',
+    'pushoverUserKey',
   ];
 
   public toJSON(): Partial<User> {

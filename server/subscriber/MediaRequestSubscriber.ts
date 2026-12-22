@@ -47,8 +47,9 @@ import { getSettings } from '@server/lib/settings';
 import { sonarrRouting } from '@server/lib/sonarrRouting';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
+import { titleNotice } from '@server/utils/titleNotice';
 import { isAxiosError } from 'axios';
-import { isEqual, truncate } from 'lodash';
+import { isEqual } from 'lodash';
 import type {
   EntityManager,
   EntitySubscriberInterface,
@@ -468,18 +469,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         notifyAdmin: false,
         notifySystem: true,
         notifyUser: entity.requesterMuted ? undefined : entity.requestedBy,
-        subject: `${movie.title}${
-          movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
-        }`,
-        message: truncate(movie.overview, {
-          length: 500,
-          separator: /\s/,
-          omission: '…',
-        }),
+        ...titleNotice(movie),
         media: latestMedia,
-        image: movie.poster_path
-          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`
-          : undefined,
         request: entity,
       };
 
@@ -538,20 +529,10 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
       const seriesPayload: NotificationPayload = {
         ...requestAvailableEvent(MediaType.TV, entity.is4k),
-        subject: `${tv.name}${
-          tv.first_air_date ? ` (${tv.first_air_date.slice(0, 4)})` : ''
-        }`,
-        message: truncate(tv.overview, {
-          length: 500,
-          separator: /\s/,
-          omission: '…',
-        }),
+        ...titleNotice(tv),
         notifyAdmin: false,
         notifySystem: true,
         notifyUser: entity.requesterMuted ? undefined : entity.requestedBy,
-        image: tv.poster_path
-          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tv.poster_path}`
-          : undefined,
         media: latestMedia,
         extra: [
           {

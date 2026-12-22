@@ -54,6 +54,7 @@ import requestLock, {
   userKey,
 } from '@server/utils/requestLock';
 import { episodesAsked, seasonTaken } from '@server/utils/seasonCoverage';
+import { titleNotice } from '@server/utils/titleNotice';
 import { truncate } from 'lodash';
 import {
   AfterInsert,
@@ -303,11 +304,6 @@ const musicNotification = async (
 const savedStatus = new WeakMap<MediaRequest, MediaRequestStatus>();
 
 /**
- * The request as saved. Approval, dispatch and marking the title requested each
- * work on their own copy, so the saved object is stale (an auto-approved one
- * still says pending). Reread unless the save removed it.
- */
-/**
  * What covered the songs a music request left out (here, or on an album
  * that's here or coming), for a caller that tracks them (playlists). Kept
  * off the request's JSON.
@@ -325,6 +321,11 @@ const withCovered = (
   return request;
 };
 
+/**
+ * The request as saved. Approval, dispatch and marking the title requested each
+ * work on their own copy, so the saved object is stale (an auto-approved one
+ * still says pending). Reread unless the save removed it.
+ */
 const asSaved = async (request: MediaRequest): Promise<MediaRequest> =>
   (await getRepository(MediaRequest).findOneBy({ id: request.id })) ?? request;
 
@@ -1681,17 +1682,7 @@ export class MediaRequest {
           notifySystem,
           notifyUser,
           ...titled,
-          subject: `${movie.title}${
-            movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
-          }`,
-          message: truncate(movie.overview, {
-            length: 500,
-            separator: /\s/,
-            omission: '…',
-          }),
-          image: movie.poster_path
-            ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`
-            : undefined,
+          ...titleNotice(movie),
           extra: [
             ...approvalExtra(type, entity, movie),
             ...(extraFields ?? []),
@@ -1718,17 +1709,7 @@ export class MediaRequest {
           notifySystem,
           notifyUser,
           ...titled,
-          subject: `${tv.name}${
-            tv.first_air_date ? ` (${tv.first_air_date.slice(0, 4)})` : ''
-          }`,
-          message: truncate(tv.overview, {
-            length: 500,
-            separator: /\s/,
-            omission: '…',
-          }),
-          image: tv.poster_path
-            ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tv.poster_path}`
-            : undefined,
+          ...titleNotice(tv),
           extra: [
             {
               name: 'Requested Seasons',

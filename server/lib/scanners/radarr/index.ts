@@ -18,7 +18,7 @@ type SyncStatus = StatusBase & {
   servers: RadarrSettings[];
 };
 
-class RadarrScanner
+export class RadarrScanner
   extends BaseScanner<RadarrMovie>
   implements RunnableScanner<SyncStatus>
 {

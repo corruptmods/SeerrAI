@@ -53,6 +53,7 @@ import avatarproxy from '@server/routes/avatarproxy';
 import flags from '@server/routes/flags';
 import imageproxy, { useSessionForImages } from '@server/routes/imageproxy';
 import { swPrecacheHandler } from '@server/routes/swPrecache';
+import { resumeUnsentRequests } from '@server/subscriber/MediaRequestSubscriber';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import { isPgsql } from '@server/utils/dbType';
@@ -258,6 +259,7 @@ app
         })
       );
       startJobs();
+      void resumeUnsentRequests();
       // Resume finding and requesting playlist songs now rather than at the
       // next hourly sync.
       if (musicReady()) {

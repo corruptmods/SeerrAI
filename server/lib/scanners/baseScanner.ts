@@ -11,6 +11,7 @@ import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
+import { isBeingSent } from '@server/lib/arrSend';
 import downloadTracker from '@server/lib/downloadtracker';
 import type {
   QualitySlot,
@@ -847,7 +848,11 @@ class BaseScanner<T> {
       where: { id: mediaId },
       relations: { requests: true },
     });
-    if (media?.[statusField] !== MediaStatus.PROCESSING) {
+    if (
+      media?.[statusField] !== MediaStatus.PROCESSING ||
+      // Still on its way there, such as waiting for another try.
+      (media.requests ?? []).some((request) => isBeingSent(request.id))
+    ) {
       return false;
     }
     media[statusField] = MediaStatus.UNKNOWN;

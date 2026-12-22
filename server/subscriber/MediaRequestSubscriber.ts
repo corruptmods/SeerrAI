@@ -18,6 +18,7 @@ import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
+import { failRequest, sendApproved, unsentRequests } from '@server/lib/arrSend';
 import { markAwaitingSonarr } from '@server/lib/awaitingSeasons';
 import { seriesRequestHere } from '@server/lib/episodeRequests';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
@@ -786,9 +787,12 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
         // Not awaited, so the UI doesn't wait on Radarr.
         this.afterCommit(entity, manager, 'Radarr', () => {
-          radarr
-            .addMovie(radarrMovieOptions)
-            .then(async (radarrMovie) => {
+          void sendApproved({
+            request: entity,
+            media,
+            app: 'Radarr',
+            send: () => radarr.addMovie(radarrMovieOptions),
+            sent: async (radarrMovie) => {
               // Runs detached from the request transaction, so use the global
               // repository and refetch media.
               const mediaRepository = getRepository(Media);
@@ -808,52 +812,15 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
                 radarrSettings?.id;
               await mediaRepository.save(media);
-            })
-            .catch(async () => {
-              try {
-                const requestRepository = getRepository(MediaRequest);
-
-                if (entity.status !== MediaRequestStatus.FAILED) {
-                  entity.status = MediaRequestStatus.FAILED;
-                  await requestRepository.save(entity);
-                }
-              } catch (saveError) {
-                logger.error('Failed to mark request as FAILED', {
-                  label: 'Media Request',
-                  requestId: entity.id,
-                  errorMessage:
-                    saveError instanceof Error
-                      ? saveError.message
-                      : String(saveError),
-                });
-              }
-
-              logger.warn(
-                'Something went wrong sending movie request to Radarr, marking status as FAILED',
-                {
-                  label: 'Media Request',
-                  requestId: entity.id,
-                  mediaId: entity.media.id,
-                  radarrMovieOptions,
-                }
-              );
-
-              if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-                MediaRequest.sendNotification(
-                  entity,
-                  media,
-                  Notification.MEDIA_FAILED
-                );
-              }
-            })
-            .finally(() => {
-              radarr.clearCache({
-                tmdbId: movie.id,
-                externalId: entity.is4k
-                  ? media.externalServiceId4k
-                  : media.externalServiceId,
-              });
+            },
+          }).finally(() => {
+            radarr.clearCache({
+              tmdbId: movie.id,
+              externalId: entity.is4k
+                ? media.externalServiceId4k
+                : media.externalServiceId,
             });
+          });
         });
         logger.info('Sent request to Radarr', {
           label: 'Media Request',
@@ -861,33 +828,20 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           mediaId: entity.media.id,
         });
       } catch (e) {
-        const requestRepository = manager.getRepository(MediaRequest);
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
         });
 
         if (media) {
-          entity.status = MediaRequestStatus.FAILED;
-          await requestRepository.save(entity);
-
-          logger.warn(
-            'Failed to send movie request to Radarr due to connection or configuration error, marking status as FAILED',
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              errorMessage: e.message,
-            }
+          await failRequest(
+            entity,
+            media,
+            `The request could not be sent to Radarr: ${
+              e instanceof Error ? e.message : String(e)
+            }`,
+            manager
           );
-
-          if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-            MediaRequest.sendNotification(
-              entity,
-              media,
-              Notification.MEDIA_FAILED
-            );
-          }
         }
       }
     }
@@ -1146,9 +1100,12 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
         // Not awaited, so the UI doesn't wait on Sonarr.
         this.afterCommit(entity, manager, 'Sonarr', () => {
-          sonarr
-            .addSeries(sonarrSeriesOptions)
-            .then(async (sonarrSeries) => {
+          void sendApproved({
+            request: entity,
+            media,
+            app: 'Sonarr',
+            send: () => sonarr.addSeries(sonarrSeriesOptions),
+            sent: async (sonarrSeries) => {
               // Runs detached from the request transaction, so use the global
               // repository and refetch media.
               const mediaRepository = getRepository(Media);
@@ -1192,53 +1149,16 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               // Seasons announced but not yet on TheTVDB: monitored by the
               // Sonarr scan once Sonarr lists them.
               await markAwaitingSonarr(entity, sonarrSeries);
-            })
-            .catch(async () => {
-              try {
-                const requestRepository = getRepository(MediaRequest);
-
-                if (entity.status !== MediaRequestStatus.FAILED) {
-                  entity.status = MediaRequestStatus.FAILED;
-                  await requestRepository.save(entity);
-                }
-              } catch (saveError) {
-                logger.error('Failed to mark request as FAILED', {
-                  label: 'Media Request',
-                  requestId: entity.id,
-                  errorMessage:
-                    saveError instanceof Error
-                      ? saveError.message
-                      : String(saveError),
-                });
-              }
-
-              logger.warn(
-                'Something went wrong sending series request to Sonarr, marking status as FAILED',
-                {
-                  label: 'Media Request',
-                  requestId: entity.id,
-                  mediaId: entity.media.id,
-                  sonarrSeriesOptions,
-                }
-              );
-
-              if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-                MediaRequest.sendNotification(
-                  entity,
-                  media,
-                  Notification.MEDIA_FAILED
-                );
-              }
-            })
-            .finally(() => {
-              sonarr.clearCache({
-                tvdbId,
-                externalId: entity.is4k
-                  ? media.externalServiceId4k
-                  : media.externalServiceId,
-                title: series.name,
-              });
+            },
+          }).finally(() => {
+            sonarr.clearCache({
+              tvdbId,
+              externalId: entity.is4k
+                ? media.externalServiceId4k
+                : media.externalServiceId,
+              title: series.name,
             });
+          });
         });
         logger.info('Sent request to Sonarr', {
           label: 'Media Request',
@@ -1246,33 +1166,20 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           mediaId: entity.media.id,
         });
       } catch (e) {
-        const requestRepository = manager.getRepository(MediaRequest);
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
         });
 
         if (media) {
-          entity.status = MediaRequestStatus.FAILED;
-          await requestRepository.save(entity);
-
-          logger.warn(
-            'Failed to send series request to Sonarr due to connection or configuration error, marking status as FAILED',
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              errorMessage: e.message,
-            }
+          await failRequest(
+            entity,
+            media,
+            `The request could not be sent to Sonarr: ${
+              e instanceof Error ? e.message : String(e)
+            }`,
+            manager
           );
-
-          if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-            MediaRequest.sendNotification(
-              entity,
-              media,
-              Notification.MEDIA_FAILED
-            );
-          }
         }
       }
     }
@@ -2376,3 +2283,24 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     return MediaRequest;
   }
 }
+
+/**
+ * Sends what a restart kept from reaching Radarr or Sonarr (unsentRequests).
+ * Without it such a request stays approved until a library scan, finding the
+ * title in neither, declines it.
+ */
+export const resumeUnsentRequests = async (): Promise<void> => {
+  try {
+    const { manager } = getRepository(MediaRequest);
+    const subscriber = new MediaRequestSubscriber();
+    for (const request of await unsentRequests()) {
+      await subscriber.sendToRadarr(request, manager);
+      await subscriber.sendToSonarr(request, manager);
+    }
+  } catch (e) {
+    logger.error('Could not resume sending approved requests', {
+      label: 'Media Request',
+      errorMessage: e instanceof Error ? e.message : String(e),
+    });
+  }
+};

@@ -452,7 +452,9 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
 
         <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
           <div className="card-field">
-            <span className="card-field-name">Status</span>
+            <span className="card-field-name">
+              {intl.formatMessage(globalMessages.status)}
+            </span>
             <Badge badgeType="danger">
               {intl.formatMessage(globalMessages.blocklisted)}
             </Badge>

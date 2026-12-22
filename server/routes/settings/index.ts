@@ -78,7 +78,7 @@ import { isProxyAddress } from '@server/utils/trustedProxies';
 import { Router } from 'express';
 import fs from 'fs';
 import { escapeRegExp, merge, omit, set, sortBy } from 'lodash';
-import { rescheduleJob } from 'node-schedule';
+import { rescheduleJob, scheduleJob } from 'node-schedule';
 import path from 'path';
 import { In } from 'typeorm';
 import { URL } from 'url';
@@ -1271,6 +1271,18 @@ settingsRoutes.post<{ jobId: JobId }>(
     if (!scheduledJob) {
       return next({ status: 404, message: 'Job not found.' });
     }
+
+    // Tried on its own first: rescheduleJob stops the job before reading the
+    // new schedule, and takes a blank one as every minute.
+    const wanted: unknown = req.body.schedule;
+    const probe =
+      typeof wanted === 'string' && wanted.trim()
+        ? scheduleJob(wanted, () => undefined)
+        : null;
+    if (!probe) {
+      return next({ status: 400, message: 'Invalid job schedule.' });
+    }
+    probe.cancel();
 
     const result = rescheduleJob(scheduledJob.job, req.body.schedule);
     const settings = getSettings();

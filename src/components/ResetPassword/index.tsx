@@ -16,6 +16,7 @@ import { useIntl } from 'react-intl';
 import * as Yup from 'yup';
 
 const messages = defineMessages('components.ResetPassword', {
+  linkexpired: 'This link has expired or was already used. Ask for a new one.',
   passwordreset: 'Password Reset',
   resetpassword: 'Reset your password',
   password: 'Password',
@@ -112,12 +113,17 @@ const ResetPassword = () => {
                     if (response.status === 200) {
                       setSubmitted(true);
                     }
-                  } catch {
-                    // The link expired or was used, or the server can't be reached.
-                    addToast(intl.formatMessage(globalMessages.error), {
-                      appearance: 'error',
-                      autoDismiss: true,
-                    });
+                  } catch (e) {
+                    const badLink =
+                      axios.isAxiosError(e) &&
+                      e.response?.data?.message ===
+                        'Invalid password reset link.';
+                    addToast(
+                      intl.formatMessage(
+                        badLink ? messages.linkexpired : globalMessages.error
+                      ),
+                      { appearance: 'error', autoDismiss: true }
+                    );
                   }
                 }}
               >

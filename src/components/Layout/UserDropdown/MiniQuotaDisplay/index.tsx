@@ -11,6 +11,7 @@ const messages = defineMessages(
   {
     movierequests: 'Movie Requests',
     seriesrequests: 'Series Requests',
+    unlimited: 'Unlimited',
   }
 );
 
@@ -57,7 +58,9 @@ const MiniQuotaDisplay = ({ userId }: MiniQuotaDisplayProps) => {
               ) : (
                 <>
                   <InfinityIcon className="w-7" />
-                  <span className="font-bold">Unlimited</span>
+                  <span className="font-bold">
+                    {intl.formatMessage(messages.unlimited)}
+                  </span>
                 </>
               )}
             </div>
@@ -83,7 +86,9 @@ const MiniQuotaDisplay = ({ userId }: MiniQuotaDisplayProps) => {
               ) : (
                 <>
                   <InfinityIcon className="w-7" />
-                  <span className="font-bold">Unlimited</span>
+                  <span className="font-bold">
+                    {intl.formatMessage(messages.unlimited)}
+                  </span>
                 </>
               )}
             </div>

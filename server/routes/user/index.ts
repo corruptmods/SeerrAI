@@ -1281,26 +1281,27 @@ router.get<{ id: string }, WatchlistResponse>(
     const offset = (page - 1) * itemsPerPage;
     const sort = watchlistSortOf(req.query.sort);
 
-    const user = await getRepository(User).findOneOrFail({
+    const user = await getRepository(User).findOne({
       where: { id: Number(req.params.id) },
       select: { id: true, plexToken: true },
     });
+    if (!user) {
+      return next({ status: 404, message: 'User not found.' });
+    }
 
-    if (user) {
-      const [result, total] = await savedWatchlistPage(
-        user.id,
-        offset,
-        itemsPerPage,
-        sort
-      );
-      if (total) {
-        return res.json({
-          page: page,
-          totalPages: Math.ceil(total / itemsPerPage),
-          totalResults: total,
-          results: result,
-        });
-      }
+    const [result, total] = await savedWatchlistPage(
+      user.id,
+      offset,
+      itemsPerPage,
+      sort
+    );
+    if (total) {
+      return res.json({
+        page: page,
+        totalPages: Math.ceil(total / itemsPerPage),
+        totalResults: total,
+        results: result,
+      });
     }
 
     if (!user.plexToken) {

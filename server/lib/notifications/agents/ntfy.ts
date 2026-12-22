@@ -214,7 +214,7 @@ class NtfyAgent
         ).toString('base64');
 
         authHeader = `Basic ${encodedAuth}`;
-      } else if (settings.options.authMethodToken) {
+      } else if (settings.options.authMethodToken && settings.options.token) {
         authHeader = `Bearer ${settings.options.token}`;
       }
 

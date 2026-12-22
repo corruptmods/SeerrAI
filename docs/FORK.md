@@ -544,9 +544,7 @@ SQLite goes through better-sqlite3 (`type: 'better-sqlite3'`), on the same
 code is `SQLITE_CONSTRAINT_UNIQUE` (`server/utils/isUniqueViolation.ts`).
 TypeORM 1 also throws on a `null` or `undefined` value in find and write
 criteria; `server/datasource.ts` sets `invalidWhereValuesBehavior` to
-`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL. connect-typeorm
-2.0.0 asks for TypeORM 0.3 as a peer, but only uses repository calls that 1.x
-keeps.
+`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL.
 
 better-sqlite3 has no install script: its package carries prebuilt binaries
 for x64 and arm64, which local installs use. The Dockerfile instead compiles

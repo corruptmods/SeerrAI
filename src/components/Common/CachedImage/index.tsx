@@ -2,6 +2,7 @@ import { musicImageSrc } from '@app/components/Music/musicHelpers';
 import { NearScreen } from '@app/hooks/useNearScreen';
 import useSettings from '@app/hooks/useSettings';
 import { convertible, sourcesFor, tmdbImageSrc } from '@app/utils/imageSources';
+import { keepPicture, wasShown } from '@app/utils/keptPictures';
 import { pictureLoading } from '@app/utils/nearScreen';
 import type { ImageLoader, ImageProps } from 'next/image';
 import Image from 'next/image';
@@ -33,9 +34,6 @@ export type CachedImageProps = ImageProps & {
   type: 'tmdb' | 'avatar' | 'tvdb' | 'music';
 };
 
-/** Pictures shown before in this tab: drawn with the page, not a moment later. */
-const shownBefore = new Set<string>();
-
 /** An image served through the local image cache when caching is on. */
 const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
   const { currentSettings } = useSettings();
@@ -62,12 +60,13 @@ const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
   }
 
   // Loads early inside a card or row near the screen (see nearScreen).
-  const seen = shownBefore.has(imageUrl);
+  // One shown before is drawn with the page, not a moment later.
+  const seen = wasShown(imageUrl);
   const loading = seen
     ? ({ loading: 'eager', decoding: 'sync' } as const)
     : pictureLoading(nearness, { loading: props.loading });
   const onLoad: ImageProps['onLoad'] = (e) => {
-    shownBefore.add(imageUrl);
+    keepPicture(imageUrl, e.currentTarget);
     props.onLoad?.(e);
   };
 

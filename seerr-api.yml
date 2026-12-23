@@ -3505,6 +3505,9 @@ components:
         episodesHere:
           type: number
           description: Episodes in the library, on a series' details; absent when not known
+        episodesAired:
+          type: number
+          description: Episodes that have aired; absent when only the season's date is known
     TvDetails:
       type: object
       properties:
@@ -8554,6 +8557,17 @@ paths:
       summary: 'End a backfill and remove its download; imported files stay'
       tags:
         - backfill
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                search:
+                  type: boolean
+                  default: false
+                  description: Drop this release and look for another
       responses:
         '200':
           description: OK
@@ -9200,6 +9214,13 @@ paths:
           description: >-
             Also send what a card shows of each title in the home page row
             under `titles` (at most 25).
+          schema:
+            type: boolean
+            default: false
+        - in: query
+          name: quick
+          description: >-
+            Don't wait for titles that aren't ready: they come as null.
           schema:
             type: boolean
             default: false

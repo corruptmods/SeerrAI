@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { FRESH_MS, FreshAnswers, KEEP_MS } from './freshAnswers';
+import { FRESH_MS, FreshAnswers, KEEP_MS, WAIT_MS } from './freshAnswers';
 
 const ROW = '/api/v1/discover/trending?page=1';
 const ROW_2 = '/api/v1/discover/trending?page=2';
@@ -130,5 +130,26 @@ describe('answers kept from earlier pages', () => {
     asked = [];
     await answers.open('/');
     assert.deepEqual(asked, []);
+  });
+
+  it("doesn't wait for what took too long last time", async () => {
+    let done = () => undefined as void;
+    slow = new Promise((resolve) => {
+      done = resolve;
+    });
+    const first = show('/', ROW);
+    now += WAIT_MS + 1;
+    done();
+    await first;
+    now += FRESH_MS + 1;
+    asked = [];
+    // Never answered: waiting for it would hold the page the whole time.
+    slow = new Promise(() => undefined);
+
+    const started = performance.now();
+    await answers.open('/');
+
+    assert.deepEqual(asked, [ROW]);
+    assert.ok(performance.now() - started < WAIT_MS / 2);
   });
 });

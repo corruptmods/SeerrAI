@@ -51,7 +51,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
   return (
     // Matches a title card's height (2:3 poster).
     <div
-      className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
+      className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
       data-testid="request-card"
       ref={ref}
     >

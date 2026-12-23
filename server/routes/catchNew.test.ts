@@ -139,7 +139,7 @@ describe("a show's own choice", () => {
     let state = await call('get', url);
     assert.equal(state.status, 200, JSON.stringify(state.data));
     assert.equal(state.data.mode, null);
-    assert.equal(state.data.why, 'Following Settings (off: not requested)');
+    assert.equal(state.data.why, 'Off: it wasn’t requested');
 
     state = await call('put', url, { mode: 'on', title: 'Glasswing' });
     assert.equal(state.status, 200, JSON.stringify(state.data));

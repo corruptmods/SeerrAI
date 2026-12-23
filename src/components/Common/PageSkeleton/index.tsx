@@ -1,4 +1,6 @@
+import { PageBackdrop, PagePoster } from '@app/components/Common/TitlePictures';
 import TitleCardPlaceholder from '@app/components/TitleCard/Placeholder';
+import type { KnownTitle } from '@app/utils/knownTitle';
 
 /*
  * Loading placeholders in the content's own layout and classes, so a page
@@ -32,20 +34,44 @@ export const SliderRowsSkeleton = ({ rows = 3 }: { rows?: number }) => (
   </div>
 );
 
-/** A movie or series page: poster, title and buttons, then the overview. */
-export const MediaPageSkeleton = () => (
-  <div className="media-page" aria-busy="true" aria-live="polite">
+/**
+ * A movie or series page: poster, title and buttons, then the overview. Opened
+ * from a card, it has the title and pictures the card had (`known`).
+ */
+export const MediaPageSkeleton = ({ known }: { known?: KnownTitle }) => (
+  <div
+    className="media-page"
+    style={{ height: 493 }}
+    aria-busy="true"
+    aria-live="polite"
+  >
+    <PageBackdrop path={known?.backdropPath} />
     <div className="media-header">
-      <div className="media-poster">
-        <div
-          className="w-full animate-pulse bg-gray-700"
-          style={{ paddingBottom: '150%' }}
-        />
-      </div>
-      <div className="media-title w-full items-center 2xl:items-start">
-        <Bar className="mb-3 h-8 w-3/4 max-w-md sm:h-10" />
-        <Bar className="h-5 w-1/2 max-w-xs" />
-      </div>
+      {known ? (
+        <PagePoster path={known.posterPath} />
+      ) : (
+        <div className="media-poster">
+          <div
+            className="w-full animate-pulse bg-gray-700"
+            style={{ paddingBottom: '150%' }}
+          />
+        </div>
+      )}
+      {known ? (
+        <div className="media-title">
+          <div className="media-status" />
+          <h1>
+            {known.title}{' '}
+            {known.year && <span className="media-year">({known.year})</span>}
+          </h1>
+          <span className="media-attributes">&nbsp;</span>
+        </div>
+      ) : (
+        <div className="media-title w-full items-center 2xl:items-start">
+          <Bar className="mb-3 h-8 w-3/4 max-w-md sm:h-10" />
+          <Bar className="h-5 w-1/2 max-w-xs" />
+        </div>
+      )}
       <div className="title-actions">
         <Bar className="h-10 w-10" />
         <Bar className="h-10 w-32" />

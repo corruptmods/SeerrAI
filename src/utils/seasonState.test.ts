@@ -38,6 +38,19 @@ describe('episodes of a season that have aired', () => {
     assert.equal(airedEpisodes(season(4), last, now), 0);
   });
 
+  it("goes by the episodes' own dates where known", () => {
+    const dated = { ...season(4), episodesAired: 7 };
+    assert.equal(airedEpisodes(dated, last, now), 7);
+    assert.equal(airedEpisodes({ ...dated, episodesAired: 0 }, last, now), 0);
+  });
+
+  it('counts all of a season without a date that has episodes here', () => {
+    assert.equal(
+      airedEpisodes({ ...season(4), episodesHere: 6 }, last, now),
+      10
+    );
+  });
+
   it('counts all when the last one aired says nothing about it', () => {
     assert.equal(airedEpisodes(season(3), undefined, now), 10);
     assert.equal(airedEpisodes(season(0), last, now), 10);

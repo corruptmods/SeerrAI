@@ -1,6 +1,10 @@
 import Discover from '@app/components/Discover';
 import type { DeletingResponse } from '@app/hooks/useDeletingSoon';
-import { DELETING_KEY, DELETING_ROW_KEY } from '@app/hooks/useDeletingSoon';
+import {
+  DELETING_KEY,
+  DELETING_PAGE_URL,
+  DELETING_ROW_KEY,
+} from '@app/hooks/useDeletingSoon';
 import { GENRES_URL } from '@app/utils/homeRows';
 import { rowNotesFrom } from '@app/utils/rowNotes';
 import { serverDetails, serverExtra } from '@app/utils/titlePageProps';
@@ -27,7 +31,7 @@ Index.getInitialProps = async (ctx) => {
     serverDetails<DiscoverSlider[]>(ctx, 'settings/discover').catch(
       () => undefined
     ),
-    serverExtra<DeletingResponse>(ctx, DELETING_ROW_KEY),
+    serverExtra<DeletingResponse>(ctx, DELETING_PAGE_URL),
     serverExtra(ctx, GENRES_URL.movie),
     serverExtra(ctx, GENRES_URL.tv),
   ]);

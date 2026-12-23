@@ -170,7 +170,7 @@ describe('appliesTo', () => {
   it('follows Settings otherwise', () => {
     assert.deepEqual(appliesTo(null, 'requested', true), {
       on: true,
-      why: 'Following Settings (on: requested show)',
+      why: 'On: it was requested',
     });
     assert.equal(appliesTo(null, 'requested', false).on, false);
     assert.equal(appliesTo(null, 'all', false).on, true);
@@ -554,7 +554,7 @@ describe('the watcher', () => {
     await catchNew.look(now);
     assert.equal(searches, 1);
     const state = await catchNew.stateOf(0, SERIES.id, SERIES.tmdbId);
-    assert.equal(state.why, 'Following Settings (on: requested show)');
+    assert.equal(state.why, 'On: it was requested');
   });
 
   it('leaves declined and 4K requests out on a Sonarr that is not 4K', async () => {

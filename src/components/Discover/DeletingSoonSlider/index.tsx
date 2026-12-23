@@ -16,7 +16,7 @@ const messages = defineMessages('components.Discover.DeletingSoonSlider', {
  */
 const DeletingSoonSlider = () => {
   const intl = useIntl();
-  const { items, titles } = useDeletingRow();
+  const { items, titles, titlesComing } = useDeletingRow();
 
   if (items.length === 0) {
     return null;
@@ -44,6 +44,7 @@ const DeletingSoonSlider = () => {
             type={item.mediaType as 'movie' | 'tv'}
             deletingSoon
             sent={sentCard(titles, item)}
+            coming={titlesComing}
           />
         ))}
       />

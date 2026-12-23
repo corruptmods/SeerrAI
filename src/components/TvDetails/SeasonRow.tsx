@@ -32,8 +32,8 @@ const messages = defineMessages('components.TvDetails.SeasonRow', {
   next: 'next {date}',
   status4k: '4K {status}',
   allHere: 'All here',
-  upToDate: 'Up to date',
   missing: '{count} missing',
+  toCome: '{count} to come',
   downloading: 'Downloading',
   count: '{here} of {total}',
   requestSeason: 'Request season {seasonNumber}',
@@ -163,7 +163,15 @@ const SeasonRow = ({
                 label: intl.formatMessage(messages.missing, { count: missing }),
                 tone: 'warning',
               }
-            : { label: intl.formatMessage(messages.upToDate), tone: 'success' };
+            : {
+                label:
+                  episodeCount > here!
+                    ? intl.formatMessage(messages.toCome, {
+                        count: episodeCount - here!,
+                      })
+                    : intl.formatMessage(messages.allHere),
+                tone: 'success',
+              };
       case 'requested':
         return {
           label: intl.formatMessage(globalMessages.requested),

@@ -413,6 +413,14 @@ class BaseScanner<T> {
         return;
       }
       this.listed(media, 'series', is4k, !!item);
+      // A media server reports both qualities of a series at once.
+      if (
+        !is4k &&
+        this.enable4kShow &&
+        seasons.some((season) => season.episodes4k > 0)
+      ) {
+        this.listed(media, 'series', true, !!item);
+      }
 
       const newSeasons: Season[] = [];
 

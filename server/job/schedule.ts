@@ -427,6 +427,7 @@ export const startJobs = (): void => {
     if (!scanners.length) return;
     logger.info('Downloads were imported; running the recently added scan', {
       label: 'Jobs',
+      awaiting: downloadTracker.awaitingListing().slice(0, 5),
     });
     await Promise.allSettled(scanners.map((scanner) => scanner.run()));
   });

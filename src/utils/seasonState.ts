@@ -35,11 +35,15 @@ interface AiringSeason {
   seasonNumber: number;
   episodeCount: number;
   airDate?: string | null;
+  /** Counted from each episode's date, where those are known. */
+  episodesAired?: number;
+  episodesHere?: number;
 }
 
 /**
  * How many of a season's episodes have aired, so one that isn't out yet
- * doesn't count as missing. A season that has started although the last
+ * doesn't count as missing. Without the episodes' own dates it goes by the last
+ * one aired. A season that has started although the last
  * episode aired is in an earlier one is numbered by another source (TheTVDB
  * splits seasons TMDB doesn't): all of it counts.
  */
@@ -48,13 +52,18 @@ export const airedEpisodes = (
   last: { seasonNumber: number; episodeNumber: number } | undefined,
   now = Date.now()
 ): number => {
+  if (season.episodesAired !== undefined) {
+    return season.episodesAired;
+  }
   if (!last || season.seasonNumber === 0) {
     return season.episodeCount;
   }
   if (season.seasonNumber === last.seasonNumber) {
     return Math.min(last.episodeNumber, season.episodeCount);
   }
-  const started = !!season.airDate && Date.parse(season.airDate) <= now;
+  const started =
+    !!season.episodesHere ||
+    (!!season.airDate && Date.parse(season.airDate) <= now);
   return season.seasonNumber < last.seasonNumber || started
     ? season.episodeCount
     : 0;

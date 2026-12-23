@@ -959,6 +959,7 @@ backfillRoutes.get('/jobs/:id', async (req, res, next) => {
     });
     return res.status(200).json({
       ...jobView(job, true),
+      stallHours: getSettings().backfill.stallHours,
       series: row ? seriesView(row) : undefined,
     });
   } catch (e) {
@@ -984,9 +985,10 @@ backfillRoutes.post('/jobs/:id/resume', async (req, res, next) => {
 
 backfillRoutes.post('/jobs/:id/end', async (req, res, next) => {
   try {
-    return res
-      .status(200)
-      .json(jobView(await backfill.end(idParam(req), req.user)));
+    const job = await backfill.end(idParam(req), req.user, {
+      search: req.body?.search === true,
+    });
+    return res.status(200).json(jobView(job));
   } catch (e) {
     return fail(next, e, notFound(e) ? 404 : 400);
   }

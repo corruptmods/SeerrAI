@@ -159,6 +159,29 @@ describe('a download Sonarr imported', () => {
     assert.equal(scans, 3);
   });
 
+  it('is no longer awaited when the same Sonarr is listed twice', async () => {
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_600_000 });
+    const sonarr = getSettings().sonarr;
+    getSettings().sonarr = [...sonarr, { ...sonarr[0], id: 1, name: 'Anime' }];
+    try {
+      queue = [record('one', 1, 'completed', 'importing', 0)];
+      await downloadTracker.updateDownloads();
+      queue = [];
+      await downloadTracker.updateDownloads();
+      assert.equal(downloadTracker.getSeriesProgress(0, 1286).length, 1);
+      assert.equal(downloadTracker.getSeriesProgress(1, 1286).length, 1);
+      assert.equal(downloadTracker.awaitingListing().length, 1);
+
+      // The series is linked to one of the two entries.
+      downloadTracker.forgetImported('series', 1, 1286);
+      assert.deepEqual(downloadTracker.getSeriesProgress(0, 1286), []);
+      assert.deepEqual(downloadTracker.getSeriesProgress(1, 1286), []);
+      assert.deepEqual(downloadTracker.awaitingListing(), []);
+    } finally {
+      getSettings().sonarr = sonarr;
+    }
+  });
+
   it('leaves it to the regular scan after a few tries', async () => {
     mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_700_000 });
     let scans = 0;

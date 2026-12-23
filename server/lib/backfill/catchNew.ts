@@ -189,14 +189,14 @@ export const appliesTo = (
   if (mode === 'on') return { on: true, why: 'On for this show' };
   if (mode === 'off') return { on: false, why: 'Off for this show' };
   if (shows === 'all') {
-    return { on: true, why: 'Following Settings (on: all monitored shows)' };
+    return { on: true, why: 'On: all monitored shows' };
   }
   if (shows === 'requested') {
     return requested
-      ? { on: true, why: 'Following Settings (on: requested show)' }
-      : { on: false, why: 'Following Settings (off: not requested)' };
+      ? { on: true, why: 'On: it was requested' }
+      : { on: false, why: 'Off: it wasn’t requested' };
   }
-  return { on: false, why: 'Following Settings (off: only ticked shows)' };
+  return { on: false, why: 'Off: only shows turned on here' };
 };
 
 const words = (text: string): string[] =>

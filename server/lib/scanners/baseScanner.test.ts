@@ -34,6 +34,16 @@ class ProbeScanner extends BaseScanner<unknown> {
     );
   }
 
+  public see4kShow(tmdbId: number, ratingKey: string) {
+    this.enable4kShow = true;
+    return this.processShow(
+      tmdbId,
+      undefined,
+      [{ seasonNumber: 1, totalEpisodes: 8, episodes: 0, episodes4k: 7 }],
+      { ratingKey, title: `Show ${tmdbId}` }
+    );
+  }
+
   public seeMovie(tmdbId: number, ratingKey: string) {
     return this.processMovie(tmdbId, { ratingKey, title: `Movie ${tmdbId}` });
   }
@@ -166,6 +176,28 @@ describe('a media server scan', () => {
     assert.deepEqual(
       forget.mock.calls.map((c) => c.arguments.slice(0, 3)),
       [['movie', 0, 31]]
+    );
+    forget.mock.restore();
+  });
+
+  it('stops showing imported 4K downloads for a series it lists', async () => {
+    const forget = mock.method(downloadTracker, 'forgetImported');
+    await getRepository(Media).save(
+      new Media({
+        tmdbId: 9101,
+        mediaType: MediaType.TV,
+        status4k: MediaStatus.PROCESSING,
+        serviceId4k: 1,
+        externalServiceId4k: 32,
+        seasons: [],
+      })
+    );
+    const scanner = new ProbeScanner();
+    scanner.begin();
+    await scanner.see4kShow(9101, '9101');
+    assert.deepEqual(
+      forget.mock.calls.map((c) => c.arguments.slice(0, 3)),
+      [['series', 1, 32]]
     );
     forget.mock.restore();
   });

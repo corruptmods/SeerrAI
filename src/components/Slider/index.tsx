@@ -40,10 +40,24 @@ enum Direction {
 const Slot = ({ children }: { children: ReactNode }) => {
   const { ref, nearness } = useNearObserver();
   return (
-    <div ref={ref} className="inline-block px-2 align-top">
+    <div ref={ref} className="shrink-0 px-2">
       <NearScreen.Provider value={nearness}>{children}</NearScreen.Provider>
     </div>
   );
+};
+
+/**
+ * A key for each card's slot: the card's own, so that one leaving the row
+ * doesn't draw all those after it again. A title listed twice counts up.
+ */
+const slotKeys = (cards: JSX.Element[]): string[] => {
+  const seen = new Map<string, number>();
+  return cards.map((card, index) => {
+    const key = card.key ?? `card-${index}`;
+    const times = seen.get(key) ?? 0;
+    seen.set(key, times + 1);
+    return times ? `${key}-again-${times}` : key;
+  });
 };
 
 /** A little under the narrowest card's width, with its gap. */
@@ -108,6 +122,7 @@ const Slider = ({
   // placeholders) affect the arrows. Measuring forces layout, so only re-measure
   // when those change.
   const itemCount = cards?.length ?? 0;
+  const keys = slotKeys(cards ?? []);
 
   const handleScroll = useCallback(() => {
     const margin = 5;
@@ -304,26 +319,23 @@ const Slider = ({
         </button>
       </div>
       <div
-        className="relative -my-2 -mr-4 -ml-4 hide-scrollbar overflow-x-scroll overflow-y-auto overscroll-x-contain px-2 py-2 whitespace-nowrap"
+        className="relative -my-2 -mr-4 -ml-4 hide-scrollbar flex overflow-x-scroll overflow-y-auto overscroll-x-contain px-2 py-2 whitespace-nowrap"
         ref={setContainer}
         onScroll={onScroll}
       >
         <NearRow.Provider value={row}>
           {cards?.map((item, index) => (
-            <Slot key={`${sliderKey}-${index}`}>{item}</Slot>
+            <Slot key={keys[index]}>{item}</Slot>
           ))}
         </NearRow.Provider>
         {isLoading &&
           [...Array(10)].map((_item, i) => (
-            <div
-              key={`placeholder-${i}`}
-              className="inline-block px-2 align-top"
-            >
+            <div key={`placeholder-${i}`} className="shrink-0 px-2">
               {placeholder}
             </div>
           ))}
         {isEmpty && (
-          <div className="mt-16 mb-16 text-center font-medium text-muted">
+          <div className="mt-16 mb-16 w-full text-center font-medium text-muted">
             {emptyMessage
               ? emptyMessage
               : intl.formatMessage(globalMessages.noresults)}

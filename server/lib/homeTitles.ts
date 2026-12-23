@@ -8,6 +8,7 @@ import { MediaRequest } from '@server/entity/MediaRequest';
 import { UserSettings } from '@server/entity/UserSettings';
 import { getDeletingSoon } from '@server/lib/deletingSoon';
 import { whenHomeTitlesChange } from '@server/lib/homeTitlesChanged';
+import { readyTitlePictures } from '@server/lib/imageproxy';
 import { seriesProvider } from '@server/lib/seriesMetadata';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -34,10 +35,18 @@ const AT_ONCE = 4;
 const RECENTLY_ADDED = 20;
 const RECENT_REQUESTS = 30;
 const DELETING_SOON = 25;
+/** Titles whose own page has its pictures ready too, the first in each row. */
+const TITLE_PAGES = 40;
 /** Languages kept ready: the server's, then those people picked. */
 const LANGUAGES = 4;
 
 type Title = { mediaType: MediaType; tmdbId: number };
+
+/** One from each row in turn, so that every row's first posters come first. */
+const inTurn = <T>(rows: T[][]): T[] =>
+  Array.from({ length: Math.max(...rows.map((row) => row.length)) }, (_, i) =>
+    rows.flatMap((row) => row.slice(i, i + 1))
+  ).flat();
 
 /** The titles in the home page's own rows, each once. */
 export const homeTitles = async (): Promise<Title[]> => {
@@ -66,11 +75,11 @@ export const homeTitles = async (): Promise<Title[]> => {
     // Maintainerr being down doesn't hold up the other rows.
     getDeletingSoon().catch(() => []),
   ]);
-  const titles = [
-    ...added,
-    ...requests.map((request) => request.media),
-    ...deleting.filter((item) => item.showInRow).slice(0, DELETING_SOON),
-  ].map(({ mediaType, tmdbId }) => ({
+  const titles = inTurn<{ mediaType: string; tmdbId: number }>([
+    deleting.filter((item) => item.showInRow).slice(0, DELETING_SOON),
+    added,
+    requests.map((request) => request.media),
+  ]).map(({ mediaType, tmdbId }) => ({
     mediaType: mediaType as MediaType,
     tmdbId,
   }));
@@ -102,16 +111,14 @@ const languagesInUse = async (): Promise<string[]> => {
 /** Reads one title as its card will, into the caches. */
 const ready = async ({ mediaType, tmdbId }: Title, language: string) => {
   const tmdb = new TheMovieDb();
-  if (mediaType === MediaType.MOVIE) {
-    warmCardPoster(
-      (await tmdb.getMovie({ movieId: tmdbId, language })).poster_path
-    );
-    return;
-  }
-  const provider = await seriesProvider(await tmdb.getTvShow({ tvId: tmdbId }));
-  warmCardPoster(
-    (await provider.getTvShow({ tvId: tmdbId, language })).poster_path
-  );
+  const { poster_path: poster, backdrop_path: backdrop } =
+    mediaType === MediaType.MOVIE
+      ? await tmdb.getMovie({ movieId: tmdbId, language })
+      : await (
+          await seriesProvider(await tmdb.getTvShow({ tvId: tmdbId }))
+        ).getTvShow({ tvId: tmdbId, language });
+  warmCardPoster(poster);
+  return { poster, backdrop };
 };
 
 /** The list of requests names their quality profiles. */
@@ -154,13 +161,23 @@ export const readyHomeTitles = async (): Promise<void> => {
     const queue = languages.flatMap((language) =>
       titles.map((title) => ({ title, language }))
     );
+    const pictures: Awaited<ReturnType<typeof ready>>[] = [];
     const worker = async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         // One that can't be read is read by its card, as before.
-        await ready(next.title, next.language).catch(() => undefined);
+        const read = await ready(next.title, next.language).catch(
+          () => undefined
+        );
+        if (read) pictures.push(read);
       }
     };
     await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    // Then the larger pictures of the titles most likely to be opened next.
+    if (getSettings().main.cacheImages) {
+      for (const title of pictures.slice(0, TITLE_PAGES)) {
+        await readyTitlePictures(title);
+      }
+    }
   } catch (e) {
     logger.debug('Could not get the home page’s titles ready', {
       label: 'Server',

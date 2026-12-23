@@ -16,6 +16,8 @@ export interface TmdbTitleCardProps {
   deletingSoon?: boolean;
   /** Its title, when the row's list came with it. */
   sent?: CardTitle;
+  /** It is on its way with the list: not to be read here meanwhile. */
+  coming?: boolean;
 }
 
 const isMovie = (
@@ -32,6 +34,7 @@ const TmdbTitleCard = ({
   mutateParent,
   deletingSoon,
   sent,
+  coming = false,
 }: TmdbTitleCardProps) => {
   const { hasPermission } = useUser();
 
@@ -40,7 +43,7 @@ const TmdbTitleCard = ({
   const { ref, near } = useNearScreen();
   const url =
     type === 'movie' ? `/api/v1/movie/${tmdbId}` : `/api/v1/tv/${tmdbId}`;
-  const { data: title, error } = useCardTitle(url, near, sent);
+  const { data: title, error } = useCardTitle(url, near && !coming, sent);
 
   if (!title && !error) {
     return (

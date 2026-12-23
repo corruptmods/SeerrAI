@@ -255,6 +255,8 @@ export interface TmdbTvSeasonResult {
   overview: string;
   poster_path?: string;
   season_number: number;
+  /** Episodes that have aired: TheTVDB's seasons only, which have no date. */
+  aired_count?: number;
 }
 
 export interface TmdbTvDetails {

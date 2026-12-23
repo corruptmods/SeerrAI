@@ -1,3 +1,4 @@
+import CancelJob from '@app/components/Backfill/CancelJob';
 import {
   AiSearchingBadge,
   JobStatusBadge,
@@ -194,6 +195,13 @@ const BackfillForTitle = ({
                     </span>
                   </div>
                 </Link>
+                <div className="px-2 pb-1 text-right">
+                  <CancelJob
+                    job={job}
+                    series={tracked.kind === 'series'}
+                    small
+                  />
+                </div>
               </li>
             ))}
           </ul>

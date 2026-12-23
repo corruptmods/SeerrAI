@@ -27,10 +27,11 @@ const maintainerrRoutes = Router();
 const LOOKUP_CHUNK = 500;
 
 /**
- * The home page is sent with this row in it, so knowing whether it shows
- * matters more than its titles: a card without one reads it itself.
+ * How long the home page itself waits for this row's titles (?quick=true).
+ * Knowing whether the row shows matters more; the page asks again for the
+ * titles that weren't ready.
  */
-const ROW_TITLES_WAIT_MS = 150;
+const QUICK_WAIT_MS = 150;
 
 maintainerrRoutes.get('/deleting', async (req, res, next) => {
   try {
@@ -82,7 +83,7 @@ maintainerrRoutes.get('/deleting', async (req, res, next) => {
         titles: await titlesWithList(
           req,
           items.filter((item) => item.showInRow),
-          ROW_TITLES_WAIT_MS
+          String(req.query.quick) === 'true' ? QUICK_WAIT_MS : undefined
         ),
       }),
     });

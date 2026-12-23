@@ -99,17 +99,17 @@ const CatchNewForShow = ({
 
   return (
     <section className="mb-6 overflow-hidden rounded-lg bg-gray-800 ring-1 ring-gray-700">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div className="p-4">
         <label
           htmlFor="catch-new-mode"
-          className="flex items-center gap-2 font-semibold text-strong"
+          className="mb-3 flex items-center gap-2 font-semibold text-strong"
         >
-          <BoltIcon className="h-5 w-5 text-gray-400" />
+          <BoltIcon className="h-5 w-5 flex-none text-gray-400" />
           {intl.formatMessage(messages.catchNew)}
         </label>
         <select
           id="catch-new-mode"
-          className="short w-auto! flex-none"
+          className="w-full"
           value={data.mode ?? ''}
           disabled={saving}
           onChange={(e) => void choose(e.target.value)}
@@ -120,14 +120,12 @@ const CatchNewForShow = ({
           <option value="on">{intl.formatMessage(messages.on)}</option>
           <option value="off">{intl.formatMessage(messages.off)}</option>
         </select>
-      </div>
-      <div className="space-y-2 border-t border-gray-700 px-4 py-3 text-sm">
-        {data.enabled ? (
-          <div className={data.on ? 'text-gray-300' : 'text-gray-400'}>
-            {data.why}
-          </div>
-        ) : (
-          <div className="text-yellow-300 light:text-warning-text">
+        {/* Chosen here, the list above says it already. */}
+        {data.enabled && data.mode === null && (
+          <div className="mt-2 text-sm text-gray-400">{data.why}</div>
+        )}
+        {!data.enabled && (
+          <div className="mt-2 text-sm text-yellow-300 light:text-warning-text">
             {intl.formatMessage(messages.turnedOff, {
               SettingsLink: (msg: React.ReactNode) => (
                 <Link
@@ -141,22 +139,18 @@ const CatchNewForShow = ({
           </div>
         )}
         {failed && (
-          <div className="text-red-400 light:text-danger-text">
+          <div className="mt-2 text-sm text-red-400 light:text-danger-text">
             {intl.formatMessage(messages.saveFailed)}
           </div>
         )}
-        {data.episodes.length > 0 && (
-          <ul className="space-y-1">
-            {[...data.episodes].reverse().map((episode) => (
-              <li
-                key={episode.episodeId}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1"
-              >
+      </div>
+      {data.episodes.length > 0 && (
+        <ul className="space-y-3 border-t border-gray-700 p-4 text-sm">
+          {[...data.episodes].reverse().map((episode) => (
+            <li key={episode.episodeId}>
+              <div className="flex items-center justify-between gap-3">
                 <span className="font-medium text-strong tabular-nums">
-                  {episode.label}:
-                </span>
-                <span className="min-w-0 [overflow-wrap:anywhere] text-gray-300">
-                  {episode.note}
+                  {episode.label}
                 </span>
                 {episode.stage === 'agent' && episode.runId ? (
                   <AiSearchingBadge runId={episode.runId} />
@@ -165,11 +159,14 @@ const CatchNewForShow = ({
                     {intl.formatMessage(stageLabel[episode.stage])}
                   </span>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+              </div>
+              <div className="mt-0.5 [overflow-wrap:anywhere] text-gray-400">
+                {episode.note}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 };

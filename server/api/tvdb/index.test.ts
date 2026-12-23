@@ -4,7 +4,7 @@ import type {
   TmdbSeasonWithEpisodes,
   TmdbTvDetails,
 } from '@server/api/themoviedb/interfaces';
-import Tvdb from '@server/api/tvdb';
+import Tvdb, { airedCount } from '@server/api/tvdb';
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
@@ -90,6 +90,30 @@ describe('a season from TheTVDB', () => {
       assert.equal(season.episodes.length, 3);
       assert.equal(season.season_number, 2);
     }
+  });
+});
+
+describe('episodes of a TheTVDB season that have aired', () => {
+  const season = (...dates: string[]) =>
+    dates.map((aired, index) => ({ aired, number: index + 1 }));
+
+  it('goes by their dates', () => {
+    const today = '2026-06-10';
+    const count = (...dates: string[]) => airedCount(season(...dates), today);
+    assert.equal(count('2020-01-01', '2020-01-08', '2020-01-15'), 3);
+    assert.equal(count('2026-06-03', '2026-06-10', '2026-06-17', ''), 2);
+    assert.equal(count('2027-01-01', ''), 0);
+  });
+
+  it('counts one without a date if a later one aired', () => {
+    assert.equal(
+      airedCount(season('2020-01-01', '', '2020-01-15'), '2026-06-10'),
+      3
+    );
+  });
+
+  it("isn't known when none has a date", () => {
+    assert.equal(airedCount(season('', '')), undefined);
   });
 });
 

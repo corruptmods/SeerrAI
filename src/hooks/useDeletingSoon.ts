@@ -48,16 +48,30 @@ const dueOf = derivedFrom((data: DeletingResponse | undefined) => {
   };
 });
 
-/** The home page row: its titles, and whether that is known yet. */
+/** As sent with the page itself, which isn't held back for the titles. */
+export const DELETING_PAGE_URL = `${DELETING_ROW_KEY}&quick=true`;
+
+/**
+ * The home page row: what is in it, and whether that is known yet. That is
+ * answered at once; the titles for its cards come all together a moment later.
+ */
 export const useDeletingRow = (shown = true) => {
   const on = useFeature('deletingSoon') && shown;
-  const { data, error } = useSWR<DeletingResponse>(
-    on ? DELETING_ROW_KEY : null,
+  const {
+    data: withTitles,
+    error,
+    isValidating,
+  } = useSWR<DeletingResponse>(on ? DELETING_ROW_KEY : null, OPTIONS);
+  const { data: plain } = useSWR<DeletingResponse>(
+    on ? DELETING_KEY : null,
     OPTIONS
   );
+  const data = withTitles ?? plain;
   return {
     items: on ? (data?.items ?? []).filter((item) => item.showInRow) : [],
-    titles: data?.titles,
+    titles: withTitles?.titles,
+    // The page can come with some of them; the rest are being asked for.
+    titlesComing: on && !error && (!withTitles || isValidating),
     known: !on || !!data || !!error,
   };
 };

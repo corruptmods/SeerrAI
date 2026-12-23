@@ -331,7 +331,13 @@ export interface ImportedDownload {
   serverId: number;
   item: DownloadingItem;
   at: number;
+  /** Every entry of the same Radarr, Sonarr or Lidarr, this one included. */
+  sharing?: number[];
 }
+
+/** Whether an import was held for this server, or for another entry of it. */
+const heldFor = (held: ImportedDownload, serverId: number) =>
+  held.serverId === serverId || !!held.sharing?.includes(serverId);
 
 const itemKey = (item: DownloadingItem) =>
   `${item.downloadId ?? ''}|${item.episode?.id ?? ''}|${item.album?.id ?? ''}|${
@@ -492,7 +498,7 @@ class DownloadTracker {
         continue;
       }
       for (const serverId of serverIds) {
-        imported.push(this.hold(kind, serverId, item, now));
+        imported.push(this.hold(kind, serverId, item, now, serverIds));
       }
     }
     if (imported.length) this.importedNow(imported);
@@ -575,7 +581,7 @@ class DownloadTracker {
       if (inQueue.has(itemKey(item))) continue;
       for (const serverId of serverIds) {
         if (!this.imported.has(`${kind}:${serverId}:${itemKey(item)}`)) {
-          held.push(this.hold(kind, serverId, item, startedAt));
+          held.push(this.hold(kind, serverId, item, startedAt, serverIds));
         }
       }
     }
@@ -587,11 +593,13 @@ class DownloadTracker {
     kind: ImportedDownload['kind'],
     serverId: number,
     item: DownloadingItem,
-    now: number
+    now: number,
+    sharing?: number[]
   ): ImportedDownload {
     const held: ImportedDownload = {
       kind,
       serverId,
+      sharing,
       at: now,
       item: {
         ...item,
@@ -654,6 +662,14 @@ class DownloadTracker {
     return false;
   }
 
+  /** The names of the imported downloads still awaiting listing. */
+  public awaitingListing(now = Date.now()): string[] {
+    this.isHoldingImports(now);
+    return [
+      ...new Set([...this.imported.values()].map((held) => held.item.title)),
+    ];
+  }
+
   private importedFor(
     kind: ImportedDownload['kind'],
     serverId: number,
@@ -700,7 +716,7 @@ class DownloadTracker {
     for (const [key, held] of this.imported) {
       if (
         held.kind === 'music' &&
-        held.serverId === serverId &&
+        heldFor(held, serverId) &&
         held.item.album?.id === albumId &&
         held.at <= before
       ) {
@@ -722,7 +738,7 @@ class DownloadTracker {
     for (const [key, held] of this.imported) {
       if (
         held.kind === kind &&
-        held.serverId === serverId &&
+        heldFor(held, serverId) &&
         held.item.externalId === externalId &&
         held.at <= before
       ) {

@@ -1423,6 +1423,11 @@ label.checkbox-label {
   @apply sm:mt-1;
 }
 
+/* A label's look on a heading or a line that labels no single field. */
+:where(.text-label:not(label)) {
+  @apply text-sm leading-5 font-bold text-muted;
+}
+
 label.text-label {
   @apply sm:mt-2;
 }

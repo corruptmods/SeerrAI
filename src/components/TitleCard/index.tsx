@@ -22,11 +22,13 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { WATCHLIST_URL } from '@app/utils/homeRows';
 import {
+  cardPoster,
   preloadPicture,
   titleBackdrop,
   titlePoster,
   tmdbImageSrc,
 } from '@app/utils/imageSources';
+import { noteTitle } from '@app/utils/knownTitle';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { cardRequestable } from '@app/utils/outsideLibraries';
 import { withProperties } from '@app/utils/typeHelpers';
@@ -129,6 +131,12 @@ const TitleCard = ({
 
   // Preload the page's header images alongside the navigation.
   const preloadPage = () => {
+    noteTitle(`${mediaType}/${id}`, {
+      title,
+      year: year?.slice(0, 4),
+      posterPath: image,
+      backdropPath: backdrop,
+    });
     if (backdrop) {
       preloadPicture(
         tmdbImageSrc(titleBackdrop(backdrop), currentSettings.cacheImages)
@@ -402,7 +410,7 @@ const TitleCard = ({
           alt=""
           src={
             image
-              ? `https://image.tmdb.org/t/p/w300_and_h450_face${image}`
+              ? cardPoster(image)
               : `/images/seerr_poster_not_found_logo_top.png`
           }
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}

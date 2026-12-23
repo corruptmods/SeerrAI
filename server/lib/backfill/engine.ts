@@ -384,6 +384,8 @@ export interface SearchOptions {
    * is taken automatically, regardless of auto-approve.
    */
   replacing?: number[];
+  /** An admin asked for the replacement: Settings don't matter. */
+  asked?: boolean;
   /** The download being replaced, to report what became of it. */
   failedJob?: { id: number; what: string; reason: string };
   /**
@@ -2515,7 +2517,7 @@ class Backfill {
 
       const best = ready[0];
       const replacing =
-        options.replacing && settings.replaceFailed
+        options.replacing && (options.asked || settings.replaceFailed)
           ? new Set(options.replacing)
           : null;
       // Replacing a failed download: the best good pack for its items, even
@@ -4541,12 +4543,15 @@ class Backfill {
    * files aren't all in; the release is then marked dead and another
    * offered. Otherwise the download is kept: if finished (or unknown), for
    * an admin to import by hand; if unfinished, stopped in the client, with
-   * the pack offered again.
+   * the pack offered again. `asked`: an admin wants another in its place.
    */
   private async fail(
     job: BackfillJob,
     reason: string,
-    { releaseAtFault = true }: { releaseAtFault?: boolean } = {}
+    {
+      releaseAtFault = true,
+      asked = false,
+    }: { releaseAtFault?: boolean; asked?: boolean } = {}
   ): Promise<void> {
     job.status = 'failed';
     job.error = reason;
@@ -4586,7 +4591,7 @@ class Backfill {
     const notStarted = !job.startedAt && !job.downloadId;
     const { outcome, stopped }: { outcome: string; stopped?: string } =
       releaseAtFault
-        ? await this.offerNext(row, job)
+        ? await this.offerNext(row, job, asked)
         : { outcome: await this.offerAgain(row, job, notStarted) };
     // A replacement search, or the admin agent, reports the outcome itself.
     if (outcome !== 'searching' && outcome !== 'agent') {
@@ -4718,11 +4723,12 @@ class Backfill {
    * After a failure, marks the release dead and auto-takes a good pack for
    * the same episodes (see takesItself), from the last search or a new one.
    * Repeats until no good pack is left, when the best is offered to an
-   * admin, or until failedPerDay() fail in a day.
+   * admin, or until failedPerDay() fail in a day (unless `asked` to by one).
    */
   private async offerNext(
     row: BackfillSeries,
-    job: BackfillJob
+    job: BackfillJob,
+    asked = false
   ): Promise<{
     outcome: 'replaced' | 'searching' | 'agent' | 'offered' | 'none';
     /** Why the admin agent stopped looking, if it did. */
@@ -4745,7 +4751,7 @@ class Backfill {
 
     let held: string | null = null;
     let stopped: { followUp: 'gaveUp' | 'limit'; why: string } | undefined;
-    if (getSettings().backfill.replaceFailed && wanted.size) {
+    if ((asked || getSettings().backfill.replaceFailed) && wanted.size) {
       const failed = await getRepository(BackfillJob).count({
         where: {
           seriesId: row.id,
@@ -4758,7 +4764,7 @@ class Backfill {
       } else if (this.searching.has(row.id)) {
         // A running search re-judges the packs and offers what it finds.
         held = 'A search for this title is under way';
-      } else if (failed >= failedPerDay()) {
+      } else if (!asked && failed >= failedPerDay()) {
         held = `${failed} downloads for this title failed in the last day, so the next is left for an admin`;
       } else {
         const notAgain = await this.startFailures(row.id);
@@ -4814,6 +4820,7 @@ class Backfill {
           await this.settleStatus(row.id);
           this.startSearch(row.id, undefined, {
             replacing: [...wanted],
+            asked,
             failedJob: {
               id: job.id,
               what: jobWhat(row, job),
@@ -4988,7 +4995,16 @@ class Backfill {
   }
 
   /** Stops a job and removes its download; imported files stay. */
-  public async end(id: number, user?: User): Promise<BackfillJob> {
+  /**
+   * Ends a job for an admin, removing its download. With `search`, the
+   * release counts as failed, so another is looked for, whatever Settings
+   * say about replacing failed downloads.
+   */
+  public async end(
+    id: number,
+    user?: User,
+    { search = false }: { search?: boolean } = {}
+  ): Promise<BackfillJob> {
     // A running tick would overwrite the ending.
     const job = await this.exclusive(async () => {
       const job = await getRepository(BackfillJob).findOneOrFail({
@@ -5009,6 +5025,15 @@ class Backfill {
           'It is being added to the download client; try again in a moment.'
         );
       }
+      if (search) {
+        this.watch.forget(job.id);
+        await this.fail(
+          job,
+          `Cancelled by ${user?.displayName ?? 'an admin'}, to find another release.`,
+          { asked: true }
+        );
+        return getRepository(BackfillJob).findOneOrFail({ where: { id } });
+      }
       await this.removeDownload(job).catch((e) =>
         this.note(job, 'warn', `Could not remove the download: ${message(e)}`)
       );
@@ -5019,7 +5044,8 @@ class Backfill {
         finishedAt: new Date(),
       });
     });
-    await this.settleStatus(job.seriesId);
+    // Looking for another sets the title's status itself.
+    if (!search) await this.settleStatus(job.seriesId);
     await this.publishDownloads();
     return job;
   }

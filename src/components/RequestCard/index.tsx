@@ -72,7 +72,7 @@ const isMovie = (
 
 const RequestCardPlaceholder = () => {
   return (
-    <div className="relative w-72 animate-pulse rounded-xl bg-gray-700 p-4 sm:w-96">
+    <div className="relative h-full min-h-[10.75rem] w-72 animate-pulse rounded-xl bg-gray-700 p-4 sm:min-h-[12.5rem] sm:w-96">
       <div className="w-20 sm:w-28">
         <div className="w-full" style={{ paddingBottom: '150%' }} />
       </div>
@@ -109,7 +109,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
   return (
     <div
-      className="relative flex w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-red-500 sm:w-96"
+      className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-red-500 sm:min-h-[12.5rem] sm:w-96"
       data-testid="request-card"
     >
       <div className="w-20 sm:w-28">
@@ -368,7 +368,7 @@ const RequestCard = ({ request, onTitleData, sent }: RequestCardProps) => {
         }}
       />
       <div
-        className="relative flex w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow-sm ring-1 ring-subtle sm:w-96"
+        className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
         data-testid="request-card"
         data-seerr="request-card"
         ref={ref}

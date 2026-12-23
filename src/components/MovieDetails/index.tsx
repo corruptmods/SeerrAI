@@ -16,6 +16,7 @@ import { MediaPageSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import type { PlayButtonLink } from '@app/components/Common/PlayButton';
 import PlayButton from '@app/components/Common/PlayButton';
+import { PageBackdrop, PagePoster } from '@app/components/Common/TitlePictures';
 import Tooltip from '@app/components/Common/Tooltip';
 import TitleDeclineReason from '@app/components/DeclineReason/TitleDeclineReason';
 import { DeletingSoonBadge, KeepButton } from '@app/components/DeletingSoon';
@@ -48,7 +49,7 @@ import ErrorPage from '@app/pages/_error';
 import blocklistAction from '@app/utils/blocklistAction';
 import { sortCrewPriority } from '@app/utils/creditHelpers';
 import defineMessages from '@app/utils/defineMessages';
-import { titleBackdrop, titlePoster } from '@app/utils/imageSources';
+import { knownTitle } from '@app/utils/knownTitle';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { watchMedia } from '@app/utils/refreshIntervalHelper';
 import {
@@ -181,7 +182,9 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   } = usePlayLinks(data?.mediaInfo);
 
   if (!data && !error) {
-    return <MediaPageSkeleton />;
+    return (
+      <MediaPageSkeleton known={knownTitle('movie', router.query.movieId)} />
+    );
   }
 
   if (!data) {
@@ -473,19 +476,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         height: 493,
       }}
     >
-      {data.backdropPath && (
-        <div className="media-page-bg-image">
-          <CachedImage
-            type="tmdb"
-            alt=""
-            src={titleBackdrop(data.backdropPath)}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            fill
-            priority
-          />
-          <div className="media-page-fade" />
-        </div>
-      )}
+      <PageBackdrop path={data.backdropPath} />
       <PageTitle title={data.title} />
       <IssueModal
         onCancel={() => setShowIssueModal(false)}
@@ -527,22 +518,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         removesFiles={blocklist.removesFiles}
       />
       <div className="media-header" data-seerr="title-header">
-        <div className="media-poster" data-seerr="poster">
-          <CachedImage
-            type="tmdb"
-            src={
-              data.posterPath
-                ? titlePoster(data.posterPath)
-                : '/images/seerr_poster_not_found.png'
-            }
-            alt=""
-            sizes="100vw"
-            style={{ width: '100%', height: 'auto' }}
-            width={600}
-            height={900}
-            priority
-          />
-        </div>
+        <PagePoster path={data.posterPath} />
         <div className="media-title">
           <div className="media-status">
             <DeletingSoonBadge tmdbId={data.id} mediaType="movie" />

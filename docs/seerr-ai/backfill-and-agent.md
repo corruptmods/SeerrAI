@@ -174,7 +174,7 @@ A show's new episodes go to the agent together, in one conversation that's told 
 
 When the agent finds an episode under another name (its original name, a fansub's spelling), that name is added to the show's **Search names** in Backfill, so Backfill searches for it too.
 
-**Which shows**: **Requested shows** (the default; ones with a request that was approved, or has since completed), **All monitored shows**, or **Only shows ticked**. Each show's page has a **Catch new episodes** box for admins: **Follow Settings**, **On** or **Off**. It says what applies ("Following Settings (on: requested show)") and lists the episodes it's following, such as "S03E07: Sonarr refused 4 releases (quality) · AI fetching". **Off** always wins, even with **All monitored shows**.
+**Which shows**: **Requested shows** (the default; ones with a request that was approved, or has since completed), **All monitored shows**, or **Only shows ticked**. Each show's page has a **Catch new episodes** box for admins: **Follow Settings**, **On** or **Off**. It says what applies ("On: it was requested") and lists the episodes it's following, such as "S03E07: Sonarr refused 4 releases (quality) · AI fetching". **Off** always wins, even with **All monitored shows**.
 
 **Timing** (under Advanced): the first check (1 hour), the checks after it (3 and 6 hours) and when the AI steps in (12 hours), all counted from when the episode aired. Episodes aired more than about a day and a half ago aren't taken on; they're Backfill's. Specials are left out. Each Sonarr search counts against the indexer limits Backfill keeps for Sonarr. It needs Backfill on, and Admin Agent for the AI part; without the agent, Sonarr's part still runs.
 

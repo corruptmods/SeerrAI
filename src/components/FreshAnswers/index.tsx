@@ -1,3 +1,4 @@
+import { forgetCards } from '@app/hooks/useCardTitle';
 import { pageAnswers } from '@app/utils/pageAnswers';
 import { useRouter } from 'next/router';
 import { useEffect, useRef } from 'react';
@@ -25,6 +26,7 @@ const FreshAnswers = () => {
     if (last.current !== user?.id) {
       last.current = user?.id;
       pageAnswers.forget();
+      forgetCards();
     }
   }, [user?.id]);
 

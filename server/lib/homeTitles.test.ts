@@ -67,7 +67,8 @@ describe('home page titles kept ready', () => {
     }
 
     const ids = (await homeTitles()).map(({ tmdbId }) => tmdbId);
-    assert.deepEqual(ids, [102, 101, 103]);
+    // One from each row in turn, so every row starts with its posters.
+    assert.deepEqual(ids, [102, 103, 101]);
 
     const read: number[] = [];
     Object.defineProperty(TheMovieDb.prototype, 'getMovie', {

@@ -9,7 +9,7 @@ export const FRESH_MS = 60_000;
 /** Too old to be shown at all, even while the latest is on its way. */
 export const KEEP_MS = 30 * 60_000;
 /** How long a page waits for the latest before it opens with what it kept. */
-export const WAIT_MS = 300;
+export const WAIT_MS = 200;
 /** Read this recently: nothing newer to expect. */
 const JUST_READ_MS = 5000;
 /** What a page reads first is what is on screen; only that is waited for. */
@@ -58,6 +58,8 @@ const titleAddress = (path: string): string[] => {
 export class FreshAnswers {
   private store?: Store;
   private readAt = new Map<string, number>();
+  /** How long each took to answer, last time. */
+  private took = new Map<string, number>();
   /** What each page read, in order. */
   private pages = new Map<string, Set<string>>();
   /** Asked for ahead of a page, for the page to use once. */
@@ -115,10 +117,13 @@ export class FreshAnswers {
     const title = titleAddress(page);
     const urls = noted ? [...noted].slice(0, MOST_READS) : title;
     // A title's page waits for its details; the rest has its place kept. What
-    // couldn't be read last time isn't waited for either.
-    const waitedFor = title.length
-      ? title
-      : urls.filter((url) => this.readAt.has(url)).slice(0, WAITED_FOR);
+    // couldn't be read last time isn't waited for either, nor what took too
+    // long to be in by then: the page would open as late, and still without it.
+    const waitedFor = (title.length ? title : urls)
+      .slice(0, WAITED_FOR)
+      .filter(
+        (url) => this.readAt.has(url) && (this.took.get(url) ?? 0) <= wait
+      );
     const reads = new Map<string, Promise<unknown>>();
     let outOfDate = false;
     urls.forEach((url) => {
@@ -169,6 +174,7 @@ export class FreshAnswers {
     for (const [url, at] of this.readAt) {
       if (this.now() - at > KEEP_MS) {
         this.readAt.delete(url);
+        this.took.delete(url);
       }
     }
   }
@@ -178,8 +184,10 @@ export class FreshAnswers {
   }
 
   private async readNow(url: string): Promise<unknown> {
+    const asked = this.now();
     const data = await this.read(url);
     this.readAt.set(url, this.now());
+    this.took.set(url, this.now() - asked);
     return data;
   }
 

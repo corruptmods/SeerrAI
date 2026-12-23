@@ -16,6 +16,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type JSX,
 } from 'react';
 import { useInView } from 'react-intersection-observer';
@@ -49,6 +50,9 @@ const Slot = ({ children }: { children: ReactNode }) => {
 const CARD_WIDTH = 150;
 /** Enough cards to fill the screen, with one more so the row can scroll. */
 const cardsOnScreen = () => Math.ceil(window.innerWidth / CARD_WIDTH) + 1;
+/** As drawn by the server, which doesn't know the screen. */
+const CARDS_IN_PAGE = 10;
+const nothingToWatch = () => () => undefined;
 
 const Slider = ({
   sliderKey,
@@ -89,7 +93,16 @@ const Slider = ({
       startTransition(() => setShowAll(true));
     }
   }, [hasItems]);
-  const cards = showAll || !hasItems ? items : items.slice(0, cardsOnScreen());
+  // A page sent with its cards starts as the server drew it.
+  const started = useSyncExternalStore(
+    nothingToWatch,
+    () => true,
+    () => false
+  );
+  const cards =
+    !hasItems || (started && showAll)
+      ? items
+      : items.slice(0, started ? cardsOnScreen() : CARDS_IN_PAGE);
 
   // The parent passes a new items array each render; only the count (and
   // placeholders) affect the arrows. Measuring forces layout, so only re-measure

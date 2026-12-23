@@ -232,6 +232,18 @@ describe('sending an approved request', () => {
     settings.radarr = [
       { id: 0, name: 'Radarr', isDefault: true, is4k: false } as never,
     ];
+    // Still on its way until it has failed and people know, or a Radarr scan
+    // could decline it in between.
+    const heldWhenTold: boolean[] = [];
+    mock.method(
+      MediaRequest,
+      'sendNotification',
+      async (_request: MediaRequest, _media: Media, type: Notification) => {
+        told.push(type);
+        heldWhenTold.push(isBeingSent(request.id));
+        return true;
+      }
+    );
     const reads = mock.method(
       ExternalAPI.prototype as unknown as { get: () => Promise<unknown> },
       'get',
@@ -258,6 +270,7 @@ describe('sending an approved request', () => {
         told.filter((type) => type === Notification.MEDIA_FAILED).length,
         1
       );
+      assert.deepStrictEqual(heldWhenTold, [true]);
     } finally {
       settings.radarr = radarr;
     }

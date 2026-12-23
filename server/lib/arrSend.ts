@@ -104,7 +104,7 @@ export const prepareLater = (
   const tries = preparing.get(id) ?? 0;
   const wait = sendWaits.ms[tries];
   if (wait === undefined || !mayPass(e)) {
-    preparing.delete(id);
+    // Let go by the try that called, once the request is saved as failed.
     return false;
   }
   preparing.set(id, tries + 1);

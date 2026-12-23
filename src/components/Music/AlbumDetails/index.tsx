@@ -2,10 +2,14 @@ import BackfillForTitle from '@app/components/Backfill/ForTitle';
 import type { LibraryTitle } from '@app/components/Backfill/StartSearchModal';
 import BackfillTitleButton from '@app/components/Backfill/TitleButton';
 import Button from '@app/components/Common/Button';
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tag from '@app/components/Common/Tag';
 import MusicImage from '@app/components/Music/MusicImage';
+import {
+  FactsSkeleton,
+  MusicHeadSkeleton,
+  TracksSkeleton,
+} from '@app/components/Music/MusicPageSkeleton';
 import MusicStatusBadge from '@app/components/Music/MusicStatusBadge';
 import MusicUnavailable from '@app/components/Music/MusicUnavailable';
 import {
@@ -24,6 +28,7 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
+import { knownMusic } from '@app/utils/knownMusic';
 import {
   refreshIntervalHelper,
   watchMusic,
@@ -139,7 +144,7 @@ const TrackList = ({
         )}
       </div>
       {!data ? (
-        <LoadingSpinner />
+        <TracksSkeleton />
       ) : !tracks.length ? (
         <p>{intl.formatMessage(messages.noTracks)}</p>
       ) : (
@@ -300,6 +305,14 @@ const AlbumDetails = ({ albumId }: AlbumDetailsProps) => {
     { shouldRetryOnError: false, revalidateOnFocus: false }
   );
 
+  // Asked for along with the album, not once it has answered.
+  useSWR(musicOn && !data ? `/api/v1/music/album/${albumId}/tracks` : null);
+
+  const mayRequest = hasPermission(
+    [Permission.REQUEST, Permission.REQUEST_MUSIC],
+    { type: 'or' }
+  );
+
   if (!musicOn) {
     return <ErrorPage statusCode={404} />;
   }
@@ -307,7 +320,21 @@ const AlbumDetails = ({ albumId }: AlbumDetailsProps) => {
     return <MusicUnavailable error={error} onRetry={() => mutate()} />;
   }
   if (!data) {
-    return <LoadingSpinner />;
+    return (
+      <div className="media-page">
+        <MusicHeadSkeleton
+          known={knownMusic(`/music/album/${albumId}`)}
+          canRequest={mayRequest}
+        />
+        <div className="media-overview">
+          <div className="media-overview-left">
+            <h2>{intl.formatMessage(messages.tracks)}</h2>
+            <TracksSkeleton />
+          </div>
+          <FactsSkeleton />
+        </div>
+      </div>
+    );
   }
 
   const variousArtists = data.artistId === VARIOUS_ARTISTS_MBID;
@@ -316,9 +343,7 @@ const AlbumDetails = ({ albumId }: AlbumDetailsProps) => {
     !!data.artistId &&
     !variousArtists &&
     requestable(data.status) &&
-    hasPermission([Permission.REQUEST, Permission.REQUEST_MUSIC], {
-      type: 'or',
-    });
+    mayRequest;
   const year = yearOf(data.releaseDate);
   const kind = [data.primaryType, ...data.secondaryTypes]
     .filter(Boolean)

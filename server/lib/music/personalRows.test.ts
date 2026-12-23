@@ -211,6 +211,59 @@ describe('a person’s own music rows', () => {
     );
   });
 
+  it('read what they asked for once for the three rows of a page', async () => {
+    const moonlurker = await artist(MOONLURKER, 'Moonlurker');
+    await ask(listener, moonlurker, {
+      albums: [{ mbid: TIDE, title: 'Tide' }],
+    });
+    mock.method(MusicBrainz.prototype, 'getArtistReleaseGroups', async () => ({
+      'release-group-count': 0,
+      'release-groups': [],
+    }));
+    mock.method(ListenBrainzAPI.prototype, 'getSimilarArtists', async () => []);
+    const read = mock.method(getRepository(MediaRequest), 'find');
+
+    const [asked] = await Promise.all([
+      yourMusicRequests(listener.id),
+      moreFromYourArtists(listener.id),
+      artistsLikeYours(listener.id),
+    ]);
+    assert.deepEqual(
+      asked.map(({ title }) => title),
+      ['Tide']
+    );
+    assert.equal(read.mock.callCount(), 1);
+    // The next page reads it again: something may have been asked for since.
+    await yourMusicRequests(listener.id);
+    assert.equal(read.mock.callCount(), 2);
+  });
+
+  it('take every kept page of an artist’s albums, and no one else’s', async () => {
+    await listed(MOONLURKER, [
+      { id: TIDE, title: 'Tide', type: 'Album', date: '2020' },
+    ]);
+    await getRepository(MusicMetadata).save(
+      new MusicMetadata({
+        key: `rg-list:${MOONLURKER}:all:1`,
+        data: JSON.stringify({
+          'release-groups': [
+            { id: TIDE, title: 'Tide' },
+            { id: FOG_B, title: 'Later' },
+          ],
+        }),
+      })
+    );
+    const kept = await new MusicBrainz().keptReleaseGroupsOf([
+      MOONLURKER,
+      FOG_B,
+    ]);
+    assert.deepEqual([...kept.keys()], [MOONLURKER]);
+    assert.deepEqual(
+      kept.get(MOONLURKER)?.map(({ title }) => title),
+      ['Tide', 'Later']
+    );
+  });
+
   it('ask MusicBrainz in the background for an artist not listed yet', async () => {
     const moonlurker = await artist(MOONLURKER, 'Moonlurker');
     await ask(listener, moonlurker, {

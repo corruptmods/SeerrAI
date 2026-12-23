@@ -104,6 +104,18 @@ describe('answers kept from earlier pages', () => {
     assert.equal(await Promise.race([opened, later]), 'open');
   });
 
+  it('reads an album with its tracks, and an artist with their albums', async () => {
+    const id = '7e41c0d8-5b29-3f6c-b8a4-91d6e2f07a35';
+    await answers.open(`/music/album/${id}`);
+    await answers.open(`/music/artist/${id}`);
+    assert.deepEqual(asked, [
+      `/api/v1/music/album/${id}`,
+      `/api/v1/music/album/${id}/tracks`,
+      `/api/v1/music/artist/${id}`,
+      `/api/v1/music/artist/${id}/albums?page=1`,
+    ]);
+  });
+
   it('reads a title ahead of its first visit, and nothing just read', async () => {
     await answers.open('/movie/7?from=home');
     assert.deepEqual(asked, []);

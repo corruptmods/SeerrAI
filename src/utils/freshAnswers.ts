@@ -49,10 +49,22 @@ const pageOf = (path: string) => path.split('#')[0];
 const pageAddress = (first: string, page: number) =>
   first.replace(/([?&])page=1(?=&|$)/, `$1page=${page}`);
 
-/** The details a title's page opens with, known before it was ever opened. */
+/** What a title's page opens with, known before it was ever opened. */
 const titleAddress = (path: string): string[] => {
   const [, type, id] = /^\/(movie|tv)\/(\d+)$/.exec(path) ?? [];
-  return id ? [`/api/v1/${type}/${id}`] : [];
+  if (id) {
+    return [`/api/v1/${type}/${id}`];
+  }
+  const [, kind, mbid] =
+    /^\/music\/(album|artist)\/([\da-f-]+)$/.exec(path) ?? [];
+  if (!mbid) {
+    return [];
+  }
+  const details = `/api/v1/music/${kind}/${mbid}`;
+  return [
+    details,
+    kind === 'album' ? `${details}/tracks` : `${details}/albums?page=1`,
+  ];
 };
 
 export class FreshAnswers {

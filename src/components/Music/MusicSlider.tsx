@@ -42,6 +42,7 @@ const MusicSlider = ({
     MusicPage<MusicAlbumResult | MusicArtistResult | MusicSongResult>
   >(url ?? null);
 
+  const failed = !!url && !data && !!error;
   const loading = url ? !data && !error : !!isLoading;
   const results = url ? (data?.results ?? []) : (items ?? []);
 
@@ -53,9 +54,10 @@ const MusicSlider = ({
 
   const { hidden, slot } = useEmptyRow(
     sliderKey,
-    loading ? undefined : !results.length
+    // One that failed says nothing of what it has.
+    loading || failed ? undefined : !results.length
   );
-  if (hidden) {
+  if (hidden || failed) {
     return <div ref={slot} />;
   }
 

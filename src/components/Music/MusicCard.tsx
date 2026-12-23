@@ -14,9 +14,11 @@ import CardShell, {
 } from '@app/components/TitleCard/CardShell';
 import Placeholder from '@app/components/TitleCard/Placeholder';
 import useFeature from '@app/hooks/useFeature';
+import useMissingPicture from '@app/hooks/useMissingPicture';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { noteMusic } from '@app/utils/knownMusic';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import { MediaStatus, VARIOUS_ARTISTS_MBID } from '@server/constants/media';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
@@ -92,7 +94,7 @@ const MusicCard = ({
   const detail = useCardDetail();
   const [requesting, setRequesting] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [missing, setMissing] = useState(false);
+  const [missing, onMissing] = useMissingPicture(album.coverUrl);
   // Shown right after a request from the card, before the row reloads.
   const [requestedStatus, setRequestedStatus] = useState<MediaStatus>();
   const status = requestedStatus ?? album.status;
@@ -102,10 +104,6 @@ const MusicCard = ({
     setRequestedStatus(undefined);
   }, [album.status]);
 
-  useEffect(() => {
-    setMissing(false);
-  }, [album.coverUrl]);
-
   const canRequest =
     musicOn &&
     !!artistId &&
@@ -114,6 +112,7 @@ const MusicCard = ({
       type: 'or',
     });
   const showRequest = canRequest && requestable(status);
+  const href = `/music/album/${album.id}`;
 
   return (
     <CardShell
@@ -143,7 +142,7 @@ const MusicCard = ({
         missing ? (
           <NoPicture />
         ) : (
-          <CoverArt src={album.coverUrl} onMissing={() => setMissing(true)} />
+          <CoverArt src={album.coverUrl} onMissing={onMissing} />
         )
       }
       badge={{
@@ -160,7 +159,16 @@ const MusicCard = ({
       }
       updating={updating}
       showOverlay={missing || detail.showDetail || requesting}
-      href={`/music/album/${album.id}`}
+      href={href}
+      onOpen={() =>
+        noteMusic(href, {
+          title: album.title,
+          year: yearOf(album.releaseDate),
+          artistName: album.artistName,
+          status,
+          coverUrl: album.coverUrl,
+        })
+      }
       overline={yearOf(album.releaseDate)}
       title={album.title}
       summary={showArtist ? album.artistName : album.secondaryTypes.join(' · ')}

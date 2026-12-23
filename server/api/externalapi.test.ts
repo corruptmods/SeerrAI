@@ -55,6 +55,11 @@ class Probe extends ExternalAPI {
   constructor(baseUrl: string, cache: CacheStore) {
     super(baseUrl, { apikey: 'the-secret-key' }, { nodeCache: cache });
   }
+  public renewed() {
+    return this.get<{ n: number }>('/profiles', undefined, 3600, {
+      renewWithin: 600,
+    });
+  }
   public rolling() {
     return this.getRolling<{ n: number }>('/profiles', undefined, 60);
   }
@@ -154,6 +159,40 @@ describe('a background refresh', () => {
     await settle();
     assert.deepEqual(asked, ['GET /profiles', 'GET /profiles']);
     assert.deepEqual(await api.rolling(), { n: 2 }, 'the refreshed answer');
+  });
+});
+
+describe('answers renewed before they run out', () => {
+  it('are kept until then, then read again once while still given', async () => {
+    const cache = new TestCache();
+    const api = new Probe(base, cache);
+    await api.renewed();
+    cache.age(2_900_000);
+    assert.deepEqual(await api.renewed(), { n: 1 });
+    await settle();
+    assert.equal(asked.length, 1, 'more than ten minutes left');
+
+    cache.age(200_000);
+    assert.deepEqual(await Promise.all([api.renewed(), api.renewed()]), [
+      { n: 1 },
+      { n: 1 },
+    ]);
+    await settle();
+    assert.equal(asked.length, 2, 'once for both');
+    assert.deepEqual(await api.renewed(), { n: 2 });
+    assert.equal(asked.length, 2, 'good for another hour');
+  });
+
+  it('stay when they cannot be read again', async () => {
+    const cache = new TestCache();
+    const api = new Probe(base, cache);
+    await api.renewed();
+    cache.age(3_100_000);
+    failing = true;
+    assert.deepEqual(await api.renewed(), { n: 1 });
+    await settle();
+    assert.deepEqual(await api.renewed(), { n: 1 });
+    await settle();
   });
 });
 

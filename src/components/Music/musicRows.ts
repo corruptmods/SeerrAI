@@ -58,6 +58,9 @@ export const PERSONAL_MUSIC_ROWS = [
   { show: 'artists-like-yours', title: messages.artistsLikeYours },
 ] as const;
 
+/** The Music page's rows: a person's own first, then shared ones. */
+export const PAGE_MUSIC_ROWS = [...PERSONAL_MUSIC_ROWS, ...MUSIC_ROWS];
+
 type AnyMusicRow = MusicRow | (typeof PERSONAL_MUSIC_ROWS)[number];
 
 export const musicRowFor = (type?: DiscoverSliderType): MusicRow | undefined =>

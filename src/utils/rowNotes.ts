@@ -9,7 +9,7 @@ const COOKIE = 'seerr_rows';
 /** `<user id>.<row>`, with a ! if it had something: each person has their own. */
 const NOTE = /^\d+\.[\w-]{1,40}!?$/;
 /** Plenty for every row; keeps the cookie small. */
-const MOST = 40;
+const MOST = 60;
 
 /** The notes in a Cookie header or document.cookie. */
 export const rowNotesFrom = (cookies: string | undefined): string[] => {
@@ -27,9 +27,15 @@ export const rowNotesFrom = (cookies: string | undefined): string[] => {
 export const hadSomething = (notes: string[], row: string): boolean =>
   notes.includes(`${row}!`);
 
-/** Whether this person has opened the home page on this device before. */
-export const beenHere = (notes: string[], userId: number): boolean =>
-  notes.some((note) => note.startsWith(`${userId}.`));
+/** The pages that keep notes of their rows. */
+export type RowsPage = 'home' | 'music';
+
+/** Whether this person has opened the page on this device before. */
+export const beenHere = (
+  notes: string[],
+  userId: number,
+  page: RowsPage
+): boolean => hadSomething(notes, `${userId}.${page}`);
 
 /** The cookie to store once a row is known; undefined if nothing changes. */
 export const rowNoteCookie = (

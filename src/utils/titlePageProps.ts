@@ -53,6 +53,26 @@ export const serverExtra = async <T>(
   }
 };
 
+/**
+ * Several of those by address, for swr's `fallback`: drawn at once, nothing
+ * moves.
+ */
+export const serverAnswers = async (
+  ctx: Pick<NextPageContext, 'req' | 'res'>,
+  urls: string[],
+  /** The first page of a list that loads page by page. */
+  listUrl?: string
+): Promise<Record<string, unknown>> => {
+  const [first, ...answers] = await Promise.all([
+    listUrl && serverExtra(ctx, listUrl),
+    ...urls.map(async (url) => [url, await serverExtra(ctx, url)] as const),
+  ]);
+  return Object.fromEntries([
+    ...answers.filter(([, answer]) => answer !== undefined),
+    ...(first ? [[`$inf$${listUrl}`, [first]]] : []),
+  ]);
+};
+
 /** One path segment from the page's query. */
 export const segment = (value: string | string[] | undefined): string =>
   encodeURIComponent(String(value));

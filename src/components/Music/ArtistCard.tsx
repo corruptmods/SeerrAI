@@ -12,9 +12,11 @@ import CardShell, {
   useCardDetail,
 } from '@app/components/TitleCard/CardShell';
 import useFeature from '@app/hooks/useFeature';
+import useMissingPicture from '@app/hooks/useMissingPicture';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { noteMusic } from '@app/utils/knownMusic';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import type { MediaStatus } from '@server/constants/media';
 import { VARIOUS_ARTISTS_MBID } from '@server/constants/media';
@@ -43,7 +45,8 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
   const detail = useCardDetail();
   const [requesting, setRequesting] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [missing, setMissing] = useState(false);
+  const picture = artistImageUrl(artist.id);
+  const [missing, onMissing] = useMissingPicture(picture);
   // Shown right after a request from the card, before the row reloads.
   const [requestedStatus, setRequestedStatus] = useState<MediaStatus>();
   const status = requestedStatus ?? artist.status;
@@ -53,10 +56,6 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
     setRequestedStatus(undefined);
   }, [artist.status]);
 
-  useEffect(() => {
-    setMissing(false);
-  }, [artist.id]);
-
   const canRequest =
     musicOn &&
     artist.id !== VARIOUS_ARTISTS_MBID &&
@@ -64,6 +63,7 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
       type: 'or',
     });
   const showRequest = canRequest && requestable(status);
+  const href = `/music/artist/${artist.id}`;
 
   return (
     <CardShell
@@ -91,10 +91,10 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
           <NoPicture />
         ) : (
           <MusicImage
-            src={artistImageUrl(artist.id)}
+            src={picture}
             fallback="none"
             sizes={cardImageSizes(canExpand)}
-            onMissing={() => setMissing(true)}
+            onMissing={onMissing}
           />
         )
       }
@@ -105,7 +105,8 @@ const ArtistCard = ({ artist, canExpand }: ArtistCardProps) => {
       indicators={<MusicStatusBadge status={status} mini />}
       updating={updating}
       showOverlay={missing || detail.showDetail || requesting}
-      href={`/music/artist/${artist.id}`}
+      href={href}
+      onOpen={() => noteMusic(href, { title: artist.name, status })}
       title={artist.name}
       summary={artist.disambiguation || artist.type}
       roomForActions={showRequest}

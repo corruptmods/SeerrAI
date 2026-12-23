@@ -7,7 +7,7 @@ import cacheManager from '@server/lib/cache';
 import { MUSICBRAINZ_URL, getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { getAppVersion } from '@server/utils/appVersion';
-import { Like } from 'typeorm';
+import { In } from 'typeorm';
 import type {
   MbArtist,
   MbArtistSearchResponse,
@@ -45,6 +45,9 @@ export type { MbPriority };
 const LABEL = 'MusicBrainz';
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** Cached pages read of an artist's albums: 2,000 of them. */
+const KEPT_LIST_PAGES = 20;
 
 /** Cache lifetime per answer kind; null never expires. */
 export const MB_LIFETIMES = {
@@ -599,28 +602,52 @@ export class MusicBrainz extends ExternalAPI {
   }
 
   /**
-   * An artist's already-cached release groups (any page or type), without
-   * querying MusicBrainz, for callers that can't afford a queued request.
+   * An artist's already-cached release groups (all pages), without querying
+   * MusicBrainz, for callers that can't afford a queued request.
    */
   public async keptArtistReleaseGroups(
     artistId: string
   ): Promise<MbReleaseGroup[]> {
     requireMbid(artistId);
+    return (await this.keptReleaseGroupsOf([artistId])).get(artistId) ?? [];
+  }
+
+  /** The same for several artists at once, by id; none for one not cached. */
+  public async keptReleaseGroupsOf(
+    artistIds: string[]
+  ): Promise<Map<string, MbReleaseGroup[]>> {
+    const found = new Map<string, Map<string, MbReleaseGroup>>();
+    // By their exact keys: a search by the start of the key reads them all.
+    const keys = new Map<string, string>(
+      artistIds
+        .filter(isMbid)
+        .flatMap((id) =>
+          Array.from(
+            { length: KEPT_LIST_PAGES },
+            (_, page) => [`rg-list:${id}:all:${page}`, id] as const
+          )
+        )
+    );
     try {
       const rows = await getRepository(MusicMetadata).find({
-        where: { key: Like(`rg-list:${artistId}:%`) },
+        where: { key: In([...keys.keys()]) },
+        order: { key: 'ASC' },
       });
-      const seen = new Set<string>();
-      return rows.flatMap((row) =>
-        (
-          (JSON.parse(row.data) as MbReleaseGroupBrowseResponse)[
-            'release-groups'
-          ] ?? []
-        ).filter((group) => !seen.has(group.id) && !!seen.add(group.id))
-      );
+      for (const row of rows) {
+        const artistId = keys.get(row.key) as string;
+        const groups = found.get(artistId) ?? new Map();
+        found.set(artistId, groups);
+        const page = JSON.parse(row.data) as MbReleaseGroupBrowseResponse;
+        for (const group of page['release-groups'] ?? []) {
+          if (!groups.has(group.id)) groups.set(group.id, group);
+        }
+      }
     } catch {
-      return [];
+      return new Map();
     }
+    return new Map(
+      [...found].map(([id, groups]) => [id, [...groups.values()]])
+    );
   }
 
   public async getReleaseGroup(

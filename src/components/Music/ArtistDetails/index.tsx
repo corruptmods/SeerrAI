@@ -1,11 +1,15 @@
 import Button from '@app/components/Common/Button';
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tag from '@app/components/Common/Tag';
 import Tooltip from '@app/components/Common/Tooltip';
 import MusicCard from '@app/components/Music/MusicCard';
 import MusicImage from '@app/components/Music/MusicImage';
 import MusicManage from '@app/components/Music/MusicManage';
+import {
+  BiographySkeleton,
+  DiscographySkeleton,
+  MusicHeadSkeleton,
+} from '@app/components/Music/MusicPageSkeleton';
 import MusicStatusBadge from '@app/components/Music/MusicStatusBadge';
 import MusicUnavailable from '@app/components/Music/MusicUnavailable';
 import type { AlbumGroup } from '@app/components/Music/musicHelpers';
@@ -23,6 +27,7 @@ import usePlayLinks from '@app/hooks/usePlayLinks';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
+import { knownMusic } from '@app/utils/knownMusic';
 import {
   refreshIntervalHelper,
   watchMusic,
@@ -43,7 +48,7 @@ import type {
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 import useSWRInfinite from 'swr/infinite';
 
 const messages = defineMessages('components.Music.ArtistDetails', {
@@ -102,6 +107,8 @@ const linkName = (kind: string, url: string): string => {
 
 interface DiscographyProps {
   artistId: string;
+  /** Read now but shown later: the page above it isn't in yet. */
+  held?: boolean;
   /** Their Lidarr downloads, for the album cards. */
   downloads?: DownloadingItem[];
   /** Changes after a request, to refetch. */
@@ -115,6 +122,7 @@ interface DiscographyProps {
 /** The artist's releases, 100 per page, grouped by kind. */
 const Discography = ({
   artistId,
+  held,
   downloads,
   refreshToken,
   onRequested,
@@ -122,15 +130,22 @@ const Discography = ({
 }: DiscographyProps) => {
   const intl = useIntl();
   const [showOther, setShowOther] = useState(false);
+  const url = `/api/v1/music/artist/${artistId}/albums`;
+  // Read ahead of the page (see freshAnswers).
+  const { cache } = useSWRConfig();
+  const early = cache.get(`${url}?page=1`)?.data;
   const { data, error, size, setSize, isValidating, mutate } = useSWRInfinite<
     MusicPage<MusicAlbumResult>
   >(
     (index, previous: MusicPage<MusicAlbumResult> | null) =>
       previous && index + 1 > previous.totalPages
         ? null
-        : `/api/v1/music/artist/${artistId}/albums?page=${index + 1}`,
+        : `${url}?page=${index + 1}`,
     // Album pills refresh with the artist's page.
-    { refreshInterval: follow }
+    {
+      refreshInterval: follow,
+      fallbackData: early && [early],
+    }
   );
 
   useEffect(() => {
@@ -154,8 +169,8 @@ const Discography = ({
   if (error && !data) {
     return <MusicUnavailable error={error} onRetry={() => setSize(size)} />;
   }
-  if (!data) {
-    return <LoadingSpinner />;
+  if (!data || held) {
+    return <DiscographySkeleton />;
   }
 
   const albums = data.flatMap((page) => page.results ?? []).sort(byNewest);
@@ -295,8 +310,46 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
   if (error && !data) {
     return <MusicUnavailable error={error} onRetry={() => mutate()} />;
   }
+  // MusicBrainz answers for an artist merged into another under the new id.
+  const id = data?.id ?? artistId;
+  // Read along with the artist, and kept in its place once they are in.
+  const discography = (
+    <Discography
+      key="discography"
+      artistId={id}
+      held={!data}
+      follow={data && follow(data)}
+      downloads={data?.mediaInfo?.downloadStatus}
+      refreshToken={requested}
+      // An album request can change the artist's status.
+      onRequested={() => mutate()}
+    />
+  );
+  const backdrop = (
+    <div className="media-page-bg-image">
+      <MusicImage
+        src={artistImageUrl(id, 'backdrop')}
+        fallback="none"
+        priority
+      />
+      <div className="media-page-fade" />
+    </div>
+  );
   if (!data) {
-    return <LoadingSpinner />;
+    const known = knownMusic(`/music/artist/${artistId}`);
+    return (
+      <div className="media-page" style={{ height: 493 }}>
+        {backdrop}
+        <MusicHeadSkeleton
+          known={known}
+          artistId={artistId}
+          canRequest={canRequest}
+          canManage={hasPermission(Permission.MANAGE_REQUESTS)}
+        />
+        <BiographySkeleton />
+        {discography}
+      </div>
+    );
   }
 
   const begin = yearOf(data.beginDate);
@@ -330,14 +383,7 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
 
   return (
     <div className="media-page" style={{ height: 493 }}>
-      <div className="media-page-bg-image">
-        <MusicImage
-          src={artistImageUrl(data.id, 'backdrop')}
-          fallback="none"
-          priority
-        />
-        <div className="media-page-fade" />
-      </div>
+      {backdrop}
       <PageTitle title={data.name} />
       <div className="media-header">
         <div className="media-poster">
@@ -504,14 +550,7 @@ const ArtistDetails = ({ artistId }: ArtistDetailsProps) => {
           {intl.formatMessage(messages.variousArtists)}
         </p>
       )}
-      <Discography
-        artistId={data.id}
-        follow={follow(data)}
-        downloads={data.mediaInfo?.downloadStatus}
-        refreshToken={requested}
-        // An album request can change the artist's status.
-        onRequested={() => mutate()}
-      />
+      {discography}
       {data.mediaInfo && hasPermission(Permission.MANAGE_REQUESTS) && (
         <MusicManage
           show={managing}

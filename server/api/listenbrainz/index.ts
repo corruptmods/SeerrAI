@@ -22,6 +22,8 @@ const SIMILAR_ARTISTS_ALGORITHM =
 
 /** Rows change slowly. */
 const TTL_SECONDS = 6 * 3600;
+/** Read again in the last hour of that, so no visit waits for them. */
+const RENEW_SECONDS = 3600;
 
 const TIMEOUT_MS = 15_000;
 
@@ -54,7 +56,10 @@ class ListenBrainzAPI extends ExternalAPI {
       '/explore/fresh-releases',
       { params: { days, sort, past: true, future: false } },
       TTL_SECONDS,
-      { keep: (data) => listed(data?.payload?.releases) }
+      {
+        keep: (data) => listed(data?.payload?.releases),
+        renewWithin: RENEW_SECONDS,
+      }
     );
   }
 

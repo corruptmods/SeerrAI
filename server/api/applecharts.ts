@@ -13,6 +13,8 @@ export const CHART_SIZE = 50;
 
 /** Charts move daily. */
 const TTL_SECONDS = 6 * 3600;
+/** Read again in the last hour of that, so no visit waits for them. */
+const RENEW_SECONDS = 3600;
 
 const TIMEOUT_MS = 15_000;
 
@@ -98,6 +100,7 @@ class AppleChartsAPI extends ExternalAPI {
         keep: (answer) =>
           Array.isArray(answer?.feed?.results) &&
           answer.feed.results.length > 0,
+        renewWithin: RENEW_SECONDS,
       }
     );
     return (data?.feed?.results ?? []).filter(isEntry).map((entry) => ({

@@ -9,9 +9,11 @@ import CardShell, {
 } from '@app/components/TitleCard/CardShell';
 import Placeholder from '@app/components/TitleCard/Placeholder';
 import useFeature from '@app/hooks/useFeature';
+import useMissingPicture from '@app/hooks/useMissingPicture';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { noteMusic } from '@app/utils/knownMusic';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import type { MusicSongResult } from '@server/models/Music';
@@ -41,16 +43,12 @@ const SongCard = ({ song, canExpand, onRequested }: SongCardProps) => {
   const { hasPermission } = useUser();
   const detail = useCardDetail();
   const { requestSong, isBusy } = useRequestSong();
-  const [missing, setMissing] = useState(false);
   // Shown right after a request from the card, before the row reloads.
   const [requested, setRequested] = useState(false);
   const version = song.versions[0];
   const from = version?.from;
+  const [missing, onMissing] = useMissingPicture(from?.coverUrl);
   const status = requested ? MediaStatus.PENDING : version?.status;
-
-  useEffect(() => {
-    setMissing(false);
-  }, [from?.coverUrl]);
 
   // The refetched row now has the real status.
   useEffect(() => {
@@ -66,6 +64,9 @@ const SongCard = ({ song, canExpand, onRequested }: SongCardProps) => {
     hasPermission([Permission.REQUEST, Permission.REQUEST_MUSIC], {
       type: 'or',
     });
+  const href = from
+    ? `/music/album/${from.id}`
+    : `/music/artist/${song.artistId}`;
 
   return (
     <CardShell
@@ -77,7 +78,7 @@ const SongCard = ({ song, canExpand, onRequested }: SongCardProps) => {
         missing || !from ? (
           <NoPicture />
         ) : (
-          <CoverArt src={from.coverUrl} onMissing={() => setMissing(true)} />
+          <CoverArt src={from.coverUrl} onMissing={onMissing} />
         )
       }
       badge={{
@@ -86,7 +87,19 @@ const SongCard = ({ song, canExpand, onRequested }: SongCardProps) => {
       }}
       indicators={<MusicStatusBadge status={status} mini />}
       showOverlay={missing || !from || detail.showDetail}
-      href={from ? `/music/album/${from.id}` : `/music/artist/${song.artistId}`}
+      href={href}
+      onOpen={() =>
+        noteMusic(
+          href,
+          from
+            ? {
+                title: from.title,
+                artistName: song.artistName,
+                coverUrl: from.coverUrl,
+              }
+            : { title: song.artistName }
+        )
+      }
       title={song.title}
       summary={song.artistName}
       roomForActions={showRequest}

@@ -470,7 +470,7 @@ export const forgetChartMatches = () => {
 /** For tests: in-memory cache size. */
 export const chartMatchesHeld = (): number => memory.size;
 
-/** For tests: resolves when in-flight matching finishes. */
+/** Resolves when in-flight matching finishes. */
 export const chartsMatched = async (): Promise<void> => {
   await Promise.all(filling.values());
 };

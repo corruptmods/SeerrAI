@@ -9,6 +9,7 @@ import debounce from 'lodash/debounce';
 import { useRouter } from 'next/router';
 import type { ReactNode } from 'react';
 import {
+  startTransition,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -44,6 +45,11 @@ const Slot = ({ children }: { children: ReactNode }) => {
   );
 };
 
+/** A little under the narrowest card's width, with its gap. */
+const CARD_WIDTH = 150;
+/** Enough cards to fill the screen, with one more so the row can scroll. */
+const cardsOnScreen = () => Math.ceil(window.innerWidth / CARD_WIDTH) + 1;
+
 const Slider = ({
   sliderKey,
   items,
@@ -68,10 +74,27 @@ const Slider = ({
   const row = useMemo(() => ({ root, near: rowNear }), [root, rowNear]);
   const [scrollPos, setScrollPos] = useState({ isStart: true, isEnd: false });
 
+  const router = useRouter();
+  const rowKey = `${router.asPath.split('#')[0]}:${sliderKey}`;
+
+  // The cards on screen first, so that every row on it shows sooner; the rest
+  // straight after, without holding up the page. A row put back where it was
+  // scrolled needs them all.
+  const hasItems = !!items?.length;
+  const [showAll, setShowAll] = useState(
+    () => cameBack() && readRowScroll(rowKey) !== undefined
+  );
+  useEffect(() => {
+    if (hasItems) {
+      startTransition(() => setShowAll(true));
+    }
+  }, [hasItems]);
+  const cards = showAll || !hasItems ? items : items.slice(0, cardsOnScreen());
+
   // The parent passes a new items array each render; only the count (and
   // placeholders) affect the arrows. Measuring forces layout, so only re-measure
   // when those change.
-  const itemCount = items?.length ?? 0;
+  const itemCount = cards?.length ?? 0;
 
   const handleScroll = useCallback(() => {
     const margin = 5;
@@ -129,8 +152,6 @@ const Slider = ({
 
   // Sideways scroll, kept per page and row for this tab: going back to the
   // page puts the row where it was. A fresh visit starts at the beginning.
-  const router = useRouter();
-  const rowKey = `${router.asPath.split('#')[0]}:${sliderKey}`;
   const returnX = useRef<number | undefined>(undefined);
   // Where it was last put, to tell its own scroll events from the person's.
   const placedX = useRef<number | undefined>(undefined);
@@ -275,7 +296,7 @@ const Slider = ({
         onScroll={onScroll}
       >
         <NearRow.Provider value={row}>
-          {items?.map((item, index) => (
+          {cards?.map((item, index) => (
             <Slot key={`${sliderKey}-${index}`}>{item}</Slot>
           ))}
         </NearRow.Provider>

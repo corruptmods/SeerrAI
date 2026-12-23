@@ -11,20 +11,18 @@ import OverQuotaBadge from '@app/components/OverQuotaBadge';
 import RequestModal from '@app/components/RequestModal';
 import RequestServerIssue from '@app/components/RequestServerIssue';
 import StatusBadge from '@app/components/StatusBadge';
+import useCardTitle from '@app/hooks/useCardTitle';
 import useLiveRequest from '@app/hooks/useLiveRequest';
-import useNearScreen, {
-  bothRefs,
-  useLoadWhenNear,
-} from '@app/hooks/useNearScreen';
+import useNearScreen, { bothRefs } from '@app/hooks/useNearScreen';
 import usePlayLinks from '@app/hooks/usePlayLinks';
 import useRequestAction from '@app/hooks/useRequestAction';
 import useRetryRequest from '@app/hooks/useRetryRequest';
-import { freshTitle } from '@app/hooks/useTitleBatch';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { summarizeDownloads } from '@app/utils/downloadSummary';
+import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
 import { pictureLoading } from '@app/utils/nearScreen';
 import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
 import { refreshRequests } from '@app/utils/refreshRequests';
@@ -45,8 +43,7 @@ import {
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { BackfillStatus } from '@server/interfaces/api/backfillStatus';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 import axios from 'axios';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -69,9 +66,9 @@ const messages = defineMessages('components.RequestCard', {
   unknowntitle: 'Unknown Title',
 });
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
-};
+const isMovie = (
+  title: CardTitle
+): title is Extract<CardTitle, { title: string }> => 'title' in title;
 
 const RequestCardPlaceholder = () => {
   return (
@@ -106,7 +103,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
   const deleteRequest = () =>
     run(async () => {
       await axios.delete(`/api/v1/media/${requestData?.media.id}`);
-      mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
+      mutate(RECENTLY_ADDED_URL);
       refreshRequests();
     }, messages.failedmodify);
 
@@ -235,10 +232,12 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
 interface RequestCardProps {
   request: NonFunctionProperties<MediaRequest>;
-  onTitleData?: (requestId: number, title: MovieDetails | TvDetails) => void;
+  onTitleData?: (requestId: number, title: CardTitle) => void;
+  /** Its title, when the row's list came with it. */
+  sent?: CardTitle;
 }
 
-const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
+const RequestCard = ({ request, onTitleData, sent }: RequestCardProps) => {
   // Near: preload the title and images. In view: poll the request.
   const { ref: nearRef, near, nearness } = useNearScreen();
   const { ref: viewRef, inView } = useInView();
@@ -254,11 +253,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       ? `/api/v1/movie/${request.media.tmdbId}`
       : `/api/v1/tv/${request.media.tmdbId}`;
 
-  const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey, {
-    // A row that just read its titles together needn't read each again.
-    revalidateOnMount: !freshTitle(titleKey),
-  });
+  const { data: title, error } = useCardTitle(url, near, sent);
   const {
     data: requestData,
     error: requestError,

@@ -15,14 +15,13 @@ import { connectedAccountServers } from '@app/utils/mediaServerAccounts';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import type { VideoMediaType } from '@server/constants/media';
 import type { WatchlistResponse } from '@server/interfaces/api/discoverInterfaces';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 import type {
   QuotaResponse,
   QuotaStatus,
   UserRequestsResponse,
   UserWatchDataResponse,
 } from '@server/interfaces/api/userInterfaces';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
@@ -45,8 +44,6 @@ const messages = defineMessages('components.UserProfile', {
   emptywatchlist:
     'Titles on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink> show here.',
 });
-
-type MediaTitle = MovieDetails | TvDetails;
 
 /** A request limit: how much of it is left, or that there is none. */
 const QuotaTile = ({ quota, label }: { quota: QuotaStatus; label: string }) => {
@@ -119,7 +116,7 @@ const UserProfile = () => {
   });
   const { user: currentUser, hasPermission: currentHasPermission } = useUser();
   const [availableTitles, setAvailableTitles] = useState<
-    Record<number, MediaTitle>
+    Record<number, CardTitle>
   >({});
 
   const { data: requests, error: requestError } = useSWR<UserRequestsResponse>(
@@ -175,7 +172,7 @@ const UserProfile = () => {
     );
 
   const updateAvailableTitles = useCallback(
-    (requestId: number, mediaTitle: MediaTitle) => {
+    (requestId: number, mediaTitle: CardTitle) => {
       setAvailableTitles((titles) => ({
         ...titles,
         [requestId]: mediaTitle,

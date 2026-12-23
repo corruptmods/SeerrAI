@@ -12,6 +12,7 @@ import backfillNotices from '@server/lib/backfill/notices';
 import resourceMonitor from '@server/lib/containerResources';
 import { pagePolicy } from '@server/lib/customCss';
 import { splitEmbyData } from '@server/lib/embySplit';
+import { keepHomeTitlesReady } from '@server/lib/homeTitles';
 import { isConnected, rememberJellyfinAdmins } from '@server/lib/mediaServers';
 import { musicReady } from '@server/lib/music/access';
 import { applyNetworkSettings } from '@server/lib/networkSettings';
@@ -247,6 +248,9 @@ app
 
     // Seerr's own CPU and memory, for the health page graphs.
     resourceMonitor.start();
+
+    // The home page's own rows open with their posters.
+    keepHomeTitlesReady();
 
     const userRepository = getRepository(User);
     const totalUsers = await userRepository.count();

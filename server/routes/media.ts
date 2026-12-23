@@ -44,6 +44,7 @@ import { watchSource } from '@server/lib/watchHistory';
 import { getWatchedBy } from '@server/lib/watchedBy';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { titlesWithList } from '@server/routes/titles';
 import { pageOf } from '@server/utils/pagination';
 import { Router } from 'express';
 import { EntityNotFoundError } from 'typeorm';
@@ -133,6 +134,9 @@ mediaRoutes.get('/', async (req, res, next) => {
         page: Math.ceil(skip / pageSize) + 1,
       },
       results: media,
+      ...(String(req.query.titles) === 'true' && {
+        titles: await titlesWithList(req, media),
+      }),
     } as MediaResultsResponse);
   } catch (e) {
     next({ status: 500, message: e.message });

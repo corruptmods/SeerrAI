@@ -1,5 +1,10 @@
 import TheMovieDb from '@server/api/themoviedb';
-import { parseTitles, TITLES_MAX, titlesBatch } from '@server/routes/titles';
+import {
+  parseTitles,
+  TITLES_MAX,
+  titlesBatch,
+  titlesWithList,
+} from '@server/routes/titles';
 import { setupTestDb } from '@server/test/db';
 import type { Request, Response } from 'express';
 import assert from 'node:assert/strict';
@@ -107,5 +112,57 @@ describe('titlesBatch', () => {
 
   it('refuses a bad list', async () => {
     assert.equal((await call('movie:1,person:2')).status, 400);
+  });
+});
+
+describe('titlesWithList', () => {
+  it('sends each film and series once, and does not wait for a slow one', async () => {
+    Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
+      configurable: true,
+      set() {},
+      get() {
+        return ({ movieId }: { movieId: number }) =>
+          movieId === 2
+            ? // Answers long after the list has gone.
+              new Promise((resolve) => setTimeout(resolve, 60_000).unref())
+            : Promise.resolve({
+                id: movieId,
+                title: 'Lantern Song',
+                overview: 'A film.',
+                poster_path: '/lantern.jpg',
+                genres: [],
+                production_companies: [],
+                production_countries: [],
+                spoken_languages: [],
+                release_dates: { results: [] },
+                credits: { cast: [], crew: [] },
+                external_ids: {},
+                keywords: { keywords: [] },
+                watch_providers: { results: {} },
+                videos: { results: [] },
+              });
+      },
+    });
+    const started = Date.now();
+    const titles = await titlesWithList({ locale: 'en' } as Request, [
+      { mediaType: 'movie', tmdbId: 1 },
+      { mediaType: 'movie', tmdbId: 2 },
+      { mediaType: 'movie', tmdbId: 1 },
+      { mediaType: 'music', tmdbId: 3 },
+    ]);
+    assert.ok(Date.now() - started < 10_000);
+    assert.deepEqual(
+      titles.map(({ mediaType, tmdbId, card }) => [
+        mediaType,
+        tmdbId,
+        card && 'title' in card && card.title,
+      ]),
+      [
+        ['movie', 1, 'Lantern Song'],
+        ['movie', 2, null],
+      ]
+    );
+    // Not the cast, crew and the rest of its page.
+    assert.equal(titles[0].card && 'credits' in titles[0].card, false);
   });
 });

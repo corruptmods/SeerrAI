@@ -202,6 +202,9 @@ const searchFailed = (what: string, e: unknown) => {
   return { page: 1, results: [], total_pages: 1, total_results: 0 };
 };
 
+/** Seconds; longer than the wait between lib/homeTitles' rounds. */
+const TRENDING_TTL = 30 * 60;
+
 class TheMovieDb extends ExternalAPI implements TvShowProvider {
   private scanCache = cacheManager.getCache('tmdbscan').data;
   private locale: string;
@@ -913,7 +916,9 @@ class TheMovieDb extends ExternalAPI implements TvShowProvider {
     language?: string;
   } = {}): Promise<TmdbSearchMultiResponse> => {
     try {
-      const data = await this.get<TmdbSearchMultiResponse>(
+      // Shown at the top of the home page, so always kept ready
+      // (lib/homeTitles); TMDB works it out once a day.
+      const data = await this.getRolling<TmdbSearchMultiResponse>(
         `/trending/all/${timeWindow}`,
         {
           params: {
@@ -921,7 +926,8 @@ class TheMovieDb extends ExternalAPI implements TvShowProvider {
             language,
             region: this.discoverRegion,
           },
-        }
+        },
+        TRENDING_TTL
       );
 
       return data;

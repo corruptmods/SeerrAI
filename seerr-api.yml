@@ -17989,6 +17989,14 @@ paths:
             type: string
             maxLength: 100
             example: lantern
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25): its name, date, overview, pictures, score and status.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Requests returned
@@ -18003,6 +18011,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaRequest'
+                  titles:
+                    type: array
+                    description: With titles=true, what a card shows of each title; card is null for one that took too long to read.
+                    items:
+                      type: object
                   playlists:
                     type: array
                     description: With playlists=group, one entry per playlist whose song requests were left out.
@@ -19252,6 +19265,14 @@ paths:
           schema:
             type: string
             enum: [movie, tv, music]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25): its name, date, overview, pictures, score and status.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Returned media
@@ -19266,6 +19287,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaInfo'
+                  titles:
+                    type: array
+                    description: With titles=true, what a card shows of each title; card is null for one that took too long to read.
+                    items:
+                      type: object
   /titles:
     get:
       summary: Several titles' details

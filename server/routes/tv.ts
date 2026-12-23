@@ -62,7 +62,7 @@ const tvRoutes = Router();
  * answers, and each title of a batch (GET /titles).
  */
 export const tvDetails = async (
-  req: Request,
+  req: Pick<Request, 'locale' | 'user'>,
   id: number,
   language?: string
 ): Promise<TvDetails> => {

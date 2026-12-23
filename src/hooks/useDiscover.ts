@@ -1,5 +1,6 @@
 import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
 import usePageReturn from '@app/hooks/usePageReturn';
+import useReadOnReturn from '@app/hooks/useReadOnReturn';
 import useTitleChanged, { pageHolds } from '@app/hooks/useTitleChanged';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -113,6 +114,7 @@ const useDiscover = <
   });
 
   useOnItsWayRefresh(data, mutate);
+  useReadOnReturn(data, mutate);
 
   // A film and a series can share a TMDB id; keep both.
   const resultIds = new Set<string>();

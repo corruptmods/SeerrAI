@@ -1,4 +1,5 @@
 import AppBadge from '@app/components/AppBadge';
+import FreshAnswers from '@app/components/FreshAnswers';
 import Layout from '@app/components/Layout';
 import LoadingBar from '@app/components/LoadingBar';
 import PWAHeader, { ThemeColour } from '@app/components/PWAHeader';
@@ -16,6 +17,7 @@ import useResumePage from '@app/hooks/useResumePage';
 import type { User } from '@app/hooks/useUser';
 import '@app/styles/globals.css';
 import { retryWithFreshCsrfToken } from '@app/utils/csrfRetry';
+import { noteRead } from '@app/utils/freshAnswers';
 import { loginUrl, safeRedirect } from '@app/utils/loginRedirect';
 import { polyfillIntl } from '@app/utils/polyfillIntl';
 import { getHostAndPort } from '@app/utils/urlHelper';
@@ -249,7 +251,11 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
   return (
     <SWRConfig
       value={{
-        fetcher: (url) => axios.get(url).then((res) => res.data),
+        fetcher: (url) =>
+          axios.get(url).then((res) => {
+            noteRead(url);
+            return res.data;
+          }),
         // Returning to the installed app fires focus, which refetches every
         // mounted hook (20+ on home). At most once a minute; time-sensitive
         // data has its own polling.
@@ -267,6 +273,7 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
           messages={loadedMessages}
         >
           <LoadingBar />
+          <FreshAnswers />
           <SettingsProvider currentSettings={currentSettings}>
             <ThemeProvider
               deviceAppearance={deviceAppearance}

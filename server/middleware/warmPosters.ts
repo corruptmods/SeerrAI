@@ -16,6 +16,20 @@ const CARD_POSTER = '/t/p/w300_and_h450_face';
  */
 const MAX_WARMED = 20;
 
+/** A poster as cards ask for it; undefined for anything but a poster path. */
+const cardPosterPath = (poster: unknown): string | undefined =>
+  typeof poster === 'string' && /^\/[\w-]+\.(jpe?g|png)$/i.test(poster)
+    ? `${CARD_POSTER}${poster}`
+    : undefined;
+
+/** Gets one title's card poster ready, for a title about to be shown. */
+export const warmCardPoster = (poster: unknown): void => {
+  const path = cardPosterPath(poster);
+  if (path && getSettings().main.cacheImages) {
+    warmTmdbImages([path]);
+  }
+};
+
 /** Poster paths in a page of titles' `results`, as cards show them. */
 export const posterPathsOf = (body: unknown): string[] => {
   const results = (body as { results?: unknown } | null)?.results;
@@ -25,8 +39,9 @@ export const posterPathsOf = (body: unknown): string[] => {
   const paths: string[] = [];
   for (const result of results) {
     const poster = (result as { posterPath?: unknown } | null)?.posterPath;
-    if (typeof poster === 'string' && /^\/[\w-]+\.(jpe?g|png)$/i.test(poster)) {
-      paths.push(`${CARD_POSTER}${poster}`);
+    const path = cardPosterPath(poster);
+    if (path) {
+      paths.push(path);
       if (paths.length >= MAX_WARMED) {
         break;
       }

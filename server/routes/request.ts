@@ -90,6 +90,7 @@ import {
   MUSIC_OFF,
   requireMusic,
 } from '@server/middleware/music';
+import { titlesWithList } from '@server/routes/titles';
 import { pageOf } from '@server/utils/pagination';
 import requestLock, {
   mediaKey,
@@ -457,6 +458,15 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         req.user
       );
 
+      // Read while Radarr and Sonarr are asked for their profiles.
+      const reading =
+        String(req.query.titles) === 'true'
+          ? titlesWithList(
+              req,
+              requests.map((r) => r.media)
+            )
+          : undefined;
+
       const settings = getSettings();
 
       const sonarrServers = await Promise.all(
@@ -546,6 +556,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         },
         results: mappedRequests,
         ...(playlists ? { playlists } : {}),
+        ...(reading ? { titles: await reading } : {}),
         serviceErrors: {
           radarr: radarrServers
             .filter((s) => !s.profiles)

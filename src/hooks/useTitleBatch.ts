@@ -1,3 +1,4 @@
+import { noteRead } from '@app/utils/freshAnswers';
 import type { TitlesResponse } from '@server/interfaces/api/titlesInterfaces';
 import { useEffect, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
@@ -60,6 +61,7 @@ const useTitleBatch = (titles: TitleRef[] | undefined): boolean => {
       if (!title.details) continue;
       const url = titleUrl(title);
       seededAt.set(url, now);
+      noteRead(url, now);
       void mutate(url, title.details, { revalidate: false });
     }
     // Titles the batch couldn't read are left to their cards.

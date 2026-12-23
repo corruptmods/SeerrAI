@@ -26,6 +26,7 @@ import {
 } from '@server/lib/arrSend';
 import { markAwaitingSonarr } from '@server/lib/awaitingSeasons';
 import { seriesRequestHere } from '@server/lib/episodeRequests';
+import { homeTitlesChanged } from '@server/lib/homeTitlesChanged';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
 import { lidarrApi } from '@server/lib/music/access';
 import { notifyAvailableMusic } from '@server/lib/music/completion';
@@ -2182,6 +2183,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     }
 
     await this.recordRequestHistory(event.entity, undefined, event.manager);
+    homeTitlesChanged();
 
     try {
       await this.sendToRadarr(event.entity as MediaRequest, event.manager);

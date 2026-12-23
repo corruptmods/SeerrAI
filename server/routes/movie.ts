@@ -22,7 +22,7 @@ const movieRoutes = Router();
  * answers, and each title of a batch (GET /titles).
  */
 export const movieDetails = async (
-  req: Request,
+  req: Pick<Request, 'locale' | 'user'>,
   id: number,
   language?: string
 ): Promise<MovieDetails> => {

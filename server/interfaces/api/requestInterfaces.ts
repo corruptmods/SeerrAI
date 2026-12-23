@@ -2,6 +2,7 @@ import type { MediaType } from '@server/constants/media';
 import type { SeriesType } from '@server/constants/seriesType';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties, PaginatedResponse } from './common';
+import type { ListedTitle } from './titlesInterfaces';
 
 export interface RequestResultsResponse extends PaginatedResponse {
   results: (NonFunctionProperties<MediaRequest> & {
@@ -12,6 +13,8 @@ export interface RequestResultsResponse extends PaginatedResponse {
     radarr: { id: number; name: string }[];
     sonarr: { id: number; name: string }[];
   };
+  /** With titles=true: what cards show of the requested titles. */
+  titles?: ListedTitle[];
   /** With playlists=group: playlists whose requests are not in `results`. */
   playlists?: PlaylistRequestGroup[];
 }

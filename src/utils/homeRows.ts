@@ -7,8 +7,10 @@ import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import { seasonKey, seasonOf } from '@server/utils/animeSeason';
 import { encodeURIExtraParams } from './tmdbSearch';
 
+// titles=true: what its cards show comes along, so the posters needn't wait
+// for a second answer (see useCardTitle).
 export const RECENTLY_ADDED_URL =
-  '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded';
+  '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded&titles=true';
 
 /** The latest requests; music's has its own row, playlists as one card. */
 export const recentRequestsUrl = (music = false): string =>
@@ -16,7 +18,7 @@ export const recentRequestsUrl = (music = false): string =>
   `/api/v1/request?filter=all&take=10&sort=added&skip=0&${
     music
       ? 'mediaType=music&playlists=group'
-      : `mediaType=${encodeURIComponent('movie,tv')}`
+      : `mediaType=${encodeURIComponent('movie,tv')}&titles=true`
   }`;
 
 /** What the big title at the top picks from: the Trending row's first page. */

@@ -258,7 +258,7 @@ const StatusBadge = ({
   /** The details' footer link. */
   const detailsLink =
     mediaLink && mediaLinkDescription ? (
-      <div className="border-t border-gray-700 py-2 text-right">
+      <div className="border-t border-gray-700 px-4 py-2.5 text-right">
         {mediaLink.includes('://') ? (
           <a
             href={mediaLink}

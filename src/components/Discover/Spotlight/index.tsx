@@ -98,9 +98,7 @@ const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
 
   return (
     <div
-      className={`spotlight-slide absolute inset-0 transition-opacity duration-700 ${
-        current ? 'z-10 opacity-100' : 'opacity-0'
-      }`}
+      className={`spotlight-slide absolute inset-0 ${current ? 'z-10' : ''}`}
       style={{ '--side': side } as CSSProperties}
       inert={!current}
       data-testid={current ? 'spotlight-current' : undefined}
@@ -120,7 +118,7 @@ const Slide = ({ title, current, side, priority, onRequest }: SlideProps) => {
         draggable={false}
       />
       <div className="spotlight-shade absolute inset-0" aria-hidden="true" />
-      <div className="absolute inset-x-0 bottom-0 p-5 pb-8 sm:p-8">
+      <div className="spotlight-words absolute inset-x-0 bottom-0 p-5 pb-8 sm:p-8">
         <div className="max-w-xl min-w-0">
           <p className="text-xs font-semibold tracking-wider text-default uppercase">
             {intl.formatMessage(messages.trendingNow)}
@@ -202,6 +200,11 @@ const Spotlight = () => {
   const titles = spotlightTitles(data?.results ?? [], currentSettings);
 
   const [position, setPosition] = useState(0);
+  // The one shown before stays, so the new one fades in over it.
+  const [last, setLast] = useState({ position, before: position });
+  if (last.position !== position) {
+    setLast({ position, before: last.position });
+  }
   // Someone who points at a title, or is on it with the keyboard, is reading
   // it. A touch doesn't count: it has no end that says they are done.
   const [pointed, setPointed] = useState(false);
@@ -209,7 +212,9 @@ const Spotlight = () => {
   const [requesting, setRequesting] = useState(false);
   const { ref, inView } = useInView();
   const count = titles.length;
-  const current = count ? ((position % count) + count) % count : 0;
+  const indexOf = (at: number) => (count ? ((at % count) + count) % count : 0);
+  const current = indexOf(position);
+  const leaving = indexOf(last.before);
   const title: Title | undefined = titles[current];
   const { touched, swiping, swipe } = useSwipe(
     (step) => setPosition((now) => now + step),
@@ -258,8 +263,11 @@ const Spotlight = () => {
           const next = index === (current + 1) % count;
           const before = index === (current - 1 + count) % count;
           // This one and the next, so it is there when its turn comes; the one
-          // before too, once someone touches it.
-          return index === current || next || (before && touched) ? (
+          // that was showing; the one before too, once someone touches it.
+          return index === current ||
+            next ||
+            index === leaving ||
+            (before && touched) ? (
             <Slide
               key={`${item.mediaType}-${item.id}`}
               title={item}

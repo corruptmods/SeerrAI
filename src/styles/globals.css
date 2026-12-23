@@ -696,6 +696,46 @@ ul.cards-horizontal {
   touch-action: pan-y pinch-zoom;
 }
 
+/* The new title fades in over the one before, which stays whole underneath
+ * until it is covered: fading both would let the dark page show through. The
+ * old words go first, so the two names are never read on top of each other. */
+.spotlight {
+  --fade: 1200ms;
+}
+
+.spotlight-slide {
+  transition: opacity var(--fade) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.spotlight-slide[inert] {
+  opacity: 0;
+  transition: opacity 0s var(--fade);
+}
+
+.spotlight-words {
+  transition: opacity 600ms ease-out 400ms;
+}
+
+.spotlight-slide[inert] .spotlight-words {
+  opacity: 0;
+  transition: opacity 350ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    --fade: 0ms;
+  }
+
+  .spotlight .spotlight-words {
+    transition: none;
+  }
+}
+
+.spotlight[data-swiping] .spotlight-slide .spotlight-words {
+  opacity: 1;
+  transition: none;
+}
+
 /* While a finger moves them, the slides sit side by side and follow it. */
 .spotlight[data-swiping] .spotlight-slide {
   opacity: 1;

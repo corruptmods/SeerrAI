@@ -24,6 +24,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **Less work for the database**, on PostgreSQL and SQLite: the home page needs about a quarter of the queries it did, and the other pages about half.
 - **Going back to a page shows it at once,** with its posters, instead of loading tiles again. The latest is asked for as you press the link, and the page opens with it; if the server is slow, what was there is shown until the answer is in. An installed app left open reads its rows again when you come back to it.
 - **Notices**, such as the one to turn on notifications, wait for the next page you open instead of pushing the page down.
+- **The home page's big title** changes with a smooth fade from one picture to the next.
 - **Download details**, shown when you tap a downloading title, are easier to read: the time left beside the status, the explanation on its own line, and no empty bar for one that hasn't started.
 - Pages with many posters do less work: long lists no longer redraw every card when you scroll, and a card's request and blocklist windows are only set up when opened.
 - The admin agent no longer gives up for good on a download after three failed replacements in a day, or when its daily downloads run out: a day later, or once its downloads free up, it gets another round in the same conversation (2 later rounds a week).

@@ -27,7 +27,7 @@ import {
   musicRowUrl,
 } from '@app/components/Music/musicRows';
 import { useDeletingRow } from '@app/hooks/useDeletingSoon';
-import { EmptyRowsContext } from '@app/hooks/useEmptyRow';
+import { HomeRowsContext } from '@app/hooks/useEmptyRow';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import usePageReturn from '@app/hooks/usePageReturn';
@@ -35,8 +35,8 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { emptyRowsFrom } from '@app/utils/emptyRows';
 import { firstRowUrls, posterRow } from '@app/utils/homeRows';
+import { beenHere, rowNoteCookie, rowNotesFrom } from '@app/utils/rowNotes';
 import { ArrowPathIcon, PencilIcon } from '@heroicons/react/24/solid';
 import { DiscoverSliderType, MUSIC_SLIDERS } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
@@ -45,7 +45,14 @@ import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import { localDay } from '@server/lib/seasons';
 import axios from 'axios';
 import Head from 'next/head';
-import { startTransition, useEffect, useState } from 'react';
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -116,6 +123,8 @@ const FIRST_SLIDERS = 6;
 
 /** How long the rows wait to know whether Deleting Soon is one of them. */
 const DELETING_WAIT_MS = 600;
+/** How long a first visit waits to know which rows have something. */
+const FIRST_VISIT_WAIT_MS = 1000;
 
 /** What saving would store: the rows, their order and which are shown. */
 const layoutOf = (sliders: Partial<DiscoverSlider>[]) =>
@@ -134,8 +143,8 @@ interface DiscoverProps {
   firstRows?: {
     sliders: DiscoverSlider[];
     today: string;
-    /** Rows that were empty last time. */
-    empty: string[];
+    /** Which rows had something last time (see rowNotes). */
+    notes: string[];
   };
 }
 
@@ -309,15 +318,59 @@ const Discover = ({ firstRows }: DiscoverProps) => {
       (slider) => slider.type === DiscoverSliderType.DELETING_SOON
     )
   );
-  const [emptyBefore] = useState(
-    () => firstRows?.empty ?? emptyRowsFrom(globalThis.document?.cookie)
+  const [notes] = useState(
+    () => firstRows?.notes ?? rowNotesFrom(globalThis.document?.cookie)
   );
+  // Nothing is known of the rows on a first visit: they are shown together,
+  // once it is clear which have something.
+  const [together, setTogether] = useState(() =>
+    beenHere(notes, user?.id ?? 0)
+  );
+  const unknownRows = useRef(new Set<string>());
+  const waiting = useCallback((row: string, isWaiting: boolean) => {
+    if (isWaiting) {
+      unknownRows.current.add(row);
+      return;
+    }
+    unknownRows.current.delete(row);
+    if (!unknownRows.current.size) {
+      setTogether(true);
+    }
+  }, []);
   const [waited, setWaited] = useState(!!firstRows);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), DELETING_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
-  if ((!discoverData && !discoverError) || (!deletingKnown && !waited)) {
+  const visitNote = user && `${user.id}.home`;
+  useEffect(() => {
+    // Even if none of the rows leaves a note of its own.
+    const cookie =
+      together && visitNote && rowNoteCookie(document.cookie, visitNote, false);
+    if (cookie) {
+      document.cookie = cookie;
+    }
+  }, [together, visitNote]);
+  const rowsKnown =
+    (!!discoverData || !!discoverError) && (deletingKnown || waited);
+  useEffect(() => {
+    if (!rowsKnown || together) {
+      return;
+    }
+    // The rows have started by now: none of them may need waiting for.
+    if (!unknownRows.current.size) {
+      setTogether(true);
+      return;
+    }
+    const timer = setTimeout(() => setTogether(true), FIRST_VISIT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [rowsKnown, together]);
+  const onScreenRows = useMemo(
+    () => ({ notes, shown: together, waiting }),
+    [notes, together, waiting]
+  );
+  const laterRows = useMemo(() => ({ notes, shown: true }), [notes]);
+  if (!rowsKnown) {
     return <SliderRowsSkeleton />;
   }
 
@@ -497,9 +550,14 @@ const Discover = ({ firstRows }: DiscoverProps) => {
         </Head>
       )}
 
-      <EmptyRowsContext.Provider value={emptyBefore}>
+      {!together && <SliderRowsSkeleton />}
+      <div
+        // Laid out but not seen, so they know which of them are near.
+        className={together ? undefined : 'invisible absolute inset-x-0 top-0'}
+        inert={!together}
+      >
         {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_SLIDERS))?.map(
-          (slider) => {
+          (slider, index) => {
             let sliderComponent: React.ReactNode;
 
             // Music rows are absent without the music feature.
@@ -585,16 +643,20 @@ const Discover = ({ firstRows }: DiscoverProps) => {
 
             return (
               <div key={`discover-slider-${slider.id}`}>
-                <RowBoundary name={`${slider.type}-${slider.id}`}>
-                  {sliderComponent}
-                </RowBoundary>
+                <HomeRowsContext.Provider
+                  value={index < FIRST_SLIDERS ? onScreenRows : laterRows}
+                >
+                  <RowBoundary name={`${slider.type}-${slider.id}`}>
+                    {sliderComponent}
+                  </RowBoundary>
+                </HomeRowsContext.Provider>
               </div>
             );
           }
         )}
-      </EmptyRowsContext.Provider>
+      </div>
 
-      {user && allRows && (
+      {user && allRows && together && (
         <div className="mt-8 mb-4 flex justify-end">
           <Button
             onClick={() => setEditing(true)}

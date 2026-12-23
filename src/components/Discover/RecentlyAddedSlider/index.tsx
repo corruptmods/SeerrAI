@@ -22,17 +22,16 @@ const RecentlyAddedSlider = () => {
     { revalidateOnMount: true }
   );
 
-  const empty = useEmptyRow(
-    'media',
-    media && !media.results.length && !mediaError
+  const allowed = hasPermission(
+    [Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW],
+    { type: 'or' }
   );
-  if (
-    empty ||
-    !hasPermission([Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW], {
-      type: 'or',
-    })
-  ) {
-    return null;
+  const { hidden, slot } = useEmptyRow(
+    'media',
+    !allowed || (media && !media.results.length && !mediaError)
+  );
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   return (

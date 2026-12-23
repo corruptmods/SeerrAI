@@ -1,8 +1,8 @@
 import Discover from '@app/components/Discover';
 import type { DeletingResponse } from '@app/hooks/useDeletingSoon';
 import { DELETING_KEY, DELETING_ROW_KEY } from '@app/hooks/useDeletingSoon';
-import { emptyRowsFrom } from '@app/utils/emptyRows';
 import { GENRES_URL } from '@app/utils/homeRows';
+import { rowNotesFrom } from '@app/utils/rowNotes';
 import { serverDetails, serverExtra } from '@app/utils/titlePageProps';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import { localDay } from '@server/lib/seasons';
@@ -46,7 +46,7 @@ Index.getInitialProps = async (ctx) => {
     firstRows: {
       sliders,
       today: localDay(new Date()),
-      empty: emptyRowsFrom(ctx.req?.headers.cookie),
+      notes: rowNotesFrom(ctx.req?.headers.cookie),
     },
     answers,
   };

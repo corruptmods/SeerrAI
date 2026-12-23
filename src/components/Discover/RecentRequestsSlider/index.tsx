@@ -40,15 +40,15 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
           ? 15_000
           : 0,
     });
-  const empty = useEmptyRow(
+  const { hidden, slot } = useEmptyRow(
     music ? 'music-requests' : 'requests',
     requests &&
       requests.results.length === 0 &&
       !requests.playlists?.length &&
       !requestError
   );
-  if (empty) {
-    return null;
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   const hasServiceErrors =

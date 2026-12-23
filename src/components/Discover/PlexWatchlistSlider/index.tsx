@@ -31,7 +31,7 @@ const PlexWatchlistSlider = () => {
     revalidateOnMount: true,
   });
 
-  const hidden = useEmptyRow(
+  const { hidden, slot } = useEmptyRow(
     'watchlist',
     watchlistError
       ? true
@@ -41,7 +41,7 @@ const PlexWatchlistSlider = () => {
           !user?.settings?.watchlistSyncTv
   );
   if (hidden) {
-    return null;
+    return <div ref={slot} />;
   }
 
   return (

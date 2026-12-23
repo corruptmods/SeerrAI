@@ -35,7 +35,39 @@ const BootScreen = () => (
   </>
 );
 
-/** Fades out and removes the startup screen. */
+/** The longest the logo stays for the page behind it, once the app runs. */
+const BOOT_WAIT_MS = 700;
+
+const onScreen = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return (
+    box.width > 0 &&
+    box.bottom > 0 &&
+    box.top < window.innerHeight &&
+    box.right > 0 &&
+    box.left < window.innerWidth
+  );
+};
+
+/** Whether everything on screen behind the logo has loaded, posters too. */
+const pageIsDrawn = () => {
+  const page = document.getElementById('__next');
+  return (
+    !!page &&
+    ![
+      ...page.querySelectorAll('.animate-pulse, svg:has(animateTransform)'),
+    ].some(onScreen) &&
+    [...page.querySelectorAll('img')].every(
+      (image) => image.complete || !onScreen(image)
+    )
+  );
+};
+
+/**
+ * Fades out and removes the startup screen as soon as the page behind it is
+ * drawn, so it opens with everything in place. Never held for long: a slow
+ * page shows what it has.
+ */
 export const dismissBootScreen = (): (() => void) => {
   const boot = document.getElementById('boot-screen');
 
@@ -43,8 +75,23 @@ export const dismissBootScreen = (): (() => void) => {
     return () => undefined;
   }
 
-  boot.classList.add('boot-done');
-  const timer = window.setTimeout(() => boot.remove(), 400);
+  let timer: number;
+  const leave = () => {
+    boot.classList.add('boot-done');
+    timer = window.setTimeout(() => boot.remove(), 400);
+  };
+  // Not shown at all, outside the installed app: nothing to wait behind it.
+  const shown = getComputedStyle(boot).display !== 'none';
+  const latest = performance.now() + (shown ? BOOT_WAIT_MS : 0);
+  const check = () => {
+    if (performance.now() >= latest || pageIsDrawn()) {
+      leave();
+    } else {
+      timer = window.setTimeout(check, 50);
+    }
+  };
+  // The page's own first requests start before the first look.
+  timer = window.setTimeout(check, shown ? 50 : 0);
 
   return () => window.clearTimeout(timer);
 };

@@ -3,7 +3,7 @@ import PersonCard from '@app/components/PersonCard';
 import Slider from '@app/components/Slider';
 import TitleCard from '@app/components/TitleCard';
 import useEmptyRow from '@app/hooks/useEmptyRow';
-import { useNearObserver } from '@app/hooks/useNearScreen';
+import { bothRefs, useNearObserver } from '@app/hooks/useNearScreen';
 import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
 import useReadOnReturn from '@app/hooks/useReadOnReturn';
 import useSettings from '@app/hooks/useSettings';
@@ -20,7 +20,7 @@ import type {
   TvResult,
 } from '@server/models/Search';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSWRConfig } from 'swr';
 import useSWRInfinite from 'swr/infinite';
 
@@ -111,13 +111,14 @@ const MediaSlider = ({
     }
   }, [titles, setSize, size, data, onNewTitles]);
 
-  const hidden = useEmptyRow(
-    sliderKey,
+  const { hidden, slot } = useEmptyRow(
+    hideWhenEmpty ? sliderKey : undefined,
     !hideWhenEmpty ? false : data && (data[0]?.results ?? []).length === 0
   );
+  const hiddenRef = useMemo(() => bothRefs(rowRef, slot), [rowRef, slot]);
   if (hidden) {
     // Its place, at no height, so it is still read when near the screen.
-    return data ? null : <div ref={rowRef} />;
+    return <div ref={hiddenRef} />;
   }
 
   const blocklistVisibility = hasPermission(

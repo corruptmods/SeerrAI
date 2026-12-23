@@ -51,9 +51,12 @@ const MusicSlider = ({
     }
   }, [loading, results.length, onLoaded]);
 
-  const empty = useEmptyRow(sliderKey, loading ? undefined : !results.length);
-  if (empty) {
-    return null;
+  const { hidden, slot } = useEmptyRow(
+    sliderKey,
+    loading ? undefined : !results.length
+  );
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   return (

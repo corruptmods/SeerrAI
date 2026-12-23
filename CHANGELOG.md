@@ -2,7 +2,7 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
-## Coming next
+## 2026.12.23 (23 December 2026)
 
 ### Added
 
@@ -10,9 +10,9 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
-- **The home page has a new look:** a big trending title at the top, with Request and Details, that changes every few seconds, with a small timer, and can be swiped; the days left and Keep on each title in Deleting Soon; a progress bar on requests that are downloading; and slimmer genre, studio and network rows. Every row is still there.
+- **The home page has a new look:** a big trending title at the top, with Request and Details, that fades to the next every few seconds, with a small timer, and can be swiped; the days left and Keep on each title in Deleting Soon; a progress bar on requests that are downloading; and slimmer genre, studio and network rows. Every row is still there.
 - **Customize this page**, at the bottom of the home page, replaces the pencil: a list of the rows with a switch each, for your own page. The big title can be switched off there too, and it stays still for anyone whose device asks for less motion. Admins arrange the page for everyone in the same list.
-- **Series and movie pages have a new look:** the main buttons in view and the others, named, in a ⋯ menu; each season shows how much of it you have, such as "12 of 24" or "5 missing", with Request on those you haven't asked for; and a shorter side panel, with the rest under "Show more details". On a phone the buttons take two even rows.
+- **Series and movie pages have a new look:** the main buttons in view and the others, named, in a ⋯ menu; each season shows how much of it you have, such as "12 of 24", "5 missing" or "3 to come", with Request on those you haven't asked for; and a shorter side panel, with the rest under "Show more details". On a phone the buttons take two even rows.
 - **Settings have a new look:** every page is now made of short cards and rows, the pages are grouped in a menu at the side, and what is seldom changed sits in rows that open. Nothing was removed.
 - **Settings → Services** lists what is connected, with whether each one answers, and what can still be added. Settings → Notifications and Media Servers do the same.
 - **Permissions** have levels: Can request, Trusted, Manager and Admin. Pick one, then change any single permission below it, in a table for requesting and short lists for the rest.
@@ -21,17 +21,12 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **Settings → Backfill** says which field is wrong and what it accepts.
 - **Slow Radarr or Sonarr:** a request no longer fails because Radarr or Sonarr took too long to answer. Seerr AI checks whether the title was added after all, and otherwise tries again after 15 seconds, 1 minute and 3 minutes, also after a restart. It fails at once only when the server says no, and the title's history says why. The same goes when TMDB does not answer while a request is being prepared, and the reason in a title's history now says what Radarr or Sonarr actually answered.
 - **Pages open faster, and nothing moves once they show.** The home page arrives with its rows in place, Deleting Soon included, and the first rows start loading straight away. Rows, requests, watchlists and profiles come with their posters instead of asking for each title. Movies, Series and the other lists read every page your screen shows together. An empty row never shows, not even while it loads, and neither does one you turned off. In the installed app, the launch logo stays a moment longer (at most 0.7 seconds) so the page behind it opens complete.
-- **Less work for the database**, on PostgreSQL and SQLite: the home page needs about a quarter of the queries it did, and the other pages about half.
-- **Going back to a page shows it at once,** with its posters, instead of loading tiles again. The latest is asked for as you press the link, and the page opens with it; if the server is slow, what was there is shown until the answer is in. An installed app left open reads its rows again when you come back to it.
-- **Going back to the home page** no longer shows grey cards in Recently Added, Deleting Soon or any other row, and doesn't wait for a slow service, such as Plex's watchlist.
-- **Deleting Soon** gets its posters all together the first time too, as the other rows do.
+- **Going back to a page shows it at once,** with its posters, instead of loading tiles again or showing grey cards, and no longer waits for a slow service, such as Plex's watchlist. The latest is asked for as you press the link, and the page opens with it; if the server is slow, what was there is shown until the answer is in. An installed app left open reads its rows again when you come back to it.
 - **Series and movie pages** open with the poster, title and backdrop from the card you pressed, and those of the titles on the home page have their large pictures ready beforehand.
+- **Less work for the database**, on PostgreSQL and SQLite: the home page needs about a quarter of the queries it did, and the other pages about half.
 - **Recent Requests** on the home page are all the same height, however long a title is.
-- **Seasons** say how many episodes are missing, or still to come, instead of "Up to date". With TheTVDB as the source, aired episodes you didn't have were counted as not out yet.
-- **Backfill downloads** have a Cancel download button, on their own page, in the Running list and on the title's page, which can also look for another release. "Remove and find another" on such a download now does look for one; before, it only removed it. The download's page says when nobody is sharing it, and reads properly on a phone.
-- **Catch new episodes**, on a series page, is laid out more clearly.
+- **Backfill downloads** have a Cancel download button (it was "End backfill"), on their own page, in the Running list and on the title's page, which can also look for another release. "Remove and find another" on such a download now does look for one; before, it only removed it. The download's page says when nobody is sharing it, and reads properly on a phone.
 - **Notices**, such as the one to turn on notifications, wait for the next page you open instead of pushing the page down.
-- **The home page's big title** changes with a smooth fade from one picture to the next.
 - **Download details**, shown when you tap a downloading title, are easier to read: the time left beside the status, the explanation on its own line, and no empty bar for one that hasn't started.
 - Pages with many posters do less work: long lists no longer redraw every card when you scroll, and a card's request and blocklist windows are only set up when opened.
 - The admin agent no longer gives up for good on a download after three failed replacements in a day, or when its daily downloads run out: a day later, or once its downloads free up, it gets another round in the same conversation (2 later rounds a week).

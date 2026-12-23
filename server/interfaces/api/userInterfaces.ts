@@ -1,6 +1,7 @@
 import type Media from '@server/entity/Media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { User } from '@server/entity/User';
+import type { ListedTitle } from '@server/interfaces/api/titlesInterfaces';
 import type { PaginatedResponse } from './common';
 
 export interface UserResultsResponse extends PaginatedResponse {
@@ -9,6 +10,8 @@ export interface UserResultsResponse extends PaginatedResponse {
 
 export interface UserRequestsResponse extends PaginatedResponse {
   results: MediaRequest[];
+  /** What their cards show, when asked for (?titles=true). */
+  titles?: ListedTitle[];
 }
 
 export interface QuotaStatus {

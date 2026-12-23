@@ -34,6 +34,7 @@ import { REPLACES_FILES, askAboutReport } from '@server/lib/autofix/understand';
 import backfill from '@server/lib/backfill/engine';
 import { RelinkError, moveEpisodeFile } from '@server/lib/backfill/relink';
 import BackfillSonarr from '@server/lib/backfill/sonarr';
+import { blockedGroupOf } from '@server/lib/blockedGroups';
 import { featureEnabled } from '@server/lib/features';
 import { lidarrApi, musicReady } from '@server/lib/music/access';
 import { owner } from '@server/lib/owner';
@@ -1731,7 +1732,9 @@ class AutoFix {
     try {
       const current = await swap.current();
       const release = pickReplacement(
-        await swap.releases(),
+        (await swap.releases()).filter(
+          (r) => !blockedGroupOf(r.title, r.releaseGroup)
+        ),
         current,
         swap.episodeId
       );

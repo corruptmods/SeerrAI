@@ -16,6 +16,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
+import { collectionDownloads } from '@app/utils/collectionDownloads';
 import defineMessages from '@app/utils/defineMessages';
 import { titleBackdrop, titlePoster } from '@app/utils/imageSources';
 import {
@@ -60,19 +61,6 @@ const CollectionDetails = ({ collection }: CollectionDetailsProps) => {
   const [isBlocklistUpdating, setIsBlocklistUpdating] = useState(false);
   const { addToast } = useToasts();
 
-  const returnCollectionDownloadItems = (data: Collection | undefined) => {
-    const [downloadStatus, downloadStatus4k] = [
-      data?.parts.flatMap((item) =>
-        item.mediaInfo?.downloadStatus ? item.mediaInfo?.downloadStatus : []
-      ),
-      data?.parts.flatMap((item) =>
-        item.mediaInfo?.downloadStatus4k ? item.mediaInfo?.downloadStatus4k : []
-      ),
-    ];
-
-    return { downloadStatus, downloadStatus4k };
-  };
-
   const {
     data,
     error,
@@ -80,7 +68,7 @@ const CollectionDetails = ({ collection }: CollectionDetailsProps) => {
   } = useTitleDetails<Collection>(
     `/api/v1/collection/${router.query.collectionId}`,
     collection,
-    returnCollectionDownloadItems
+    (details) => collectionDownloads(details?.parts)
   );
 
   const { data: genres } =
@@ -143,21 +131,10 @@ const CollectionDetails = ({ collection }: CollectionDetailsProps) => {
     setIsBlocklistUpdating(false);
   };
 
-  const [downloadStatus, downloadStatus4k] = useMemo(() => {
-    const downloadItems = returnCollectionDownloadItems(data);
-    return [downloadItems.downloadStatus, downloadItems.downloadStatus4k];
-  }, [data]);
-
-  const [titles, titles4k] = useMemo(() => {
-    return [
-      data?.parts
-        .filter((media) => (media.mediaInfo?.downloadStatus ?? []).length > 0)
-        .map((title) => title.title),
-      data?.parts
-        .filter((media) => (media.mediaInfo?.downloadStatus4k ?? []).length > 0)
-        .map((title) => title.title),
-    ];
-  }, [data?.parts]);
+  const { downloadStatus, downloadStatus4k, titles, titles4k } = useMemo(
+    () => collectionDownloads(data?.parts),
+    [data?.parts]
+  );
 
   if (!data && !error) {
     return <MediaPageSkeleton />;

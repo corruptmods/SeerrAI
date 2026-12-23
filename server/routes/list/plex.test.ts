@@ -561,6 +561,19 @@ describe('Plex Lists', () => {
     assert.equal(await getRepository(PlexListFollow).count(), 0);
   });
 
+  it('requests nothing again after Plex showed a list empty for a moment', async () => {
+    await call('PUT', '/api/v1/list/plex/Garden/a1-glasswing/auto-request', {
+      enabled: true,
+    });
+    // My Lists still says it has titles.
+    const all = plexLists[0].entries;
+    plexLists[0].entries = [];
+    await checkLists();
+    plexLists[0].entries = all;
+    await checkLists();
+    assert.equal(requests.length, 0);
+  });
+
   it("keeps a title for later when the person's request limit is reached", async () => {
     await call('PUT', '/api/v1/list/plex/Garden/a1-glasswing/auto-request', {
       enabled: true,

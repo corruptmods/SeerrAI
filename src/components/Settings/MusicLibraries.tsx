@@ -1,3 +1,4 @@
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import LibraryItem from '@app/components/Settings/LibraryItem';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
@@ -100,38 +101,33 @@ const MusicLibraries = ({ endpoint, isSetup }: MusicLibrariesProps) => {
   }
 
   return (
-    <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(messages.musicLibraries)}
-        </h3>
-        {ready && (
-          <p className="description">
-            {intl.formatMessage(messages.musicLibrariesDescription)}
-          </p>
-        )}
-      </div>
-      <div className="section">
-        {!ready ? (
+    <SettingsGroup
+      title={intl.formatMessage(messages.musicLibraries)}
+      description={
+        ready && intl.formatMessage(messages.musicLibrariesDescription)
+      }
+    >
+      {!ready ? (
+        <div className="px-4 py-3">
           <MusicLibrariesOff linked={false} />
-        ) : data && data.length === 0 ? (
-          <p className="text-sm text-gray-400">
-            {intl.formatMessage(messages.noMusicLibraries)}
-          </p>
-        ) : (
-          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-            {(data ?? []).map((library) => (
-              <LibraryItem
-                name={library.name}
-                isEnabled={library.enabled}
-                key={`music-library-${library.id}`}
-                onToggle={() => toggle(library)}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </>
+        </div>
+      ) : data && data.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-gray-400">
+          {intl.formatMessage(messages.noMusicLibraries)}
+        </p>
+      ) : (
+        <ul className="[&>li+li]:border-t [&>li+li]:border-subtle/70">
+          {(data ?? []).map((library) => (
+            <LibraryItem
+              name={library.name}
+              isEnabled={library.enabled}
+              key={`music-library-${library.id}`}
+              onToggle={() => toggle(library)}
+            />
+          ))}
+        </ul>
+      )}
+    </SettingsGroup>
   );
 };
 

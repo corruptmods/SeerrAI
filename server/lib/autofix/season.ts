@@ -14,6 +14,8 @@ import {
   pickReplacement,
   sameTitle,
 } from '@server/lib/autofix/releases';
+import { whileReplacing } from '@server/lib/autofix/replacing';
+import { mapLimit } from '@server/lib/backfill/matcher';
 import { blockedGroupOf } from '@server/lib/blockedGroups';
 import logger from '@server/logger';
 
@@ -213,27 +215,6 @@ const best = (releases: ArrRelease[], oldGroups: Set<string>) =>
       (b.seeders ?? 0) - (a.seeders ?? 0)
   )[0];
 
-/** Runs `work` on each item with limited concurrency. */
-const fewAtOnce = async <T, R>(
-  items: T[],
-  work: (item: T) => Promise<R>
-): Promise<R[]> => {
-  const out: R[] = new Array(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from(
-      { length: Math.min(SEARCHES_AT_ONCE, items.length) },
-      async () => {
-        while (next < items.length) {
-          const i = next++;
-          out[i] = await work(items[i]);
-        }
-      }
-    )
-  );
-  return out;
-};
-
 /**
  * The approved releases, found again in fresh searches by guid and indexer,
  * or undefined if any is gone. Episodes not approved keep their files.
@@ -260,8 +241,9 @@ const planApproved = async (
   ) {
     return undefined;
   }
-  const releases = await fewAtOnce(
+  const releases = await mapLimit(
     approved.singles,
+    SEARCHES_AT_ONCE,
     async (s) =>
       found.find((r) => !r.fullSeason && sameRelease(r, s)) ??
       (await api.releases(s.episodeId).catch(() => [])).find(
@@ -384,8 +366,9 @@ export const planSeason = async (
     if (release) singles.push({ episode: ep, release });
     else searchable.push(ep);
   }
-  const searched = await fewAtOnce(
+  const searched = await mapLimit(
     searchable.slice(0, MAX_EPISODE_SEARCHES),
+    SEARCHES_AT_ONCE,
     async (ep) =>
       pick(
         ep,
@@ -469,7 +452,13 @@ export const planDetails = (plan: SeasonPlan): string[] => {
  * failed and removes old files. Re-monitors unmonitored episodes so Sonarr
  * keeps wanting them.
  */
-export const carryOutSeason = async (
+export const carryOutSeason = (
+  api: FixSonarr,
+  plan: SeasonPlan
+): Promise<SeasonOutcome> =>
+  whileReplacing(plan.seriesId, plan.seasonNumber, () => carryOut(api, plan));
+
+const carryOut = async (
   api: FixSonarr,
   plan: SeasonPlan
 ): Promise<SeasonOutcome> => {

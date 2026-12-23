@@ -10,7 +10,7 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `c8d804c1` (15 December 2026).
+Upstream `develop` has been read through `324893f7` (20 December 2026).
 Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
 (#3792, user notification tokens) landed. Its access check was already
 here (`mayEditUser` on the notification settings route); taken: tokens are
@@ -21,6 +21,15 @@ everywhere, since `/user/:id` showed them to user managers (owner's and
 admins' included) and `/auth/me` to their owner; a form that doesn't send
 `pushoverSound` keeps it, and the Pushover form's sound field is named so
 it saves.
+
+From `c8d804c1` to `324893f7`:
+- Taken: #3797's fallback (a job whose saved schedule can't be read runs on
+  its default one; node-schedule stays, only cron-parser is updated). #3477,
+  adapted: a request that follows the server's defaults stores none of them,
+  so it keeps following the title's anime folder, profile and tags.
+- Already here, with gaps closed: #3741 (scroll and loaded pages come back
+  after a reload; see `usePageReturn`, now on the music lists too).
+- Already here: #3785, #3603, #3605, #3806, #3784, #3795, #3703 and #3794.
 
 Open pull requests read on 16 December:
 - Taken: from #3494, the search box no longer decodes a query the router
@@ -73,8 +82,9 @@ read instead:
   refuse future seasons, which the fork requests early), its retry changes
   (the fork's `awaitingSonarr` covers them), its undispatchable-request
   handling (the fork's `markUndispatchable` already does this), and
-  season checks against TVDB's numbering (only for TVDB metadata users;
-  worth another look if upstream merges it). The rest of #3477 rewrites
+  season checks against TVDB's numbering. Upstream merged it as `cd0e38cd`;
+  since then the fork also accepts the seasons TheTVDB lists when series
+  details come from there. The rest of #3477 rewrites
   rule matching in a way that doesn't fit the fork's rules.
 
 From `3f3fee5e` to `a60e1da6`:
@@ -295,9 +305,10 @@ any failing test exits with 1.
 
 `.github/workflows/ci.yml` runs on every push and pull request to `dev` and
 `main`: lint, formatting, types, translations in sync with the code
-(`node bin/check-i18n.js`), a build, and the whole suite on SQLite. On
-pushes it also runs the suite on Postgres, one file at a time, which takes
-about an hour. A red cross on a commit links to the log of what failed.
+(`node bin/check-i18n.js`), a build, and the whole suite on SQLite, in
+two jobs side by side. On
+pushes it also runs the suite on Postgres, one file at a time, split into
+three jobs side by side (`pnpm test --shard 1/3` runs the first third). A red cross on a commit links to the log of what failed.
 
 `real-clients.yml` runs alongside it: the download client code against the
 real clients, not stand-ins (Deluge, qBittorrent, Transmission, SABnzbd and
@@ -511,6 +522,9 @@ below it on its own (`pnpm why <package>`).
 | `fast-uri >=3.1.9 <4` | [GHSA-w74x-v6f9-j3xg](https://github.com/advisories/GHSA-w74x-v6f9-j3xg), [GHSA-wjr9-j795-jxcr](https://github.com/advisories/GHSA-wjr9-j795-jxcr), [GHSA-xhq7-xmqj-769h](https://github.com/advisories/GHSA-xhq7-xmqj-769h), [GHSA-333x-w4r6-6crp](https://github.com/advisories/GHSA-333x-w4r6-6crp) | Through express-openapi-validator's ajv, which checks addresses in API requests; ajv wants 3.x |
 | `cheerio>undici`, `node-gyp>undici` `>=6.29.1 <7` | [GHSA-xjj6-f33q-929c](https://github.com/advisories/GHSA-xjj6-f33q-929c), [GHSA-4qv8-2p9j-2685](https://github.com/advisories/GHSA-4qv8-2p9j-2685) | Through email-templates' juice, which inlines email styles, and node-gyp's downloads (from 12.4) while better-sqlite3 is built outside Docker; Seerr AI's own undici is a direct dependency, at 8.12.3 |
 | `css-what` `>=8.1.0 <9` | [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) | Through email-templates' juice and cheerio, which only parse Seerr AI's own email styles. cheerio-select still asks for 6; 8 is ESM-only, which Node.js 26 loads from CommonJS, and both juice versions inline styles as before |
+| `parse5@7` `8.1.1` | [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) | Through email-templates' juice and cheerio, which only parse Seerr AI's own emails. They ask for 7, which has no fix; 8 is ESM-only, which Node.js 26 loads from CommonJS, and every email template comes out the same |
+| `domutils` `4.1.2` | [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and four more on deeply nested documents | Through email-templates, which only reads Seerr AI's own emails. Its packages ask for 2 and 3, which have no fix; 4 leaves out six small checks they call, which a patch puts back (below), and every email comes out the same |
+| `node-schedule>cron-parser` `5.10.7` | [GHSA-r9w7-75q6-r884](https://github.com/advisories/GHSA-r9w7-75q6-r884) | Reads every job's schedule. node-schedule asks for 4, which has no fix, and is patched for 5's names (below) |
 | `ip-address >=10.7.4` | The ip-address advisories up to 10.7.0 (subnet checks across address families, leading-zero octets) | A direct dependency, and through express-rate-limit |
 
 `compression` is a direct dependency, held at 1.8.2 for
@@ -525,6 +539,17 @@ through html-to-text, and 2.2.1, which Formik uses, both skip that key. The
 audit can't see a patch, so the advisory is listed in `auditConfig` as
 handled. Drop the patch and that line once deepmerge releases a fix.
 
+domutils is patched (`patches/domutils@4.1.2.patch`) to export domhandler's
+`isTag`, `hasChildren` and four like them again, as 3 did: css-select and
+cheerio call them there, and without them no email is sent. Drop it once
+email-templates' packages use domutils 4.
+node-schedule is patched too (`patches/node-schedule@2.1.2.patch`): it
+calls cron-parser 5 by its new names. It also tells a repeating job
+from a one-time one by its schedule's class: node-schedule looks at a field
+cron-parser 5 hides, and without this every job runs only once. Schedules run at the same times as with
+4; only a list that names a value twice (`1,1,2`) is now refused. Drop the
+patch and the override once node-schedule moves to cron-parser 5.
+
 TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
 query runner runs one query at a time on its connection
 (`whenClientIdle`, streams included). pg 8.19 deprecates queueing a query on
@@ -537,9 +562,7 @@ SQLite goes through better-sqlite3 (`type: 'better-sqlite3'`), on the same
 code is `SQLITE_CONSTRAINT_UNIQUE` (`server/utils/isUniqueViolation.ts`).
 TypeORM 1 also throws on a `null` or `undefined` value in find and write
 criteria; `server/datasource.ts` sets `invalidWhereValuesBehavior` to
-`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL. connect-typeorm
-2.0.0 asks for TypeORM 0.3 as a peer, but only uses repository calls that 1.x
-keeps.
+`ignore` for both, as 0.3 behaved, so use `IsNull()` to match NULL.
 
 better-sqlite3 has no install script: its package carries prebuilt binaries
 for x64 and arm64, which local installs use. The Dockerfile instead compiles

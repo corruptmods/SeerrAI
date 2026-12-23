@@ -16,9 +16,9 @@ const GenreCard = ({ image, url, name, canExpand = false }: GenreCardProps) => {
   return (
     <Link
       href={url}
-      className={`relative flex h-32 items-center justify-center sm:h-36 ${
-        canExpand ? 'w-full' : 'w-56 sm:w-72'
-      } transform-gpu cursor-pointer p-8 shadow-sm ring-1 transition duration-300 ease-in-out ${
+      className={`relative flex items-center justify-center ${
+        canExpand ? 'h-32 w-full p-8 sm:h-36' : 'h-16 w-40 px-3 sm:w-48'
+      } transform-gpu cursor-pointer shadow-sm ring-1 transition duration-300 ease-in-out ${
         // Dark behind the white name in every look, before and around the image.
         isHovered
           ? 'scale-105 bg-gray-700/100 ring-gray-500 light:bg-[rgb(var(--media-scrim-raised))]'
@@ -50,7 +50,13 @@ const GenreCard = ({ image, url, name, canExpand = false }: GenreCardProps) => {
             : 'bg-[rgb(var(--media-scrim-raised)/0.3)]'
         }`}
       />
-      <div className="relative z-20 w-full truncate text-center text-2xl font-bold whitespace-normal text-on-media sm:text-3xl">
+      <div
+        className={`relative z-20 w-full text-center font-bold whitespace-normal text-on-media ${
+          canExpand
+            ? 'truncate text-2xl sm:text-3xl'
+            : 'line-clamp-2 leading-tight'
+        }`}
+      >
         {name}
       </div>
     </Link>
@@ -60,7 +66,7 @@ const GenreCard = ({ image, url, name, canExpand = false }: GenreCardProps) => {
 const GenreCardPlaceholder = () => {
   return (
     <div
-      className={`relative h-32 w-56 animate-pulse rounded-xl bg-gray-700 sm:h-40 sm:w-72`}
+      className={`relative h-16 w-40 animate-pulse rounded-xl bg-gray-700 sm:w-48`}
     />
   );
 };

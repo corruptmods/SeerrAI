@@ -325,7 +325,9 @@ export class MusicBrainz extends ExternalAPI {
       return kept.data;
     }
 
-    return this.once(key, async () => {
+    // Shared per priority: the queue moves a background request up when a
+    // person asks for the same, which joining the background work would skip.
+    return this.once(`${priority}:${key}`, async () => {
       const data = await fetch(priority);
       await this.keep(key, data, lifetime);
       return data;

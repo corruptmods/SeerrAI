@@ -1,5 +1,6 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
+import { SettingsMore } from '@app/components/Common/SettingsCards';
 import defineMessages from '@app/utils/defineMessages';
 import { PlayIcon } from '@heroicons/react/24/outline';
 import type { AnimeCheckReport } from '@server/lib/animeCheck';
@@ -19,6 +20,8 @@ const messages = defineMessages('components.Settings.AnimeCheck', {
   running: 'Checking',
   runFailed: 'The check could not be started.',
   off: 'Anime Check is off. Turn it on above to run it.',
+  found:
+    '{count, plural, =0 {Everything agrees} one {# title to look at} other {# titles to look at}}',
   neverRun: 'Not run yet. It runs daily, or now with Run Check.',
   checkedAt: 'Checked {when}.',
   summary:
@@ -168,21 +171,29 @@ const AnimeCheck = () => {
     />
   );
 
+  const found = [...(report?.servers ?? []), ...(report?.movieServers ?? [])];
+  const problems = found.reduce(
+    (total, server) => total + server.problems.length,
+    0
+  );
+
   return (
-    <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.animeCheck)}</h3>
-        <p className="description">
+    <SettingsMore
+      plain
+      title={intl.formatMessage(messages.animeCheck)}
+      description={
+        report?.enabled === false
+          ? intl.formatMessage(messages.off)
+          : report?.finishedAt
+            ? intl.formatMessage(messages.found, { count: problems })
+            : intl.formatMessage(messages.neverRun)
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-[0.8125rem] text-muted">
           {intl.formatMessage(messages.description)}
         </p>
-      </div>
-      <div className="section space-y-4 max-w-6xl">
         {problem && <Alert title={problem} type="error" />}
-        {report?.enabled === false && (
-          <p className="text-sm text-gray-400">
-            {intl.formatMessage(messages.off)}
-          </p>
-        )}
         <div className="flex flex-wrap items-center gap-3">
           <Button
             buttonType="primary"
@@ -344,7 +355,7 @@ const AnimeCheck = () => {
           );
         })}
       </div>
-    </>
+    </SettingsMore>
   );
 };
 

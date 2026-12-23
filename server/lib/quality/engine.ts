@@ -773,6 +773,13 @@ export const undo = async (applyId: number): Promise<UndoResult> => {
       } else if (item.itemKind === 'delay') {
         await arr.saveDelayProfile(item.before as unknown as ArrDelayProfile);
         result.restored += 1;
+      } else if (
+        !(item.itemKind === 'profile' ? profiles : formats).some(
+          (there) => there.id === item.arrId
+        )
+      ) {
+        // Deleted in Radarr or Sonarr since: nothing to put back.
+        continue;
       } else if (item.itemKind === 'profile') {
         const before = withFormatsNow(
           item.before as unknown as ArrQualityProfile,

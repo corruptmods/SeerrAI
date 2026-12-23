@@ -192,6 +192,7 @@ const LidarrModal = ({ onClose, lidarr, onSave }: LidarrModalProps) => {
             autoDismiss: true,
           });
         }
+        return response.data;
       } catch (e) {
         setIsValidated(false);
         if (initialLoad.current) {
@@ -389,17 +390,17 @@ const LidarrModal = ({ onClose, lidarr, onSave }: LidarrModalProps) => {
                   ? intl.formatMessage(globalMessages.testing)
                   : intl.formatMessage(globalMessages.test)
               }
-              onSecondary={() => {
+              onSecondary={async () => {
                 if (values.apiKey && values.hostname && values.port) {
-                  testConnection({
+                  const tested = await testConnection({
                     apiKey: values.apiKey,
                     baseUrl: values.baseUrl,
                     hostname: values.hostname,
                     port: values.port,
                     useSsl: values.ssl,
                   });
-                  if (!values.baseUrl || values.baseUrl === '/') {
-                    setFieldValue('baseUrl', testResponse.urlBase);
+                  if (tested && (!values.baseUrl || values.baseUrl === '/')) {
+                    setFieldValue('baseUrl', tested.urlBase);
                   }
                 }
               }}

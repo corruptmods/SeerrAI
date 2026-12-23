@@ -7,6 +7,7 @@ import { availableLanguages } from '@app/context/LanguageContext';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon, BeakerIcon } from '@heroicons/react/24/outline';
@@ -114,8 +115,8 @@ const NotificationsNtfy = () => {
     }),
   });
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   return (
@@ -239,7 +240,6 @@ const NotificationsNtfy = () => {
             <div className="form-row">
               <label htmlFor="enabled" className="checkbox-label">
                 {intl.formatMessage(messages.agentenabled)}
-                <span className="label-required">*</span>
               </label>
               <div className="form-input-area">
                 <Field type="checkbox" id="enabled" name="enabled" />

@@ -11,6 +11,7 @@ import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
+import { isBeingSent } from '@server/lib/arrSend';
 import downloadTracker from '@server/lib/downloadtracker';
 import type {
   QualitySlot,
@@ -23,6 +24,7 @@ import type { LibraryItems } from '@server/lib/scanners/libraryItems';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import AsyncLock from '@server/utils/asyncLock';
+import axios from 'axios';
 import { randomUUID } from 'crypto';
 
 // Default scan rates; subclasses can override them.
@@ -90,6 +92,18 @@ export interface ProcessableSeason {
 export const isBlocklisted = (media: Media): boolean =>
   media.status === MediaStatus.BLOCKLISTED ||
   media.status4k === MediaStatus.BLOCKLISTED;
+
+/**
+ * Whether a lookup failed for want of an answer (TMDB down or limiting
+ * requests), not because the title isn't there.
+ */
+export const unanswered = (ex: unknown): boolean => {
+  let error = ex;
+  while (error instanceof Error && !axios.isAxiosError(error)) {
+    error = error.cause;
+  }
+  return axios.isAxiosError(error) && error.response?.status !== 404;
+};
 
 /** The media server item a scan found, if it came from a media server. */
 const serverItemOf = ({
@@ -399,6 +413,14 @@ class BaseScanner<T> {
         return;
       }
       this.listed(media, 'series', is4k, !!item);
+      // A media server reports both qualities of a series at once.
+      if (
+        !is4k &&
+        this.enable4kShow &&
+        seasons.some((season) => season.episodes4k > 0)
+      ) {
+        this.listed(media, 'series', true, !!item);
+      }
 
       const newSeasons: Season[] = [];
 
@@ -610,6 +632,8 @@ class BaseScanner<T> {
         media.quality = this.withShowQuality(media.quality, item, options);
         await mediaRepository.save(media);
         await this.releaseElsewhere(media, is4k);
+        // A media server's scan covers both versions at once.
+        if (item) await this.releaseElsewhere(media, true);
         await this.placeShow(media, item, seasons);
         this.log(`Updating existing title: ${title}`);
 
@@ -725,6 +749,7 @@ class BaseScanner<T> {
         });
         await mediaRepository.save(newMedia);
         await this.releaseElsewhere(newMedia, is4k);
+        if (item) await this.releaseElsewhere(newMedia, true);
         await this.placeShow(newMedia, item, seasons);
         this.log(`Saved ${title}`);
       }
@@ -804,11 +829,6 @@ class BaseScanner<T> {
   }
 
   /**
-   * Declines APPROVED requests bound to media that has been orphaned before completion.
-   * DECLINED clears the duplicate-request guard so the user can re-request it.
-   * Callers must load the requests relation on the media.
-   */
-  /**
    * Whether a request for this title (in this quality) failed. Such a title
    * keeps its status through cleanup: reset to Unknown, it would offer a new
    * request that its failed one refuses as a duplicate, instead of the
@@ -821,6 +841,44 @@ class BaseScanner<T> {
     );
   }
 
+  /**
+   * Resets a title no Radarr or Sonarr has, and declines its requests. Read
+   * again first: asking the servers takes a while, and saving what was read
+   * before would undo what changed since. False if it is no longer waiting.
+   */
+  protected async resetOrphan(
+    mediaId: number,
+    is4k: boolean
+  ): Promise<boolean> {
+    const mediaRepository = getRepository(Media);
+    const statusField = is4k ? 'status4k' : 'status';
+    const media = await mediaRepository.findOne({
+      where: { id: mediaId },
+      relations: { requests: true },
+    });
+    if (
+      media?.[statusField] !== MediaStatus.PROCESSING ||
+      // Still on its way there, such as waiting for another try.
+      (media.requests ?? []).some((request) => isBeingSent(request.id))
+    ) {
+      return false;
+    }
+    media[statusField] = MediaStatus.UNKNOWN;
+    for (const season of media.seasons) {
+      if (season[statusField] === MediaStatus.PROCESSING) {
+        season[statusField] = MediaStatus.UNKNOWN;
+      }
+    }
+    await mediaRepository.save(media);
+    await this.declineOrphanedRequests(media, is4k);
+    return true;
+  }
+
+  /**
+   * Declines APPROVED requests bound to media that has been orphaned before completion.
+   * DECLINED clears the duplicate-request guard so the user can re-request it.
+   * Callers must load the requests relation on the media.
+   */
   protected async declineOrphanedRequests(
     media: Media,
     is4k: boolean,

@@ -12,6 +12,7 @@ import backfillNotices from '@server/lib/backfill/notices';
 import resourceMonitor from '@server/lib/containerResources';
 import { pagePolicy } from '@server/lib/customCss';
 import { splitEmbyData } from '@server/lib/embySplit';
+import { keepHomeTitlesReady } from '@server/lib/homeTitles';
 import { isConnected, rememberJellyfinAdmins } from '@server/lib/mediaServers';
 import { musicReady } from '@server/lib/music/access';
 import { applyNetworkSettings } from '@server/lib/networkSettings';
@@ -53,6 +54,7 @@ import avatarproxy from '@server/routes/avatarproxy';
 import flags from '@server/routes/flags';
 import imageproxy, { useSessionForImages } from '@server/routes/imageproxy';
 import { swPrecacheHandler } from '@server/routes/swPrecache';
+import { resumeUnsentRequests } from '@server/subscriber/MediaRequestSubscriber';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import { isPgsql } from '@server/utils/dbType';
@@ -247,6 +249,9 @@ app
     // Seerr's own CPU and memory, for the health page graphs.
     resourceMonitor.start();
 
+    // The home page's own rows open with their posters.
+    keepHomeTitlesReady();
+
     const userRepository = getRepository(User);
     const totalUsers = await userRepository.count();
     if (totalUsers > 0) {
@@ -258,6 +263,7 @@ app
         })
       );
       startJobs();
+      void resumeUnsentRequests();
       // Resume finding and requesting playlist songs now rather than at the
       // next hourly sync.
       if (musicReady()) {

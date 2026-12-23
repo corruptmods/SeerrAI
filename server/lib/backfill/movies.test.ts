@@ -15,7 +15,7 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import type { SearchOptions } from '@server/lib/backfill/engine';
-import backfill, { MAX_FAILED_PER_DAY } from '@server/lib/backfill/engine';
+import backfill, { failedPerDay } from '@server/lib/backfill/engine';
 import { forgetFilmDates } from '@server/lib/backfill/filmDates';
 import { mentionsShow, sameShow } from '@server/lib/backfill/matcher';
 import type { MovieContext } from '@server/lib/backfill/movies';
@@ -935,7 +935,7 @@ describe('Backfill for movies: from Radarr’s wanted list to the library', () =
     getSettings().backfill = { ...getSettings().backfill, replaceFailed: true };
     await jobs.save(
       Array.from(
-        { length: MAX_FAILED_PER_DAY - 1 },
+        { length: failedPerDay() - 1 },
         () =>
           new BackfillJob({
             ...job,
@@ -963,7 +963,74 @@ describe('Backfill for movies: from Radarr’s wanted list to the library', () =
       /7 downloads for this title failed in the last day/
     );
     assert.equal(searches, 1);
-    assert.equal(await jobs.count(), MAX_FAILED_PER_DAY + 1);
+    assert.equal(await jobs.count(), failedPerDay() + 1);
+  });
+
+  it('looks for another release when an admin cancels a download for one', async () => {
+    getSettings().backfill = {
+      ...getSettings().backfill,
+      autoApprove: { enabled: false, minScore: -10_000, maxSizeGb: 100 },
+      // Asked for by hand, this doesn't matter.
+      replaceFailed: false,
+    };
+    // Another torrent; the same one from elsewhere would be passed over.
+    const OTHER = ben({
+      announce: 'udp://tracker',
+      info: { ...INFO, name: 'Milo Thistle Collection REPACK' },
+    });
+    mock.method(
+      ProwlarrAPI.prototype,
+      'fetchRelease',
+      async (release: ProwlarrRelease) => ({
+        kind: 'torrent',
+        data: release.guid === RELEASE.guid ? TORRENT : OTHER,
+      })
+    );
+    let searches = 0;
+    mock.method(ProwlarrAPI.prototype, 'search', async () => {
+      searches += 1;
+      return searches === 1
+        ? [RELEASE]
+        : [
+            RELEASE,
+            {
+              ...RELEASE,
+              guid: 'https://indexer/another',
+              title: RELEASE.title.replace(/-[^-]+$/, '-OTHER'),
+            },
+          ];
+    });
+    await backfill.scan();
+    const row = await getRepository(BackfillSeries).findOneOrFail({
+      where: { kind: 'movie', arrId: 55 },
+    });
+    const candidates = getRepository(BackfillCandidate);
+    const [first] = await candidates.find({ where: { seriesId: row.id } });
+    const jobs = getRepository(BackfillJob);
+
+    // Cancelled for good: nothing else is looked for.
+    const only = await backfill.approve(first.id, { mode: 'missing' });
+    assert.equal((await backfill.end(only.id)).status, 'cancelled');
+    assert.equal(searches, 1);
+
+    await candidates.update(first.id, { status: 'ready' });
+    const job = await backfill.approve(first.id, { mode: 'missing' });
+    const ended = await backfill.end(job.id, undefined, { search: true });
+    assert.equal(ended.status, 'failed');
+    assert.match(ended.error ?? '', /^Cancelled by an admin/);
+    assert.equal(
+      (await candidates.findOneOrFail({ where: { id: first.id } })).status,
+      'dead'
+    );
+    for (let i = 0; i < 100; i++) {
+      const { followUp } = await jobs.findOneOrFail({ where: { id: job.id } });
+      if (followUp && followUp !== 'searching') break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.equal(searches, 2, 'searched for another');
+    const after = await jobs.findOneOrFail({ where: { id: job.id } });
+    assert.equal(after.followUp, 'replaced');
+    assert.notEqual(after.replacedById, null);
   });
 
   it('searches the movie through Radarr alone when set to, and plans what it returns', async () => {

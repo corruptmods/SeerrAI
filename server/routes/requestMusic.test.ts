@@ -656,6 +656,36 @@ describe('changing a music request', () => {
     assert.equal(lidarr.calls.length, 0);
   });
 
+  it('leaves an album waiting while someone else’s song needs it', async () => {
+    const res = await requestMusic({ albums: [STATIC_GARDEN, FOG_B] });
+    const id = (res.body as { id: number }).id;
+    const other = await getRepository(MediaRequest).save(
+      new MediaRequest({
+        type: MediaType.MUSIC,
+        media: await artistMedia(),
+        requestedBy: actingAs,
+        status: MediaRequestStatus.PENDING,
+      })
+    );
+    await getRepository(SongRequest).save(
+      new SongRequest({
+        request: other,
+        recordingMbid: SOMEONE_ELSES,
+        title: 'Lantern Song',
+        singleMbid: STATIC_GARDEN,
+        status: MediaRequestStatus.PENDING,
+      })
+    );
+
+    const edit = await call('PUT', `/request/${id}`, {
+      mediaType: 'music',
+      albums: [FOG_B],
+    });
+
+    assert.equal(edit.status, 200);
+    assert.equal((await albumRow(STATIC_GARDEN)).status, MediaStatus.PENDING);
+  });
+
   it('cannot take every album off, or change someone else’s', async () => {
     const res = await requestMusic({ albums: [STATIC_GARDEN] });
     const id = (res.body as { id: number }).id;

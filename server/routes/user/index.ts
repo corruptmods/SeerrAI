@@ -64,6 +64,7 @@ import {
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { checkAvatarChanged } from '@server/routes/avatarproxy';
+import { titlesWithList, withCards } from '@server/routes/titles';
 import { normalizeJellyfinGuid } from '@server/utils/jellyfin';
 import { pageOf } from '@server/utils/pagination';
 import { isOwnProfileOrAdmin } from '@server/utils/profileMiddleware';
@@ -128,6 +129,7 @@ router.get('/', async (req, res, next) => {
         'user.plexUsername',
         'user.jellyfinUsername',
         'user.embyUsername',
+        'user.siloUsername',
         ...(req.user?.hasPermission(Permission.MANAGE_USERS)
           ? ['user.email']
           : []),
@@ -156,8 +158,12 @@ router.get('/', async (req, res, next) => {
             `CASE WHEN (user.username IS NULL OR user.username = '') THEN (
                 CASE WHEN (user.plexUsername IS NULL OR user.plexUsername = '') THEN (
                   CASE WHEN (user.jellyfinUsername IS NULL OR user.jellyfinUsername = '') THEN (
-                    CASE WHEN (user.embyUsername IS NULL OR user.embyUsername = '') THEN
-                      LOWER('User #' || user.id)
+                    CASE WHEN (user.embyUsername IS NULL OR user.embyUsername = '') THEN (
+                      CASE WHEN (user.siloUsername IS NULL OR user.siloUsername = '') THEN
+                        LOWER('User #' || user.id)
+                      ELSE
+                        LOWER(user.siloUsername)
+                      END)
                     ELSE
                       LOWER(user.embyUsername)
                     END)
@@ -673,6 +679,12 @@ router.get<{ id: string }, UserRequestsResponse>(
           page: Math.ceil(skip / pageSize) + 1,
         },
         results: requests,
+        ...(String(req.query.titles) === 'true' && {
+          titles: await titlesWithList(
+            req,
+            requests.map((r) => r.media)
+          ),
+        }),
       });
     } catch (e) {
       next({ status: 500, message: e.message });
@@ -1276,26 +1288,27 @@ router.get<{ id: string }, WatchlistResponse>(
     const offset = (page - 1) * itemsPerPage;
     const sort = watchlistSortOf(req.query.sort);
 
-    const user = await getRepository(User).findOneOrFail({
+    const user = await getRepository(User).findOne({
       where: { id: Number(req.params.id) },
       select: { id: true, plexToken: true },
     });
+    if (!user) {
+      return next({ status: 404, message: 'User not found.' });
+    }
 
-    if (user) {
-      const [result, total] = await savedWatchlistPage(
-        user.id,
-        offset,
-        itemsPerPage,
-        sort
-      );
-      if (total) {
-        return res.json({
-          page: page,
-          totalPages: Math.ceil(total / itemsPerPage),
-          totalResults: total,
-          results: result,
-        });
-      }
+    const [result, total] = await savedWatchlistPage(
+      user.id,
+      offset,
+      itemsPerPage,
+      sort
+    );
+    if (total) {
+      return res.json({
+        page: page,
+        totalPages: Math.ceil(total / itemsPerPage),
+        totalResults: total,
+        results: await withCards(req, result),
+      });
     }
 
     if (!user.plexToken) {
@@ -1315,13 +1328,17 @@ router.get<{ id: string }, WatchlistResponse>(
       page,
       totalPages: Math.ceil(watchlist.totalSize / itemsPerPage),
       totalResults: watchlist.totalSize,
-      results: watchlist.items.map((item) => ({
-        id: item.tmdbId,
-        ratingKey: item.ratingKey,
-        title: item.title,
-        mediaType: item.type === 'show' ? 'tv' : 'movie',
-        tmdbId: item.tmdbId,
-      })),
+      results: await withCards(
+        req,
+        watchlist.items.map((item) => ({
+          id: item.tmdbId,
+          ratingKey: item.ratingKey,
+          title: item.title,
+          mediaType:
+            item.type === 'show' ? ('tv' as const) : ('movie' as const),
+          tmdbId: item.tmdbId,
+        }))
+      ),
     });
   }
 );

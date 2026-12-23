@@ -1,20 +1,17 @@
 import Alert from '@app/components/Common/Alert';
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
-import LibraryItem from '@app/components/Settings/LibraryItem';
+import LibraryList from '@app/components/Settings/LibraryList';
+import LibraryScan from '@app/components/Settings/LibraryScan';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
-import {
-  ArrowPathIcon,
-  MagnifyingGlassIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/solid';
+import {} from '@heroicons/react/24/solid';
 import type { Library, SiloSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
@@ -33,7 +30,7 @@ const messages = defineMessages('components.Settings.SettingsSilo', {
   saveAnyway: 'Save Anyway',
   libraries: 'Silo Libraries',
   librariesDescription:
-    'The film and series libraries Seerr AI scans. Book, podcast and manga libraries aren’t listed. None listed? Use the button below.',
+    'The film and series libraries Seerr AI scans. Book, podcast and manga libraries aren’t listed.',
   mixedLibrary: 'Films and series',
   readLibraries: 'Read Libraries',
   reading: 'Reading',
@@ -47,7 +44,7 @@ const messages = defineMessages('components.Settings.SettingsSilo', {
   currentLibrary: 'Current library: {name}',
   startScan: 'Start Scan',
   cancelScan: 'Cancel Scan',
-  settings: 'Silo Settings',
+  settings: 'Connection',
   settingsDescription:
     'Where Seerr AI reaches Silo, the address people use for Play links, a password reset page, and the API key.',
   version: 'Silo {version}',
@@ -74,14 +71,6 @@ const messages = defineMessages('components.Settings.SettingsSilo', {
 
 interface SiloSettingsResponse extends SiloSettings {
   hasApiKey: boolean;
-}
-
-interface SyncStatus {
-  running: boolean;
-  progress: number;
-  total: number;
-  currentLibrary?: Library;
-  libraries: Library[];
 }
 
 const ENDPOINT = '/api/v1/settings/silo';
@@ -112,11 +101,6 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
     body: Record<string, unknown>;
   }>();
   const { data, error, mutate } = useSWR<SiloSettingsResponse>(ENDPOINT);
-  const { data: sync, mutate: revalidateSync } = useSWR<SyncStatus>(
-    `${ENDPOINT}/sync`,
-    { refreshInterval: (latest) => (latest?.running ? 1000 : 10000) }
-  );
-
   const schema = Yup.object().shape({
     hostname: Yup.string()
       .nullable()
@@ -182,13 +166,8 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
     }
   };
 
-  const scan = async (start: boolean) => {
-    await axios.post(`${ENDPOINT}/sync`, start ? { start } : { cancel: true });
-    revalidateSync();
-  };
-
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   const save = async (body: Record<string, unknown>) => {
@@ -242,96 +221,35 @@ const SettingsSilo = ({ isSetupSettings }: SettingsSiloProps) => {
         </div>
       )}
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.libraries)}</h3>
+        <h3 className="heading">Silo</h3>
         <p className="description">
           {intl.formatMessage(messages.librariesDescription)}
         </p>
       </div>
-      <div className="section">
-        <Button onClick={() => readLibraries()} disabled={reading}>
-          <ArrowPathIcon className={reading ? 'animate-spin' : ''} />
-          <span>
-            {intl.formatMessage(
-              reading ? messages.reading : messages.readLibraries
-            )}
-          </span>
-        </Button>
-        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {data?.libraries.map((library) => (
-            <LibraryItem
-              key={`silo-library-${library.id}`}
-              name={
-                library.type === 'mixed'
-                  ? `${library.name} (${intl.formatMessage(
-                      messages.mixedLibrary
-                    )})`
-                  : library.name
-              }
-              isEnabled={library.enabled}
-              onToggle={() => toggleLibrary(library)}
-            />
-          ))}
-        </ul>
-      </div>
-
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.scan)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.scanDescription)}
-        </p>
-      </div>
-      <div className="section">
-        <div className="rounded-md bg-gray-800 p-4">
-          <div className="relative mb-6 h-8 w-full overflow-hidden rounded-full bg-gray-600">
-            {sync?.running && sync.total > 0 && (
-              <div
-                className="h-8 bg-accent transition-all duration-200 ease-in-out"
-                style={{
-                  width: `${Math.round((sync.progress / sync.total) * 100)}%`,
-                }}
-              />
-            )}
-            <div className="absolute inset-0 flex h-8 w-full items-center justify-center text-sm">
-              <span>
-                {sync?.running
-                  ? intl.formatMessage(messages.progress, {
-                      progress: sync.progress,
-                      total: sync.total,
-                    })
-                  : intl.formatMessage(messages.notRunning)}
-              </span>
-            </div>
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
-            {sync?.running && sync.currentLibrary && (
-              <Badge>
-                {intl.formatMessage(messages.currentLibrary, {
-                  name: sync.currentLibrary.name,
-                })}
-              </Badge>
-            )}
-            <div className="flex-1 text-right">
-              {sync?.running ? (
-                <Button buttonType="danger" onClick={() => scan(false)}>
-                  <XMarkIcon />
-                  <span>{intl.formatMessage(messages.cancelScan)}</span>
-                </Button>
-              ) : (
-                <Button buttonType="warning" onClick={() => scan(true)}>
-                  <MagnifyingGlassIcon />
-                  <span>{intl.formatMessage(messages.startScan)}</span>
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <LibraryList
+        libraries={(data?.libraries ?? []).map((library) => ({
+          ...library,
+          name:
+            library.type === 'mixed'
+              ? `${library.name} (${intl.formatMessage(messages.mixedLibrary)})`
+              : library.name,
+        }))}
+        syncing={reading}
+        onSync={() => readLibraries()}
+        onToggle={(id) => {
+          const library = data?.libraries.find((l) => l.id === id);
+          if (library) void toggleLibrary(library);
+        }}
+      />
+      <LibraryScan endpoint="/api/v1/settings/silo" />
 
       {!isSetupSettings && (
         <>
-          <div className="mt-10 mb-6">
-            <h3 className="heading">{intl.formatMessage(messages.settings)}</h3>
-            <p className="description">
+          <div className="mt-7 mb-2">
+            <h4 className="settings-group-title">
+              {intl.formatMessage(messages.settings)}
+            </h4>
+            <p className="settings-group-description">
               {intl.formatMessage(messages.settingsDescription)}
               {data?.serverVersion && data.serverVersion !== 'unavailable' && (
                 <>

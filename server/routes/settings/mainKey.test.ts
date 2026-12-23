@@ -7,6 +7,9 @@ import settingsRoutes from '@server/routes/settings';
 import { setupTestDb } from '@server/test/db';
 import express from 'express';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
 import request from 'supertest';
 
@@ -91,5 +94,79 @@ describe('the server API key', () => {
     assert.equal(replaced.status, 200);
     assert.notEqual(replaced.body.apiKey, 'server-key-glasswing');
     assert.equal(replaced.body.apiKey, getSettings().main.apiKey);
+  });
+});
+
+describe('saving the main settings', () => {
+  const save = (user: number, body: object) =>
+    request(app).post('/api/v1/settings/main').set(as(user)).send(body);
+
+  it('never changes the server API key', async () => {
+    for (const user of [secondAdmin.id, 1]) {
+      const saved = await save(user, { apiKey: 'static-garden' });
+      assert.equal(saved.status, 200);
+      assert.equal(getSettings().main.apiKey, 'server-key-glasswing');
+    }
+  });
+
+  it('lets only the owner have new accounts start as admins', async () => {
+    const { main } = getSettings();
+    const before = main.defaultPermissions;
+    try {
+      const refused = await save(secondAdmin.id, {
+        defaultPermissions: Permission.ADMIN,
+      });
+      assert.equal(refused.status, 403);
+      assert.equal(getSettings().main.defaultPermissions, before);
+
+      const allowed = await save(secondAdmin.id, {
+        defaultPermissions: Permission.REQUEST | Permission.VOTE,
+      });
+      assert.equal(allowed.status, 200);
+
+      assert.equal(
+        (await save(1, { defaultPermissions: Permission.ADMIN })).status,
+        200
+      );
+      // Saving the rest of the page with it unchanged is fine.
+      assert.equal(
+        (await save(secondAdmin.id, { defaultPermissions: Permission.ADMIN }))
+          .status,
+        200
+      );
+    } finally {
+      getSettings().main.defaultPermissions = before;
+    }
+  });
+});
+
+describe('the logs page', () => {
+  it('skips a line cut short, rather than showing nothing', async () => {
+    // Its own config directory, whether or not the run has one set.
+    const before = process.env.CONFIG_DIRECTORY;
+    const config = await fs.mkdtemp(path.join(os.tmpdir(), 'seerr-logs-'));
+    process.env.CONFIG_DIRECTORY = config;
+    const line = (message: string) =>
+      JSON.stringify({ level: 'info', label: 'Server', message });
+    try {
+      await fs.mkdir(path.join(config, 'logs'));
+      await fs.writeFile(
+        path.join(config, 'logs', '.machinelogs.json'),
+        `${line('Glasswing')}\n{"level":"info","mess\n${line('Lantern Song')}\n`
+      );
+      const res = await request(app).get('/api/v1/settings/logs').set(as(1));
+      assert.equal(res.status, 200);
+      assert.deepEqual(
+        res.body.results.map((log: { message: string }) => log.message),
+        ['Lantern Song', 'Glasswing']
+      );
+    } finally {
+      if (before === undefined) {
+        delete process.env.CONFIG_DIRECTORY;
+      } else {
+        process.env.CONFIG_DIRECTORY = before;
+      }
+      await fs.rm(config, { recursive: true, force: true });
+    }
   });
 });

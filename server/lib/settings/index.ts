@@ -299,6 +299,9 @@ export type DownloadCheckMode = 'off' | 'report' | 'on';
  */
 export type BackfillSearchWith = 'prowlarr' | 'arrs' | 'both';
 
+/** Which shows Catch New Episodes follows, unless a show says otherwise. */
+export type CatchNewShows = 'requested' | 'all' | 'ticked';
+
 export interface BackfillSettings {
   enabled: boolean;
   /** Where to search; installs from before it get one by migration 0019. */
@@ -381,6 +384,28 @@ export interface BackfillSettings {
     /** report: log what it would do; on: do it. */
     mode: DownloadCheckMode;
   };
+  /**
+   * How many downloads of one title may fail in a day before the next is
+   * left for an admin.
+   */
+  failedPerDay: number;
+  /**
+   * Catch New Episodes (lib/backfill/catchNew): a newly aired episode is
+   * searched through Sonarr soon after it airs, and handed to the admin
+   * agent when Sonarr refuses what it finds or nothing has come in time.
+   * Off by default. Each show can be turned on or off on its page.
+   */
+  catchNew: {
+    enabled: boolean;
+    /** Shows it applies to unless a show says otherwise. */
+    shows: CatchNewShows;
+    /** Hours after airing of Sonarr's first search. */
+    firstCheckHours: number;
+    /** Hours after airing of further searches while nothing is out. */
+    recheckHours: number[];
+    /** Hours after airing when the admin agent takes over anyway. */
+    aiAfterHours: number;
+  };
   /** Admin agent: AI that digs further when Backfill finds nothing, or on ask. */
   agent: {
     /** Auto-start for requested titles Backfill found nothing for. */
@@ -389,6 +414,11 @@ export interface BackfillSettings {
     maxAutoRunsPerDay: number;
     /** Max downloads per day, auto or asked. */
     maxGrabsPerDay: number;
+    /**
+     * Replacements of one failed download (same episodes) that may fail in a
+     * day before it stops looking.
+     */
+    failedReplacementsPerDay: number;
     /** Max tool calls per run. */
     maxSteps: number;
     /**
@@ -456,13 +486,22 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
   stallHours: 12,
   slowHours: 72,
   replaceFailed: true,
+  failedPerDay: 6,
   historyDays: 90,
   blockedGroups: [],
   downloadCheck: { mode: 'off' },
+  catchNew: {
+    enabled: false,
+    shows: 'requested',
+    firstCheckHours: 1,
+    recheckHours: [3, 6],
+    aiAfterHours: 12,
+  },
   agent: {
     autoRun: true,
     maxAutoRunsPerDay: 12,
     maxGrabsPerDay: 10,
+    failedReplacementsPerDay: 3,
     maxSteps: 30,
     autoContinue: 3,
     maxSizeGb: 40,
@@ -1034,17 +1073,6 @@ export interface MainSettings {
   matchFix?: boolean;
   /** Auto-fix them as found and nightly. */
   matchFixAuto?: boolean;
-}
-
-export interface ProxySettings {
-  enabled: boolean;
-  hostname: string;
-  port: number;
-  useSsl: boolean;
-  user: string;
-  password: string;
-  bypassFilter: string;
-  bypassLocalAddresses: boolean;
 }
 
 export interface DnsCacheSettings {
@@ -1742,11 +1770,11 @@ class Settings {
         'future-seasons': {
           schedule: '0 50 */6 * * *',
         },
-        // No-op unless Auto-Import Plex Users is on.
+        // No-op unless Add Plex users is on.
         'plex-user-import': {
           schedule: '0 25 */1 * * *',
         },
-        // No-op unless Remove Users Who Lose Access is on.
+        // No-op unless Remove people who lose access is on.
         'user-access-check': {
           schedule: '0 35 */1 * * *',
         },
@@ -1853,8 +1881,13 @@ class Settings {
         browserApps: { enabled: false, origins: [] },
       },
       // New installs already match 0010's result (running it later would
-      // disconnect servers connected at setup) and know Wrong Match (0014).
-      migrations: ['0010_media_servers', '0014_wrong_match_notifications'],
+      // disconnect servers connected at setup), know Wrong Match (0014), and
+      // have no old default to clear for music in All search (0015).
+      migrations: [
+        '0010_media_servers',
+        '0014_wrong_match_notifications',
+        '0015_music_in_all_search',
+      ],
     };
     if (initialSettings) {
       this.data = mergeSettings(this.data, initialSettings);
@@ -2495,7 +2528,12 @@ class Settings {
     let data;
     try {
       data = await fs.readFile(SETTINGS_PATH, 'utf-8');
-    } catch {
+    } catch (e) {
+      // Only a missing file is a new install: saving over one that can't be
+      // read just now would replace every setting with the defaults.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw e;
+      }
       await this.save();
     }
 

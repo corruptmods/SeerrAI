@@ -14,7 +14,10 @@ import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
-import { applySeasonMonitoring } from '@server/subscriber/MediaRequestSubscriber';
+import {
+  applySeasonMonitoring,
+  newSeriesWaits,
+} from '@server/subscriber/MediaRequestSubscriber';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -45,6 +48,8 @@ let failing = false;
 let monitorCalls: { episodeIds: number[]; monitored: boolean }[] = [];
 let commands: { name: string; episodeIds?: number[] }[] = [];
 let episodeFetches = 0;
+// How many times Sonarr lists no episodes yet, as just after adding a series.
+let emptyFetches = 0;
 // Season 1 of the series, as Sonarr reports it.
 const episodes = () => [
   {
@@ -89,7 +94,7 @@ const fake = http.createServer((req, res) => {
       res.end('[]');
     } else if (url.startsWith('/api/v3/episode')) {
       episodeFetches++;
-      res.end(JSON.stringify(episodes()));
+      res.end(JSON.stringify(episodeFetches <= emptyFetches ? [] : episodes()));
     } else if (url.startsWith('/api/v3/command')) {
       commands.push(JSON.parse(raw));
       res.end('{"id":1}');
@@ -114,6 +119,7 @@ beforeEach(async () => {
   monitorCalls = [];
   commands = [];
   episodeFetches = 0;
+  emptyFetches = 0;
   getSettings().sonarr = [
     {
       id: 0,
@@ -204,6 +210,54 @@ describe('applying a request for some episodes', () => {
     assert.deepEqual(commands, [{ name: 'EpisodeSearch', episodeIds: [102] }]);
   });
 
+  it('waits for a series just added until Sonarr lists its episodes', async (t) => {
+    const usual = { ...newSeriesWaits };
+    t.after(() => Object.assign(newSeriesWaits, usual));
+    Object.assign(newSeriesWaits, { everyMs: 5, forMs: 2_000 });
+    const saved = await getRepository(MediaRequest).save(request([2]));
+    emptyFetches = 3;
+    await applySeasonMonitoring(sonarr(), SERIES, await loaded(saved.id), {
+      added: true,
+    });
+    assert.equal(episodeFetches, 4);
+    assert.deepEqual(monitorCalls, [
+      { episodeIds: [101, 103], monitored: false },
+    ]);
+    assert.deepEqual(commands, [{ name: 'EpisodeSearch', episodeIds: [102] }]);
+  });
+
+  it('says so when Sonarr never lists the episodes of a new series', async (t) => {
+    const usual = { ...newSeriesWaits };
+    t.after(() => Object.assign(newSeriesWaits, usual));
+    Object.assign(newSeriesWaits, { everyMs: 5, forMs: 30 });
+    const saved = await getRepository(MediaRequest).save(request([2]));
+    emptyFetches = Infinity;
+    await applySeasonMonitoring(sonarr(), SERIES, await loaded(saved.id), {
+      added: true,
+    });
+    const [event] = await events();
+    assert.match(event?.detail ?? '', /has not listed the episodes/);
+  });
+
+  it('never searches when the default server is set not to, though the request names none', async () => {
+    getSettings().sonarr[0].preventSearch = true;
+    const pending = request([2]);
+    pending.serverId = null as never;
+    const saved = await getRepository(MediaRequest).save(pending);
+    await applySeasonMonitoring(sonarr(), SERIES, await loaded(saved.id));
+    assert.equal(monitorCalls.length, 1);
+    assert.deepEqual(commands, []);
+  });
+
+  it('only sets the monitoring when it looks again', async () => {
+    const saved = await getRepository(MediaRequest).save(request([2]));
+    await applySeasonMonitoring(sonarr(), SERIES, await loaded(saved.id), {
+      noSearch: true,
+    });
+    assert.equal(monitorCalls.length, 1);
+    assert.deepEqual(commands, []);
+  });
+
   it('records a failure on the title rather than only in the log', async () => {
     const saved = await getRepository(MediaRequest).save(request([2]));
     failing = true;
@@ -228,6 +282,16 @@ describe('removing a request', () => {
       [{ episodeIds: [101, 102, 103], monitored: false }],
       'no live request wants any of them now'
     );
+  });
+
+  it('cleans up for a request that named no server', async () => {
+    const pending = request([2]);
+    pending.serverId = null as never;
+    const saved = await getRepository(MediaRequest).save(pending);
+    await getRepository(MediaRequest).remove(await loaded(saved.id));
+    assert.deepEqual(monitorCalls, [
+      { episodeIds: [101, 102, 103], monitored: false },
+    ]);
   });
 
   it('cleans up for a request created and removed in one transaction', async () => {

@@ -150,6 +150,10 @@ interface CardShellProps {
    * way posters do.
    */
   captioned?: boolean;
+  /** Under the type badge, such as the days left. */
+  tag?: ReactNode;
+  /** An action in view without the details. */
+  pinned?: ReactNode;
 }
 
 const CardShell = ({
@@ -173,6 +177,8 @@ const CardShell = ({
   roomForActions,
   actions,
   captioned = false,
+  tag,
+  pinned,
 }: CardShellProps) => (
   <NearCard
     className={cardWidth(canExpand)}
@@ -201,12 +207,13 @@ const CardShell = ({
       >
         {image}
         <div className="absolute right-0 left-0 flex items-start justify-between p-2">
-          <div
-            className={`pointer-events-none z-40 self-start rounded-full border shadow-md ${badge.className}`}
-          >
-            <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-on-media uppercase sm:h-5">
-              {badge.label}
+          <div className="pointer-events-none z-40 flex flex-col items-start gap-1">
+            <div className={`rounded-full border shadow-md ${badge.className}`}>
+              <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-on-media uppercase sm:h-5">
+                {badge.label}
+              </div>
             </div>
+            {tag}
           </div>
           {/*
             One right-hand column (markers over controls); three siblings
@@ -234,6 +241,11 @@ const CardShell = ({
             {summary && (
               <div className="truncate text-xs opacity-80">{summary}</div>
             )}
+          </div>
+        )}
+        {pinned && !showOverlay && (
+          <div className="absolute inset-x-0 bottom-0 z-30 flex p-2">
+            {pinned}
           </div>
         )}
         <Transition

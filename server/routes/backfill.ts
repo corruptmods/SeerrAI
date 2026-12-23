@@ -4,6 +4,7 @@ import BackfillJob from '@server/entity/BackfillJob';
 import type { BackfillKind } from '@server/entity/BackfillSeries';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import { agentWorkingOn, workedKey } from '@server/lib/agent/working';
+import catchNew from '@server/lib/backfill/catchNew';
 import backfill, { isMissing } from '@server/lib/backfill/engine';
 import { filmOut } from '@server/lib/backfill/filmDates';
 import type { PlanEntry } from '@server/lib/backfill/plan';
@@ -771,6 +772,66 @@ backfillRoutes.put('/series/:id', async (req, res, next) => {
   }
 });
 
+/* ---------------------- Catch New Episodes, per show --------------------- */
+
+const showParams = (req: Request): { serverId: number; seriesId: number } => {
+  const serverId = Number(req.params.serverId);
+  const seriesId = Number(req.params.seriesId);
+  if (
+    !Number.isInteger(serverId) ||
+    serverId < 0 ||
+    !Number.isInteger(seriesId) ||
+    seriesId < 1
+  ) {
+    throw new Error('Not a valid show.');
+  }
+  if (!getSettings().sonarr.some((s) => s.id === serverId)) {
+    throw new Error('That Sonarr server is not set up.');
+  }
+  return { serverId, seriesId };
+};
+
+const catchNewQuery = z.object({
+  tmdbId: z.coerce.number().int().positive().optional(),
+});
+
+backfillRoutes.get('/catch-new/:serverId/:seriesId', async (req, res, next) => {
+  try {
+    const { serverId, seriesId } = showParams(req);
+    const { tmdbId } = catchNewQuery.parse(req.query);
+    return res
+      .status(200)
+      .json(await catchNew.stateOf(serverId, seriesId, tmdbId));
+  } catch (e) {
+    return fail(next, e);
+  }
+});
+
+const catchNewBody = z.object({
+  mode: z.enum(['on', 'off']).nullable(),
+  title: z.string().trim().min(1).max(300).optional(),
+  tmdbId: z.coerce.number().int().positive().optional(),
+});
+
+backfillRoutes.put('/catch-new/:serverId/:seriesId', async (req, res, next) => {
+  const parsed = catchNewBody.safeParse(req.body);
+  if (!parsed.success) return next({ status: 400, message: 'Bad request.' });
+  try {
+    const { serverId, seriesId } = showParams(req);
+    await catchNew.setMode(
+      serverId,
+      seriesId,
+      parsed.data.mode,
+      parsed.data.title
+    );
+    return res
+      .status(200)
+      .json(await catchNew.stateOf(serverId, seriesId, parsed.data.tmdbId));
+  } catch (e) {
+    return fail(next, e);
+  }
+});
+
 const searchBody = z.object({
   searchTerms: z.array(z.string().trim().min(1).max(120)).max(10).optional(),
 });
@@ -898,6 +959,7 @@ backfillRoutes.get('/jobs/:id', async (req, res, next) => {
     });
     return res.status(200).json({
       ...jobView(job, true),
+      stallHours: getSettings().backfill.stallHours,
       series: row ? seriesView(row) : undefined,
     });
   } catch (e) {
@@ -923,9 +985,10 @@ backfillRoutes.post('/jobs/:id/resume', async (req, res, next) => {
 
 backfillRoutes.post('/jobs/:id/end', async (req, res, next) => {
   try {
-    return res
-      .status(200)
-      .json(jobView(await backfill.end(idParam(req), req.user)));
+    const job = await backfill.end(idParam(req), req.user, {
+      search: req.body?.search === true,
+    });
+    return res.status(200).json(jobView(job));
   } catch (e) {
     return fail(next, e, notFound(e) ? 404 : 400);
   }

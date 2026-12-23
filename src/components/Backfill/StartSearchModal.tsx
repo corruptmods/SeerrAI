@@ -97,9 +97,12 @@ const StartSearchModal = ({
       .slice(0, 50);
   }, [options, filter]);
 
-  const addTerm = () => {
+  const withDraft = () => {
     const t = draft.trim();
-    if (t && !terms.includes(t) && terms.length < 10) setTerms([...terms, t]);
+    return t && !terms.includes(t) && terms.length < 10 ? [...terms, t] : terms;
+  };
+  const addTerm = () => {
+    setTerms(withDraft());
     setDraft('');
   };
 
@@ -108,21 +111,28 @@ const StartSearchModal = ({
     setProblem(undefined);
     try {
       let id = seriesId;
+      // A name typed but not added yet counts too.
+      const names = withDraft();
+      let searchTerms = names;
       if (!id) {
         const chosen = target ?? picked;
         if (!chosen) return;
-        const { data } = await axios.post<{ id: number }>(
-          '/api/v1/backfill/series',
-          {
-            kind: chosen.kind,
-            serverId: chosen.serverId,
-            arrId: chosen.arrId,
-          }
-        );
+        const { data } = await axios.post<{
+          id: number;
+          searchTerms?: string[];
+        }>('/api/v1/backfill/series', {
+          kind: chosen.kind,
+          serverId: chosen.serverId,
+          arrId: chosen.arrId,
+        });
         id = data.id;
+        // Backfill may follow it already, with names this dialog can't show.
+        searchTerms = [
+          ...new Set([...names, ...(data.searchTerms ?? [])]),
+        ].slice(0, 10);
       }
       await axios.post(`/api/v1/backfill/series/${id}/search`, {
-        searchTerms: terms,
+        searchTerms,
       });
       onClose();
       router.push(`/backfill/series/${id}`);

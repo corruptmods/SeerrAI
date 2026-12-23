@@ -420,6 +420,36 @@ class ImageProxy {
     return 0;
   }
 
+  /** Deletes every cached image; they are fetched again when next shown. */
+  public static async clearAll(): Promise<void> {
+    const sources = await promises
+      .readdir(baseCacheDirectory)
+      .catch((e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') {
+          return [];
+        }
+        throw e;
+      });
+    for (const source of sources) {
+      const sourceDir = join(baseCacheDirectory, source);
+      const names = await promises.readdir(sourceDir).catch(() => []);
+      for (let i = 0; i < names.length; i += 50) {
+        await Promise.all(
+          names.slice(i, i + 50).map((name) =>
+            promises.rm(join(sourceDir, name), {
+              recursive: true,
+              force: true,
+            })
+          )
+        );
+      }
+    }
+    ImageProxy.knownSize = undefined;
+    ImageProxy.touched.clear();
+    ImageProxy.missing.clear();
+    logger.info('Cleared the image cache', { label: 'Image Cache' });
+  }
+
   /** Last measured cache size plus writes since. */
   private static knownSize: number | undefined;
   private static trimming: Promise<void> | undefined;
@@ -1196,6 +1226,43 @@ const warmImages = (proxy: ImageProxy, paths: string[]) => {
 /** Prefetches a page of titles' posters into the TMDB cache. */
 export const warmTmdbImages = (paths: string[]) =>
   warmImages(tmdbImageProxy(), paths);
+
+/** What a title's page draws its pictures from, as current browsers ask. */
+const TITLE_PICTURES = [
+  { folder: '/t/p/w600_and_h900_bestv2', widths: [undefined] },
+  { folder: '/t/p/w1920_and_h800_multi_faces', widths: [1280, undefined] },
+] as const;
+
+/**
+ * Gets a title page's poster and backdrop ready, one at a time. Those already
+ * here cost next to nothing. Never throws.
+ */
+export const readyTitlePictures = async ({
+  poster,
+  backdrop,
+}: {
+  poster?: string | null;
+  backdrop?: string | null;
+}): Promise<void> => {
+  const proxy = tmdbImageProxy();
+  for (const [index, file] of [poster, backdrop].entries()) {
+    if (!file || !/^\/[\w-]+\.(jpe?g|png)$/i.test(file)) continue;
+    const { folder, widths } = TITLE_PICTURES[index];
+    const path = `${folder}${file}`;
+    try {
+      const original = await proxy.getImage(path);
+      for (const width of widths) {
+        // Pictures someone is waiting for come first.
+        if (conversions.queued >= WARM_CONVERSIONS_QUEUED_LIMIT) return;
+        await proxy.getVariant(path, { format: 'avif', width }, original, {
+          convert: true,
+        });
+      }
+    } catch {
+      // Read when the page is opened, as before.
+    }
+  }
+};
 
 /** Prefetches a page of album covers into the cover cache. */
 export const warmCovers = (paths: string[]) =>

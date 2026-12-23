@@ -84,3 +84,10 @@ export const mapRemotePath = (
   const localSep = /^[a-z]:[\\/]|^\\\\/i.test(local) ? '\\' : '/';
   return `${local.replace(/[\\/]+$/, '')}${localSep}${rest.replace(theirs, localSep)}`;
 };
+
+/** A path from `folder` down, or whole when it is elsewhere, with "/"s. */
+export const within = (folder: string, path: string): string => {
+  const at = `${folder.replace(/\\/g, '/').replace(/\/+$/, '')}/`;
+  const whole = path.replace(/\\/g, '/');
+  return whole.startsWith(at) ? whole.slice(at.length) : whole;
+};

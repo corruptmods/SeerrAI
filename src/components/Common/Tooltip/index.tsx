@@ -10,6 +10,9 @@ type TooltipProps = {
   className?: string;
 };
 
+/** Along and away from what it belongs to. */
+const OFFSET: [number, number] = [-28, 6];
+
 /** Whether the children contain any readable text. */
 const hasText = (node: React.ReactNode): boolean => {
   if (typeof node === 'string' || typeof node === 'number') {
@@ -52,12 +55,24 @@ const Tooltip = ({
   className,
 }: TooltipProps) => {
   const { getTooltipProps, setTooltipRef, setTriggerRef, visible } =
-    usePopperTooltip({
-      followCursor: true,
-      offset: [-28, 6],
-      placement: 'auto-end',
-      ...tooltipConfig,
-    });
+    usePopperTooltip(
+      {
+        followCursor: true,
+        offset: OFFSET,
+        placement: 'auto-end',
+        ...tooltipConfig,
+      },
+      {
+        modifiers: [
+          {
+            name: 'offset',
+            options: { offset: tooltipConfig?.offset ?? OFFSET },
+          },
+          // Never against the screen's edge.
+          { name: 'preventOverflow', options: { padding: 8 } },
+        ],
+      }
+    );
 
   const tooltipStyle = [
     'z-50 text-sm absolute font-normal bg-gray-800 px-2 py-1 rounded-sm border border-gray-600 shadow-sm text-gray-100',

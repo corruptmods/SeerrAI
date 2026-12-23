@@ -8,6 +8,6 @@ sidebar_position: 6
 
 Seerr performs certain maintenance tasks as regularly-scheduled jobs, but they can also be manually triggered on this page.
 
-Seerr also caches requests to external API endpoints to optimize performance and avoid making unnecessary API calls. If necessary, the cache for any particular endpoint can be cleared by clicking the "Flush Cache" button.
+Seerr also caches requests to external API endpoints to optimize performance and avoid making unnecessary API calls. If necessary, the cache for any particular endpoint can be cleared with its **Clear** button, and all of them with **Clear all**.
 
-You can also view the current image cache size as well as the total number of cached images.
+You can also view the current image cache size as well as the total number of cached images, and **Clear** deletes them all; they are fetched again when next shown.

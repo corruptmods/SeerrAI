@@ -2,6 +2,7 @@ import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SaveBar from '@app/components/Common/SaveBar';
+import { SettingsMore } from '@app/components/Common/SettingsCards';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -21,6 +22,8 @@ const messages = defineMessages('components.Settings.AnimeSettings', {
   anime: 'Anime',
   description:
     'What counts as anime decides where requests go in Sonarr and Radarr, and what the Anime page lists.',
+  summary:
+    '{mode}{now, select, on { · on now} off { · off now} other {}}{check, select, yes { · checked daily} other {}}',
   mode: 'Anime handling',
   modeTip:
     'Auto turns it on when a Sonarr or Radarr server has its own anime root folder, quality profile, language profile or tags, or when an override rule is for anime. Off sends everything with the standard settings and hides the anime choices.',
@@ -151,15 +154,31 @@ const AnimeSettings = () => {
     }
   };
 
+  const nowOn = data && (data.mode === 'on' || data.enabled);
+
   return (
-    <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.anime)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.description)}
-        </p>
-      </div>
-      <div className="section">
+    <SettingsMore
+      title={intl.formatMessage(messages.anime)}
+      description={
+        data
+          ? intl.formatMessage(messages.summary, {
+              mode: intl.formatMessage(
+                data.mode === 'auto'
+                  ? messages.modeAuto
+                  : data.mode === 'on'
+                    ? messages.modeOn
+                    : messages.modeOff
+              ),
+              now: data.mode !== 'auto' ? 'none' : data.enabled ? 'on' : 'off',
+              check: nowOn && data.check ? 'yes' : 'no',
+            })
+          : intl.formatMessage(messages.description)
+      }
+    >
+      <p className="px-4 py-3 text-[0.8125rem] text-muted">
+        {intl.formatMessage(messages.description)}
+      </p>
+      <div>
         {!chosen || !mode || !data ? (
           error ? (
             <Alert type="error" title={intl.formatMessage(messages.loadFailed)}>
@@ -283,7 +302,7 @@ const AnimeSettings = () => {
           </form>
         )}
       </div>
-    </>
+    </SettingsMore>
   );
 };
 

@@ -11,21 +11,21 @@ import OverQuotaBadge from '@app/components/OverQuotaBadge';
 import RequestModal from '@app/components/RequestModal';
 import RequestServerIssue from '@app/components/RequestServerIssue';
 import StatusBadge from '@app/components/StatusBadge';
+import useCardTitle from '@app/hooks/useCardTitle';
 import useLiveRequest from '@app/hooks/useLiveRequest';
-import useNearScreen, {
-  bothRefs,
-  useLoadWhenNear,
-} from '@app/hooks/useNearScreen';
+import useNearScreen, { bothRefs } from '@app/hooks/useNearScreen';
 import usePlayLinks from '@app/hooks/usePlayLinks';
 import useRequestAction from '@app/hooks/useRequestAction';
 import useRetryRequest from '@app/hooks/useRetryRequest';
-import { freshTitle } from '@app/hooks/useTitleBatch';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { summarizeDownloads } from '@app/utils/downloadSummary';
+import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
 import { pictureLoading } from '@app/utils/nearScreen';
 import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
+import { refreshRequests } from '@app/utils/refreshRequests';
 import { withProperties } from '@app/utils/typeHelpers';
 import {
   ArrowPathIcon,
@@ -43,8 +43,7 @@ import {
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { BackfillStatus } from '@server/interfaces/api/backfillStatus';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 import axios from 'axios';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -67,13 +66,13 @@ const messages = defineMessages('components.RequestCard', {
   unknowntitle: 'Unknown Title',
 });
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
-};
+const isMovie = (
+  title: CardTitle
+): title is Extract<CardTitle, { title: string }> => 'title' in title;
 
 const RequestCardPlaceholder = () => {
   return (
-    <div className="relative w-72 animate-pulse rounded-xl bg-gray-700 p-4 sm:w-96">
+    <div className="relative h-full min-h-[10.75rem] w-72 animate-pulse rounded-xl bg-gray-700 p-4 sm:min-h-[12.5rem] sm:w-96">
       <div className="w-20 sm:w-28">
         <div className="w-full" style={{ paddingBottom: '150%' }} />
       </div>
@@ -104,14 +103,13 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
   const deleteRequest = () =>
     run(async () => {
       await axios.delete(`/api/v1/media/${requestData?.media.id}`);
-      mutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      mutate('/api/v1/request/count');
+      mutate(RECENTLY_ADDED_URL);
+      refreshRequests();
     }, messages.failedmodify);
 
   return (
     <div
-      className="relative flex w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-red-500 sm:w-96"
+      className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-red-500 sm:min-h-[12.5rem] sm:w-96"
       data-testid="request-card"
     >
       <div className="w-20 sm:w-28">
@@ -234,10 +232,12 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
 interface RequestCardProps {
   request: NonFunctionProperties<MediaRequest>;
-  onTitleData?: (requestId: number, title: MovieDetails | TvDetails) => void;
+  onTitleData?: (requestId: number, title: CardTitle) => void;
+  /** Its title, when the row's list came with it. */
+  sent?: CardTitle;
 }
 
-const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
+const RequestCard = ({ request, onTitleData, sent }: RequestCardProps) => {
   // Near: preload the title and images. In view: poll the request.
   const { ref: nearRef, near, nearness } = useNearScreen();
   const { ref: viewRef, inView } = useInView();
@@ -253,11 +253,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       ? `/api/v1/movie/${request.media.tmdbId}`
       : `/api/v1/tv/${request.media.tmdbId}`;
 
-  const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey, {
-    // A row that just read its titles together needn't read each again.
-    revalidateOnMount: !freshTitle(titleKey),
-  });
+  const { data: title, error } = useCardTitle(url, near, sent);
   const {
     data: requestData,
     error: requestError,
@@ -306,8 +302,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
   const deleteRequest = () =>
     run(async () => {
       await axios.delete(`/api/v1/request/${request.id}`);
-      mutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
-      mutate('/api/v1/request/count');
+      refreshRequests();
     }, messages.failedmodify);
 
   const { retry: retryRequest, isRetrying } = useRetryRequest(
@@ -344,6 +339,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       ? requestData.seasons.map((season) => season.seasonNumber)
       : []
   );
+  const downloadPercent = summarizeDownloads(requestDownloadStatus)?.percent;
 
   return (
     <>
@@ -372,7 +368,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
         }}
       />
       <div
-        className="relative flex w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow-sm ring-1 ring-subtle sm:w-96"
+        className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface bg-cover bg-center p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
         data-testid="request-card"
         data-seerr="request-card"
         ref={ref}
@@ -404,10 +400,17 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
         >
           {/* The year shows on phones too, like a music card's artist. */}
           <div className="flex text-xs font-medium text-strong">
-            {(isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
-              0,
-              4
-            )}
+            {[
+              (isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
+                0,
+                4
+              ),
+              intl.formatMessage(
+                isMovie(title) ? globalMessages.movie : globalMessages.tvshow
+              ),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </div>
           <Link
             href={
@@ -415,9 +418,12 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                 ? `/movie/${requestData.media.tmdbId}`
                 : `/tv/${requestData.media.tmdbId}`
             }
-            title={isMovie(title) ? title.title : title.name}
-            // Long names wrap to a second line.
-            className="line-clamp-2 text-base leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline sm:text-lg sm:leading-snug"
+            // Long names wrap, in smaller letters: they are never cut off.
+            className={`leading-tight font-bold wrap-break-word whitespace-normal text-strong hover:underline ${
+              (isMovie(title) ? title.title : title.name).length > 36
+                ? 'text-sm'
+                : 'text-base sm:text-lg sm:leading-snug'
+            }`}
           >
             {isMovie(title) ? title.title : title.name}
           </Link>
@@ -676,6 +682,18 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                 </div>
               )}
           </div>
+          {downloadPercent !== undefined && (
+            <div
+              className="mt-2 h-1 flex-none overflow-hidden rounded-full bg-gray-500/40"
+              data-testid="request-card-progress"
+              aria-hidden="true"
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-500"
+                style={{ width: `${downloadPercent}%` }}
+              />
+            </div>
+          )}
         </div>
         <Link
           href={

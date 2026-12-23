@@ -1,7 +1,9 @@
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { WATCHLIST_URL } from '@app/utils/homeRows';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import type { WatchlistItem } from '@server/interfaces/api/discoverInterfaces';
@@ -25,18 +27,21 @@ const PlexWatchlistSlider = () => {
     totalPages: number;
     totalResults: number;
     results: WatchlistItem[];
-  }>('/api/v1/discover/watchlist', {
+  }>(WATCHLIST_URL, {
     revalidateOnMount: true,
   });
 
-  if (
-    (watchlistItems &&
-      watchlistItems.results.length === 0 &&
-      !user?.settings?.watchlistSyncMovies &&
-      !user?.settings?.watchlistSyncTv) ||
+  const { hidden, slot } = useEmptyRow(
+    'watchlist',
     watchlistError
-  ) {
-    return null;
+      ? true
+      : watchlistItems &&
+          watchlistItems.results.length === 0 &&
+          !user?.settings?.watchlistSyncMovies &&
+          !user?.settings?.watchlistSyncTv
+  );
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   return (
@@ -68,13 +73,15 @@ const PlexWatchlistSlider = () => {
               })
             : intl.formatMessage(messages.emptywatchlistSeerr)
         }
-        items={watchlistItems?.results.map((item) => (
+        items={(watchlistItems?.results ?? []).map((item) => (
           <TmdbTitleCard
             id={item.tmdbId}
             key={`watchlist-slider-item-${item.ratingKey}`}
             tmdbId={item.tmdbId}
             type={item.mediaType}
             isAddedToWatchlist={true}
+            // Its title came with the list.
+            sent={item.card ?? undefined}
           />
         ))}
       />

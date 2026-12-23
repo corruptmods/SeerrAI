@@ -4,13 +4,15 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
-import LibraryItem from '@app/components/Settings/LibraryItem';
+import LibraryList from '@app/components/Settings/LibraryList';
+import LibraryScan from '@app/components/Settings/LibraryScan';
 import MusicLibraries, {
   musicLibrariesKey,
 } from '@app/components/Settings/MusicLibraries';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
@@ -21,11 +23,12 @@ import axios from 'axios';
 import { Field, Formik } from 'formik';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as Yup from 'yup';
 
 const messages = defineMessages('components.Settings', {
+  connection: 'Connection',
   jellyfinsettings: '{mediaServerName} Settings',
   jellyfinsettingsDescription:
     'Seerr AI scans your {mediaServerName} libraries to see what’s available.',
@@ -80,20 +83,6 @@ const messages = defineMessages('components.Settings', {
     'Seerr AI is not connected to {mediaServerName}. Connect it under <MediaServersLink>Media Servers</MediaServersLink>.',
 });
 
-interface Library {
-  id: string;
-  name: string;
-  enabled: boolean;
-}
-
-interface SyncStatus {
-  running: boolean;
-  progress: number;
-  total: number;
-  currentLibrary?: Library;
-  libraries: Library[];
-}
-
 interface SettingsJellyfinProps {
   isSetupSettings?: boolean;
   /**
@@ -127,12 +116,6 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
     error,
     mutate: revalidate,
   } = useSWR<JellyfinSettings>(endpoint);
-  const { data: dataSync, mutate: revalidateSync } = useSWR<SyncStatus>(
-    `${endpoint}/sync`,
-    {
-      refreshInterval: (latestData) => (latestData?.running ? 1000 : 10000),
-    }
-  );
   const intl = useIntl();
   const { addToast } = useToasts();
 
@@ -246,20 +229,6 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSetupSettings, data?.ip]);
 
-  const startScan = async () => {
-    await axios.post(`${endpoint}/sync`, {
-      start: true,
-    });
-    revalidateSync();
-  };
-
-  const cancelScan = async () => {
-    await axios.post(`${endpoint}/sync`, {
-      cancel: true,
-    });
-    revalidateSync();
-  };
-
   const toggleLibrary = async (libraryId: string) => {
     setIsSyncing(true);
     try {
@@ -277,8 +246,8 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
     }
   };
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   const mediaServerFormatValues = { mediaServerName };
@@ -304,173 +273,35 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
         </div>
       )}
       <div className="mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(
-            messages.jellyfinlibraries,
-            mediaServerFormatValues
-          )}
-        </h3>
+        <h3 className="heading">{mediaServerName}</h3>
         <p className="description">
           {intl.formatMessage(
-            messages.jellyfinlibrariesDescription,
+            messages.jellyfinsettingsDescription,
             mediaServerFormatValues
           )}
         </p>
       </div>
-      <div className="section">
-        <Button onClick={() => syncLibraries()} disabled={isSyncing}>
-          <svg
-            className={`${isSyncing ? 'animate-spin' : ''} mr-1 h-5 w-5`}
-            fill="currentColor"
-            viewBox="0 0 20 20"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              fillRule="evenodd"
-              d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z"
-              clipRule="evenodd"
-            />
-          </svg>
-          {isSyncing
-            ? intl.formatMessage(messages.syncing)
-            : intl.formatMessage(messages.syncJellyfin)}
-        </Button>
-        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
-          {data?.libraries.map((library) => (
-            <LibraryItem
-              name={library.name}
-              isEnabled={library.enabled}
-              key={`setting-library-${library.id}`}
-              onToggle={() => toggleLibrary(library.id)}
-            />
-          ))}
-        </ul>
-      </div>
+      <LibraryList
+        libraries={data.libraries}
+        syncing={isSyncing}
+        onSync={() => syncLibraries()}
+        onToggle={toggleLibrary}
+      />
       <MusicLibraries endpoint={endpoint} isSetup={isSetupSettings} />
-      <div className="mt-10 mb-6">
-        <h3 className="heading">
-          <FormattedMessage {...messages.manualscanJellyfin} />
-        </h3>
-        <p className="description">
-          {intl.formatMessage(
-            messages.manualscanDescriptionJellyfin,
-            mediaServerFormatValues
-          )}
-        </p>
-      </div>
-      <div className="section">
-        <div className="rounded-md bg-gray-800 p-4">
-          <div className="relative mb-6 h-8 w-full overflow-hidden rounded-full bg-gray-600">
-            {dataSync?.running && (
-              <div
-                className="h-8 bg-accent transition-all duration-200 ease-in-out"
-                style={{
-                  width: `${Math.round(
-                    (dataSync.progress / dataSync.total) * 100
-                  )}%`,
-                }}
-              />
-            )}
-            <div className="absolute inset-0 flex h-8 w-full items-center justify-center text-sm">
-              <span>
-                {dataSync?.running
-                  ? `${dataSync.progress} of ${dataSync.total}`
-                  : 'Not running'}
-              </span>
-            </div>
-          </div>
-          <div className="flex w-full flex-col sm:flex-row">
-            {dataSync?.running && (
-              <>
-                {dataSync.currentLibrary && (
-                  <div className="mr-0 mb-2 flex items-center sm:mr-2 sm:mb-0">
-                    <Badge>
-                      <FormattedMessage
-                        {...messages.currentlibrary}
-                        values={{ name: dataSync.currentLibrary.name }}
-                      />
-                    </Badge>
-                  </div>
-                )}
-                <div className="flex items-center">
-                  <Badge badgeType="warning">
-                    <FormattedMessage
-                      {...messages.librariesRemaining}
-                      values={{
-                        count: dataSync.currentLibrary
-                          ? dataSync.libraries.slice(
-                              dataSync.libraries.findIndex(
-                                (library) =>
-                                  library.id === dataSync.currentLibrary?.id
-                              ) + 1
-                            ).length
-                          : 0,
-                      }}
-                    />
-                  </Badge>
-                </div>
-              </>
-            )}
-            <div className="flex-1 text-right">
-              {!dataSync?.running && (
-                <Button buttonType="warning" onClick={() => startScan()}>
-                  <svg
-                    className="mr-1 h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
-                  <FormattedMessage {...messages.startscan} />
-                </Button>
-              )}
-
-              {dataSync?.running && (
-                <Button buttonType="danger" onClick={() => cancelScan()}>
-                  <svg
-                    className="mr-1 h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                  <FormattedMessage {...messages.cancelscan} />
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <LibraryScan endpoint={endpoint} />
       {isSetupSettings && (
-        <div className="text-sm text-gray-500">
+        <div className="mt-4 text-sm text-gray-500">
           <span className="mr-2">
             <Badge>{intl.formatMessage(messages.tip)}</Badge>
           </span>
           {intl.formatMessage(messages.scanbackground)}
         </div>
       )}
-      <div className="mt-10 mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(
-            messages.jellyfinSettings,
-            mediaServerFormatValues
-          )}
-        </h3>
-        <p className="description">
+      <div className="mt-7 mb-2">
+        <h4 className="settings-group-title">
+          {intl.formatMessage(messages.connection)}
+        </h4>
+        <p className="settings-group-description">
           {intl.formatMessage(
             messages.jellyfinSettingsDescription,
             mediaServerFormatValues
@@ -555,7 +386,7 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
                   <div className="form-row">
                     <label htmlFor="hostname" className="text-label">
                       {intl.formatMessage(messages.hostname)}
-                      <span className="text-danger-text">*</span>
+                      <span className="label-required">*</span>
                     </label>
                     <div className="form-input-area">
                       <div className="form-input-field">

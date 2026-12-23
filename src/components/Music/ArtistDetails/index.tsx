@@ -18,6 +18,7 @@ import {
 } from '@app/components/Music/musicHelpers';
 import RequestModal from '@app/components/RequestModal';
 import useFeature from '@app/hooks/useFeature';
+import usePageReturn from '@app/hooks/usePageReturn';
 import usePlayLinks from '@app/hooks/usePlayLinks';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
@@ -138,6 +139,18 @@ const Discography = ({
     }
   }, [refreshToken, mutate]);
 
+  const more = size < (data?.[data.length - 1]?.totalPages ?? 1);
+  const returnPages = usePageReturn('artist', {
+    pages: data?.length,
+    isReady: (wanted) =>
+      !!error || (!!data && (!more || data.length >= (wanted ?? 1))),
+  });
+  useEffect(() => {
+    if (returnPages && returnPages > 1) {
+      setSize(returnPages);
+    }
+  }, [returnPages, setSize]);
+
   if (error && !data) {
     return <MusicUnavailable error={error} onRetry={() => setSize(size)} />;
   }
@@ -146,7 +159,6 @@ const Discography = ({
   }
 
   const albums = data.flatMap((page) => page.results ?? []).sort(byNewest);
-  const more = size < (data[data.length - 1]?.totalPages ?? 1);
   const groups = Object.fromEntries(
     ALBUM_GROUPS.map((group) => [
       group,

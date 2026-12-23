@@ -97,6 +97,8 @@ class SonarrScanner
         );
       });
 
+      // Servers that didn't answer: nothing is known of what they have.
+      const unread = new Set<(typeof this.servers)[number]>();
       for (const server of this.servers) {
         this.currentServer = server;
         if (server.syncEnabled) {
@@ -110,7 +112,18 @@ class SonarrScanner
             url: SonarrAPI.buildUrl(server, '/api/v3'),
           });
 
-          this.items = await this.sonarrApi.getSeries();
+          try {
+            this.items = await this.sonarrApi.getSeries();
+          } catch (e) {
+            // Only this server is passed over: the others still have news.
+            unread.add(server);
+            this.log(
+              `Could not read Sonarr server ${server.name}. Skipping it.`,
+              'error',
+              { errorMessage: e instanceof Error ? e.message : String(e) }
+            );
+            continue;
+          }
 
           const server4k = this.enable4kShow && server.is4k;
           if (server4k) {
@@ -137,15 +150,16 @@ class SonarrScanner
         }
       }
 
-      // Clean up only if every server of this type syncs; otherwise orphaned
-      // media can't be told from media on an unscanned server (e.g. separate
-      // instances for anime, regional content or languages).
+      // Clean up only if every server of this type syncs and answered;
+      // otherwise orphaned media can’t be told from media on an unscanned
+      // server (e.g. separate instances for anime, regional content or
+      // languages).
       const allStandardScanned = this.servers
         .filter((s) => !this.enable4kShow || !s.is4k)
-        .every((s) => s.syncEnabled);
+        .every((s) => s.syncEnabled && !unread.has(s));
       const all4kScanned = this.servers
         .filter((s) => this.enable4kShow && s.is4k)
-        .every((s) => s.syncEnabled);
+        .every((s) => s.syncEnabled && !unread.has(s));
 
       if (!allStandardScanned) {
         this.didScanStandard = false;
@@ -378,86 +392,43 @@ class SonarrScanner
   }
 
   private async cleanupOrphanedShows(): Promise<void> {
-    const mediaRepository = getRepository(Media);
-
-    if (this.didScanStandard) {
-      const processingShows = await mediaRepository.find({
-        where: { mediaType: MediaType.TV, status: MediaStatus.PROCESSING },
-        relations: { seasons: true, requests: true },
+    for (const is4k of [false, true]) {
+      if (!(is4k ? this.didScan4k : this.didScanStandard)) {
+        if (!is4k || this.enable4kShow) {
+          this.log(
+            is4k
+              ? 'Skipping orphaned 4K show cleanup: no 4K Sonarr servers were scanned.'
+              : 'Skipping orphaned show cleanup: no standard Sonarr servers were scanned.',
+            'info'
+          );
+        }
+        continue;
+      }
+      const tvdbIds = is4k ? this.scanned4kTvdbIds : this.scannedTvdbIds;
+      const tmdbIds = is4k ? this.scanned4kTmdbIds : this.scannedTmdbIds;
+      const processing = await getRepository(Media).find({
+        where: {
+          mediaType: MediaType.TV,
+          [is4k ? 'status4k' : 'status']: MediaStatus.PROCESSING,
+        },
+        relations: { requests: true },
       });
 
-      for (const media of processingShows) {
+      for (const media of processing) {
         if (
           media.tvdbId &&
-          !this.scannedTvdbIds.has(media.tvdbId) &&
-          !this.scannedTmdbIds.has(media.tmdbId)
+          !tvdbIds.has(media.tvdbId) &&
+          !tmdbIds.has(media.tmdbId) &&
+          !this.hasFailedRequest(media, is4k) &&
+          !(await this.existsInAnyServer(media.tvdbId, is4k)) &&
+          (await this.resetOrphan(media.id, is4k))
         ) {
-          if (
-            this.hasFailedRequest(media, false) ||
-            (await this.existsInAnyServer(media.tvdbId, false))
-          ) {
-            continue;
-          }
-
-          media.status = MediaStatus.UNKNOWN;
-          for (const season of media.seasons) {
-            if (season.status === MediaStatus.PROCESSING) {
-              season.status = MediaStatus.UNKNOWN;
-            }
-          }
-          await mediaRepository.save(media);
-          await this.declineOrphanedRequests(media, false);
           this.log(
-            `Show ${media.tmdbId} (tvdb: ${media.tvdbId}) not found in any Sonarr server. Status reset to UNKNOWN.`,
+            `Show ${media.tmdbId} (tvdb: ${media.tvdbId}) not found in any ${is4k ? '4K ' : ''}Sonarr server. ${is4k ? '4K status' : 'Status'} reset to UNKNOWN.`,
             'info'
           );
         }
       }
-    } else {
-      this.log(
-        'Skipping orphaned show cleanup: no standard Sonarr servers were scanned.',
-        'info'
-      );
-    }
-
-    if (this.didScan4k) {
-      const processing4kShows = await mediaRepository.find({
-        where: { mediaType: MediaType.TV, status4k: MediaStatus.PROCESSING },
-        relations: { seasons: true, requests: true },
-      });
-
-      for (const media of processing4kShows) {
-        if (
-          media.tvdbId &&
-          !this.scanned4kTvdbIds.has(media.tvdbId) &&
-          !this.scanned4kTmdbIds.has(media.tmdbId)
-        ) {
-          if (
-            this.hasFailedRequest(media, true) ||
-            (await this.existsInAnyServer(media.tvdbId, true))
-          ) {
-            continue;
-          }
-
-          media.status4k = MediaStatus.UNKNOWN;
-          for (const season of media.seasons) {
-            if (season.status4k === MediaStatus.PROCESSING) {
-              season.status4k = MediaStatus.UNKNOWN;
-            }
-          }
-          await mediaRepository.save(media);
-          await this.declineOrphanedRequests(media, true);
-          this.log(
-            `Show ${media.tmdbId} (tvdb: ${media.tvdbId}) not found in any 4K Sonarr server. 4K status reset to UNKNOWN.`,
-            'info'
-          );
-        }
-      }
-    } else if (this.enable4kShow) {
-      this.log(
-        'Skipping orphaned 4K show cleanup: no 4K Sonarr servers were scanned.',
-        'info'
-      );
     }
   }
 }

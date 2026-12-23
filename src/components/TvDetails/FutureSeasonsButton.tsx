@@ -13,6 +13,7 @@ import useSWR from 'swr';
 const messages = defineMessages('components.TvDetails.FutureSeasonsButton', {
   get: 'Get New Seasons',
   getting: 'Getting New Seasons',
+  short: 'New Seasons',
   explain:
     'Request each new season as soon as it’s announced, without the seasons already out.',
   explainOn:
@@ -176,23 +177,30 @@ const FutureSeasonsButton = ({
   return (
     <Tooltip content={tip}>
       <Button
-        buttonType={followed && !paused ? 'success' : 'default'}
-        className={`z-20${canToggle ? '' : 'cursor-default'}`}
+        className={`${canToggle ? '' : 'cursor-default'} ${
+          followed && !paused
+            ? 'border-green-500 bg-success/15 text-success-text hover:border-green-400 hover:bg-success/25 hover:text-success-text active:bg-success/25 active:text-success-text'
+            : ''
+        }`}
         disabled={busy}
         onClick={canToggle ? toggle : undefined}
         aria-pressed={followed}
         aria-disabled={!canToggle || undefined}
       >
         {followed ? <CheckIcon /> : <CalendarDaysIcon />}
-        <span>
-          {intl.formatMessage(
-            paused
-              ? messages.paused
-              : followed
-                ? messages.getting
-                : messages.get
-          )}
-        </span>
+        {paused ? (
+          <span>{intl.formatMessage(messages.paused)}</span>
+        ) : (
+          <>
+            {/* Half a phone's width: the tick or calendar says which. */}
+            <span className="sm:hidden" aria-hidden>
+              {intl.formatMessage(messages.short)}
+            </span>
+            <span className="max-sm:sr-only">
+              {intl.formatMessage(followed ? messages.getting : messages.get)}
+            </span>
+          </>
+        )}
       </Button>
     </Tooltip>
   );

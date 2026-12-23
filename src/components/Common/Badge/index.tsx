@@ -11,17 +11,21 @@ interface BadgeProps {
     | 'dark'
     | 'light'
     | 'deep';
+  /** The size and shape of a Button, for a status in a button's place. */
+  asButton?: boolean;
   className?: string;
   href?: string;
   children: React.ReactNode;
 }
 
 const Badge = (
-  { badgeType = 'default', className, href, children }: BadgeProps,
+  { badgeType = 'default', asButton, className, href, children }: BadgeProps,
   ref?: React.Ref<HTMLElement>
 ) => {
   const badgeStyle = [
-    'px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap',
+    asButton
+      ? 'px-4 py-2 min-w-30 inline-flex items-center justify-center text-sm leading-5 font-medium rounded-md whitespace-nowrap'
+      : 'px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap',
   ];
 
   if (href) {

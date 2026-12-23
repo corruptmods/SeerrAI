@@ -36,6 +36,7 @@ let queue: {
   downloadClient?: string;
   movieId?: number;
   seriesId?: number;
+  downloadId?: string;
 }[] = [];
 let history: ArrHistoryRecord[] = [];
 let episodes: ArrEpisode[] = [];
@@ -249,6 +250,20 @@ describe('deleting files', () => {
     assert.deepEqual(calls, ['delete episode file 101']);
   });
 
+  it('says which other episodes a deleted file holds', async () => {
+    episodes = [episode(1, 1, 1, 100), episode(2, 1, 2, 100)];
+    const input = {
+      kind: 'deleteFiles' as const,
+      title: SERIES,
+      name: 'Static Garden',
+      season: 1,
+      reason: 'Wrong language.',
+    };
+    const one = await describeChange({ ...input, episodes: [1] });
+    assert.match(text(one), /Also deletes S01E02, in the same file\./);
+    assert.doesNotMatch(text(await describeChange(input)), /Also deletes/);
+  });
+
   it('turns down a delete with nothing to delete', async () => {
     movieFileId = null;
     await assert.rejects(
@@ -353,6 +368,33 @@ describe('marking a download failed', () => {
     queue = [{ id: 61, title: 'Static.Garden.S01E01', seriesId: SERIES.arrId }];
     await applyChange(proposed);
     assert.deepEqual(calls, ['remove 61']);
+  });
+
+  it('counts a season pack, listed once for each episode, as one download', async () => {
+    queue = [1, 2, 3].map((n) => ({
+      id: 70 + n,
+      title: 'Static.Garden.S01',
+      seriesId: SERIES.arrId,
+      downloadId: 'PACK',
+    }));
+    const proposed = await describeChange({
+      kind: 'markFailed',
+      title: SERIES,
+      name: 'Static Garden',
+      reason: 'A fake.',
+    });
+    assert.equal(
+      proposed.headline,
+      'Mark the download of Static Garden failed'
+    );
+    assert.equal(
+      proposed.details.filter((line) => line.startsWith('Removes')).length,
+      1
+    );
+    // One proposed with every record still removes it once.
+    proposed.params.queueIds = [71, 72, 73];
+    assert.match(await applyChange(proposed), /blocklisted the download\./);
+    assert.deepEqual(calls, ['remove 71']);
   });
 
   it('turns it down for a series with nothing downloading', async () => {

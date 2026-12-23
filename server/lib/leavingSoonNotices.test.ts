@@ -34,13 +34,17 @@ setupTestDb();
 const DAY_MS = 24 * 60 * 60_000;
 const TMDB_ID = 4401;
 
+let tmdbDown = false;
 let sent: { type: Notification; payload: NotificationPayload }[];
 // TMDB methods are set per instance; the film's title comes from here.
 Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
   configurable: true,
   set() {},
   get() {
-    return async () => ({ title: 'Harbour Lights', poster_path: '/p.jpg' });
+    return async () => {
+      if (tmdbDown) throw new Error('TMDB is down');
+      return { title: 'Harbour Lights', poster_path: '/p.jpg' };
+    };
   },
 });
 /** When the film was added to the rule's collection. */
@@ -60,6 +64,7 @@ const makeUser = async (name: string) => {
 
 beforeEach(async () => {
   sent = [];
+  tmdbDown = false;
   resetLeavingSoon();
   resetDeletingSoonForTests();
   getSettings().maintainerr = [
@@ -153,6 +158,16 @@ describe('leaving soon', () => {
     assert.equal(payload.actionUrl, `/movie/${TMDB_ID}`);
 
     // Checked again later: already told.
+    resetLeavingSoon();
+    await tellLeavingSoon();
+    assert.equal(sent.length, 1);
+  });
+
+  it('tells them later when TMDB doesn’t answer now', async () => {
+    tmdbDown = true;
+    await tellLeavingSoon().catch(() => undefined);
+    assert.equal(sent.length, 0);
+    tmdbDown = false;
     resetLeavingSoon();
     await tellLeavingSoon();
     assert.equal(sent.length, 1);

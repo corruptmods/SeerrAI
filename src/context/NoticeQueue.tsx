@@ -1,9 +1,11 @@
+import Router from 'next/router';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -81,6 +83,16 @@ export const pickNotice = (
   return {};
 };
 
+/**
+ * Whether the notice shown may change now. An update covers the page and one
+ * put away has already moved it; any other comes in as a page opens.
+ */
+export const mayShow = (
+  next: NoticeId | undefined,
+  current: NoticeId | undefined,
+  opening: boolean
+): boolean => !next || next === 'appUpdated' || !!current || opening;
+
 export const NoticeQueueProvider = ({
   children,
 }: {
@@ -89,6 +101,9 @@ export const NoticeQueueProvider = ({
   const [entries, setEntries] = useState<Partial<Record<NoticeId, Entry>>>({});
   const [current, setCurrent] = useState<NoticeId>();
   const [tick, setTick] = useState(0);
+  // Notices sit above the page, so one coming in while someone reads pushes
+  // everything down. It waits for the next page they open.
+  const opening = useRef(false);
 
   const report = useCallback((id: NoticeId, state: NoticeState) => {
     setEntries((previous) =>
@@ -100,12 +115,24 @@ export const NoticeQueueProvider = ({
 
   useEffect(() => {
     const { next, recheckIn } = pickNotice(entries, current, Date.now());
-    setCurrent(next);
+    if (mayShow(next, current, opening.current)) {
+      setCurrent(next);
+    }
+    opening.current = false;
     if (recheckIn !== undefined) {
       const timer = setTimeout(() => setTick((t) => t + 1), recheckIn);
       return () => clearTimeout(timer);
     }
   }, [entries, current, tick]);
+
+  useEffect(() => {
+    const onOpen = () => {
+      opening.current = true;
+      setTick((t) => t + 1);
+    };
+    Router.events.on('beforeHistoryChange', onOpen);
+    return () => Router.events.off('beforeHistoryChange', onOpen);
+  }, []);
 
   const value = useMemo(() => ({ report, current }), [report, current]);
 

@@ -41,8 +41,14 @@ export const problemsIn = (checks: HealthCheck[]): HealthProblem[] =>
         },
       ];
     }
+    // MusicBrainz's titles count the last hour's failures: without the
+    // numbers, a changed count is still the same problem.
+    const named = (title: string) =>
+      check.id === 'musicbrainz'
+        ? title.replace(/\d+ (time|request)s?/, '')
+        : title;
     return check.items.map((item) => ({
-      key: `${check.id}:${item.title}`,
+      key: `${check.id}:${named(item.title)}`,
       service,
       title: item.title,
       detail: item.detail,
@@ -65,7 +71,12 @@ class HealthAlerts {
       return this.consider(
         problemsIn(checks),
         new Set(
-          checks.filter((check) => check.partial).map((check) => check.id)
+          checks
+            .filter(
+              (check) =>
+                check.partial || (check.status !== 'ok' && !check.reachable)
+            )
+            .map((check) => check.id)
         )
       );
     } catch (e) {
@@ -81,7 +92,7 @@ class HealthAlerts {
 
   /**
    * Sends and returns the problems newly due for an alert. `unread` lists
-   * services that answered but whose report couldn't be fully read: their
+   * services that are down, or whose report couldn't be fully read: their
    * known problems stand instead of clearing and re-alerting next run.
    */
   public consider(
@@ -89,7 +100,7 @@ class HealthAlerts {
     unread: ReadonlySet<string> = new Set()
   ): HealthProblem[] {
     const now = new Set(problems.map((p) => p.key));
-    // It answered, so a previous ":down" has cleared.
+    // ":down" is known either way: listed while down, else cleared.
     const ofUnread = (key: string) =>
       [...unread].some(
         (id) => key.startsWith(`${id}:`) && key !== `${id}:down`

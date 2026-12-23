@@ -2,6 +2,7 @@ import { ProgressBar } from '@app/components/Backfill/shared';
 import Badge from '@app/components/Common/Badge';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import { errorOf } from '@app/components/Settings/errorOf';
 import { postAndFollow } from '@app/components/Settings/SettingsQuality/jobs';
 import {
   formatLabel,
@@ -95,10 +96,6 @@ interface PreviewModalProps {
   onClose: () => void;
   onApplied: () => void;
 }
-
-const errorOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
 
 const PreviewModal = ({
   kind,

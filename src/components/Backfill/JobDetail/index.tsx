@@ -1,3 +1,4 @@
+import CancelJob from '@app/components/Backfill/CancelJob';
 import {
   JobFollowUpNote,
   JobStatusBadge,
@@ -15,17 +16,10 @@ import { ACTIVE_JOB } from '@app/components/Backfill/types';
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
-import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
-import {
-  FilmIcon,
-  PauseIcon,
-  PlayIcon,
-  StopIcon,
-} from '@heroicons/react/24/outline';
+import { FilmIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/outline';
 import { CheckIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import Link from 'next/link';
@@ -42,9 +36,6 @@ const messages = defineMessages('components.Backfill.JobDetail', {
   pause: 'Pause',
   mediaPage: 'Media page',
   resume: 'Resume',
-  end: 'End backfill',
-  endTitle: 'End this backfill?',
-  endBody: 'The download and partial files are removed. Imported files stay.',
   stepApproved: 'Approved',
   stepDownloading: 'Downloading',
   stepImporting: 'Importing',
@@ -58,11 +49,16 @@ const messages = defineMessages('components.Backfill.JobDetail', {
   files: 'Files',
   imported: 'Imported',
   replaced: 'Replaced',
-  waiting: 'Waiting',
+  toDownload: 'To download',
+  toImport: 'To import',
+  noPeers: 'Nobody is sharing this right now.',
+  givesUp:
+    'Seerr AI drops it after {hours, plural, one {# hour} other {# hours}} without progress. Or cancel it to look for another.',
+  cancelIt: 'Cancel it to look for another.',
   failedCount: 'Not imported',
-  state_waiting: 'Waiting',
   state_importing: 'Importing',
   state_imported: 'Imported',
+  state_here: 'Already there',
   state_failed: 'Not imported',
   activity: 'Activity',
   failed: 'That did not work.',
@@ -72,6 +68,7 @@ const STATE_STYLE = {
   waiting: 'bg-gray-600/40 text-gray-300',
   importing: 'bg-indigo-500/20 text-indigo-200 light:text-accent-text',
   imported: 'bg-green-500/20 text-green-200 light:text-success-text',
+  here: 'bg-gray-600/40 text-gray-300',
   failed: 'bg-red-500/20 text-red-200 light:text-danger-text',
 } as const;
 
@@ -86,7 +83,6 @@ const JobDetail = () => {
   const intl = useIntl();
   const router = useRouter();
   const id = Number(router.query.jobId);
-  const [ending, setEnding] = useState(false);
   const [problem, setProblem] = useState<string>();
   const { data, error, mutate } = useSWR<JobView>(
     Number.isInteger(id) && id > 0 ? `/api/v1/backfill/jobs/${id}` : null,
@@ -130,6 +126,9 @@ const JobDetail = () => {
     failed: 0,
     cancelled: 0,
   }[data.status];
+  // Files not in yet: to download, or once that is done to import.
+  const toCome =
+    data.status === 'importing' ? messages.toImport : messages.toDownload;
   const steps = [
     messages.stepApproved,
     messages.stepDownloading,
@@ -222,40 +221,14 @@ const JobDetail = () => {
                   <span>{intl.formatMessage(messages.resume)}</span>
                 </Button>
               )}
-              {active && data.status !== 'importing' && (
-                <Button buttonType="danger" onClick={() => setEnding(true)}>
-                  <StopIcon />
-                  <span>{intl.formatMessage(messages.end)}</span>
-                </Button>
-              )}
+              <CancelJob
+                job={data}
+                series={!data.series || data.series.kind === 'series'}
+              />
             </div>
           </div>
         </div>
       </div>
-
-      <Transition
-        as="div"
-        show={ending}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
-        <Modal
-          title={intl.formatMessage(messages.endTitle)}
-          onCancel={() => setEnding(false)}
-          onOk={async () => {
-            setEnding(false);
-            await act('end');
-          }}
-          okText={intl.formatMessage(messages.end)}
-          okButtonType="danger"
-        >
-          {intl.formatMessage(messages.endBody)}
-        </Modal>
-      </Transition>
 
       <div className="space-y-2 mt-4">
         {problem && <Alert type="error" title={problem} />}
@@ -283,7 +256,7 @@ const JobDetail = () => {
                 >
                   {done ? <CheckIcon className="h-4 w-4" /> : i + 1}
                 </span>
-                <span className="mt-2 text-xs font-semibold text-gray-200 sm:text-sm">
+                <span className="mt-2 text-[0.625rem] leading-4 font-semibold text-gray-200 min-[25rem]:text-[0.6875rem] sm:text-sm">
                   {intl.formatMessage(step, {
                     app: appName(data.series?.kind ?? 'series'),
                   })}
@@ -334,6 +307,17 @@ const JobDetail = () => {
                 thick
                 done={data.status === 'done'}
               />
+              {data.status === 'downloading' &&
+                data.stage === 'Waiting for peers' && (
+                  <p className="mt-2 text-sm text-gray-400">
+                    {intl.formatMessage(messages.noPeers)}{' '}
+                    {data.stallHours
+                      ? intl.formatMessage(messages.givesUp, {
+                          hours: data.stallHours,
+                        })
+                      : intl.formatMessage(messages.cancelIt)}
+                  </p>
+                )}
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {(
@@ -345,7 +329,7 @@ const JobDetail = () => {
                       : count('imported'),
                   ],
                   [messages.replaced, data.replaced],
-                  [messages.waiting, count('waiting') + count('importing')],
+                  [toCome, count('waiting') + count('importing')],
                   [messages.failedCount, count('failed')],
                 ] as const
               ).map(([label, value]) => (
@@ -372,10 +356,10 @@ const JobDetail = () => {
                     key={file.index}
                     className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-xs"
                   >
-                    <span className="w-28 font-mono whitespace-nowrap text-gray-300">
+                    <span className="font-mono whitespace-nowrap text-gray-300 max-sm:flex-1 sm:w-28">
                       {episodeLabel(file) || '—'}
                     </span>
-                    <span className="min-w-0 flex-1 break-all text-gray-400">
+                    <span className="min-w-0 break-all text-gray-400 max-sm:order-last max-sm:basis-full sm:flex-1">
                       {file.name}
                     </span>
                     <span className="whitespace-nowrap text-gray-500">
@@ -384,10 +368,14 @@ const JobDetail = () => {
                     <span
                       className={`rounded-sm px-2 py-0.5 ${STATE_STYLE[file.state]}`}
                     >
-                      {intl.formatMessage(messages[`state_${file.state}`])}
+                      {intl.formatMessage(
+                        file.state === 'waiting'
+                          ? toCome
+                          : messages[`state_${file.state}`]
+                      )}
                     </span>
                     {file.note && (
-                      <span className="basis-full pl-[7.75rem] text-gray-500">
+                      <span className="basis-full text-gray-500 max-sm:order-last sm:pl-[7.75rem]">
                         {file.note}
                       </span>
                     )}

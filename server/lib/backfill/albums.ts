@@ -102,22 +102,26 @@ export const mapTracks = (
   // give the disc.
   if (audio.length === tracks.length) {
     const discs = new Set(tracks.map((t) => t.mediumNumber ?? 1)).size;
-    for (const track of tracks) {
-      if (placed.has(track.id)) continue;
-      const numbers = [
-        track.absoluteTrackNumber,
-        Number(track.trackNumber) || undefined,
-      ].filter((n): n is number => !!n);
-      const file = audio.find((f) => {
-        if (used.has(f.index)) return false;
-        const at = fileNumber(f.path);
-        if (!at || !numbers.includes(at.track)) return false;
-        if (discs === 1) return true;
-        return at.disc !== undefined && at.disc === (track.mediumNumber ?? 1);
-      });
-      if (file) {
-        placed.set(track.id, file);
-        used.add(file.index);
+    // Every track by its number on the disc first: disc 2's track 1 can be
+    // the album's 11th, and "2-11" is not it.
+    for (const numberOf of [
+      (track: AlbumTrack) => Number(track.trackNumber),
+      (track: AlbumTrack) => track.absoluteTrackNumber,
+    ]) {
+      for (const track of tracks) {
+        const number = numberOf(track);
+        if (placed.has(track.id) || !number) continue;
+        const file = audio.find((f) => {
+          if (used.has(f.index)) return false;
+          const at = fileNumber(f.path);
+          if (at?.track !== number) return false;
+          if (discs === 1) return true;
+          return at.disc !== undefined && at.disc === (track.mediumNumber ?? 1);
+        });
+        if (file) {
+          placed.set(track.id, file);
+          used.add(file.index);
+        }
       }
     }
   }

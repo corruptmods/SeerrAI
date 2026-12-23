@@ -1,5 +1,6 @@
 import { MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import MusicAlbum from '@server/entity/MusicAlbum';
 import { applyLidarr } from '@server/lib/music/availability';
 import type { IndexAlbum, LidarrIndex } from '@server/lib/music/matcher';
@@ -31,6 +32,10 @@ const indexOf = (albums: Partial<IndexAlbum>[]): LidarrIndex => {
   return {
     allAlbums: () => full,
     album: (mbid?: string | null) => full.find((a) => a.mbid === mbid),
+    loadedAlbumsOf: (serverId: number, artistMbid: string) =>
+      full.filter(
+        (a) => a.serverId === serverId && a.artistMbid === artistMbid
+      ),
   } as unknown as LidarrIndex;
 };
 
@@ -72,5 +77,40 @@ describe('an album Lidarr has more of', () => {
     );
     assert.deepEqual(await addedAt(IDS.otherAlbum), before);
     assert.deepEqual(await addedAt(IDS.album), before);
+  });
+});
+
+describe('an album on two Lidarrs', () => {
+  it('keeps its id on the one its artist is on', async () => {
+    await seedMusicFixtures();
+    await getRepository(Media).update(
+      { foreignId: IDS.artist },
+      { serviceId: 0 }
+    );
+    // The first in the index is the one with more of it.
+    await applyLidarr(
+      indexOf([
+        {
+          serverId: 1,
+          id: 500,
+          mbid: IDS.otherAlbum,
+          trackCount: 12,
+          trackFileCount: 9,
+        },
+        {
+          serverId: 0,
+          id: 72,
+          mbid: IDS.otherAlbum,
+          trackCount: 12,
+          trackFileCount: 0,
+        },
+      ]),
+      { decide: false }
+    );
+    const row = await getRepository(MusicAlbum).findOneByOrFail({
+      mbId: IDS.otherAlbum,
+    });
+    assert.equal(row.lidarrAlbumId, 72);
+    assert.equal(row.trackFileCount, 9);
   });
 });

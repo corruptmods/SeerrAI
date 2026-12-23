@@ -6,6 +6,7 @@ import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
@@ -109,10 +110,6 @@ const ImportListModal = ({
   const [alsoRequest, setAlsoRequest] = useState(listRequests);
   const [error, setError] = useState<string | null>(null);
 
-  const describe = (e: unknown) =>
-    (axios.isAxiosError(e) && e.response?.data?.message) ||
-    (e instanceof Error ? e.message : String(e));
-
   /** What went wrong with Trakt, in the reader's language. */
   const traktProblem = (e: unknown): string => {
     const problem = axios.isAxiosError(e)
@@ -129,7 +126,7 @@ const ImportListModal = ({
     };
     return problem && known[problem]
       ? intl.formatMessage(messages[known[problem]])
-      : describe(e);
+      : detailOf(e);
   };
 
   /** Trakt titles carry TMDB ids, so each is looked up in batches, not searched. */
@@ -204,7 +201,7 @@ const ImportListModal = ({
       try {
         await importTrakt(lines[0]);
       } catch (e) {
-        setError(describe(e));
+        setError(detailOf(e));
       } finally {
         setBusy(false);
       }
@@ -236,7 +233,7 @@ const ImportListModal = ({
 
       showResults(collected, wasTruncated, false);
     } catch (e) {
-      setError(describe(e));
+      setError(detailOf(e));
     } finally {
       setBusy(false);
     }
@@ -269,7 +266,7 @@ const ImportListModal = ({
         [index]: candidates.length ? 0 : -1,
       }));
     } catch (e) {
-      setError(describe(e));
+      setError(detailOf(e));
     } finally {
       setBusy(false);
     }
@@ -318,7 +315,7 @@ const ImportListModal = ({
       onImported();
       onClose();
     } catch (e) {
-      setError(describe(e));
+      setError(detailOf(e));
       setBusy(false);
     }
   };

@@ -1,8 +1,10 @@
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
-import useTitleBatch from '@app/hooks/useTitleBatch';
+import { sentCard } from '@app/hooks/useCardTitle';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
 import type { VideoMediaType } from '@server/constants/media';
 import type { MediaResultsResponse } from '@server/interfaces/api/mediaInterfaces';
 import { useIntl } from 'react-intl';
@@ -16,19 +18,20 @@ const RecentlyAddedSlider = () => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { data: media, error: mediaError } = useSWR<MediaResultsResponse>(
-    '/api/v1/media?filter=allavailable&take=20&sort=mediaAdded',
+    RECENTLY_ADDED_URL,
     { revalidateOnMount: true }
   );
-  // One request for the row's titles, so the cards open with their posters.
-  const titlesReady = useTitleBatch(media?.results);
 
-  if (
-    (media && !media.results.length && !mediaError) ||
-    !hasPermission([Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW], {
-      type: 'or',
-    })
-  ) {
-    return null;
+  const allowed = hasPermission(
+    [Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW],
+    { type: 'or' }
+  );
+  const { hidden, slot } = useEmptyRow(
+    'media',
+    !allowed || (media && !media.results.length && !mediaError)
+  );
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   return (
@@ -40,9 +43,9 @@ const RecentlyAddedSlider = () => {
       </div>
       <Slider
         sliderKey="media"
-        isLoading={!media || !titlesReady}
-        // Cards mount once their titles are in, so they don't each read them.
-        items={(titlesReady ? (media?.results ?? []) : []).map((item) => (
+        isLoading={!media}
+        // Their titles came with them, so the cards open with their posters.
+        items={(media?.results ?? []).map((item) => (
           <TmdbTitleCard
             key={`media-slider-item-${item.id}`}
             id={item.id}
@@ -50,6 +53,7 @@ const RecentlyAddedSlider = () => {
             tvdbId={item.tvdbId}
             // /media returns music only when asked, so this is video only.
             type={item.mediaType as VideoMediaType}
+            sent={sentCard(media?.titles, item)}
           />
         ))}
       />

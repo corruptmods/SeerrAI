@@ -6,11 +6,14 @@ import { CardListSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestItem from '@app/components/RequestList/RequestItem';
+import { sentCard } from '@app/hooks/useCardTitle';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useFeature from '@app/hooks/useFeature';
 import useRequestEtas from '@app/hooks/useRequestEtas';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import {
@@ -116,7 +119,7 @@ const RequestList = () => {
 
   const { data: userData } = useSWR<{
     results: { id: number; displayName: string }[];
-  }>(canFilterByUser ? '/api/v1/user?take=100&sort=displayname' : null);
+  }>(canFilterByUser ? '/api/v1/user?take=1000&sort=displayname' : null);
 
   useEffect(() => {
     const words = searchText.trim();
@@ -134,7 +137,7 @@ const RequestList = () => {
     error,
     mutate: revalidate,
   } = useSWR<RequestResultsResponse>(
-    `/api/v1/request?take=${currentPageSize}&skip=${
+    `/api/v1/request?titles=true&take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&filter=${encodeURIComponent(
       currentFilters.join(',') || 'all'
@@ -147,7 +150,7 @@ const RequestList = () => {
             canFilterByUser && currentRequestedBy.length
             ? `&requestedBy=${encodeURIComponent(currentRequestedBy.join(','))}`
             : ''
-    }${search ? `&search=${encodeURIComponent(search)}` : ''}`,
+    }${search ? `&search=${encodeURIExtraParams(search)}` : ''}`,
     // Keep the list (and the box's focus) while the next search loads.
     { keepPreviousData: true }
   );
@@ -254,7 +257,7 @@ const RequestList = () => {
   }
 
   if (!data) {
-    return <CardListSkeleton />;
+    return <ErrorPage statusCode={500} />;
   }
 
   const hasNextPage = data.pageInfo.pages > pageIndex + 1;
@@ -456,6 +459,7 @@ const RequestList = () => {
         return (
           <div className="list-row py-2" key={`request-list-${request.id}`}>
             <RequestItem
+              sent={sentCard(data.titles, request.media)}
               eta={etaFor(request.id)}
               backfill={backfill?.find(
                 (b) =>
@@ -489,6 +493,7 @@ const RequestList = () => {
                   setCurrentFilters([]);
                   setCurrentMediaTypes([]);
                   setCurrentRequestedBy([]);
+                  resetPage();
                 }}
               >
                 {intl.formatMessage(messages.showallrequests)}

@@ -277,6 +277,7 @@ const ListView = ({
                   tmdbId={title.tmdbId}
                   type={title.mediaType}
                   isAddedToWatchlist={true}
+                  sent={title.card ?? undefined}
                   canExpand
                   mutateParent={mutateParent}
                 />,
@@ -387,7 +388,8 @@ const ListView = ({
         {isLoading &&
           !isReachingEnd &&
           !filtering &&
-          [...Array(20)].map((_item, i) => (
+          // Enough for a large screen before anything is in.
+          [...Array(items?.length ? 20 : 40)].map((_item, i) => (
             <li key={`placeholder-${i}`}>
               <TitleCard.Placeholder canExpand />
             </li>

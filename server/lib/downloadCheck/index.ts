@@ -11,6 +11,7 @@ import type {
 } from '@server/entity/DownloadCheck';
 import DownloadCheck from '@server/entity/DownloadCheck';
 import { episodeTitled, titleFits } from '@server/lib/agent/numbering';
+import { isBeingReplaced } from '@server/lib/autofix/replacing';
 import backfill from '@server/lib/backfill/engine';
 import type {
   CheckServer,
@@ -360,6 +361,13 @@ class DownloadCheckEngine {
         },
       });
       if (row) {
+        // Back in the queue: Sonarr or Radarr had lost sight of it, while it
+        // or its download client restarted.
+        if (row.status === 'gone') {
+          row.status = row.action === 'review' ? 'waiting' : 'would';
+          row.updatedAt = new Date();
+          await getRepository(DownloadCheck).save(row);
+        }
         // Found under Report only and now on: act if it still applies.
         if (row.status === 'would' && mode === 'on') {
           await carryOut(row, grab);
@@ -523,7 +531,14 @@ class DownloadCheckEngine {
       const ranks = await pass.ranks(facts.qualityProfileId);
       const offered = { quality, customFormatScore: grab.customFormatScore };
       if (server.app === 'sonarr') {
-        if (grab.episodes.length && grab.episodes.every((e) => e.hasFile)) {
+        if (
+          grab.episodes.length &&
+          grab.episodes.every((e) => e.hasFile) &&
+          // Chosen to replace those files, whatever its quality.
+          !grab.episodes.some((e) =>
+            isBeingReplaced(grab.itemId, e.seasonNumber)
+          )
+        ) {
           const files = await pass.files(grab.itemId);
           const all = await pass.episodes(grab.itemId);
           const filed = new Set(grab.episodes.map((e) => e.id));

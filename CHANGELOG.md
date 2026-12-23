@@ -2,6 +2,75 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## 2026.12.23 (23 December 2026)
+
+### Added
+
+- **Catch New Episodes** (Settings → Backfill, off to start): when a new episode airs, Seerr asks Sonarr to search for it. If Sonarr refuses what it finds, or nothing has arrived after 12 hours, the AI fetches it. Sonarr's own picks are grabbed by Sonarr; when nothing is out yet, it looks again at 3 and 6 hours. It covers requested shows, all monitored shows or only shows you tick, and each show's page has a **Catch new episodes** box to turn it on or off for that show (off always wins), with a line for each episode it's following. A name the AI finds an episode under is added to the show's search names. The timing can be changed under Advanced.
+
+### Changed
+
+- **The home page has a new look:** a big trending title at the top, with Request and Details, that fades to the next every few seconds, with a small timer, and can be swiped; the days left and Keep on each title in Deleting Soon; a progress bar on requests that are downloading; and slimmer genre, studio and network rows. Every row is still there.
+- **Customize this page**, at the bottom of the home page, replaces the pencil: a list of the rows with a switch each, for your own page. The big title can be switched off there too, and it stays still for anyone whose device asks for less motion. Admins arrange the page for everyone in the same list.
+- **Series and movie pages have a new look:** the main buttons in view and the others, named, in a ⋯ menu; each season shows how much of it you have, such as "12 of 24", "5 missing" or "3 to come", with Request on those you haven't asked for; and a shorter side panel, with the rest under "Show more details". On a phone the buttons take two even rows.
+- **Settings have a new look:** every page is now made of short cards and rows, the pages are grouped in a menu at the side, and what is seldom changed sits in rows that open. Nothing was removed.
+- **Settings → Services** lists what is connected, with whether each one answers, and what can still be added. Settings → Notifications and Media Servers do the same.
+- **Permissions** have levels: Can request, Trusted, Manager and Admin. Pick one, then change any single permission below it, in a table for requesting and short lists for the rest.
+- **The Users list** shows each person's level, requests and sign-in on one row, and works on a phone.
+- **Settings → Jobs & Cache** groups the jobs with when each runs next. All service answers can be cleared at once, and the cached images too.
+- **Settings → Backfill** says which field is wrong and what it accepts.
+- **Slow Radarr or Sonarr:** a request no longer fails because Radarr or Sonarr took too long to answer. Seerr AI checks whether the title was added after all, and otherwise tries again after 15 seconds, 1 minute and 3 minutes, also after a restart. It fails at once only when the server says no, and the title's history says why. The same goes when TMDB does not answer while a request is being prepared, and the reason in a title's history now says what Radarr or Sonarr actually answered.
+- **Pages open faster, and nothing moves once they show.** The home page arrives with its rows in place, Deleting Soon included, and the first rows start loading straight away. Rows, requests, watchlists and profiles come with their posters instead of asking for each title. Movies, Series and the other lists read every page your screen shows together. An empty row never shows, not even while it loads, and neither does one you turned off. In the installed app, the launch logo stays a moment longer (at most 0.7 seconds) so the page behind it opens complete.
+- **Going back to a page shows it at once,** with its posters, instead of loading tiles again or showing grey cards, and no longer waits for a slow service, such as Plex's watchlist. The latest is asked for as you press the link, and the page opens with it; if the server is slow, what was there is shown until the answer is in. An installed app left open reads its rows again when you come back to it.
+- **Series and movie pages** open with the poster, title and backdrop from the card you pressed, and those of the titles on the home page have their large pictures ready beforehand.
+- **Less work for the database**, on PostgreSQL and SQLite: the home page needs about a quarter of the queries it did, and the other pages about half.
+- **Recent Requests** on the home page are all the same height, however long a title is.
+- **Backfill downloads** have a Cancel download button (it was "End backfill"), on their own page, in the Running list and on the title's page, which can also look for another release. "Remove and find another" on such a download now does look for one; before, it only removed it. The download's page says when nobody is sharing it, and reads properly on a phone.
+- **Notices**, such as the one to turn on notifications, wait for the next page you open instead of pushing the page down.
+- **Download details**, shown when you tap a downloading title, are easier to read: the time left beside the status, the explanation on its own line, and no empty bar for one that hasn't started.
+- Pages with many posters do less work: long lists no longer redraw every card when you scroll, and a card's request and blocklist windows are only set up when opened.
+- The admin agent no longer gives up for good on a download after three failed replacements in a day, or when its daily downloads run out: a day later, or once its downloads free up, it gets another round in the same conversation (2 later rounds a week).
+- How many failed downloads Backfill replaces for a title in a day (6), and how many the admin agent replaces (3), can now be set in Settings → Backfill → Advanced.
+- Clearing or deleting the admin agent's conversations no longer gives it a new day's worth of runs and downloads, and a go that ended because the AI account couldn't be used no longer counts as its one go on its own for a title.
+- When one Sonarr or Radarr server doesn't answer, the library sync carries on with the others instead of stopping. Nothing is reset while a server is unread.
+- **Quality presets:** the format that avoids upscaled releases also knows the tags AI upscalers use (AIUS, AIUP, AIUPS), and "upscaler", "re-graded", "uprez" and "AI enhanced" or "AI remastered" in a name, following TRaSH Guides.
+
+### Security
+
+- Three packages with security advisories are updated: parse5 and domutils, which read Seerr AI's own emails when styling them, and cron-parser, which reads the job schedules.
+
+### Fixed
+
+- The "No match found" box, when requesting a series, now closes with the Escape key.
+- **Settings pages:** a person's General page no longer counts as unsaved as soon as an admin opens it, jobs that aren't scheduled no longer say they ran decades ago, and the Metadata page has its own browser title.
+- **Requests:** those made without changing the profile, folder or tags follow later changes to the server's defaults and the title's anime setting. Editing a request's seasons keeps the folder a request manager picked. A series can't be requested twice by double-clicking, season limits count what's left, and a collection carries on when one film fails. With TheTVDB as the metadata source, seasons only it lists can be requested. Recent Requests updates right after a request.
+- **Availability:** series partly available keep their other seasons when availability is checked, and nothing is marked removed because Sonarr or a media server is down, briefly lists a show without seasons, or fails to open a title it still lists. An offline library keeps its titles for the full 7 days. With several Radarr or Sonarr servers, a title is linked to the server that has it.
+- **Backfill** no longer skips films and episodes whose own name contains a word like "Menu", "Extras" or "Bonus", finds titles with very short names, and places anime numbered within a season, files holding two episodes and multi-disc albums correctly. It reads NZB files with special letters in their names, recognises .mov and .webm, and imports Usenet downloads when Sonarr or Radarr runs on Windows. The approval window counts only the files you'd take.
+- **Admin agent:** it treats a season pack as one download, says which other episodes a file holds before deleting it, and Auto-fix never replaces a file with one from a blocked group. A quality profile change can be undone when one of the profiles was deleted since.
+- **Music:** names in Japanese, Korean or Hindi, or made only of symbols, are matched correctly; an album whose title is part of its artist's name no longer gets another album; and an artist or album on more than one Lidarr is found on each. Taking an album off a request keeps it while someone's song request needs it. Going back to a music list returns to where you were.
+- **Downloads:** paused NZBGet downloads show their real progress, SABnzbd and NZBGet downloads are no longer taken for missing as they finish, and Deluge's show again by themselves after it restarts.
+- **Notifications:** long issue text no longer stops Discord, Slack and Telegram, Slack and Telegram arrive without a poster that can't be fetched, Gotify sends without a saved priority, and shared list activity and Plex sign-in reminders are sent by email. Telegram's Approve and Decline buttons say when something went wrong. The Discord bot reconnects by itself.
+- **AI Search** keeps the titles it can read when the model gets one wrong, and says when TMDB didn't answer. When a bulk request stops partway, it says what was requested.
+- **Settings:** unsaved choices in Quality, Backfill and Discord Bot no longer disappear when the page refreshes, pages that can't load say so, and failed saves of Radarr and Sonarr servers show an error. Import Silo Users opens again. Testing a server fills in its URL Base the first time. A job schedule that can't be read is refused and the job keeps its old one. Settings are no longer reset when settings.json can't be read at startup.
+- **Blocklist:** Process Blocklisted Tags no longer undoes changes made while it runs, and keeps a title's requests and issues when no tag matches it any more.
+- **Searching** people, requests, the blocklist, logs, keywords and studios works with spaces, apostrophes, brackets and other symbols.
+- **Pages:** going back to a long list returns to the right place, a click outside a window closes it once, a person's page shows a film and a series that share a TMDB number, and lists and settings that can't be loaded say so instead of loading for ever. An expired password link says it has expired.
+- **Health** lists every quality profile change and unreadable secret, and doesn't tell you twice about the same problem.
+- **Emby as the main media server:** Seerr AI could fail to start after its first restart, asking for a Jellyfin API key.
+- **Requests for single episodes** complete once those episodes are here, instead of waiting for the whole season, and the season's other episodes (or all of it) can be requested meanwhile. For a series Sonarr didn't have yet, only the episodes asked for are searched for and monitored; before, Sonarr could take the whole season.
+- A series request approved after one of its seasons arrived no longer waits for that season to arrive again. Declining a request for a film that's here no longer marks the film as missing. "Do not search" on the default Sonarr is respected for requests that name no server, and removing such a request stops Sonarr monitoring what nobody else asked for.
+- Films and series are sent to Radarr and Sonarr only once their approval is saved, so one that fails at once shows as failed.
+- **After an import,** the recently added scan stops as soon as your media server lists the title. With the same Sonarr or Radarr added twice, or a series in 4K, it ran four times over every time, and the title could show as being added for up to 30 minutes.
+- **Backfill:** a file Sonarr, Radarr or Lidarr got while a pack was downloading is no longer imported over it, and shows as **Already there**. A title no longer stays on **Downloading** or **Searching** with nothing going on, one that's ignored stays ignored, and a scan carries on when one server can't be read.
+- **Season replacement:** Download Check no longer removes the downloads Auto-fix chose to replace a season with, and takes up again a download that only left the queue while Sonarr or Radarr restarted.
+- **Songs:** a song deleted since can be requested and fetched again, and MusicBrainz not answering no longer fails a song that another album has. Retrying a failed playlist song tells the playlist's owner how it ended.
+- **Notifications:** with Telegram, Pushover, Pushbullet and email, one recipient that can't be reached no longer keeps the others from being told. A Leaving Soon notice is sent later when TMDB doesn't answer, instead of never.
+- **Discover:** a region chosen for discovery is used again on the home page and lists (they went by the streaming region), "All Regions" shows release dates for the server's region, and a search row for something with & or # in it works.
+- The watchlist button on a film changes only when the change was saved.
+- **Settings → Plex:** an address that doesn't answer is no longer kept in use after the save fails.
+- Jellyfin and Emby series that only have a TVDB ID are found when TheTVDB is the metadata source.
+- **Users** can be searched and sorted by their Silo name.
+
 ## 2026.12.18 (18 December 2026)
 
 ### Changed

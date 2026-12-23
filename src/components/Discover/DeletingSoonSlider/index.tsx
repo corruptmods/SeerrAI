@@ -1,7 +1,8 @@
 import DeletionReview from '@app/components/Ai/DeletionReview';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
-import useDeletingSoon from '@app/hooks/useDeletingSoon';
+import { sentCard } from '@app/hooks/useCardTitle';
+import { useDeletingRow } from '@app/hooks/useDeletingSoon';
 import defineMessages from '@app/utils/defineMessages';
 import { useIntl } from 'react-intl';
 
@@ -15,7 +16,7 @@ const messages = defineMessages('components.Discover.DeletingSoonSlider', {
  */
 const DeletingSoonSlider = () => {
   const intl = useIntl();
-  const { rowItems: items } = useDeletingSoon();
+  const { items, titles, titlesComing } = useDeletingRow();
 
   if (items.length === 0) {
     return null;
@@ -32,6 +33,7 @@ const DeletingSoonSlider = () => {
       <Slider
         sliderKey="deleting-soon"
         isLoading={false}
+        // Their titles came with them, so the cards open with their posters.
         items={items.map((item) => (
           <TmdbTitleCard
             key={`deleting-soon-${item.mediaType}-${item.tmdbId}`}
@@ -40,6 +42,9 @@ const DeletingSoonSlider = () => {
             id={item.mediaId ?? 0}
             tmdbId={item.tmdbId}
             type={item.mediaType as 'movie' | 'tv'}
+            deletingSoon
+            sent={sentCard(titles, item)}
+            coming={titlesComing}
           />
         ))}
       />

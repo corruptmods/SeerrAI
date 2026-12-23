@@ -13,6 +13,7 @@ import {
   groupSongs,
   normalizeTitle,
   splitTitle,
+  takeWords,
 } from '@server/lib/music/songs';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -120,12 +121,12 @@ const keep = async (key: string, data: unknown): Promise<void> => {
 
 // ---- matching ---------------------------------------------------------------
 
-/** Normalises a name for comparison, ignoring punctuation. */
+/**
+ * Normalises a name for comparison, ignoring punctuation unless it's all
+ * there is ("!!!", "+/-").
+ */
 export const plainName = (name: string): string =>
-  normalizeTitle(name)
-    .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+  takeWords(name) || normalizeTitle(name);
 
 /** Strips credit brackets: "Song (feat. B)" and "Song (duet with B)". */
 export const chartSongTitle = (name: string): string =>
@@ -373,7 +374,14 @@ const fill = (
         });
       }
     }
-  })().finally(() => filling.delete(country));
+  })()
+    .catch((e) => {
+      logger.warn('Could not match the charts to MusicBrainz', {
+        label: LABEL,
+        errorMessage: e instanceof Error ? e.message : String(e),
+      });
+    })
+    .finally(() => filling.delete(country));
   filling.set(country, work);
 };
 

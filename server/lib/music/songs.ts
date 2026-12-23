@@ -127,7 +127,10 @@ export const normalizeTitle = (title: string): string =>
     .replace(/[‐‑‒–—]/g, '-')
     .toLowerCase()
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    // Whole letters again where NFD split more than accents (Korean,
+    // Japanese), or a search for them finds nothing.
+    .normalize('NFC');
 
 /**
  * Regex source for words marking a different take (live, acoustic, remix,
@@ -144,7 +147,7 @@ const OTHER_TAKES = new RegExp(String.raw`\b(?:${OTHER_TAKE_WORDS})\b`, 'g');
 export const takeWords = (text: string): string =>
   normalizeTitle(text)
     .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 
 /**

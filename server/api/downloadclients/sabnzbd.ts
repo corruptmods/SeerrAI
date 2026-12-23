@@ -48,9 +48,6 @@ interface Answer {
 
 const MB = 1024 * 1024;
 
-/** A SABnzbd job as Backfill follows it. */
-export type SabJob = UsenetJob;
-
 /** Parses SABnzbd's "time left": H:MM:SS, prefixed by days when long. */
 export const sabSecondsLeft = (timeleft?: string): number | undefined => {
   if (!timeleft) {
@@ -171,13 +168,11 @@ class SabnzbdAPI implements UsenetClient {
   }
 
   /** The job's place and status; undefined if gone. */
-  public async getJob(nzoId: string): Promise<SabJob | undefined> {
+  public async getJob(nzoId: string): Promise<UsenetJob | undefined> {
     // Read the whole queue: whether the speed is this job's depends on what
-    // else is downloading.
-    const [queue, history] = await Promise.all([
-      this.call({ mode: 'queue' }),
-      this.call({ mode: 'history', nzo_ids: nzoId }),
-    ]);
+    // else is downloading. History comes after: read together, a job
+    // finishing between the two answers would be in neither.
+    const queue = await this.call({ mode: 'queue' });
     const slots = queue.queue?.slots ?? [];
     const queued = slots.find((slot) => slot.nzo_id === nzoId);
     if (queued) {
@@ -200,6 +195,7 @@ class SabnzbdAPI implements UsenetClient {
             : undefined,
       };
     }
+    const history = await this.call({ mode: 'history', nzo_ids: nzoId });
     const done = (history.history?.slots ?? []).find(
       (slot) => slot.nzo_id === nzoId
     );
@@ -269,10 +265,9 @@ class SabnzbdAPI implements UsenetClient {
       return found;
     }
     const nzoIds = mine.join(',');
-    const [queue, history] = await Promise.all([
-      this.call({ mode: 'queue', nzo_ids: nzoIds }),
-      this.call({ mode: 'history', nzo_ids: nzoIds }),
-    ]);
+    // In this order, as in getJob.
+    const queue = await this.call({ mode: 'queue', nzo_ids: nzoIds });
+    const history = await this.call({ mode: 'history', nzo_ids: nzoIds });
     const allPaused = queue.queue?.paused === true;
     for (const slot of history.history?.slots ?? []) {
       found.set(slot.nzo_id.toLowerCase(), sabHistoryDownload(slot));

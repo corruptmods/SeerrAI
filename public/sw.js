@@ -30,17 +30,9 @@ const PRECACHE_CONCURRENCY = 3;
  * empties it whatever the answer.
  */
 const SESSION_CHANGES =
-  /^\/api\/v1\/auth\/(local|plex|jellyfin|jellyfin\/quickconnect\/authenticate|passkey\/login|logout|oidc\/[^/]+\/(sign-in|link|callback))$/;
+  /^\/api\/v1\/auth\/(local|plex|jellyfin|jellyfin\/quickconnect\/authenticate|passkey\/login|silo|silo\/device\/check|logout|oidc\/[^/]+\/(sign-in|link|callback))$/;
 
-/**
- * The user's music requests, which a playlist import adds to in the
- * background. Rows derived from it change little and are cached like the rest.
- */
-const OWN_MUSIC_REQUESTS = /^\/api\/v1\/discover\/music\/your-requests$/;
-/** Wait for the server before showing the stored copy. */
-const OWN_MUSIC_WAIT_MS = 3000;
-
-/** Changes that make cached Discover rows stale. */
+/** Changes after which a kept Discover row would be wrong, even offline. */
 const DISCOVER_CHANGES =
   /^\/api\/v1\/(request|media|blocklist|watchlist)(\/|$)/;
 
@@ -308,97 +300,41 @@ const readsAsJson = async (response) => {
 };
 
 /**
- * Serve from cache and refresh in the background; network when nothing is
- * cached. `fetchResponse` reuses a preload response to save a request.
+ * The server's answer, kept in case it can't be reached next time; only then
+ * is the kept copy shown. A page never opens with rows that are out of date,
+ * or that change once the new ones arrive.
  */
-const staleWhileRevalidate = async (
-  request,
-  cacheName,
-  maxEntries,
-  fetchResponse,
-  keepAlive
-) => {
+const networkFirst = async (request, cacheName, maxEntries) => {
   const cache = await caches.open(cacheName);
-  let cached = await cache.match(request);
-
-  if (cached && !(await readsAsJson(cached))) {
-    await cache.delete(request).catch(() => undefined);
-    cached = undefined;
-  }
-
-  const refresh = (async () => {
-    try {
-      // The preload promise resolves to undefined when preload is unavailable.
-      let response = fetchResponse ? await fetchResponse : undefined;
-
-      if (!response) {
-        response = await fetchWithTimeout(request);
-      }
-
-      if (
-        response &&
-        response.ok &&
-        response.type !== 'opaqueredirect' &&
-        (await readsAsJson(response))
-      ) {
-        await cache.put(request, response.clone());
-
-        if (maxEntries) {
-          trimCache(cacheName, maxEntries);
-        }
-      }
-
-      return response;
-    } catch {
-      return undefined;
-    }
-  })();
-
-  // The worker can stop once a response is returned; keep it alive or the
-  // refresh never writes and the stale copy is served forever.
-  if (keepAlive) {
-    keepAlive(refresh);
-  }
-
-  if (cached) {
-    return cached;
-  }
-
-  const fresh = await refresh;
-
-  if (fresh) {
-    return fresh;
-  }
-
-  throw new Error('No cached or network response available');
-};
-
-/**
- * Network first, stored copy only on timeout. For rows that change without
- * the page acting, such as music requests added by a playlist import.
- */
-const networkFirst = async (request, cacheName, maxEntries, timeoutMs) => {
-  const cache = await caches.open(cacheName);
-  try {
-    const response = await fetchWithTimeout(request, timeoutMs);
-    if (
-      response.ok &&
-      response.type !== 'opaqueredirect' &&
-      (await readsAsJson(response))
-    ) {
-      await cache.put(request, response.clone());
-      if (maxEntries) {
-        trimCache(cacheName, maxEntries);
-      }
-    }
-    return response;
-  } catch (e) {
+  const kept = async () => {
     const cached = await cache.match(request);
-    if (cached && (await readsAsJson(cached))) {
+    return cached && (await readsAsJson(cached)) ? cached : undefined;
+  };
+
+  let response;
+  try {
+    response = await fetchWithTimeout(request);
+  } catch (e) {
+    const cached = await kept();
+    if (cached) {
       return cached;
     }
     throw e;
   }
+  if (response.status >= 500) {
+    return (await kept()) ?? response;
+  }
+  if (
+    response.ok &&
+    response.type !== 'opaqueredirect' &&
+    (await readsAsJson(response))
+  ) {
+    await cache.put(request, response.clone());
+    if (maxEntries) {
+      trimCache(cacheName, maxEntries);
+    }
+  }
+  return response;
 };
 
 /**
@@ -561,20 +497,6 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
-    // Music requests change server-side (playlist import) with no page call to
-    // empty the cache: network first, stored copy when slow or offline.
-    if (OWN_MUSIC_REQUESTS.test(url.pathname)) {
-      event.respondWith(
-        networkFirst(
-          request,
-          DISCOVER_CACHE,
-          DISCOVER_CACHE_MAX_ENTRIES,
-          OWN_MUSIC_WAIT_MS
-        )
-      );
-      return;
-    }
-
     // Watchlist is per user (a URL-keyed copy would leak across users).
     // search-text batches change as the page loads and can be slow: caching
     // evicts real rows and the timeout would cut them off. Both skip the cache.
@@ -584,13 +506,7 @@ self.addEventListener('fetch', (event) => {
       url.pathname !== '/api/v1/discover/search-text'
     ) {
       event.respondWith(
-        staleWhileRevalidate(
-          request,
-          DISCOVER_CACHE,
-          DISCOVER_CACHE_MAX_ENTRIES,
-          undefined,
-          (promise) => event.waitUntil(promise)
-        )
+        networkFirst(request, DISCOVER_CACHE, DISCOVER_CACHE_MAX_ENTRIES)
       );
       return;
     }

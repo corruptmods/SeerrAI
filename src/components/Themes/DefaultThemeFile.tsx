@@ -38,7 +38,7 @@ const DefaultThemeFile = () => {
           {intl.formatMessage(messages.themeFileTip)}
         </span>
       </span>
-      <div className="form-input-area flex flex-col items-start gap-3">
+      <div className="form-input-area flex flex-col items-start gap-3 sm:items-end">
         {theme && (
           <p className="text-sm text-strong">
             {theme.author
@@ -54,7 +54,7 @@ const DefaultThemeFile = () => {
             )}
           </p>
         )}
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-3 sm:justify-end">
           <ImportThemeButton
             base={appearanceFromDefaults(values)}
             onApply={(file) => setValues(appearanceWithThemeFile(values, file))}

@@ -3,6 +3,8 @@ import ImageFader from '@app/components/Common/ImageFader';
 import PageTitle from '@app/components/Common/PageTitle';
 import LanguagePicker from '@app/components/Layout/LanguagePicker';
 import { StackedLogo } from '@app/components/Layout/Sidebar/BrandLogo';
+import useToasts from '@app/hooks/useToasts';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowLeftIcon, EnvelopeIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
@@ -26,6 +28,7 @@ const messages = defineMessages('components.ResetPassword', {
 
 const ResetPassword = () => {
   const intl = useIntl();
+  const { addToast } = useToasts();
   const [hasSubmitted, setSubmitted] = useState(false);
 
   const ResetSchema = Yup.object().shape({
@@ -99,7 +102,12 @@ const ResetPassword = () => {
                     // Rate limited: links already sent still work.
                     if (axios.isAxiosError(e) && e.response?.status === 429) {
                       setSubmitted(true);
+                      return;
                     }
+                    addToast(intl.formatMessage(globalMessages.error), {
+                      appearance: 'error',
+                      autoDismiss: true,
+                    });
                   }
                 }}
               >

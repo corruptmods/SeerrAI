@@ -13,12 +13,7 @@ import {
   releaseGroup,
   releaseTags,
 } from '@server/lib/backfill/naming';
-import {
-  nzbWith,
-  packingOf,
-  parseNzb,
-  readNzb,
-} from '@server/lib/backfill/nzb';
+import { nzbWith, packingOf, readNzb } from '@server/lib/backfill/nzb';
 import type { PlanEntry } from '@server/lib/backfill/plan';
 import {
   decide,
@@ -211,6 +206,28 @@ describe('Backfill: reading names', () => {
     assert.ok(!isExtra('[Tengu] Kitsuraga - S05E17 (202).mkv'));
   });
 
+  it('does not take a title’s own name, or an episode’s, for an extra', () => {
+    const film = 'Harbour.Menu.2024.1080p-GRP/Harbour.Menu.2024.1080p-GRP.mkv';
+    assert.ok(!isExtra(film, ['Harbour Menu']));
+    assert.ok(isExtra('Harbour Menu (2024)/Trailer.mkv', ['Harbour Menu']));
+    assert.ok(isExtra('Lantern Song/Extras/Making of.mkv', ['Lantern Song']));
+    const episode = 'Lantern Song/Lantern Song - S01E04 - Bonus Round.mkv';
+    assert.ok(!isExtra(episode, ['Lantern Song'], ['Bonus Round']));
+    // An episode's title says nothing of a folder.
+    assert.ok(isExtra('Lantern Song/Extras/Take 2.mkv', [], ['Extras']));
+    // Whole words only, and a name of no letters at all changes nothing.
+    assert.ok(isExtra('Ra/trailer.mkv', ['Ra']));
+    assert.ok(isExtra('trailer.mkv', ['???']));
+  });
+
+  it('looks for a very short name only at the front of a release', () => {
+    assert.ok(mentionsShow('Ox.2009.1080p.BluRay.x264-GRP', ['Ox']));
+    assert.ok(mentionsShow('[Group] Ox (2009) [1080p]', ['Ox']));
+    assert.ok(!mentionsShow('Oxbow.Lights.2009.1080p', ['Ox']));
+    assert.ok(!mentionsShow('Static.Garden.Ox.S01', ['Ox']));
+    assert.ok(!mentionsShow('Static Garden', ['???']));
+  });
+
   it('tells this show from one that only starts the same way', () => {
     const names = ['Kitsuraga', 'Kitsuraga (2002)'];
     assert.ok(sameShow('Kitsuraga', names));
@@ -243,6 +260,9 @@ const ben = (value: unknown): Buffer => {
     Buffer.from('e'),
   ]);
 };
+
+/** The files an NZB names. */
+const parseNzb = (data: string) => readNzb(data).files;
 
 describe('Backfill: torrents and NZBs', () => {
   it('lists a torrent’s files, folder first, and works out its hash', () => {
@@ -463,6 +483,24 @@ describe('Backfill: torrents and NZBs', () => {
       }),
       undefined
     );
+  });
+
+  it('reads every file after a letter whose lower case is longer', () => {
+    const file = (name: string) =>
+      `<file subject="&quot;${name}&quot;"><segment bytes="5">a@b</segment></file>`;
+    const nzb = `<nzb>${file(`${'İ'.repeat(40)}.mkv`)}${file('Lantern Song.mkv')}</nzb>`;
+    assert.deepEqual(readNzb(nzb).files[1], {
+      index: 1,
+      name: 'Lantern Song.mkv',
+      size: 5,
+    });
+  });
+
+  it('knows every kind of video a post can name', () => {
+    for (const name of ['Lantern Song.mov', 'Lantern Song.webm']) {
+      const files = [{ index: 0, name, size: 900 }];
+      assert.equal(packingOf({ files, unnamedBytes: 0 }), undefined);
+    }
   });
 
   it('keeps only the files asked for, and its head', () => {
@@ -1655,5 +1693,117 @@ describe('Backfill: the AI second opinion', () => {
     assert.equal(selectEntries(plan, 'all').length, 3);
     assert.equal(selectEntries(plan, 'all', false).length, 1);
     assert.equal(selectEntries(plan, 'missing', false).length, 1);
+  });
+});
+
+describe('Backfill: anime files numbered another way', () => {
+  const episode = (id: number, season: number, number: number) => ({
+    id,
+    seriesId: 5,
+    seasonNumber: season,
+    episodeNumber: number,
+    absoluteEpisodeNumber: (season - 1) * 12 + number,
+    hasFile: false,
+    monitored: true,
+    episodeFileId: 0,
+  });
+  // Two seasons of 12: ids 101 to 112, then 201 to 212.
+  const episodes: SonarrEpisode[] = [1, 2].flatMap((season) =>
+    Array.from({ length: 12 }, (_, i) =>
+      episode(season * 100 + i + 1, season, i + 1)
+    )
+  );
+  const byAbsolute = (from: number, to: number) =>
+    episodes.filter(
+      (e) => e.absoluteEpisodeNumber! >= from && e.absoluteEpisodeNumber! <= to
+    );
+  /** Reads names as Sonarr does; `alias` is what "S2 - 05" maps to. */
+  const context = (
+    alias: SonarrEpisode[] = [],
+    secondOpinion?: SeriesContext['secondOpinion']
+  ): SeriesContext => ({
+    series: {
+      id: 5,
+      title: 'Harbour Lights',
+      alternateTitles: [{ title: 'Harbour Lights S2', sceneSeasonNumber: 2 }],
+      year: 2020,
+      tvdbId: 5,
+      seriesType: 'anime',
+      qualityProfileId: 13,
+      path: '/anime/Harbour Lights',
+    },
+    episodes,
+    files: [],
+    profile: ANIME_1080P,
+    names: ['Harbour Lights', 'Harbour Lights S2'],
+    sonarr: {
+      parse: async (title: string): Promise<SonarrParseResult> => {
+        const show = { id: 5, title: 'Harbour Lights' };
+        const second = title.match(/Harbour Lights S2 - (\d+)/);
+        if (second) {
+          return {
+            title,
+            parsedEpisodeInfo: {
+              seriesTitle: 'Harbour Lights S2',
+              absoluteEpisodeNumbers: [Number(second[1])],
+            },
+            series: show,
+            episodes: alias,
+          };
+        }
+        const range = title.match(/Harbour Lights - (\d+)(?:-(\d+))? \[/);
+        const from = Number(range?.[1]);
+        return {
+          title,
+          parsedEpisodeInfo: {
+            seriesTitle: 'Harbour Lights',
+            quality: q(7, 'Bluray-1080p'),
+          },
+          series: show,
+          episodes: range ? byAbsolute(from, Number(range[2] ?? from)) : [],
+          customFormatScore: 700,
+        };
+      },
+    } as unknown as SeriesContext['sonarr'],
+    secondOpinion,
+  });
+  const judge = async (name: string, ctx: SeriesContext) =>
+    (
+      await judgePack(
+        [{ index: 0, path: `${name}.mkv`, size: 500e6 }],
+        '[Group] Harbour Lights [BD 1080p]',
+        ctx
+      )
+    ).plan[0];
+
+  it('counts the last of several episodes the same way as the first', async () => {
+    const plain = await judge('[Group] Harbour Lights - S02E01E02', context());
+    assert.deepEqual(plain.episodeIds, [201, 202]);
+    const bracketed = await judge(
+      '[Group] Harbour Lights - S05E07-E08 (19)',
+      context()
+    );
+    assert.deepEqual(bracketed.episodeIds, [207, 208]);
+  });
+
+  it('takes a number after a season’s own name as Sonarr does, not as the series’', async () => {
+    const name = '[Group] Harbour Lights S2 - 05';
+    const placed = await judge(name, context(byAbsolute(17, 17)));
+    assert.deepEqual(placed.episodeIds, [205]);
+    const unknown = await judge(name, context());
+    assert.equal(unknown.action, 'reject');
+    assert.match(unknown.reason ?? '', /^Numbered within season 2/);
+    // Numbered on from the first season: the number says enough.
+    const onward = await judge('[Group] Harbour Lights S2 - 17', context());
+    assert.deepEqual(onward.episodeIds, [205]);
+  });
+
+  it('takes a second opinion that a file holds two episodes', async () => {
+    const ctx = context([], async () => [
+      { index: 0, episodeIds: [203, 204], why: 'Both parts' },
+    ]);
+    const placed = await judge('[Group] Harbour Lights - Both Parts', ctx);
+    assert.deepEqual(placed.episodeIds, [203, 204]);
+    assert.equal(placed.matchedBy, 'ai');
   });
 });

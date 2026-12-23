@@ -20,7 +20,7 @@ import Media from '@server/entity/Media';
 import { MediaEvent, MediaEventType } from '@server/entity/MediaEvent';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
-import agent, { NoSuchRun, compact } from '@server/lib/agent';
+import agent, { NoSuchRun, compact, forgetDeleted } from '@server/lib/agent';
 import type { AgentNote } from '@server/lib/agent/notes';
 import { notesOf } from '@server/lib/agent/notes';
 import {
@@ -109,6 +109,7 @@ const ben = (value: unknown): Buffer => {
 };
 
 const MB = 1024 * 1024;
+const HOUR = 60 * 60 * 1000;
 const FOLDER = 'Wendle the Gentle Lantern (Complete collection in MP4 format)';
 const INFO = {
   name: FOLDER,
@@ -2351,6 +2352,39 @@ describe('relinking a file that holds several episodes', () => {
       relinkEpisodeFile(linked.sonarr, 7, 6, [1, 3], noWait),
       /in a row/
     );
+
+    // Linked to 1 and 2: given 2 and 3, episode 1 would lose its file.
+    const partly = fakeSonarr(
+      [episode(11, 1, 1), episode(12, 2, 1), episode(13, 3, 0)],
+      files
+    );
+    await assert.rejects(
+      relinkEpisodeFile(partly.sonarr, 7, 6, [2, 3], noWait),
+      /also linked to S06E01/
+    );
+    assert.deepEqual(partly.calls.imported, []);
+  });
+
+  it('says the file is linked when only the rename fails', async () => {
+    const { sonarr } = fakeSonarr(
+      [episode(11, 1, 1), episode(12, 2, 0)],
+      [
+        {
+          id: 1,
+          seasonNumber: 6,
+          relativePath: 'Season 6/a.mkv',
+          size: 1,
+          quality,
+        },
+      ]
+    );
+    sonarr.renameFiles = async () => {
+      throw new Error('Sonarr stopped');
+    };
+    const result = await relinkEpisodeFile(sonarr, 7, 6, [1, 2], noWait);
+    assert.equal(result.changed, true);
+    assert.equal(result.renamed, false);
+    assert.equal(result.to, 'Season 6/a.mkv');
   });
 });
 
@@ -4621,6 +4655,28 @@ describe('when a download the admin agent started fails', () => {
       sent[0].message ?? '',
       /3 replacements for these episodes failed today, so the admin agent stopped looking/
     );
+
+    // Not before a day has passed.
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 2 * HOUR)), 0);
+    // A day on, it gets a later round, told of the download it gave up on.
+    script = [() => say('Nothing else is out for S01E02 yet.')];
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 25 * HOUR)), 1);
+    assert.equal((await waitForRun(run.id)).status, 'done');
+    assert.ok(bodies.length > asked, 'it looked again');
+    assert.match(
+      lastSaid(bodies[asked]),
+      new RegExp(`Download #${failedId} failed`)
+    );
+    // Once only.
+    assert.equal(
+      (
+        await getRepository(BackfillJob).findOneOrFail({
+          where: { id: failedId },
+        })
+      ).followUp,
+      'none'
+    );
+    assert.equal(await agent.retryGaveUp(new Date(Date.now() + 27 * HOUR)), 0);
   });
 
   it('looks again once a conversation waiting on an admin goes on, if it found nothing then', async () => {
@@ -4753,6 +4809,44 @@ describe('when a download the admin agent started fails', () => {
       reporter: member,
     });
     assert.ok(beside, 'not held up by a go looking again');
+  });
+});
+
+describe('the admin agent’s daily runs', () => {
+  it('stay used once its finished conversations are cleared', async (t) => {
+    forgetDeleted();
+    t.after(forgetDeleted);
+    const settings = getSettings();
+    settings.backfill = {
+      ...settings.backfill,
+      agent: { ...settings.backfill.agent, maxAutoRunsPerDay: 1 },
+    };
+    const title = { kind: 'series' as const, serverId: 0, arrId: SERIES_ID };
+    const member = await getRepository(User).save(
+      new User({ email: 'agent-day@test.local', permissions: 0, avatar: '' })
+    );
+    await getRepository(AgentRun).save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'done',
+        ...title,
+        arrId: SERIES_ID + 1,
+        title: 'Glasswing',
+        steps: [],
+        actions: [],
+      })
+    );
+    const report = () =>
+      agent.afterReport({
+        ...title,
+        title: 'Wendle the Gentle Lantern',
+        reporter: member,
+      });
+    assert.equal(await report(), null, 'used up');
+    assert.equal(await agent.clearFinished(), 1);
+    assert.equal(await report(), null, 'still used up');
+    forgetDeleted();
+    assert.ok(await report(), 'it was only the limit');
   });
 });
 
@@ -5376,6 +5470,39 @@ describe('what the admin agent takes on its own', () => {
     });
     assert.match(status.text, /Aired in the last 12 hours, left to Sonarr: 1/);
     assert.doesNotMatch(status.text, /S01E01 "Wendle's Picnic/);
+  });
+
+  it('may fetch one that soon when Catch New Episodes handed it over, and no other', async () => {
+    allowDvd();
+    const justAired = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    mock.method(BackfillSonarr.prototype, 'getSeriesEpisodes', async () =>
+      EPISODES.map((e) => (e.id === 501 ? { ...e, airDateUtc: justAired } : e))
+    );
+    const handed = async (label: string) => {
+      const state = await onItsOwn();
+      state.run.memory = { catchNew: { episodes: [label], why: '' } };
+      await runTool(state, 'search_indexers', {
+        query: 'Wendle',
+        kind: 'series',
+      });
+      return state;
+    };
+    const other = await grabFirst(await handed('S01E02'));
+    assert.match(other.text, /aired under 12 hours ago/);
+
+    const state = await handed('S01E01');
+    const status = await runTool(state, 'title_status', {
+      title: `series:0:${SERIES_ID}`,
+    });
+    assert.match(status.text, /S01E01 "Wendle's Picnic/);
+    assert.doesNotMatch(status.text, /left to Sonarr/);
+    // As far as starting it: nothing is downloaded here.
+    const approve = mock.method(backfill, 'approve', async () => {
+      throw new Error('Started, as far as this test goes.');
+    });
+    const grabbed = await grabFirst(state);
+    assert.doesNotMatch(grabbed.text, /aired under 12 hours ago/);
+    assert.equal(approve.mock.callCount(), 1, grabbed.text);
   });
 
   it('counts an episode with no air date as not aired', async () => {

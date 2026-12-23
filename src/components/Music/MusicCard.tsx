@@ -97,6 +97,11 @@ const MusicCard = ({
   const [requestedStatus, setRequestedStatus] = useState<MediaStatus>();
   const status = requestedStatus ?? album.status;
 
+  // The reloaded row now has the real status.
+  useEffect(() => {
+    setRequestedStatus(undefined);
+  }, [album.status]);
+
   useEffect(() => {
     setMissing(false);
   }, [album.coverUrl]);

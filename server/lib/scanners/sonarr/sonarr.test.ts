@@ -568,6 +568,47 @@ describe('Sonarr Scanner', () => {
       assert.notStrictEqual(updatedExisting.status, MediaStatus.UNKNOWN);
     });
 
+    it('still reads the other servers when one does not answer, and resets nothing', async () => {
+      const mediaRepository = getRepository(Media);
+      for (const [tmdbId, tvdbId, status] of [
+        [1011, 512, MediaStatus.PROCESSING],
+        [2, 513, MediaStatus.UNKNOWN],
+      ]) {
+        const show = new Media();
+        show.tmdbId = tmdbId;
+        show.tvdbId = tvdbId;
+        show.mediaType = MediaType.TV;
+        show.status = status;
+        show.seasons = [
+          new Season({
+            seasonNumber: 1,
+            status,
+            status4k: MediaStatus.UNKNOWN,
+          }),
+        ];
+        await mediaRepository.save(show);
+      }
+      configureSonarr([
+        { syncEnabled: true, id: 0, hostname: 'server-a' },
+        { syncEnabled: true, id: 1, hostname: 'server-b' },
+      ]);
+      let calls = 0;
+      getSeriesImpl = async () => {
+        if (++calls === 1) throw new Error('ECONNREFUSED');
+        return [fakeSonarrSeries({ tvdbId: 513 })];
+      };
+      getShowByTvdbIdImpl = async () => fakeTmdbShow(2);
+      getTvShowImpl = async () => fakeTmdbShow(2);
+
+      await runWithMockTimers(() => sonarrScanner.run());
+
+      assert.strictEqual(calls, 2);
+      const status = async (tmdbId: number) =>
+        (await mediaRepository.findOneByOrFail({ tmdbId })).status;
+      assert.notStrictEqual(await status(2), MediaStatus.UNKNOWN);
+      assert.strictEqual(await status(1011), MediaStatus.PROCESSING);
+    });
+
     it('does not reset a show added to Sonarr after the scan started', async () => {
       const mediaRepository = getRepository(Media);
 
@@ -614,6 +655,51 @@ describe('Sonarr Scanner', () => {
         where: { tmdbId: 1021 },
       });
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
+    });
+
+    it('keeps a request made for the show while Sonarr was asked', async () => {
+      const mediaRepository = getRepository(Media);
+      const requestRepository = getRepository(MediaRequest);
+      const media = await mediaRepository.save(
+        new Media({
+          tmdbId: 1023,
+          tvdbId: 623,
+          mediaType: MediaType.TV,
+          status: MediaStatus.PROCESSING,
+        })
+      );
+      const requestedBy = await getRepository(User).findOneByOrFail({ id: 1 });
+
+      configureSonarr([{ syncEnabled: true }]);
+      getSeriesImpl = async () => [fakeSonarrSeries({ tvdbId: 111 })];
+      let requestId = 0;
+      getLibrarySeriesByTvdbIdImpl = async () => {
+        const request = await requestRepository.save(
+          new MediaRequest({
+            type: MediaType.TV,
+            status: MediaRequestStatus.PENDING,
+            media,
+            requestedBy,
+            is4k: false,
+            seasons: [
+              new SeasonRequest({
+                seasonNumber: 2,
+                status: MediaRequestStatus.PENDING,
+              }),
+            ],
+          })
+        );
+        requestId = request.id;
+        return [];
+      };
+
+      await sonarrScanner.run();
+
+      const request = await requestRepository.findOneOrFail({
+        where: { id: requestId },
+        relations: { media: true },
+      });
+      assert.strictEqual(request.media?.id, media.id);
     });
 
     it('resets a show when the server returns no row matching its id', async () => {

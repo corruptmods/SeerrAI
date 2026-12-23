@@ -561,6 +561,8 @@ describe('Discover rows after a sign-in or sign-out', () => {
       '/api/v1/auth/plex',
       '/api/v1/auth/jellyfin',
       '/api/v1/auth/passkey/login',
+      '/api/v1/auth/silo',
+      '/api/v1/auth/silo/device/check',
       '/api/v1/auth/logout',
     ]) {
       assert.equal(await worker.go(path, 'POST'), true, path);
@@ -596,7 +598,7 @@ describe('Discover rows after a sign-in or sign-out', () => {
 const loadRowWorker = () => {
   const handlers: Record<string, Handler> = {};
   const stored = new Map<string, Response>();
-  const server = { rows: 1, offline: false };
+  const server = { rows: 1, offline: false, status: 200 };
   const urlOf = (request: Request | string) =>
     typeof request === 'string' ? new URL(request, ORIGIN).href : request.url;
   const cache = {
@@ -633,6 +635,7 @@ const loadRowWorker = () => {
     fetch: async () => {
       if (server.offline) throw new TypeError('Failed to fetch');
       return new Response(JSON.stringify({ results: server.rows }), {
+        status: server.status,
         headers: { 'Content-Type': 'application/json' },
       });
     },
@@ -658,31 +661,23 @@ const loadRowWorker = () => {
 };
 
 describe('Discover rows kept on the device', () => {
-  it('show someone’s own music as it is now, requested in the background', async () => {
+  it('are always the server’s own, and the kept copy only while it is away', async () => {
     const worker = loadRowWorker();
-    const yours = '/api/v1/discover/music/your-requests?page=1';
-    assert.equal(await worker.row(yours), 1);
-    // A playlist import added more server-side, with no page call.
-    worker.server.rows = 2;
-    assert.equal(await worker.row(yours), 2);
-    // Offline: the last copy.
-    worker.server.offline = true;
-    assert.equal(await worker.row(yours), 2);
-  });
-
-  it('show other rows from the device first, fetched again for next time', async () => {
-    const worker = loadRowWorker();
-    // Rows derived from music requests are cached like the rest.
-    const like = '/api/v1/discover/music/artists-like-yours?page=1';
-    assert.equal(await worker.row(like), 1);
-    worker.server.rows = 2;
-    assert.equal(await worker.row(like), 1);
-    worker.server.rows = 1;
-    const top = '/api/v1/discover/music/top-songs?page=1';
-    assert.equal(await worker.row(top), 1);
-    worker.server.rows = 2;
-    assert.equal(await worker.row(top), 1);
-    assert.equal(await worker.row(top), 2);
+    for (const row of [
+      '/api/v1/discover/trending?page=1',
+      '/api/v1/discover/music/your-requests?page=1',
+    ]) {
+      worker.server.rows = 1;
+      assert.equal(await worker.row(row), 1);
+      worker.server.rows = 2;
+      assert.equal(await worker.row(row), 2);
+      worker.server.offline = true;
+      assert.equal(await worker.row(row), 2);
+      worker.server.offline = false;
+      worker.server.status = 502;
+      assert.equal(await worker.row(row), 2);
+      worker.server.status = 200;
+    }
   });
 });
 

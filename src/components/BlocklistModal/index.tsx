@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import useOpenedOnce from '@app/hooks/useOpenedOnce';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
@@ -34,16 +35,6 @@ const messages = defineMessages('component.BlocklistModal', {
   removesfiles:
     'Also removes it from {arr}, deletes its files and declines open requests. This can’t be undone.',
 });
-
-const isCollection = (
-  data: MovieDetails | TvDetails | Collection | null
-): data is Collection => {
-  return (
-    data !== null &&
-    data !== undefined &&
-    (data as Collection).parts !== undefined
-  );
-};
 
 const isMovie = (
   movie: MovieDetails | TvDetails | Collection | null
@@ -88,6 +79,11 @@ const BlocklistModal = ({
     })();
   }, [show, tmdbId, type]);
 
+  const opened = useOpenedOnce(show);
+  if (!opened) {
+    return null;
+  }
+
   return (
     <Transition
       as="div"
@@ -98,6 +94,7 @@ const BlocklistModal = ({
       leaveFrom="opacity-100"
       leaveTo="opacity-0"
       show={show}
+      appear
     >
       <Modal
         loading={!data && !error}
@@ -105,17 +102,11 @@ const BlocklistModal = ({
         title={`${intl.formatMessage(globalMessages.blocklist)} ${
           type === 'collection'
             ? intl.formatMessage(globalMessages.collection)
-            : isMovie(data)
+            : type === 'movie'
               ? intl.formatMessage(globalMessages.movie)
               : intl.formatMessage(globalMessages.tvshow)
         }`}
-        subTitle={`${
-          isCollection(data)
-            ? data.name
-            : isMovie(data)
-              ? data.title
-              : data?.name
-        }`}
+        subTitle={isMovie(data) ? data.title : data?.name}
         onCancel={onCancel}
         onOk={() => onComplete?.(reason.trim() || undefined)}
         okText={
@@ -127,7 +118,11 @@ const BlocklistModal = ({
         }
         okButtonType="danger"
         okDisabled={isUpdating}
-        backdrop={`https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${data?.backdropPath}`}
+        backdrop={
+          data?.backdropPath
+            ? `https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${data.backdropPath}`
+            : undefined
+        }
       >
         {removesFiles && (
           <p className="mb-4 text-sm text-red-300 light:text-danger-text">

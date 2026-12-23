@@ -102,3 +102,17 @@ describe('size limits', () => {
     );
   });
 });
+
+describe('size limits for a pack only the profile turned down', () => {
+  it('count for what could be downloaded anyway', () => {
+    const limits = limitsOf(profile, []);
+    const refused: PlanEntry = {
+      ...entry(WEB, 9000, 1, 'reject'),
+      override: { action: 'fill', replaces: 0 },
+    };
+    assert.equal(sizeProblems([refused], limits, 40, 'Sonarr').length, 1);
+    // Beside a file that is taken, only that one counts.
+    const taken = entry(WEB, 2000);
+    assert.deepEqual(sizeProblems([taken, refused], limits, 40, 'Sonarr'), []);
+  });
+});

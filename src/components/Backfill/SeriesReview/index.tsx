@@ -399,16 +399,18 @@ const SeriesReview = () => {
                   </Button>
                 </Link>
               )}
-              {/* While searching, the badge and note below say so. */}
-              {!blocked && series.status !== 'searching' && (
-                <Button
-                  onClick={() => setSearchOpen(true)}
-                  disabled={!data.readiness.ready}
-                >
-                  <ArrowPathIcon />
-                  <span>{intl.formatMessage(messages.searchAgain)}</span>
-                </Button>
-              )}
+              {/* While searching, the badge and note below say so; a running
+                  download has to be ended first. */}
+              {!blocked &&
+                !['searching', 'downloading'].includes(series.status) && (
+                  <Button
+                    onClick={() => setSearchOpen(true)}
+                    disabled={!data.readiness.ready}
+                  >
+                    <ArrowPathIcon />
+                    <span>{intl.formatMessage(messages.searchAgain)}</span>
+                  </Button>
+                )}
               <Button
                 buttonType="ghost"
                 onClick={() =>

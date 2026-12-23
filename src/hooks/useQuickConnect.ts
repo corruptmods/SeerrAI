@@ -79,7 +79,11 @@ export const useQuickConnect = ({
 
   const startPolling = useCallback(
     (secret: string) => {
-      pollingInterval.current = setInterval(async () => {
+      // One check at a time: a slow one would otherwise sign in twice.
+      let checking = false;
+      const interval = setInterval(async () => {
+        if (checking) return;
+        checking = true;
         try {
           const response = await axios.get(
             '/api/v1/auth/jellyfin/quickconnect/check',
@@ -90,10 +94,9 @@ export const useQuickConnect = ({
 
           errorCount.current = 0;
 
-          if (!isMounted.current) {
-            if (pollingInterval.current) {
-              clearInterval(pollingInterval.current);
-            }
+          // Closed or restarted while checking.
+          if (!isMounted.current || pollingInterval.current !== interval) {
+            clearInterval(interval);
             return;
           }
 
@@ -104,7 +107,9 @@ export const useQuickConnect = ({
             await authenticateWithQuickConnect(secret);
           }
         } catch (error) {
-          if (!isMounted.current) return;
+          if (!isMounted.current || pollingInterval.current !== interval) {
+            return;
+          }
 
           if (error?.response?.status === 404) {
             if (pollingInterval.current) {
@@ -123,8 +128,11 @@ export const useQuickConnect = ({
               onError?.(errorMessage);
             }
           }
+        } finally {
+          checking = false;
         }
       }, 2000);
+      pollingInterval.current = interval;
     },
     [authenticateWithQuickConnect, intl, onError]
   );
@@ -145,7 +153,7 @@ export const useQuickConnect = ({
         '/api/v1/auth/jellyfin/quickconnect/initiate'
       );
 
-      if (!isMounted.current) return;
+      if (!isMounted.current || !hasInitiated.current) return;
 
       setCode(response.data.code);
       setIsLoading(false);

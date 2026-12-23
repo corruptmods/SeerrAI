@@ -53,13 +53,16 @@ export const musicReply = z
       .slice(0, AI_MUSIC_MAX)
   );
 
-/** Comparison key ignoring case, punctuation and a leading "The". */
+/**
+ * Comparison key ignoring case, punctuation and a leading "The". A name of
+ * symbols only ("!!!") keeps them, or it would match any other such name.
+ */
 const nameKey = (name: string) =>
   name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/^the /, '');
+    .replace(/^the /, '') || name.trim();
 
 /** Credited to this artist, by the album's credit name or their own. */
 const creditedTo = (group: MbReleaseGroup, artist: string) =>

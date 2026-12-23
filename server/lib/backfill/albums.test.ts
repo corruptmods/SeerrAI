@@ -339,6 +339,26 @@ describe('Backfill for albums: placing files by number', () => {
     ]);
   });
 
+  it('takes a number on the disc before one through the album', () => {
+    // Disc 2's first track is the album's eleventh, and it has eleven.
+    const tracks = [
+      ...Array.from({ length: 10 }, (_, i) => disc(i + 1, 1, i + 1)),
+      ...Array.from({ length: 11 }, (_, i) => ({
+        ...disc(i + 11, 2, i + 11),
+        trackNumber: String(i + 1),
+      })),
+    ];
+    const audio = tracks
+      .map((t, index) => ({
+        index,
+        path: `Box/${t.mediumNumber}-${String(index < 10 ? index + 1 : index - 9).padStart(2, '0')} Track.flac`,
+        size: 30 * MB,
+      }))
+      .reverse();
+    const placed = mapTracks(audio, tracks, 'Glasswing');
+    for (const t of tracks) assert.equal(placed.get(t.id)?.index, t.id - 1);
+  });
+
   it('leaves files unplaced on several discs when their names say no disc', () => {
     const tracks = [disc(1, 1, 1), disc(2, 2, 1)];
     const audio = [

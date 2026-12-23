@@ -7,6 +7,7 @@ import {
   otherTake,
   singleFor,
   splitTitle,
+  takeWords,
   toVersion,
   versionLabel,
 } from '@server/lib/music/songs';
@@ -60,6 +61,15 @@ const recording = (
     artist: { id, name: 'X' },
   })),
   releases,
+});
+
+describe('takeWords', () => {
+  it('drops accents, and leaves the letters of other scripts whole', () => {
+    assert.equal(takeWords('Café (Déjà)'), 'cafe deja');
+    assert.equal(takeWords('ガラスの庭'), 'ガラスの庭');
+    assert.equal(takeWords('유리 정원'), '유리 정원');
+    assert.equal(takeWords('हिन्दी'), 'हिन्दी');
+  });
 });
 
 describe('splitTitle', () => {

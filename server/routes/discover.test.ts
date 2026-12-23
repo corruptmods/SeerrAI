@@ -134,7 +134,9 @@ beforeEach(async () => {
       permissions: Permission.REQUEST,
       avatar: '/a.png',
       settings: new UserSettings({
-        streamingRegion: 'GB',
+        discoverRegion: 'GB',
+        // Only where to watch; it must not change what is listed.
+        streamingRegion: 'DE',
         originalLanguage: 'ja',
       }),
     })
@@ -165,6 +167,132 @@ describe('studio and network pages', () => {
       { region: 'US', language: 'en' },
       { region: 'US', language: 'en' },
     ]);
+  });
+});
+
+describe('pages of films and series', () => {
+  it('answer with what they were filtered by and each title’s status', async () => {
+    const named = { id: 5, name: 'Drama' };
+    const keyword = { id: 9, name: 'glass' };
+    const french = {
+      iso_639_1: 'fr',
+      english_name: 'French',
+      name: 'Français',
+    };
+    const page = (result: object) => ({
+      page: 2,
+      total_pages: 4,
+      total_results: 61,
+      results: [{ id: 77, ...result }],
+    });
+    stub('getMovieGenres', async () => [named]);
+    stub('getTvGenres', async () => [named]);
+    stub('getLanguages', async () => [french]);
+    stub('getKeywordDetails', async ({ keywordId }: { keywordId: number }) =>
+      keywordId === 9 ? keyword : null
+    );
+    stub('getMoviesByKeyword', async () => page({ title: 'Glasswing' }));
+    tmdbAnswer = (kind) =>
+      page(kind === 'movie' ? { title: 'Glasswing' } : { name: 'Glasswing' });
+    await getRepository(Media).save([
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.TV,
+        status: MediaStatus.AVAILABLE,
+      }),
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PROCESSING,
+      }),
+    ]);
+
+    const film = MediaStatus.PROCESSING;
+    const series = MediaStatus.AVAILABLE;
+    for (const [route, status, extra] of [
+      ['movies?page=2', film, { keywords: [] }],
+      ['movies?keywords=9%2C10', film, { keywords: [keyword] }],
+      ['movies/language/fr', film, { language: french }],
+      ['movies/genre/5', film, { genre: named }],
+      ['movies/studio/1', film, { studio: { id: 1, name: 'Studio' } }],
+      ['movies/upcoming', film, {}],
+      ['keyword/9/movies', film, {}],
+      ['tv?page=2', series, { keywords: [] }],
+      ['tv?keywords=9%2C10', series, { keywords: [keyword] }],
+      ['tv/language/fr', series, { language: french }],
+      ['tv/genre/5', series, { genre: named }],
+      ['tv/network/2', series, { network: { id: 2, name: 'Network' } }],
+      ['tv/upcoming', series, {}],
+    ] as const) {
+      const res = await fetch(
+        `http://127.0.0.1:${port}/api/v1/discover/${route}`
+      );
+      assert.equal(res.status, 200, route);
+      const { results, ...rest } = (await res.json()) as {
+        results: { id: number; mediaInfo?: { status: number } }[];
+      };
+      assert.partialDeepStrictEqual(
+        rest,
+        { page: 2, totalPages: 4, totalResults: 61, ...extra },
+        route
+      );
+      assert.equal(Object.keys(rest).length, 3 + Object.keys(extra).length);
+      assert.deepEqual(
+        results.map((r) => [r.id, r.mediaInfo?.status]),
+        [[77, status]],
+        route
+      );
+    }
+    for (const route of ['movies/upcoming', 'tv/upcoming']) {
+      searched = [];
+      await fetch(`http://127.0.0.1:${port}/api/v1/discover/${route}`);
+      assert.match(
+        String(
+          searched[0].primaryReleaseDateGte ?? searched[0].firstAirDateGte
+        ),
+        /^\d{4}-\d\d-\d\d$/
+      );
+    }
+  });
+});
+
+describe('Trending', () => {
+  it('gives a film and a series with one id each its own status', async () => {
+    stub('getAllTrending', async () => ({
+      ...emptyPage,
+      results: [
+        { id: 77, media_type: 'movie', title: 'Glasswing' },
+        { id: 77, media_type: 'tv', name: 'Harbour Lights' },
+        { id: 78, media_type: 'tv', name: 'Static Garden' },
+      ],
+    }));
+    await getRepository(Media).save([
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.TV,
+        status: MediaStatus.AVAILABLE,
+      }),
+      new Media({
+        tmdbId: 78,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PENDING,
+      }),
+      new Media({
+        tmdbId: 77,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PROCESSING,
+      }),
+    ]);
+    const res = await fetch(
+      `http://127.0.0.1:${port}/api/v1/discover/trending?page=1`
+    );
+    const body = (await res.json()) as {
+      results: { mediaInfo?: { status: number } }[];
+    };
+    assert.deepEqual(
+      body.results.map((r) => r.mediaInfo?.status),
+      [MediaStatus.PROCESSING, MediaStatus.AVAILABLE, MediaStatus.PENDING]
+    );
   });
 });
 

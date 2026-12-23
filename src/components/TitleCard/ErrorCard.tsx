@@ -2,6 +2,7 @@ import Button from '@app/components/Common/Button';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { RECENTLY_ADDED_URL, WATCHLIST_URL } from '@app/utils/homeRows';
 import { CheckIcon, TrashIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { useIntl } from 'react-intl';
@@ -46,9 +47,12 @@ const ErrorCard = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
         autoDismiss: true,
       });
     });
-    globalMutate('/api/v1/discover/watchlist');
-    globalMutate('/api/v1/media?filter=allavailable&take=20&sort=mediaAdded');
-    globalMutate('/api/v1/request?filter=all&take=10&sort=modified&skip=0');
+    globalMutate(WATCHLIST_URL);
+    globalMutate(RECENTLY_ADDED_URL);
+    globalMutate(
+      (key: unknown) =>
+        typeof key === 'string' && key.startsWith('/api/v1/request?')
+    );
   };
 
   return (

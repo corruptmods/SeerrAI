@@ -8,6 +8,7 @@ import Issue from '@server/entity/Issue';
 import IssueComment from '@server/entity/IssueComment';
 import { MediaEventType } from '@server/entity/MediaEvent';
 import { User } from '@server/entity/User';
+import { catchOf } from '@server/lib/agent/catch';
 import type { Proposal, ProposedChange } from '@server/lib/agent/changes';
 import { applyChange, applySeasonChange } from '@server/lib/agent/changes';
 import {
@@ -74,7 +75,7 @@ import { isAxiosError } from 'axios';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { FindOptionsWhere } from 'typeorm';
-import { In, LessThan, MoreThan } from 'typeorm';
+import { In, IsNull, LessThan, MoreThan, Not } from 'typeorm';
 
 /*
  * The admin agent: a model with an admin's tools for getting a stuck title
@@ -163,15 +164,12 @@ const withoutOutage = (run: AgentRun): AgentRun['memory'] => {
 };
 
 /**
- * How many replacements of a failed download (same episodes) may fail in a
- * day before the agent stops and tells admins.
- */
-const MAX_FAILED_REPLACEMENTS = 3;
-/**
  * Purposes that count toward the runs it starts in a day. A run continued
  * after a failed download is still the same run.
  */
 const COUNTED: AgentRun['purpose'][] = ['work', 'retry'];
+/** Later rounds a week for downloads it gave up on (retryGaveUp). */
+export const LATER_ROUNDS = 2;
 const SEARCH_COMMANDS = new Set([
   'EpisodeSearch',
   'SeasonSearch',
@@ -210,7 +208,7 @@ const grabsSince = (runs: Pick<AgentRun, 'actions'>[], since: number) =>
       r.actions.filter(
         (a) => a.type === 'grab' && new Date(a.at).getTime() > since
       ).length,
-    0
+    deleted.grabs.filter((at) => at > since).length
   );
 
 /** The report a run came from, kept with it. */
@@ -294,6 +292,50 @@ const downloading = async (runs: AgentRun[]): Promise<Set<number>> => {
 };
 
 /**
+ * What deleted conversations did in the last day, which still counts toward
+ * the daily limits: clearing the list must not hand out a new day's worth.
+ * Kept in memory, so a restart forgets it.
+ */
+let deleted: { runs: number[]; grabs: number[] } = { runs: [], grabs: [] };
+
+const DELETED_FIELDS = {
+  id: true,
+  actions: true,
+  trigger: true,
+  purpose: true,
+  createdAt: true,
+} as const;
+
+const noteDeleted = (
+  runs: Pick<AgentRun, 'actions' | 'trigger' | 'purpose' | 'createdAt'>[]
+) => {
+  const since = Date.now() - DAY;
+  deleted = {
+    runs: [
+      ...deleted.runs,
+      ...runs.filter(countsToday).map((r) => new Date(r.createdAt).getTime()),
+    ].filter((at) => at > since),
+    grabs: [
+      ...deleted.grabs,
+      ...runs.flatMap((r) =>
+        r.actions
+          .filter((a) => a.type === 'grab')
+          .map((a) => new Date(a.at).getTime())
+      ),
+    ].filter((at) => at > since),
+  };
+};
+
+/** Forgets what deleted conversations did, for tests. */
+export const forgetDeleted = (): void => {
+  deleted = { runs: [], grabs: [] };
+};
+
+const countsToday = (run: Pick<AgentRun, 'trigger' | 'purpose'>): boolean =>
+  (run.trigger === 'auto' || run.trigger === 'report') &&
+  COUNTED.includes(run.purpose);
+
+/**
  * Deletes finished conversations matching `where`, except those with
  * downloads still running: a conversation isn't over until they import or
  * fail.
@@ -303,12 +345,13 @@ const deleteFinished = async (
 ): Promise<number> => {
   const repo = getRepository(AgentRun);
   const finished = await repo.find({
-    select: { id: true, actions: true },
+    select: DELETED_FIELDS,
     where: { ...where, status: In(FINISHED) },
   });
   const keep = await downloading(finished);
   const ids = finished.map((r) => r.id).filter((id) => !keep.has(id));
   if (!ids.length) return 0;
+  noteDeleted(finished.filter((r) => !keep.has(r.id)));
   const result = await repo.delete({ id: In(ids) });
   await stopLooking(ids);
   return result.affected ?? ids.length;
@@ -952,6 +995,7 @@ class Agent {
       );
     }
     await runs.delete({ id });
+    noteDeleted([run]);
     await stopLooking([id]);
     return true;
   }
@@ -1449,17 +1493,71 @@ class Agent {
   }
 
   /**
+   * Catch New Episodes hands it newly aired episodes Sonarr hasn't got. Unlike
+   * afterEmptySearch, it may run for a title more than once, a go per batch
+   * of new episodes, within the same daily runs. Returns the run, or why it
+   * can't look now.
+   */
+  public async catchEpisodes(
+    title: { serverId: number; arrId: number; name: string },
+    episodes: string[],
+    why: string
+  ): Promise<AgentRun | { cannot: string; later: boolean }> {
+    const settings = getSettings().backfill;
+    const problem = this.problem(await owner());
+    if (problem) return { cannot: problem, later: false };
+    const key: AgentTitle = {
+      kind: 'series',
+      serverId: title.serverId,
+      arrId: title.arrId,
+    };
+    const runs = getRepository(AgentRun);
+    if (
+      await runs.count({
+        where: { ...sameTitle(key), status: In(UNFINISHED) },
+      })
+    ) {
+      return {
+        cannot: 'The admin agent is already busy with this show',
+        later: true,
+      };
+    }
+    if ((await this.runsToday()) >= settings.agent.maxAutoRunsPerDay) {
+      return {
+        cannot: `The admin agent's ${settings.agent.maxAutoRunsPerDay} runs for today are used up`,
+        later: true,
+      };
+    }
+    const run = await runs.save(
+      new AgentRun({
+        trigger: 'auto',
+        status: 'queued',
+        ...key,
+        title: title.name,
+        memory: { catchNew: { episodes, why } },
+        steps: [],
+        actions: [],
+      })
+    );
+    this.queue.push(run.id);
+    void this.pump();
+    return run;
+  }
+
+  /**
    * Runs started in the last day without an admin asking (automatic or for
    * a report). Approval-only runs and followed seasons don't count.
    */
-  private runsToday(): Promise<number> {
-    return getRepository(AgentRun).count({
+  private async runsToday(): Promise<number> {
+    const since = Date.now() - DAY;
+    const kept = await getRepository(AgentRun).count({
       where: {
         trigger: In(['auto', 'report']),
         purpose: In(COUNTED),
-        createdAt: MoreThan(new Date(Date.now() - DAY)),
+        createdAt: MoreThan(new Date(since)),
       },
     });
+    return kept + deleted.runs.filter((at) => at > since).length;
   }
 
   public isBusy(): boolean {
@@ -1556,6 +1654,10 @@ class Agent {
       }. ${
         run.kind === 'movie' ? 'Radarr' : 'Sonarr'
       } searched again and found nothing usable, and neither did ${backfillSearch()}. Find out what is missing and get it if you can.`;
+    }
+    const caught = catchOf(run);
+    if (caught) {
+      return `New episodes of ${run.title} (${ref}) are out and Sonarr hasn't got them: ${caught.episodes.join(', ')}. ${caught.why}. Find and download just these episodes if you can, and leave the rest of the series alone. If nothing usable exists yet, say so and what you tried.`;
     }
     return `Someone requested ${run.title} (${ref}). ${
       run.kind === 'album' ? 'Lidarr' : 'Sonarr or Radarr'
@@ -2120,7 +2222,8 @@ class Agent {
    * A download it started failed for its release (Backfill found no good
    * pack to replace it). It looks again in the same conversation, with the
    * same permissions, unless replacements for those episodes failed
-   * MAX_FAILED_REPLACEMENTS times today or today's downloads are used up.
+   * as many times today as Settings → Backfill allows (3 by default), or
+   * today's downloads are used up.
    * Null when it can't look: the conversation is gone or it can't work.
    */
   public async afterFailedDownload(job: BackfillJob): Promise<AgentHandBack> {
@@ -2148,7 +2251,10 @@ class Agent {
     );
     // The first was the original download; the rest were replacements.
     const replacements = failed.length - 1;
-    if (replacements >= MAX_FAILED_REPLACEMENTS) {
+    if (
+      replacements >=
+      Math.max(1, getSettings().backfill.agent.failedReplacementsPerDay)
+    ) {
       return {
         stopped: 'gaveUp',
         why: `${replacements} replacements for these episodes failed today, so the admin agent stopped looking`,
@@ -2162,6 +2268,108 @@ class Agent {
       };
     }
     return { look: () => this.followFailures(run.id) };
+  }
+
+  /** When retryGaveUp last looked. */
+  private lastRetryLook = 0;
+
+  /**
+   * A later round for downloads it gave up on: once a day has passed since
+   * it stopped after too many failed replacements, or once its daily
+   * downloads free up, it is handed the failed download again. A title gets
+   * LATER_ROUNDS such rounds a week; Backfill's own scans go on after that.
+   */
+  public async retryGaveUp(now = new Date()): Promise<number> {
+    if (now.getTime() - this.lastRetryLook < 60 * 60_000) return 0;
+    this.lastRetryLook = now.getTime();
+    const settings = getSettings().backfill;
+    if (!settings.enabled || this.problem(await owner())) return 0;
+    const jobs = getRepository(BackfillJob);
+    const week = new Date(now.getTime() - 7 * DAY);
+    const stopped = await jobs.find({
+      where: {
+        status: 'failed',
+        followUp: In(['gaveUp', 'limit']),
+        finishedAt: MoreThan(week),
+      },
+      order: { id: 'ASC' },
+    });
+    const grabsLeft = settings.agent.maxGrabsPerDay > (await this.grabsToday());
+    const perRound = Math.max(1, settings.agent.failedReplacementsPerDay) + 1;
+    const handed = new Set<number>();
+    let count = 0;
+    for (const job of stopped) {
+      if (handed.has(job.seriesId) || !job.agentRunId) continue;
+      const due =
+        job.followUp === 'limit'
+          ? grabsLeft
+          : grabsLeft &&
+            now.getTime() - (job.finishedAt?.getTime() ?? 0) >= DAY;
+      if (!due) continue;
+      const row = await getRepository(BackfillSeries).findOne({
+        where: { id: job.seriesId },
+      });
+      // Left to Backfill's own scans from here.
+      const settle = () =>
+        jobs.update(
+          { id: job.id, followUp: job.followUp! },
+          { followUp: 'none' }
+        );
+      if (!row || ['done', 'ignored'].includes(row.status) || !row.missing) {
+        await settle();
+        continue;
+      }
+      const failedThisWeek = await jobs.count({
+        where: {
+          seriesId: job.seriesId,
+          status: 'failed',
+          agentRunId: Not(IsNull()),
+          finishedAt: MoreThan(week),
+        },
+      });
+      if (failedThisWeek >= perRound * (LATER_ROUNDS + 1)) {
+        await settle();
+        continue;
+      }
+      const run = await getRepository(AgentRun).findOne({
+        where: { id: job.agentRunId },
+      });
+      // Its conversation is gone, or never started this download: there is
+      // nothing to go on with.
+      if (!run?.actions.some((a) => a.type === 'grab' && a.jobId === job.id)) {
+        await settle();
+        continue;
+      }
+      if (!FINISHED.includes(run.status)) continue;
+      if (
+        await getRepository(AgentRun).count({
+          where: {
+            ...sameTitle({
+              kind: row.kind,
+              serverId: row.serverId,
+              arrId: row.arrId,
+            }),
+            status: In(UNFINISHED),
+          },
+        })
+      ) {
+        continue;
+      }
+      const moved = await jobs.update(
+        { id: job.id, followUp: job.followUp! },
+        { followUp: 'agent' }
+      );
+      if (!moved.affected) continue;
+      handed.add(job.seriesId);
+      count += 1;
+      logger.info('Handing a download it gave up on back to the admin agent', {
+        label: LABEL,
+        jobId: job.id,
+        runId: run.id,
+      });
+      await this.followFailures(run.id);
+    }
+    return count;
   }
 
   /** The conversation that started a download. */
@@ -2387,8 +2595,10 @@ class Agent {
     if (!over && !actions.length) return;
     // A change proposed on someone's behalf isn't the agent acting on its
     // own.
+    // Catch New Episodes may come back for each new episode, so its goes
+    // don't use up the title's one go of its own.
     const own =
-      run.trigger === 'auto' ||
+      (run.trigger === 'auto' && !catchOf(run)) ||
       (run.trigger === 'report' &&
         !reportOf(run).byAdmin &&
         !(run.memory as DirectMemory).direct);
@@ -2400,7 +2610,10 @@ class Agent {
         arrId: run.arrId,
       };
       const row = await series.findOne({ where });
-      if (own && over && row && !row.agentAutoRunAt) {
+      // A go that failed before the AI answered once (a rejected key, no
+      // credit) never looked, so it doesn't use up the title's one go.
+      const looked = run.status === 'done' || run.outputTokens > 0;
+      if (own && over && looked && row && !row.agentAutoRunAt) {
         await series.update(row.id, { agentAutoRunAt: new Date() });
       }
       if (!row?.tmdbId) return;

@@ -11,6 +11,10 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
 import { NotificationDelivery } from '@server/entity/NotificationDelivery';
+import {
+  completeEpisodeRequests,
+  seriesRequestHere,
+} from '@server/lib/episodeRequests';
 import { tellLeavingSoon } from '@server/lib/leavingSoonNotices';
 import { musicRequestAvailable } from '@server/lib/music/completion';
 import {
@@ -51,19 +55,7 @@ const isRequestAvailable = async (
     return media[statusKey] === MediaStatus.AVAILABLE;
   }
 
-  const requestedSeasons = request.seasons.map((season) => season.seasonNumber);
-
-  if (!requestedSeasons.length) {
-    return false;
-  }
-
-  return requestedSeasons.every((seasonNumber) =>
-    media.seasons.some(
-      (season) =>
-        season.seasonNumber === seasonNumber &&
-        season[statusKey] === MediaStatus.AVAILABLE
-    )
-  );
+  return seriesRequestHere(request, media);
 };
 
 /**
@@ -204,6 +196,7 @@ class NotificationReconciler {
 
     try {
       await this.pruneOrphanedDeliveries();
+      await completeEpisodeRequests();
       await this.reconcileFailed();
       await this.reconcileAvailable();
       await this.reconcileCaughtUp();

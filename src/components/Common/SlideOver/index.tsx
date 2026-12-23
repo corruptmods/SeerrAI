@@ -27,12 +27,27 @@ const SlideOver = ({
 }: SlideOverProps) => {
   const intl = useIntl();
   const [isMounted, setIsMounted] = useState(false);
-  const slideoverRef = useRef(null);
+  const slideoverRef = useRef<HTMLDivElement>(null);
   useLockBodyScroll(show);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // The keyboard moves into the panel, so Escape closes it. After a moment:
+  // a menu that opened it first gives the focus back to its own button.
+  useEffect(() => {
+    if (!show || !isMounted) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      const panel = slideoverRef.current;
+      if (panel && !panel.contains(document.activeElement)) {
+        panel.focus({ preventScroll: true });
+      }
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [show, isMounted]);
 
   if (!isMounted) {
     return null;
@@ -73,8 +88,9 @@ const SlideOver = ({
             >
               {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
               <div
-                className="slideover relative h-full w-screen max-w-md p-2 sm:p-3"
+                className="slideover relative h-full w-screen max-w-md p-2 outline-none sm:p-3"
                 ref={slideoverRef}
+                tabIndex={-1}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div

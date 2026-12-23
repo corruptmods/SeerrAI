@@ -4,6 +4,7 @@ import CachedImage from '@app/components/Common/CachedImage';
 import Modal from '@app/components/Common/Modal';
 import type { RequestOverrides } from '@app/components/RequestModal/AdvancedRequester';
 import AdvancedRequester from '@app/components/RequestModal/AdvancedRequester';
+import { takenParts } from '@app/components/RequestModal/collectionParts';
 import QuotaDisplay, {
   OverQuotaAlert,
 } from '@app/components/RequestModal/QuotaDisplay';
@@ -11,7 +12,8 @@ import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+import { refreshRequests } from '@app/utils/refreshRequests';
+import { MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
 import { Permission } from '@server/lib/permissions';
@@ -19,7 +21,7 @@ import type { Collection } from '@server/models/Collection';
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR, { useSWRConfig } from 'swr';
+import useSWR from 'swr';
 
 const messages = defineMessages('components.RequestModal', {
   requestadmin: 'This request will be approved automatically.',
@@ -54,8 +56,11 @@ const CollectionRequestModal = ({
     useState<RequestOverrides | null>(null);
   const [selectedParts, setSelectedParts] = useState<number[]>([]);
   const { addToast } = useToasts();
-  const { mutate: globalMutate } = useSWRConfig();
-  const { data, error } = useSWR<Collection>(`/api/v1/collection/${tmdbId}`, {
+  const {
+    data,
+    error,
+    mutate: revalidate,
+  } = useSWR<Collection>(`/api/v1/collection/${tmdbId}`, {
     revalidateOnMount: true,
   });
   const intl = useIntl();
@@ -70,9 +75,10 @@ const CollectionRequestModal = ({
   const currentlyRemaining =
     (quota?.movie.remaining ?? 0) - selectedParts.length;
   // The limit stops picking, unless requests past it wait for an admin.
-  const limitBlocks = !!quota?.movie.limit && !quota?.overQuotaWaits;
+  const limited = !!quota?.movie.limit && !requestOverrides?.ignoreQuota;
+  const limitBlocks = limited && !quota?.overQuotaWaits;
   const pastLimit =
-    !!quota?.movie.limit && !!quota.overQuotaWaits && currentlyRemaining < 0;
+    limited && !!quota?.overQuotaWaits && currentlyRemaining < 0;
 
   const getAllParts = (): number[] => {
     return (data?.parts ?? [])
@@ -80,38 +86,8 @@ const CollectionRequestModal = ({
       .map((part) => part.id);
   };
 
-  const getAllRequestedParts = (): number[] => {
-    const requestedParts = (data?.parts ?? []).reduce(
-      (requestedParts, part) => {
-        return [
-          ...requestedParts,
-          ...(part.mediaInfo?.requests ?? [])
-            .filter(
-              (request) =>
-                request.is4k === is4k &&
-                request.status !== MediaRequestStatus.DECLINED &&
-                request.status !== MediaRequestStatus.COMPLETED
-            )
-            .map((part) => part.id),
-        ];
-      },
-      [] as number[]
-    );
-
-    const availableParts = (data?.parts ?? [])
-      .filter(
-        (part) =>
-          part.mediaInfo &&
-          (part.mediaInfo[is4k ? 'status4k' : 'status'] ===
-            MediaStatus.AVAILABLE ||
-            part.mediaInfo[is4k ? 'status4k' : 'status'] ===
-              MediaStatus.PROCESSING) &&
-          !requestedParts.includes(part.id)
-      )
-      .map((part) => part.id);
-
-    return [...requestedParts, ...availableParts];
-  };
+  const getAllRequestedParts = (): number[] =>
+    takenParts(data?.parts ?? [], is4k);
 
   const isSelectedPart = (tmdbId: number): boolean =>
     selectedParts.includes(tmdbId);
@@ -166,17 +142,6 @@ const CollectionRequestModal = ({
     );
   };
 
-  const getPartRequest = (tmdbId: number): MediaRequest | undefined => {
-    const part = (data?.parts ?? []).find((part) => part.id === tmdbId);
-
-    return (part?.mediaInfo?.requests ?? []).find(
-      (request) =>
-        request.is4k === is4k &&
-        request.status !== MediaRequestStatus.DECLINED &&
-        request.status !== MediaRequestStatus.COMPLETED
-    );
-  };
-
   useEffect(() => {
     if (onUpdating) {
       onUpdating(isUpdating);
@@ -198,18 +163,28 @@ const CollectionRequestModal = ({
         };
       }
 
-      await Promise.all(
-        (
-          data?.parts.filter((part) => selectedParts.includes(part.id)) ?? []
-        ).map(async (part) => {
-          await axios.post<MediaRequest>('/api/v1/request', {
-            mediaId: part.id,
+      const results = await Promise.allSettled(
+        selectedParts.map((mediaId) =>
+          axios.post<MediaRequest>('/api/v1/request', {
+            mediaId,
             mediaType: 'movie',
             is4k,
+            ignoreQuota: requestOverrides?.ignoreQuota,
             ...overrideParams,
-          });
-        })
+          })
+        )
       );
+      refreshRequests();
+
+      // Only the movies that failed stay ticked, for another try.
+      const failed = selectedParts.filter(
+        (_, index) => results[index].status === 'rejected'
+      );
+      if (failed.length) {
+        setSelectedParts(failed);
+        await revalidate();
+        throw new Error();
+      }
 
       if (onComplete) {
         onComplete(
@@ -217,7 +192,6 @@ const CollectionRequestModal = ({
             ? MediaStatus.UNKNOWN
             : MediaStatus.PARTIALLY_AVAILABLE
         );
-        globalMutate('/api/v1/request/count');
       }
 
       addToast(
@@ -238,7 +212,7 @@ const CollectionRequestModal = ({
       setIsUpdating(false);
     }
   }, [
-    globalMutate,
+    revalidate,
     requestOverrides,
     data?.parts,
     data?.name,
@@ -288,7 +262,7 @@ const CollectionRequestModal = ({
                 }
               )
       }
-      okDisabled={selectedParts.length === 0}
+      okDisabled={isUpdating || selectedParts.length === 0}
       okButtonType={'primary'}
       backdrop={`https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${data?.backdropPath}`}
     >
@@ -373,7 +347,6 @@ const CollectionRequestModal = ({
                       return part;
                     })
                     .map((part) => {
-                      const partRequest = getPartRequest(part.id);
                       const partMedia =
                         part.mediaInfo &&
                         part.mediaInfo[is4k ? 'status4k' : 'status'] !==
@@ -412,7 +385,6 @@ const CollectionRequestModal = ({
                                 (!!partMedia &&
                                   partMedia.status !==
                                     MediaStatus.BLOCKLISTED) ||
-                                partRequest ||
                                 (limitBlocks &&
                                   currentlyRemaining <= 0 &&
                                   !isSelectedPart(part.id))
@@ -426,7 +398,6 @@ const CollectionRequestModal = ({
                                   (!!partMedia &&
                                     partMedia.status !==
                                       MediaStatus.BLOCKLISTED) ||
-                                  partRequest ||
                                   isSelectedPart(part.id)
                                     ? 'bg-indigo-500'
                                     : 'bg-gray-700'
@@ -438,7 +409,6 @@ const CollectionRequestModal = ({
                                   (!!partMedia &&
                                     partMedia.status !==
                                       MediaStatus.BLOCKLISTED) ||
-                                  partRequest ||
                                   isSelectedPart(part.id)
                                     ? 'translate-x-5'
                                     : 'translate-x-0'
@@ -481,25 +451,21 @@ const CollectionRequestModal = ({
                             </div>
                           </td>
                           <td className="py-4 pr-2 text-sm leading-5 whitespace-nowrap text-gray-200 md:px-6">
-                            {!partMedia && !partRequest && (
+                            {!partMedia && (
                               <Badge>
                                 {intl.formatMessage(
                                   globalMessages.notrequested
                                 )}
                               </Badge>
                             )}
-                            {!partMedia &&
-                              partRequest?.status ===
-                                MediaRequestStatus.PENDING && (
-                                <Badge badgeType="warning">
-                                  {intl.formatMessage(globalMessages.pending)}
-                                </Badge>
-                              )}
-                            {((!partMedia &&
-                              partRequest?.status ===
-                                MediaRequestStatus.APPROVED) ||
-                              partMedia?.[is4k ? 'status4k' : 'status'] ===
-                                MediaStatus.PROCESSING) && (
+                            {partMedia?.[is4k ? 'status4k' : 'status'] ===
+                              MediaStatus.PENDING && (
+                              <Badge badgeType="warning">
+                                {intl.formatMessage(globalMessages.pending)}
+                              </Badge>
+                            )}
+                            {partMedia?.[is4k ? 'status4k' : 'status'] ===
+                              MediaStatus.PROCESSING && (
                               <Badge badgeType="primary">
                                 {intl.formatMessage(globalMessages.requested)}
                               </Badge>

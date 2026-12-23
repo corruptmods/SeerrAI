@@ -4,10 +4,12 @@ import MusicBrainz, {
   isMbid,
   isPublicMusicBrainz,
   musicBrainz,
+  musicBrainzQueue,
   musicBrainzUserAgent,
   plainText,
   searchText,
 } from '@server/api/musicbrainz';
+import type { MbPriority } from '@server/api/musicbrainz/queue';
 import {
   MusicBrainzBusyError,
   MusicBrainzUnwantedError,
@@ -400,6 +402,25 @@ describe('the MusicBrainz client', () => {
     cacheManager.getCache('musicbrainz').flush();
     assert.equal((await client.getArtist(ARTIST)).name, 'Glasswing');
     assert.equal(get.mock.callCount(), 1);
+  });
+
+  it('asks for a person what background work is already waiting on', async () => {
+    const { client } = stubbed({});
+    const asked: MbPriority[] = [];
+    mock.method(
+      musicBrainzQueue,
+      'add',
+      async (_key: string, priority: MbPriority) => {
+        asked.push(priority);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return { id: ARTIST, name: 'Glasswing' };
+      }
+    );
+    const background = client.getArtist(ARTIST, 'background');
+    while (!asked.length) await settle();
+    await client.getArtist(ARTIST);
+    await background;
+    assert.deepEqual(asked, ['background', 'interactive']);
   });
 
   it('serves an answer past its time while fetching it again', async () => {

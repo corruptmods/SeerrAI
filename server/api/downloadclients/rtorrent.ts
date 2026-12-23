@@ -9,6 +9,7 @@ import {
   clientBaseUrl,
   confirmListed,
   isTorrentHash,
+  sharesData,
 } from '@server/api/downloadclients/types';
 import type { DownloadClientSettings } from '@server/lib/settings';
 import type { AxiosInstance } from 'axios';
@@ -364,17 +365,6 @@ const rtorrentDataRoots = (
     )
     .filter((root) => root.length > 1);
 
-/** True when a path is, holds or is inside one of these data roots. */
-const inDataOf = (roots: string[], path: string): boolean => {
-  const tidy = tidyPath(path);
-  return roots.some(
-    (root) =>
-      tidy === root ||
-      tidy.startsWith(`${root}/`) ||
-      root.startsWith(`${tidy}/`)
-  );
-};
-
 export const rtorrentTorrent = (info: RtorrentInfo): ClientTorrent => {
   const { size, left, done } = rtorrentWanted(info);
   const speed = Math.max(0, info.downRate || 0);
@@ -578,7 +568,7 @@ class RtorrentAPI implements TorrentClient {
     if (!info) return;
     const files = isMeta(info.name) ? [] : await this.getFiles(info.hash);
     const othersData = rtorrentDataRoots(all.filter((t) => t !== info));
-    const shared = (path: string) => inDataOf(othersData, path);
+    const shared = (path: string) => sharesData(path, othersData);
     await this.call('d.erase', [info.hash]);
     const removals = rtorrentRemovals(
       info,

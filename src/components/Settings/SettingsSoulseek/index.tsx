@@ -1,150 +1,93 @@
 import SlskdLogo from '@app/assets/services/slskd.svg';
-import Button from '@app/components/Common/Button';
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
-import Modal from '@app/components/Common/Modal';
-import ServerInstance from '@app/components/Settings/ServerInstance';
+import type { ServiceKind } from '@app/components/Settings/ServiceKind';
+import {
+  stateOf,
+  useServiceDialogs,
+} from '@app/components/Settings/ServiceKind';
 import type { ShownSoulseek } from '@app/components/Settings/SoulseekModal';
 import SoulseekModal from '@app/components/Settings/SoulseekModal';
+import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
-import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
-import { PlusIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
-import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
 const messages = defineMessages('components.Settings.SettingsSoulseek', {
-  soulseek: 'Soulseek',
-  description:
-    'When the indexers have no release of a song’s single or album, Seerr AI looks for the song on Soulseek through slskd. Only the song’s file is downloaded, and Lidarr imports it. Needs slskd 0.26 or newer.',
-  addSoulseek: 'Add Soulseek',
-  downloads: 'Downloads',
+  purpose: 'Songs the indexers don’t have, through slskd',
   deleteSoulseek: 'Disconnect Soulseek',
   deleteSoulseekConfirm:
     'Disconnect Soulseek? Songs are no longer looked for there until it is added again.',
   deleteFailed: 'Could not disconnect Soulseek.',
 });
 
-/** Where slskd is, as the tile shows it. */
-const addressOf = (url: string) => {
-  try {
-    const parsed = new URL(url);
-    const isSSL = parsed.protocol === 'https:';
-    return {
-      hostname: parsed.hostname,
-      port: Number(parsed.port) || (isSSL ? 443 : 80),
-      isSSL,
-    };
-  } catch {
-    return { hostname: url, port: 5030, isSSL: false };
-  }
-};
-
-/*
- * Soulseek (through slskd), laid out like the other services: its tile with
- * Edit and Delete once set up, else a dashed tile to add it.
- */
-const SettingsSoulseek = () => {
+/** Soulseek through slskd, for songs taken from albums: offered once music is. */
+const useSoulseekService = (): ServiceKind | null => {
   const intl = useIntl();
   const { addToast } = useToasts();
+  const musicReady = !!useSettings().currentSettings.musicReady;
   const { data, error, mutate } = useSWR<ShownSoulseek>(
-    '/api/v1/settings/music/soulseek'
+    musicReady ? '/api/v1/settings/music/soulseek' : null
   );
-  const [editing, setEditing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const configured = !!data?.url && !!data.hasApiKey;
+  const refresh = () => void mutate();
 
-  // A blank address removes Soulseek.
-  const disconnect = async () => {
-    try {
-      await axios.put('/api/v1/settings/music/soulseek', { url: '' });
-      void mutate();
-    } catch {
-      addToast(intl.formatMessage(messages.deleteFailed), {
-        appearance: 'error',
-        autoDismiss: true,
-      });
-    } finally {
-      setDeleting(false);
-    }
+  const { edit, askRemove, dialogs } = useServiceDialogs<ShownSoulseek>({
+    editor: (_item, close) => (
+      <SoulseekModal
+        soulseek={configured ? (data ?? null) : null}
+        onClose={close}
+        onSave={() => {
+          refresh();
+          close();
+        }}
+      />
+    ),
+    remove: async () => {
+      try {
+        // A blank address removes Soulseek.
+        await axios.put('/api/v1/settings/music/soulseek', { url: '' });
+        refresh();
+      } catch {
+        addToast(intl.formatMessage(messages.deleteFailed), {
+          appearance: 'error',
+          autoDismiss: true,
+        });
+      }
+    },
+    removeTitle: intl.formatMessage(messages.deleteSoulseek),
+    removeText: intl.formatMessage(messages.deleteSoulseekConfirm),
+  });
+
+  if (!musicReady) {
+    return null;
+  }
+
+  const logo = <SlskdLogo className="service-logo settings-logo" />;
+  return {
+    key: 'slskd',
+    name: 'Soulseek',
+    purpose: intl.formatMessage(messages.purpose),
+    logo,
+    state: stateOf(data, error),
+    onRetry: () => void mutate(),
+    servers:
+      data && configured
+        ? [
+            {
+              key: 'slskd',
+              name: 'Soulseek',
+              logo,
+              details: [data.url, data.downloadsPath],
+              url: data.url,
+              onEdit: () => edit(data),
+              onDelete: () => askRemove(data),
+            },
+          ]
+        : [],
+    onAdd: configured ? undefined : () => edit(null),
+    dialogs,
   };
-
-  return (
-    <>
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.soulseek)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.description)}
-        </p>
-      </div>
-      {editing && (
-        <SoulseekModal
-          soulseek={configured ? (data ?? null) : null}
-          onClose={() => setEditing(false)}
-          onSave={() => {
-            void mutate();
-            setEditing(false);
-          }}
-        />
-      )}
-      <Transition
-        as="div"
-        show={deleting}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
-        <Modal
-          okText={intl.formatMessage(globalMessages.delete)}
-          okButtonType="danger"
-          onOk={() => disconnect()}
-          onCancel={() => setDeleting(false)}
-          title={intl.formatMessage(messages.deleteSoulseek)}
-        >
-          {intl.formatMessage(messages.deleteSoulseekConfirm)}
-        </Modal>
-      </Transition>
-      <div className="section">
-        {!data && !error && <LoadingSpinner />}
-        {data && !error && (
-          <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-            {configured ? (
-              <ServerInstance
-                name="Soulseek"
-                {...addressOf(data.url)}
-                externalUrl={data.url}
-                logo={<SlskdLogo className="service-logo h-10 w-10 shrink-0" />}
-                detail={{
-                  label: intl.formatMessage(messages.downloads),
-                  value: data.downloadsPath,
-                }}
-                onEdit={() => setEditing(true)}
-                onDelete={() => setDeleting(true)}
-              />
-            ) : (
-              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow-sm sm:h-44">
-                <div className="flex h-full w-full items-center justify-center">
-                  <Button
-                    buttonType="ghost"
-                    className="mt-3 mb-3"
-                    onClick={() => setEditing(true)}
-                  >
-                    <PlusIcon />
-                    <span>{intl.formatMessage(messages.addSoulseek)}</span>
-                  </Button>
-                </div>
-              </li>
-            )}
-          </ul>
-        )}
-      </div>
-    </>
-  );
 };
 
-export default SettingsSoulseek;
+export default useSoulseekService;

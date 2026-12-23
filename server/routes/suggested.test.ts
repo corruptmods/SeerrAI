@@ -346,8 +346,29 @@ describe('GET /discover/suggested', () => {
   });
 });
 
+describe('the big trending title', () => {
+  it('goes on top of an existing home page, in the order its admin chose', async () => {
+    // Stored in the database, so the number must stay.
+    assert.equal(DiscoverSliderType.SPOTLIGHT, 32);
+    const repository = getRepository(DiscoverSlider);
+    await repository.clear();
+    const before = defaultSliders
+      .filter((slider) => slider.type !== DiscoverSliderType.SPOTLIGHT)
+      .reverse();
+    for (const [order, slider] of before.entries()) {
+      await repository.save(new DiscoverSlider({ ...slider, order }));
+    }
+    await DiscoverSlider.bootstrapSliders();
+    const sliders = await repository.find({ order: { order: 'ASC' } });
+    assert.deepEqual(
+      sliders.map((s) => s.type),
+      [DiscoverSliderType.SPOTLIGHT, ...before.map((s) => s.type)]
+    );
+  });
+});
+
 describe('the Deleting Soon row', () => {
-  it('goes first when added to an existing home page', async () => {
+  it('goes first of the rows when added to an existing home page', async () => {
     const repository = getRepository(DiscoverSlider);
     await repository.clear();
     let order = 0;
@@ -361,8 +382,12 @@ describe('the Deleting Soon row', () => {
     await DiscoverSlider.bootstrapSliders();
     const sliders = await repository.find({ order: { order: 'ASC' } });
     assert.deepEqual(
-      sliders.slice(0, 2).map((s) => s.type),
-      [DiscoverSliderType.DELETING_SOON, DiscoverSliderType.RECENTLY_ADDED]
+      sliders.slice(0, 3).map((s) => s.type),
+      [
+        DiscoverSliderType.SPOTLIGHT,
+        DiscoverSliderType.DELETING_SOON,
+        DiscoverSliderType.RECENTLY_ADDED,
+      ]
     );
     assert.equal(new Set(sliders.map((s) => s.order)).size, sliders.length);
   });
@@ -396,7 +421,7 @@ describe('the Suggested for You row', () => {
 
     const sliders = await repository.find({ order: { order: 'ASC' } });
     const types = sliders.map((s) => s.type);
-    assert.deepEqual(types.slice(3, 6), [
+    assert.deepEqual(types.slice(4, 7), [
       DiscoverSliderType.PLEX_WATCHLIST,
       DiscoverSliderType.SUGGESTED,
       DiscoverSliderType.TRENDING,

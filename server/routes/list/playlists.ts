@@ -241,16 +241,16 @@ playlistRoutes.post<
 
     // Songs are matched in the owner's name; as with linking, not while
     // many of theirs still wait.
-    const matching = await getRepository(MediaListSong).count({
-      where: { requestForId: access.list.ownerId, state: 'matching' },
-    });
-    if (matching >= MOST_SONGS_MATCHING) {
-      return next({
-        status: 429,
-        message: access.isOwner
-          ? 'Songs from your playlists are still being looked for. Try again once they are found.'
-          : 'Songs from this playlist’s owner are still being looked for. Try again once they are found.',
-      });
+    if (await tooManyMatching(access.list.ownerId)) {
+      return next(
+        access.isOwner
+          ? STILL_MATCHING
+          : {
+              status: 429,
+              message:
+                'Songs from this playlist’s owner are still being looked for. Try again once they are found.',
+            }
+      );
     }
 
     const { added, song } = await playlists.addSong(access.list, {

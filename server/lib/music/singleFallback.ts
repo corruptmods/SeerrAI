@@ -8,6 +8,7 @@ import SongRequest from '@server/entity/SongRequest';
 import { lidarrApi } from '@server/lib/music/access';
 import { trackOf } from '@server/lib/music/songFetch';
 import { albumFor, toVersion } from '@server/lib/music/songs';
+import { songSourceWanted } from '@server/lib/music/songSource';
 import type { LidarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -237,6 +238,7 @@ class SingleFallback {
         sourceAlbumMbid: album?.mbId ?? song.singleMbid,
         sourceAlbumTitle: album?.title ?? song.singleTitle,
       });
+      if (album) await songSourceWanted([album.mbId]);
       logger.info(
         why === 'partly'
           ? 'Lidarr has only part of the single; Seerr is taking the song'

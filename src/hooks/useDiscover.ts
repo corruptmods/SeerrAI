@@ -1,12 +1,21 @@
 import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
 import usePageReturn from '@app/hooks/usePageReturn';
+import useReadOnReturn from '@app/hooks/useReadOnReturn';
 import useTitleChanged, { pageHolds } from '@app/hooks/useTitleChanged';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import { START_PAGES, listProgress } from '@app/utils/discoverPages';
+import {
+  START_PAGES,
+  listProgress,
+  pagesOnScreen,
+  returnedPagesReady,
+} from '@app/utils/discoverPages';
+import { readAhead } from '@app/utils/readAhead';
+import { encodeURIExtraParams } from '@app/utils/tmdbSearch';
 import { MediaStatus } from '@server/constants/media';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
+import { useSWRConfig } from 'swr';
 import useSWRInfinite from 'swr/infinite';
 import useSettings from './useSettings';
 import { Permission, useUser } from './useUser';
@@ -44,22 +53,7 @@ interface DiscoverResult<T, S> {
   mutate?: () => void;
 }
 
-const extraEncodes: [RegExp, string][] = [
-  [/\(/g, '%28'],
-  [/\)/g, '%29'],
-  [/!/g, '%21'],
-  [/\*/g, '%2A'],
-];
-
-export const encodeURIExtraParams = (string: string): string => {
-  let finalString = encodeURIComponent(string);
-
-  extraEncodes.forEach((encode) => {
-    finalString = finalString.replace(encode[0], encode[1]);
-  });
-
-  return finalString;
-};
+export { encodeURIExtraParams };
 
 const useDiscover = <
   T extends BaseMedia,
@@ -85,34 +79,72 @@ const useDiscover = <
   const { hasPermission } = useUser();
   const { addToast } = useToasts();
   const intl = useIntl();
-  const { data, error, size, setSize, isValidating, mutate } = useSWRInfinite<
-    BaseSearchResult<T> & S
-  >(
-    (pageIndex: number, previousPageData) => {
-      if (previousPageData && pageIndex + 1 > previousPageData.totalPages) {
-        return null;
-      }
+  const pageUrl = (page: number) => {
+    const params: Record<string, unknown> = { page, ...options };
+    const finalQueryString = Object.keys(params)
+      .map(
+        (paramKey) =>
+          `${paramKey}=${encodeURIExtraParams(params[paramKey] as string)}`
+      )
+      .join('&');
+    return `${endpoint}?${finalQueryString}`;
+  };
 
-      const params: Record<string, unknown> = {
-        page: pageIndex + 1,
-        ...options,
-      };
-
-      const finalQueryString = Object.keys(params)
-        .map(
-          (paramKey) =>
-            `${paramKey}=${encodeURIExtraParams(params[paramKey] as string)}`
+  const { hideAvailable: noAvailable, hideRequested: noRequested } =
+    settings.currentSettings;
+  // The pages on screen when the list opens, shown together.
+  const [firstPages] = useState(() =>
+    typeof window === 'undefined'
+      ? 1
+      : pagesOnScreen(
+          { width: window.innerWidth, height: window.innerHeight },
+          (noAvailable && hideAvailable) || (noRequested && hideRequested)
         )
-        .join('&');
+  );
+  const { fetcher, cache } = useSWRConfig();
+  const urlOf = useRef(pageUrl);
+  urlOf.current = pageUrl;
+  const [read] = useState(() =>
+    readAhead(
+      fetcher as (url: string) => Promise<BaseSearchResult<T> & S>,
+      (url) =>
+        url === urlOf.current(1)
+          ? Array.from({ length: firstPages - 1 }, (_, i) =>
+              urlOf.current(i + 2)
+            ).filter((later) => cache.get(later)?.data === undefined)
+          : []
+    )
+  );
 
-      return `${endpoint}?${finalQueryString}`;
-    },
+  const {
+    data,
+    error: readError,
+    size,
+    setSize,
+    isValidating,
+    mutate,
+  } = useSWRInfinite<BaseSearchResult<T> & S>(
+    (pageIndex: number, previousPageData) =>
+      previousPageData && pageIndex + 1 > previousPageData.totalPages
+        ? null
+        : pageUrl(pageIndex + 1),
+    read,
     {
+      initialSize: firstPages,
       revalidateFirstPage: false,
       dedupingInterval: 30000,
       revalidateOnFocus: false,
     }
   );
+
+  // One of the first pages failed: the first alone, rather than nothing.
+  const tryingFirst = !!readError && !data && size > 1;
+  const error = tryingFirst ? undefined : readError;
+  useEffect(() => {
+    if (tryingFirst) {
+      setSize(1);
+    }
+  }, [tryingFirst, setSize]);
 
   // After a request, reload only the pages holding the title.
   useTitleChanged((title) => {
@@ -123,6 +155,7 @@ const useDiscover = <
   });
 
   useOnItsWayRefresh(data, mutate);
+  useReadOnReturn(data, mutate);
 
   // A film and a series can share a TMDB id; keep both.
   const resultIds = new Set<string>();
@@ -208,7 +241,8 @@ const useDiscover = <
     pages: loadedPages,
     isReady: (wanted) =>
       !isLoadingInitialData &&
-      (!!error || isReachingEnd || loadedPages >= (wanted ?? 0)),
+      (!!error ||
+        returnedPagesReady({ pages: data, size, wanted, isReachingEnd })),
   });
   useEffect(() => {
     if (

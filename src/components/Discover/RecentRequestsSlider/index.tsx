@@ -2,9 +2,11 @@ import { sliderTitles } from '@app/components/Discover/constants';
 import RequestCard from '@app/components/RequestCard';
 import PlaylistRequestCard from '@app/components/RequestCard/PlaylistRequestCard';
 import Slider from '@app/components/Slider';
-import useTitleBatch from '@app/hooks/useTitleBatch';
+import { sentCard } from '@app/hooks/useCardTitle';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { recentRequestsUrl } from '@app/utils/homeRows';
 import {
   ArrowRightCircleIcon,
   ExclamationTriangleIcon,
@@ -26,38 +28,27 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
   const { data: requests, error: requestError } =
-    useSWR<RequestResultsResponse>(
-      // The API rejects an unencoded comma.
-      `/api/v1/request?filter=all&take=10&sort=added&skip=0&${
-        music
-          ? 'mediaType=music&playlists=group'
-          : `mediaType=${encodeURIComponent('movie,tv')}`
-      }`,
-      {
-        revalidateOnMount: true,
-        // Poll while a playlist has songs pending; request cards poll
-        // themselves.
-        refreshInterval: (latest) =>
-          music &&
-          latest?.playlists?.some(
-            (group) => group.onTheWay + group.approval + group.waiting > 0
-          )
-            ? 15_000
-            : 0,
-      }
-    );
-  // One request for the row's titles, so the cards open with their posters.
-  const titlesReady = useTitleBatch(
-    requests && requests.results.map((request) => request.media)
-  );
-
-  if (
+    useSWR<RequestResultsResponse>(recentRequestsUrl(music), {
+      revalidateOnMount: true,
+      // Poll while a playlist has songs pending; request cards poll
+      // themselves.
+      refreshInterval: (latest) =>
+        music &&
+        latest?.playlists?.some(
+          (group) => group.onTheWay + group.approval + group.waiting > 0
+        )
+          ? 15_000
+          : 0,
+    });
+  const { hidden, slot } = useEmptyRow(
+    music ? 'music-requests' : 'requests',
     requests &&
-    requests.results.length === 0 &&
-    !requests.playlists?.length &&
-    !requestError
-  ) {
-    return null;
+      requests.results.length === 0 &&
+      !requests.playlists?.length &&
+      !requestError
+  );
+  if (hidden) {
+    return <div ref={slot} />;
   }
 
   const hasServiceErrors =
@@ -81,33 +72,18 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
         </Link>
       </div>
 
-      {hasServiceErrors &&
-        (hasPermission(Permission.MANAGE_REQUESTS) ||
-          hasPermission(Permission.REQUEST_ADVANCED)) && (
-          <div className="service-error-banner">
-            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
-            <span>
-              {intl.formatMessage(messages.unableToConnect, {
-                services: [
-                  ...requests.serviceErrors.radarr.map((s) => s.name),
-                  ...requests.serviceErrors.sonarr.map((s) => s.name),
-                ].join(', '),
-              })}
-            </span>
-          </div>
-        )}
-
       <Slider
         sliderKey={music ? 'music-requests' : 'requests'}
-        isLoading={!requests || !titlesReady}
+        isLoading={!requests}
         items={[
-          // Cards mount once their titles are in, so they don't each read them.
-          ...(titlesReady ? (requests?.results ?? []) : []).map((request) => ({
+          // Their titles came with them, so the cards open with their posters.
+          ...(requests?.results ?? []).map((request) => ({
             at: new Date(request.createdAt).getTime(),
             card: (
               <RequestCard
                 key={`request-slider-item-${request.id}`}
                 request={request}
+                sent={sentCard(requests?.titles, request.media)}
               />
             ),
           })),
@@ -126,6 +102,22 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
           .map(({ card }) => card)}
         placeholder={<RequestCard.Placeholder />}
       />
+      {/* Under the cards: above them it would sit behind the row's arrows. */}
+      {hasServiceErrors &&
+        (hasPermission(Permission.MANAGE_REQUESTS) ||
+          hasPermission(Permission.REQUEST_ADVANCED)) && (
+          <div className="service-error-banner mt-3">
+            <ExclamationTriangleIcon className="h-5 w-5 shrink-0" />
+            <span>
+              {intl.formatMessage(messages.unableToConnect, {
+                services: [
+                  ...requests.serviceErrors.radarr.map((s) => s.name),
+                  ...requests.serviceErrors.sonarr.map((s) => s.name),
+                ].join(', '),
+              })}
+            </span>
+          </div>
+        )}
     </>
   );
 };

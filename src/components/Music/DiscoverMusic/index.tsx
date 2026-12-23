@@ -16,6 +16,7 @@ import {
   musicRowUrl,
 } from '@app/components/Music/musicRows';
 import useFeature from '@app/hooks/useFeature';
+import usePageReturn from '@app/hooks/usePageReturn';
 import { Permission, useUser } from '@app/hooks/useUser';
 import useVerticalScroll from '@app/hooks/useVerticalScroll';
 import ErrorPage from '@app/pages/_error';
@@ -97,6 +98,17 @@ const MusicGrid = ({ url }: { url: string }) => {
   const reachedEnd = !!data && size >= (data[data.length - 1]?.totalPages ?? 1);
   const loading =
     (!data && !error) || (isValidating && size > (data?.length ?? 0));
+
+  const returnPages = usePageReturn('music', {
+    pages: data?.length,
+    isReady: (wanted) =>
+      !!error || (!!data && (reachedEnd || data.length >= (wanted ?? 1))),
+  });
+  useEffect(() => {
+    if (returnPages && returnPages > 1) {
+      setSize(returnPages);
+    }
+  }, [returnPages, setSize]);
 
   useVerticalScroll(() => setSize(size + 1), !reachedEnd && !loading);
 

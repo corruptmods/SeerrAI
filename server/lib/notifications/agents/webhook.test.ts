@@ -164,6 +164,30 @@ describe('webhook templates', () => {
     });
   });
 
+  it('sends the extra details as they are', async (t) => {
+    const extra = [{ name: 'Songs', value: '{{subject}}' }];
+    const { body } = await send(t, {
+      template: { '{{extra}}': [], title: '{{subject}}' },
+      payload: { subject: 'Glasswing', extra },
+    });
+    assert.deepEqual(body, {
+      title: 'Glasswing',
+      extra: [{ name: 'Songs', value: '{{subject}}' }],
+    });
+    assert.equal(extra[0].value, '{{subject}}', 'other agents read these too');
+  });
+
+  it('sends null for a section the notification has nothing for', async (t) => {
+    const { body } = await send(t, {
+      template: {
+        '{{media}}': { tmdbId: '{{media_tmdbid}}' },
+        '{{issue}}': { id: '{{issue_id}}' },
+      },
+      payload: { media: { tmdbId: 12 } as Media },
+    });
+    assert.deepEqual(body, { media: { tmdbId: '12' }, issue: null });
+  });
+
   it('fills every copy of a variable', async (t) => {
     const { body } = await send(t, {
       template: { text: '{{subject}} and {{subject}}, {{unknown_key}}' },

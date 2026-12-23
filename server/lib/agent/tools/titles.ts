@@ -11,6 +11,7 @@ import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import Media from '@server/entity/Media';
+import { wasHanded } from '@server/lib/agent/catch';
 import { sceneDiffers } from '@server/lib/agent/numbering';
 import { episodeLabel } from '@server/lib/agent/rules';
 import type {
@@ -33,6 +34,7 @@ import {
   newReleaseWaitHours,
   underWait,
 } from '@server/lib/backfill/plan';
+import type { SonarrEpisode } from '@server/lib/backfill/sonarr';
 import { musicReady } from '@server/lib/music/access';
 import { albumStatuses } from '@server/lib/music/library';
 import { rankAlbums } from '@server/lib/music/searchRank';
@@ -558,10 +560,13 @@ export const titleStatus: AgentTool = {
         kinds ? ` (${kinds}; audio: ${heard})` : ''
       }${all.some((ep) => ep.monitored) ? '' : ', not monitored'}`;
     });
-    // As Backfill counts them: aired longer ago than Backfill's wait for new episodes. One
-    // with no air date hasn't aired.
+    // As Backfill counts them: aired longer ago than Backfill's wait for new
+    // episodes, or handed over sooner by Catch New Episodes. One with no air
+    // date hasn't aired.
+    const toFetch = (ep: SonarrEpisode) =>
+      airedAWhile(ep) || wasHanded(state.run, title, ep);
     const missing = episodes
-      .filter((ep) => !ep.hasFile && ep.monitored && airedAWhile(ep))
+      .filter((ep) => !ep.hasFile && ep.monitored && toFetch(ep))
       .sort(
         (a, b) =>
           a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber
@@ -577,7 +582,7 @@ export const titleStatus: AgentTool = {
         ep.monitored &&
         !!ep.airDateUtc &&
         new Date(ep.airDateUtc).getTime() <= now &&
-        !airedAWhile(ep)
+        !toFetch(ep)
     ).length;
     // A file about twice an episode's length linked to one episode likely
     // holds two; relink_file can fix that.

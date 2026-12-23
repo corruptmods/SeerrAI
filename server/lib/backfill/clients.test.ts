@@ -916,6 +916,22 @@ describe('Backfill with NZBGet', () => {
   });
 });
 
+describe('Backfill with Sonarr on Windows', () => {
+  it('finds the file Usenet brought by its name', async () => {
+    useClient('nzbget');
+    const path =
+      'D:\\usenet\\Kitsuraga.S03E06\\[Tengu] Kitsuraga - S03E06 (101).mkv';
+    mock.method(BackfillSonarr.prototype, 'getFolderFiles', async () => [
+      { path, name: '[Tengu] Kitsuraga - S03E06 (101).mkv', size: 400 },
+    ]);
+    const candidate = await seed('usenet', { kind: 'nzb', data: NZB });
+    await backfill.approve(candidate.id, { mode: 'missing' });
+    nzb.done = true;
+    await backfill.tick();
+    assert.deepEqual(imports[0], [{ path, episodeIds: [101] }]);
+  });
+});
+
 describe('Backfill settings', () => {
   it('lists every torrent and Usenet client to choose from', () => {
     getSettings().downloadClients = (

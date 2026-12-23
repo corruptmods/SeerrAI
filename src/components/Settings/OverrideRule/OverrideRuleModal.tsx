@@ -17,7 +17,7 @@ import type OverrideRule from '@server/entity/OverrideRule';
 import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import Select from 'react-select';
 
@@ -107,6 +107,8 @@ const OverrideRuleModal = ({
   const region = currentSettings.discoverRegion || 'US';
   const [isValidated, setIsValidated] = useState(!!rule);
   const [isTesting, setIsTesting] = useState(false);
+  // Only the service chosen last may fill the lists.
+  const lastAsked = useRef(0);
   const [testResponse, setTestResponse] = useState<DVRTestResponse>({
     profiles: [],
     rootFolders: [],
@@ -130,6 +132,7 @@ const OverrideRuleModal = ({
       },
       type: 'radarr' | 'sonarr'
     ) => {
+      const asked = ++lastAsked.current;
       setIsTesting(true);
       try {
         const response = await axios.post<DVRTestResponse>(
@@ -143,12 +146,13 @@ const OverrideRuleModal = ({
           }
         );
 
+        if (asked !== lastAsked.current) return;
         setIsValidated(true);
         setTestResponse(response.data);
       } catch {
-        setIsValidated(false);
+        if (asked === lastAsked.current) setIsValidated(false);
       } finally {
-        setIsTesting(false);
+        if (asked === lastAsked.current) setIsTesting(false);
       }
     },
     []
@@ -230,7 +234,10 @@ const OverrideRuleModal = ({
             }
             onClose();
           } catch {
-            // set error here
+            addToast(intl.formatMessage(globalMessages.error), {
+              appearance: 'error',
+              autoDismiss: true,
+            });
           }
         }}
       >
@@ -298,16 +305,20 @@ const OverrideRuleModal = ({
                         }
                         onChange={(e) => {
                           const id = Number(e.target.value.split('-')[1]);
-                          // Films and series are rated differently; chosen ratings don't carry over.
+                          // Films and series have their own ratings and genres; chosen ones don't carry over.
                           if (
-                            values.certification &&
                             e.target.value.split('-')[0] !==
-                              (values.radarrServiceId != null
-                                ? 'radarr'
-                                : 'sonarr')
+                            (values.radarrServiceId != null
+                              ? 'radarr'
+                              : 'sonarr')
                           ) {
                             setFieldValue('certification', null);
+                            setFieldValue('genre', null);
                           }
+                          // Another server has its own folders, profiles and tags.
+                          setFieldValue('rootFolder', '');
+                          setFieldValue('profileId', '');
+                          setFieldValue('tags', null);
                           if (e.target.value.startsWith('radarr-')) {
                             setFieldValue('radarrServiceId', id);
                             setFieldValue('sonarrServiceId', null);
@@ -333,6 +344,8 @@ const OverrideRuleModal = ({
                           } else {
                             setFieldValue('radarrServiceId', null);
                             setFieldValue('sonarrServiceId', null);
+                            lastAsked.current++;
+                            setIsTesting(false);
                             setIsValidated(false);
                           }
                         }}

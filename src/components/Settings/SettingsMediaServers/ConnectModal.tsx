@@ -423,7 +423,7 @@ const ConnectModal = ({ server, isOwner, onClose }: ConnectModalProps) => {
                   {intl.formatMessage(messages.noneFound)}
                 </p>
               ) : (
-                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <ul className="settings-card">
                   {libraries.map((library) => (
                     <LibraryItem
                       key={library.id}
@@ -455,7 +455,7 @@ const ConnectModal = ({ server, isOwner, onClose }: ConnectModalProps) => {
                     {intl.formatMessage(messages.noneFound)}
                   </p>
                 ) : (
-                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <ul className="settings-card">
                     {music.data.map((library) => (
                       <LibraryItem
                         key={library.id}

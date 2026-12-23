@@ -22,6 +22,9 @@ import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
+import { searchableStuckTitles } from '@server/lib/health';
+import healthAlerts from '@server/lib/healthAlerts';
+import notificationManager from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
 import {
   FIXES_PATH,
@@ -30,6 +33,7 @@ import {
 } from '@server/lib/plexFixMatch';
 import type { PlexMatchProblem } from '@server/lib/plexMatchCheck';
 import plexMatchCheck, { problemKey } from '@server/lib/plexMatchCheck';
+import { stateOf } from '@server/lib/quality/engine';
 import type { LidarrSettings, RadarrSettings } from '@server/lib/settings';
 import { BACKFILL_DEFAULTS, getSettings } from '@server/lib/settings';
 import mediaRoutes from '@server/routes/media';
@@ -327,6 +331,24 @@ describe('services', () => {
     assert.ok(byId(checks, 'radarr:1').detail, 'says why it failed');
   });
 
+  it('says on its own whether each service answers, for the Services page', async () => {
+    // A full disk is a problem Radarr reports, not an outage.
+    rootFolders = [
+      { id: 1, path: '/m', freeSpace: 1 * GB, totalSpace: 1024 * GB },
+    ];
+    const res = await fetch(
+      `http://127.0.0.1:${port}/api/v1/settings/health/services`
+    );
+    const found = ((await res.json()) as { id: string }[])
+      .filter((service) => service.id !== 'database')
+      .sort((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(found, [
+      { id: 'maintainerr:0', status: 'ok', reachable: true },
+      { id: 'radarr:0', status: 'error', reachable: true },
+      { id: 'radarr:1', status: 'error', reachable: false },
+    ]);
+  });
+
   it('checks Lidarr like Radarr, unless music is turned off for everyone', async () => {
     const settings = getSettings();
     settings.lidarr = [
@@ -406,6 +428,65 @@ describe('services', () => {
     ];
     arrHealth = [];
     assert.equal(byId(await health(), 'radarr:0').status, 'error');
+  });
+
+  it('does not tell of the same problem again after an outage', async () => {
+    healthAlerts.reset();
+    const sent = mock.method(
+      notificationManager,
+      'sendNotification',
+      () => undefined
+    );
+    try {
+      const settings = getSettings();
+      settings.radarr = [radarr(0, 'Radarr', fakePort)];
+      rootFolders = [
+        { id: 1, path: '/m', freeSpace: 5 * GB, totalSpace: 1024 * GB },
+      ];
+      const twice = async () => [
+        ...(await healthAlerts.run()),
+        ...(await healthAlerts.run()),
+      ];
+      const radarrs = async () =>
+        (await twice()).filter((p) => p.service === 'Radarr');
+      const [lowDisk, ...others] = await radarrs();
+      assert.ok(lowDisk);
+      assert.equal(others.length, 0);
+
+      settings.radarr = [radarr(0, 'Radarr', 1)];
+      assert.deepEqual(
+        (await radarrs()).map((p) => p.title),
+        ['Not answering']
+      );
+      settings.radarr = [radarr(0, 'Radarr', fakePort)];
+      assert.deepEqual(await radarrs(), []);
+    } finally {
+      sent.mock.restore();
+      healthAlerts.reset();
+    }
+  });
+
+  it('lists every quality profile finding, as its row has no pages', async () => {
+    const settings = getSettings();
+    const quality = settings.quality;
+    const ids = Array.from({ length: 11 }, (_, i) => 500 + i);
+    settings.radarr = ids.map((id) => radarr(id, `Radarr ${id}`, 1));
+    settings.quality = {
+      ...quality,
+      servers: ids.map((serverId) => ({
+        kind: 'radarr' as const,
+        serverId,
+        managed: true,
+        presets: {},
+      })),
+    } as typeof quality;
+    try {
+      for (const serverId of ids) await stateOf({ kind: 'radarr', serverId });
+      const check = byId(await health(), 'qualityProfiles');
+      assert.deepEqual([check.count, check.items.length], [11, 11]);
+    } finally {
+      settings.quality = quality;
+    }
   });
 
   it('says when Radarr answered but its own health list could not be read', async () => {
@@ -1019,6 +1100,50 @@ describe('requests, titles and users', () => {
       check.count,
       5,
       'the unreleased film and the series waiting on episodes are left out'
+    );
+  });
+
+  it('lists a film stuck in both HD and 4K once for each', async () => {
+    getSettings().radarr = [
+      radarr(0, 'Radarr', fakePort),
+      radarr(1, 'Radarr 4K', fakePort),
+    ];
+    radarrMovies = [
+      {
+        id: 1,
+        title: 'Glasswing',
+        isAvailable: true,
+        hasFile: false,
+        monitored: true,
+      },
+    ];
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: 71,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PROCESSING,
+        status4k: MediaStatus.PROCESSING,
+        serviceId: 0,
+        externalServiceId: 99,
+        serviceId4k: 1,
+        externalServiceId4k: 1,
+      })
+    );
+    await backdate(
+      'media',
+      media.id,
+      'updatedAt',
+      new Date(Date.now() - 10 * DAY)
+    );
+    const check = byId(await health(), 'stuckProcessing');
+    assert.equal(check.count, 2);
+    assert.deepEqual(
+      check.items.map((i) => i.detail!.split(' · last')[0]),
+      ['No longer in Radarr', '4K · Released, not downloaded']
+    );
+    assert.deepEqual(
+      (await searchableStuckTitles()).map((t) => [t.media.id, t.is4k]),
+      [[media.id, true]]
     );
   });
 

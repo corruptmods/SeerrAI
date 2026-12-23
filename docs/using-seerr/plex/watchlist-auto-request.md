@@ -76,13 +76,11 @@ Auto-request only works for standard quality content. 4K content must be request
 ### Granting Permissions
 1. Navigate to **Users** > **[Select User]** > **Permissions**
 2. Enable the required permissions:
-   - **Auto-Request** (master toggle)
-   - **Auto-Request Movies** (for movie auto-requests)
-   - **Auto-Request Series** (for TV series auto-requests)
-3. Optionally enable **Auto-Approve** permissions for automatic approval
+   - **From watchlist** for Movies, Series or both, in the **Requesting** table
+3. Optionally turn on **Approved right away** for automatic approval
 
 ### Default Permissions
-- Go to **Settings** > **Users** > **Default Permissions**
+- Go to **Settings** > **Users** > **New people start as**, and pick **Custom**
 - Configure auto-request permissions for new users
 - This sets the default permissions but users still need to activate the feature individually
 

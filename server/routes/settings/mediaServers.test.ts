@@ -649,6 +649,16 @@ describe('connecting Plex', () => {
 });
 
 describe("a server's own settings page", () => {
+  it('keeps the Plex address in use when the new one doesn’t answer', async () => {
+    const before = structuredClone(getSettings().plex);
+    stub(PlexAPI.prototype, 'getStatus', async () => {
+      throw new Error('ECONNREFUSED');
+    });
+    const res = await post('/plex', { ip: '10.9.9.9', port: 32401 });
+    assert.notEqual(res.status, 200);
+    assert.deepEqual(getSettings().plex, before);
+  });
+
   it('drops the libraries of the Plex server it pointed at before', async () => {
     stub(PlexAPI.prototype, 'getStatus', async () => ({
       MediaContainer: {

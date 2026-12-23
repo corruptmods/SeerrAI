@@ -8,6 +8,7 @@ import { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { BookmarkIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { BookmarkIcon as BookmarkFilledIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
@@ -55,6 +56,7 @@ const AddCollectionToList = ({
   const [isOpen, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [pending, setPending] = useState<number[]>([]);
+  const [isCreating, setCreating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useClickOutside(containerRef, () => setOpen(false));
@@ -85,11 +87,10 @@ const AddCollectionToList = ({
   const wholeOnSome = [...onList.values()].some((films) => films.size >= total);
 
   const reportError = (e: unknown) => {
-    const detail =
-      (axios.isAxiosError(e) && e.response?.data?.message) ||
-      (e instanceof Error ? e.message : String(e));
     addToast(
-      <span>{intl.formatMessage(listMessages.failed, { detail })}</span>,
+      <span>
+        {intl.formatMessage(listMessages.failed, { detail: detailOf(e) })}
+      </span>,
       { appearance: 'error', autoDismiss: true }
     );
   };
@@ -160,7 +161,8 @@ const AddCollectionToList = ({
 
   const createAndAdd = async () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || isCreating) return;
+    setCreating(true);
     try {
       const { data } = await axios.post<{ id: number }>('/api/v1/list', {
         name,
@@ -169,6 +171,8 @@ const AddCollectionToList = ({
       await addTo(data.id, name);
     } catch (e) {
       reportError(e);
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -256,7 +260,7 @@ const AddCollectionToList = ({
             <button
               aria-label={intl.formatMessage(listMessages.create)}
               className="rounded-sm bg-indigo-600 p-1.5 text-white hover:bg-indigo-500 disabled:opacity-50"
-              disabled={!newName.trim()}
+              disabled={!newName.trim() || isCreating}
               onClick={createAndAdd}
               type="button"
             >

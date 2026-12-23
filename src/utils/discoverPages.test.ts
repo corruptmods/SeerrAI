@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { START_PAGES, listProgress } from './discoverPages';
+import {
+  START_PAGES,
+  listProgress,
+  pagesOnScreen,
+  returnedPagesReady,
+} from './discoverPages';
 
 const page = (totalPages: number, totalResults = totalPages * 20) => ({
   totalPages,
@@ -103,5 +108,73 @@ describe('listProgress', () => {
       isEmpty: false,
       isReachingEnd: false,
     });
+  });
+});
+
+describe('returnedPagesReady', () => {
+  const six = page(6, 119);
+
+  it('waits for the pages it had, asked for but not here yet', () => {
+    const returned = { size: 6, wanted: 6 };
+    const { isReachingEnd } = listProgress({
+      pages: [six, six, six],
+      loadingFirst: false,
+      size: 6,
+      titlesShown: 60,
+      shortPages: false,
+    });
+    assert.equal(isReachingEnd, true);
+    assert.equal(
+      returnedPagesReady({
+        pages: [six, six, six],
+        isReachingEnd,
+        ...returned,
+      }),
+      false
+    );
+    assert.equal(
+      returnedPagesReady({
+        pages: [six, six, six, six, six, six],
+        isReachingEnd,
+        ...returned,
+      }),
+      true
+    );
+  });
+
+  it('does not wait for pages the list no longer has', () => {
+    assert.equal(
+      returnedPagesReady({
+        pages: [page(2), page(2)],
+        size: 3,
+        wanted: 5,
+        isReachingEnd: true,
+      }),
+      true
+    );
+  });
+
+  it('waits while there are more to ask for', () => {
+    assert.equal(
+      returnedPagesReady({
+        pages: [page(40), page(40), page(40)],
+        size: 3,
+        wanted: 5,
+        isReachingEnd: false,
+      }),
+      false
+    );
+  });
+});
+
+describe('pagesOnScreen', () => {
+  it('is one page for a phone, and as many as a large screen shows', () => {
+    assert.equal(pagesOnScreen({ width: 390, height: 844 }), 1);
+    assert.equal(pagesOnScreen({ width: 1920, height: 1080 }), 2);
+    assert.equal(pagesOnScreen({ width: 3840, height: 2160 }), START_PAGES);
+  });
+
+  it('allows for titles left out', () => {
+    assert.equal(pagesOnScreen({ width: 390, height: 844 }, true), 2);
   });
 });

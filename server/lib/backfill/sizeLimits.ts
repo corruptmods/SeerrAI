@@ -58,8 +58,9 @@ export interface SizeProblem {
 }
 
 /**
- * Filled or upgraded plan files outside their quality's limits. Multi-episode
- * files scale by episode count. Unknown runtimes and unlimited qualities pass.
+ * Filled or upgraded plan files outside their quality's limits, or in a pack
+ * with none, the files Approve anyway would take. Multi-episode files scale by
+ * episode count. Unknown runtimes and unlimited qualities pass.
  */
 export const sizeProblems = (
   plan: PlanEntry[],
@@ -69,8 +70,10 @@ export const sizeProblems = (
 ): SizeProblem[] => {
   if (!runtimeMinutes || runtimeMinutes <= 0) return [];
   const problems: SizeProblem[] = [];
-  for (const entry of plan) {
-    if (entry.action !== 'fill' && entry.action !== 'upgrade') continue;
+  const used = plan.filter(
+    (e) => e.action === 'fill' || e.action === 'upgrade'
+  );
+  for (const entry of used.length ? used : plan.filter((e) => e.override)) {
     const quality = entry.quality?.quality;
     const limit = quality ? limits.get(quality.id) : undefined;
     if (!quality || !limit) continue;

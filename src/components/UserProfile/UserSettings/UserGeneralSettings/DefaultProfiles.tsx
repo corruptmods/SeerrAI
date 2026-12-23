@@ -1,3 +1,4 @@
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
 import type {
@@ -112,8 +113,8 @@ const ServerProfiles = ({
     ]);
 
   return (
-    <div className="mb-3">
-      <p className="mb-1 text-sm font-medium text-gray-300">{server.name}</p>
+    <div className="px-4 py-3 sm:px-[1.125rem]">
+      <p className="mb-1 font-medium text-gray-100">{server.name}</p>
       {error ? (
         <p className="text-sm text-gray-400">
           {intl.formatMessage(messages.unavailable)}
@@ -199,29 +200,22 @@ const DefaultProfiles = ({ value, onChange }: DefaultProfilesProps) => {
   }
 
   return (
-    <div className="form-row">
-      <span className="text-label">
-        {intl.formatMessage(messages.defaultProfiles)}
-        <span className="label-tip">
-          {intl.formatMessage(messages.defaultProfilesTip)}
-        </span>
-      </span>
-      <div className="form-input-area">
-        <div className="max-w-lg">
-          {servers.flatMap(([service, list]) =>
-            (list ?? []).map((server) => (
-              <ServerProfiles
-                key={`${service}-${server.id}`}
-                service={service}
-                server={server}
-                value={value}
-                onChange={onChange}
-              />
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+    <SettingsGroup
+      title={intl.formatMessage(messages.defaultProfiles)}
+      description={intl.formatMessage(messages.defaultProfilesTip)}
+    >
+      {servers.flatMap(([service, list]) =>
+        (list ?? []).map((server) => (
+          <ServerProfiles
+            key={`${service}-${server.id}`}
+            service={service}
+            server={server}
+            value={value}
+            onChange={onChange}
+          />
+        ))
+      )}
+    </SettingsGroup>
   );
 };
 

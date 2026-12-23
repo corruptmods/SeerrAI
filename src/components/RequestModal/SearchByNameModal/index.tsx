@@ -48,11 +48,11 @@ const SearchByNameModal = ({
       <Modal
         loading={!data && !error}
         backgroundClickable
-        onOk={onCancel}
+        onCancel={onCancel}
         title={modalTitle}
         subTitle={modalSubTitle}
-        okText={intl.formatMessage(globalMessages.close)}
-        okButtonType="primary"
+        cancelText={intl.formatMessage(globalMessages.close)}
+        cancelButtonType="primary"
         backdrop={backdrop}
       >
         <Alert title={intl.formatMessage(messages.nomatches)} type="info" />

@@ -1,4 +1,3 @@
-import Badge from '@app/components/Common/Badge';
 import Modal from '@app/components/Common/Modal';
 import { SearchDialog } from '@app/components/Subtitles/dialogs';
 import {
@@ -41,7 +40,7 @@ import { useIntl } from 'react-intl';
  */
 
 const messages = defineMessages('components.Subtitles.EpisodeSubtitles', {
-  seasonCount: 'Subtitles {covered} / {total}',
+  seasonSubtitles: 'subtitles {covered} of {total}',
   tagLabel: 'Subtitles for episode {episode}: {state}',
   missingHere:
     '{count, plural, one {# episode is} other {# episodes are}} missing a subtitle',
@@ -82,8 +81,8 @@ const useEpisode = (
   );
 };
 
-/** "Subtitles 11 / 20" on a season's header. */
-export const SeasonSubtitleBadge = ({
+/** "subtitles 11 of 20", in the line under a season's name. */
+export const SeasonSubtitleCount = ({
   tvId,
   seasonNumber,
 }: {
@@ -100,12 +99,15 @@ export const SeasonSubtitleBadge = ({
   }
   const covered = episodes.filter(isCovered).length;
   return (
-    <Badge badgeType={covered === episodes.length ? 'success' : 'warning'}>
-      {intl.formatMessage(messages.seasonCount, {
-        covered,
-        total: episodes.length,
-      })}
-    </Badge>
+    <>
+      {' · '}
+      <span className={covered < episodes.length ? 'text-warning-text' : ''}>
+        {intl.formatMessage(messages.seasonSubtitles, {
+          covered,
+          total: episodes.length,
+        })}
+      </span>
+    </>
   );
 };
 

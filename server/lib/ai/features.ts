@@ -73,7 +73,7 @@ const text = (max: number) => z.string().transform((value) => clip(value, max));
 
 const namedTitle = z.object({
   t: z.string().min(1).max(300),
-  y: z.number().int().min(1870).max(2100).nullish(),
+  y: z.coerce.number().int().min(1870).max(2100).nullish().catch(null),
   k: z.enum(['movie', 'tv']),
 });
 
@@ -81,6 +81,21 @@ const namedTitle = z.object({
 
 /** Max titles per reply: usually 6, up to 20 when making a list. */
 const CHAT_TITLES_MAX = 20;
+
+/** The titles that can be read; unreadable only when none of them can. */
+const namedTitles = z
+  .array(z.unknown())
+  .nullish()
+  .transform((items, ctx) => {
+    const read = (items ?? []).flatMap((item) => {
+      const title = namedTitle.safeParse(item);
+      return title.success ? [title.data] : [];
+    });
+    if (items?.length && !read.length) {
+      ctx.addIssue({ code: 'custom', message: 'No readable title' });
+    }
+    return read.slice(0, CHAT_TITLES_MAX);
+  });
 
 export interface ChatTurn {
   /** What the user wrote. */
@@ -166,7 +181,7 @@ const genres = z
 const chatReply = z
   .object({
     r: text(400).default(''),
-    titles: z.array(namedTitle).max(CHAT_TITLES_MAX).default([]),
+    titles: namedTitles,
     /**
      * list/request: offered, never done. fix: done at once on a server
      * title. admin (admins only): handed to the admin agent, which proposes
@@ -527,7 +542,13 @@ export const chat = async (
   // A whole set: read complete from TMDB, not from the model.
   if (answer.src) {
     const set = await titlesFromSource(user, answer.src, answer.m ?? 'movie');
-    if (!set || !set.results.length) {
+    if (set === undefined) {
+      return {
+        reply: 'TMDB did not answer just now. Try again in a moment.',
+        results: [],
+      };
+    }
+    if (!set?.results.length) {
       return {
         reply: `TMDB has nothing for “${clip(answer.src.q, 60)}”. Try naming it another way.`,
         results: [],
@@ -633,27 +654,29 @@ export const chat = async (
   const shown = markSuggestions && !action ? await unwatched() : results;
 
   // Only repeats, unknown or watched titles: say so rather than leave "here
-  // are some more" with nothing under it.
+  // are some more", or a list or request, with nothing under it.
+  const noneFound = !!answer.titles.length && !shown.length;
   const reply =
-    (answer.titles.length || answer.music.length) &&
-    !shown.length &&
-    !anyMusic &&
-    !action
-      ? 'Nothing new turned up for that. Try describing it another way.'
+    (noneFound || (answer.music.length && !shown.length && !action)) &&
+    !anyMusic
+      ? action
+        ? 'None of those titles turned up on TMDB. Try naming them another way.'
+        : 'Nothing new turned up for that. Try describing it another way.'
       : answer.r;
 
   return {
     reply,
     results: shown,
     ...(anyMusic && { music: found }),
-    ...(action && {
-      action: {
-        do: action,
-        ...(answer.n && { name: answer.n }),
-        // No titles of its own: it means what was offered before.
-        earlier: !answer.titles.length,
-      },
-    }),
+    ...(action &&
+      !noneFound && {
+        action: {
+          do: action,
+          ...(answer.n && { name: answer.n }),
+          // No titles of its own: it means what was offered before.
+          earlier: !answer.titles.length,
+        },
+      }),
   };
 };
 
@@ -1128,12 +1151,21 @@ export const triageIssue = async (user: User, issueId: number) => {
   if (!issue) {
     throw new AiError('Issue not found.', 404, 'issueNotFound');
   }
+  const music = issue.media.mediaType === MediaType.MUSIC;
   const tmdb = new TheMovieDb();
-  const details = await (
-    issue.media.mediaType === MediaType.MOVIE
-      ? tmdb.getMovie({ movieId: issue.media.tmdbId })
-      : tmdb.getTvShow({ tvId: issue.media.tmdbId })
-  ).catch(() => null);
+  // An artist is not on TMDB: its row has the name.
+  const details = music
+    ? null
+    : await (
+        issue.media.mediaType === MediaType.MOVIE
+          ? tmdb.getMovie({ movieId: issue.media.tmdbId })
+          : tmdb.getTvShow({ tvId: issue.media.tmdbId })
+      ).catch(() => null);
+  const name = music
+    ? `Music by ${issue.media.foreignTitle || 'an artist'}`
+    : details
+      ? label(details)
+      : 'A title';
 
   const comments = [...(issue.comments ?? [])]
     .sort(
@@ -1171,7 +1203,7 @@ export const triageIssue = async (user: User, issueId: number) => {
       ? ` S${issue.problemSeason}${issue.problemEpisode ? `E${issue.problemEpisode}` : ''}`
       : '';
   const prompt = [
-    `${details ? label(details) : 'A title'}${where}: ${IssueTypeName[issue.issueType]} problem.`,
+    `${name}${where}: ${IssueTypeName[issue.issueType]} problem.`,
     comments ? `Report and replies:\n${comments}` : '',
     history ? `Earlier problems with this title:\n${history}` : '',
   ]
@@ -1182,7 +1214,9 @@ export const triageIssue = async (user: User, issueId: number) => {
     feature: 'aiIssueTriage',
     user,
     system:
-      'You help the admin of a media server (Plex, Jellyfin, Emby or Silo) with Radarr and Sonarr fix a reported playback problem. ' +
+      `You help the admin of a media server (Plex, Jellyfin, Emby or Silo) with ${
+        music ? 'Lidarr' : 'Radarr and Sonarr'
+      } fix a reported playback problem. ` +
       'Give the most likely cause in one sentence, then up to 3 short numbered steps to fix it (for example: search for a different release, check the audio track or subtitle file, check the client). Under 110 words, plain text.',
     prompt,
     maxTokens: 260,

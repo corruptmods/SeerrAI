@@ -69,6 +69,10 @@ interface Season {
   overview: string;
   posterPath?: string;
   seasonNumber: number;
+  /** Episodes in the library, on a series' details; absent when unknown. */
+  episodesHere?: number;
+  /** Episodes that have aired; absent when only the season's date is known. */
+  episodesAired?: number;
 }
 
 export interface SeasonWithEpisodes extends Omit<Season, 'episodeCount'> {
@@ -185,6 +189,7 @@ const mapSeasonResult = (season: TmdbTvSeasonResult): Season => ({
   overview: season.overview,
   seasonNumber: season.season_number,
   posterPath: season.poster_path,
+  episodesAired: season.aired_count,
 });
 
 export const mapSeasonWithEpisodes = (

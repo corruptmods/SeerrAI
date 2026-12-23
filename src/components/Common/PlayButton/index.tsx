@@ -2,6 +2,8 @@ import ButtonWithDropdown from '@app/components/Common/ButtonWithDropdown';
 
 interface PlayButtonProps {
   links: PlayButtonLink[];
+  /** The page's main button. */
+  primary?: boolean;
 }
 
 export interface PlayButtonLink {
@@ -29,7 +31,9 @@ const openHere =
     link.onOpen();
   };
 
-const PlayButton = ({ links }: PlayButtonProps) => {
+const PlayButton = ({ links, primary }: PlayButtonProps) => {
+  const buttonType = primary ? 'primary' : 'ghost';
+
   if (!links || !links.length) {
     return null;
   }
@@ -37,7 +41,7 @@ const PlayButton = ({ links }: PlayButtonProps) => {
   return (
     <ButtonWithDropdown
       as="a"
-      buttonType="ghost"
+      buttonType={buttonType}
       text={
         <>
           {links[0].svg}
@@ -54,7 +58,7 @@ const PlayButton = ({ links }: PlayButtonProps) => {
           return (
             <ButtonWithDropdown.Item
               key={`play-button-dropdown-item-${i}`}
-              buttonType="ghost"
+              buttonType={buttonType}
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"

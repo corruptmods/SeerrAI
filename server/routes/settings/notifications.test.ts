@@ -1,6 +1,7 @@
 import { initI18n } from '@server/i18n';
 import PreparedEmail from '@server/lib/email';
 import { Notification } from '@server/lib/notifications';
+import GotifyAgent from '@server/lib/notifications/agents/gotify';
 import type { AllSettings } from '@server/lib/settings';
 import Settings, { getSettings } from '@server/lib/settings';
 import settingsRoutes from '@server/routes/settings';
@@ -163,6 +164,13 @@ describe('Gotify priority', () => {
     assert.equal(gotifyMessages.length, 0);
   });
 
+  it('may be left out, and Gotify still sends', async () => {
+    // JSON leaves out undefined.
+    const saved = await call('POST', '/gotify', gotify(undefined));
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(new GotifyAgent().shouldSend(), true);
+  });
+
   it('starts at 5 on a new server, and a saved one is kept', () => {
     assert.equal(
       new Settings().notifications.agents.gotify.options.priority,
@@ -235,5 +243,32 @@ describe('testing email', () => {
         'https://seerr.example.com/logo_ai_dark.png',
       ]
     );
+  });
+});
+
+describe('GET /settings/notifications', () => {
+  it('lists each agent, whether it is on and how much it sends', async () => {
+    const { agents } = getSettings().notifications;
+    agents.slack.enabled = true;
+    agents.slack.types =
+      Notification.MEDIA_PENDING | Notification.MEDIA_AVAILABLE;
+    agents.email.options.smtpHost = 'smtp.example.com';
+    const { status, body } = await call('GET', '');
+    assert.equal(status, 200);
+    const list = body as unknown as { id: string }[];
+    const agent = (id: string) => list.find((entry) => entry.id === id);
+    assert.equal(list.length, Object.keys(agents).length);
+    assert.deepEqual(agent('slack'), { id: 'slack', enabled: true, types: 2 });
+    assert.deepEqual(agent('gotify'), {
+      id: 'gotify',
+      enabled: agents.gotify.enabled,
+      types: 0,
+    });
+    assert.equal(
+      (agent('email') as { host?: string }).host,
+      'smtp.example.com'
+    );
+    // Nothing secret comes along.
+    assert.ok(!JSON.stringify(list).includes('webhookUrl'));
   });
 });

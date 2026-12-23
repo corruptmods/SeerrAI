@@ -769,6 +769,37 @@ after(() => {
 });
 
 describe('Auto-fix: reported issues', () => {
+  it('leaves the file when the only other release is from a blocked group', async () => {
+    const settings = getSettings();
+    settings.backfill = { ...settings.backfill, blockedGroups: ['Tengu'] };
+    releases = [
+      release({
+        guid: 'tengu-2',
+        title: '[Tengu] Show - S01E02 [BD 1080p]',
+        releaseGroup: 'Tengu',
+        rejected: true,
+        rejections: [EXISTING],
+        mappedEpisodeInfo: [{ id: 102 }],
+        indexer: 'Nyaa',
+      }),
+    ];
+    try {
+      const res = await call('POST', '/api/v1/issue', {
+        issueType: IssueType.VIDEO,
+        message: 'It freezes halfway through',
+        mediaId: series.id,
+        problemSeason: 1,
+        problemEpisode: 2,
+      });
+      assert.equal(res.status, 201, JSON.stringify(res.body));
+      assert.match(await commentOn(res.body.id), /left in place/);
+      assert.deepEqual(deleted, []);
+      assert.deepEqual(grabbed, []);
+    } finally {
+      settings.backfill = { ...settings.backfill, blockedGroups: [] };
+    }
+  });
+
   it('replaces a broken episode only once another release is found, and says so on the issue', async () => {
     releases = [
       release({

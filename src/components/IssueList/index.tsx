@@ -5,6 +5,7 @@ import PageTitle from '@app/components/Common/PageTitle';
 import IssueItem from '@app/components/IssueList/IssueItem';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import {
   BarsArrowDownIcon,
@@ -86,7 +87,7 @@ const IssueList = () => {
   }
 
   if (!data) {
-    return <CardListSkeleton />;
+    return <ErrorPage statusCode={500} />;
   }
 
   const hasNextPage = data.pageInfo.pages > pageIndex + 1;
@@ -175,7 +176,15 @@ const IssueList = () => {
             <div className="mt-4">
               <Button
                 buttonType="primary"
-                onClick={() => setCurrentFilter(Filter.ALL)}
+                onClick={() => {
+                  setCurrentFilter(Filter.ALL);
+                  router.push({
+                    pathname: router.pathname,
+                    query: router.query.userId
+                      ? { userId: router.query.userId }
+                      : {},
+                  });
+                }}
               >
                 {intl.formatMessage(messages.showallissues)}
               </Button>

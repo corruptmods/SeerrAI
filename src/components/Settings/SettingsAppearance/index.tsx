@@ -3,6 +3,7 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import SettingsSeasons from '@app/components/Seasonal/SettingsSeasons';
 import DefaultThemeFile from '@app/components/Themes/DefaultThemeFile';
 import ServerCss from '@app/components/Themes/ServerCss';
@@ -179,10 +180,7 @@ const SettingsAppearance = () => {
           {({ values, errors, isSubmitting, isValid, setFieldValue }) => (
             <Form>
               <PreviewDefaults saved={data.default} />
-              <h4 className="text-lg font-semibold text-strong">
-                {intl.formatMessage(messages.defaultTheme)}
-              </h4>
-              <div className="section">
+              <SettingsGroup title={intl.formatMessage(messages.defaultTheme)}>
                 <div className="form-row">
                   <label htmlFor="mode" className="text-label">
                     {intl.formatMessage(messages.mode)}
@@ -232,19 +230,17 @@ const SettingsAppearance = () => {
                         ))}
                       </Field>
                     </div>
-                    {values.accent === 'custom' && (
-                      <div className="mt-3 max-w-xl">
-                        <CustomAccentField
-                          value={values.customAccent ?? ''}
-                          error={errors.customAccent}
-                          onChange={(value) =>
-                            setFieldValue('customAccent', value)
-                          }
-                        />
-                      </div>
-                    )}
                   </div>
                 </div>
+                {values.accent === 'custom' && (
+                  <div className="px-4 py-3 sm:px-[1.125rem]">
+                    <CustomAccentField
+                      value={values.customAccent ?? ''}
+                      error={errors.customAccent}
+                      onChange={(value) => setFieldValue('customAccent', value)}
+                    />
+                  </div>
+                )}
                 <div className="form-row">
                   <label htmlFor="background" className="text-label">
                     {intl.formatMessage(messages.background)}
@@ -267,25 +263,25 @@ const SettingsAppearance = () => {
                   </div>
                 </div>
                 <DefaultThemeFile />
-                <SaveBar>
-                  <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-xs">
-                      <Button
-                        buttonType="primary"
-                        type="submit"
-                        disabled={isSubmitting || !isValid}
-                      >
-                        <ArrowDownOnSquareIcon />
-                        <span>
-                          {isSubmitting
-                            ? intl.formatMessage(globalMessages.saving)
-                            : intl.formatMessage(globalMessages.save)}
-                        </span>
-                      </Button>
-                    </span>
-                  </div>
-                </SaveBar>
-              </div>
+              </SettingsGroup>
+              <SaveBar>
+                <div className="flex justify-end">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
+                    <Button
+                      buttonType="primary"
+                      type="submit"
+                      disabled={isSubmitting || !isValid}
+                    >
+                      <ArrowDownOnSquareIcon />
+                      <span>
+                        {isSubmitting
+                          ? intl.formatMessage(globalMessages.saving)
+                          : intl.formatMessage(globalMessages.save)}
+                      </span>
+                    </Button>
+                  </span>
+                </div>
+              </SaveBar>
             </Form>
           )}
         </Formik>

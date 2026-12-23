@@ -9,7 +9,9 @@ import ShareListModal from '@app/components/MediaLists/ShareListModal';
 import useFeature from '@app/hooks/useFeature';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
+import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import {
   FilmIcon,
   MusicalNoteIcon,
@@ -68,7 +70,7 @@ const MediaLists = () => {
   const create = async () => {
     const name = newName.trim();
 
-    if (!name) {
+    if (!name || isCreating) {
       return;
     }
 
@@ -85,12 +87,10 @@ const MediaLists = () => {
       setSharing({ id: data.id, name: data.name });
     } catch (e) {
       // Report failures, or the button appears to do nothing.
-      const detail =
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-        (e instanceof Error ? e.message : String(e));
-
       addToast(
-        <span>{intl.formatMessage(messages.createfailed, { detail })}</span>,
+        <span>
+          {intl.formatMessage(messages.createfailed, { detail: detailOf(e) })}
+        </span>,
         {
           appearance: 'error',
           autoDismiss: true,
@@ -227,7 +227,13 @@ const MediaLists = () => {
           </div>
         ) : (
           <p className="text-muted">
-            {intl.formatMessage(musicOn ? messages.empty : messages.emptyWatch)}
+            {intl.formatMessage(
+              !lists
+                ? globalMessages.error
+                : musicOn
+                  ? messages.empty
+                  : messages.emptyWatch
+            )}
           </p>
         )}
         <PlexLists />

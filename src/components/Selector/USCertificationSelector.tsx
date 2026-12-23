@@ -41,24 +41,14 @@ const USCertificationSelector: React.FC<USCertificationSelectorProps> = ({
   }, [certification]);
 
   const toggleRating = (rating: string) => {
-    setSelectedRatings((prevSelected) => {
-      let newSelected;
+    const newSelected = selectedRatings.includes(rating)
+      ? selectedRatings.filter((r) => r !== rating)
+      : [...selectedRatings, rating];
 
-      if (prevSelected.includes(rating)) {
-        newSelected = prevSelected.filter((r) => r !== rating);
-      } else {
-        newSelected = [...prevSelected, rating];
-      }
-
-      const newCertification =
-        newSelected.length > 0 ? newSelected.join('|') : undefined;
-
-      onChange({
-        certificationCountry: 'US',
-        certification: newCertification,
-      });
-
-      return newSelected;
+    setSelectedRatings(newSelected);
+    onChange({
+      certificationCountry: 'US',
+      certification: newSelected.length > 0 ? newSelected.join('|') : undefined,
     });
   };
 

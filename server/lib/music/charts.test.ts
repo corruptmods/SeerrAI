@@ -73,6 +73,9 @@ describe('a chart’s names', () => {
   it('compares names without case, accents or punctuation', () => {
     assert.equal(plainName('Café  Tacvba!'), plainName('cafe tacvba'));
     assert.equal(plainName('Salt & Sand'), plainName('Salt and Sand'));
+    // Only punctuation: kept, or all such names would be the same.
+    assert.equal(plainName('!!!'), '!!!');
+    assert.notEqual(plainName('!!!'), plainName('+/-'));
   });
 
   it('counts a song as trending when it came out in the last month', () => {

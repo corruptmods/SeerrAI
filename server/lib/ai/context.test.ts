@@ -1,4 +1,4 @@
-import { mergeNewestFirst } from '@server/lib/ai/context';
+import { clip, mergeNewestFirst } from '@server/lib/ai/context';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -11,6 +11,16 @@ const trakt = (name: string, at: number) => ({
   name,
   at,
   from: 'trakt' as const,
+});
+
+describe('clipping text', () => {
+  it('never cuts an emoji in half', () => {
+    assert.equal(clip(`${'a'.repeat(9)}🎬 and more`, 10), `${'a'.repeat(9)}…`);
+    assert.equal(
+      clip(`${'a'.repeat(8)}🎬 and more`, 10),
+      `${'a'.repeat(8)}🎬…`
+    );
+  });
 });
 
 describe('merging server and Trakt watching', () => {

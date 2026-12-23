@@ -120,6 +120,39 @@ describe('health alerts', () => {
     ]);
   });
 
+  it('takes a changed MusicBrainz count for the same problem', () => {
+    const musicBrainz = (...titles: string[]) =>
+      problemsIn([
+        service({
+          id: 'musicbrainz',
+          name: 'MusicBrainz',
+          status: 'warning',
+          count: titles.length,
+          items: titles.map((title) => ({ title })),
+        }),
+      ]);
+    healthAlerts.consider(
+      musicBrainz('Over its limit 1 time in the last hour')
+    );
+    healthAlerts.consider(
+      musicBrainz('Over its limit 3 times in the last hour')
+    );
+    assert.equal(sent.length, 1);
+    assert.match(sent[0][1].subject!, /3 times/);
+    for (const count of [4, 4, 7, 7]) {
+      healthAlerts.consider(
+        musicBrainz(`Over its limit ${count} times in the last hour`)
+      );
+    }
+    assert.equal(sent.length, 1);
+
+    const failed = '2 requests failed in the last hour';
+    const over = 'Over its limit 7 times in the last hour';
+    healthAlerts.consider(musicBrainz(over, failed));
+    healthAlerts.consider(musicBrainz(over, failed));
+    assert.equal(sent.length, 2, 'another kind of problem is its own');
+  });
+
   it('keeps what it knew of a service whose own report could not be read', () => {
     const radarrIndexers = service({
       id: 'radarr:0',

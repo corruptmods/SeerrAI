@@ -1,6 +1,9 @@
+import {
+  SettingsGroup,
+  SettingsLinkRow,
+} from '@app/components/Common/SettingsCards';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
-import Link from 'next/link';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Settings.SettingsGuide', {
@@ -87,7 +90,7 @@ const messages = defineMessages('components.Settings.SettingsGuide', {
     'Match Check (on Health): folders your media server matched to the wrong title. For Plex, Fix match there puts it right; in Jellyfin and Emby, use Identify; in Silo, Match Item.',
   lookBackfill:
     'Backfill: what it found, what waits for approval, and its downloads.',
-  lookJobs: 'Jobs & Cache: when each job runs, and Run now.',
+  lookJobs: 'Jobs & Cache: when each job runs, and Run to start one now.',
   lookLogs: 'Logs: everything Seerr AI did, newest first.',
 
   settingsTitle: 'The settings that matter',
@@ -105,18 +108,7 @@ const messages = defineMessages('components.Settings.SettingsGuide', {
     'Notifications: web push, Discord, email and more. Each is off until set up.',
 });
 
-const Section = ({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) => (
-  <section className="mb-8">
-    <h4 className="mb-3 text-lg font-semibold text-gray-200">{title}</h4>
-    {children}
-  </section>
-);
+const ROW = 'px-4 py-3 text-sm text-gray-300 sm:px-[1.125rem]';
 
 /** One pill and what it means, with the pill drawn as it looks. */
 const Pill = ({
@@ -136,14 +128,16 @@ const Pill = ({
     green: 'bg-green-500 text-white',
   };
   return (
-    <li className="flex flex-col gap-1 py-2 sm:flex-row sm:items-baseline sm:gap-4">
+    <div
+      className={`${ROW} flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4`}
+    >
       <span
         className={`w-fit flex-none rounded-full px-2.5 py-0.5 text-xs font-medium sm:w-40 sm:text-center ${tones[tone]}`}
       >
         {label}
       </span>
-      <span className="text-sm text-gray-300">{children}</span>
-    </li>
+      <span>{children}</span>
+    </div>
   );
 };
 
@@ -157,131 +151,130 @@ const SettingsGuide = () => {
   const t = (m: keyof typeof messages) => intl.formatMessage(messages[m]);
   const where = (href: string, m: keyof typeof messages) => {
     const [name, ...rest] = t(m).split(': ');
+    const about = rest.join(': ');
     return (
-      <li className="py-1 text-sm text-gray-300">
-        <Link
-          href={href}
-          className="font-medium text-indigo-400 hover:underline light:text-accent-text"
-        >
-          {name}
-        </Link>
-        {rest.length ? `: ${rest.join(': ')}` : ''}
-      </li>
+      <SettingsLinkRow
+        key={m}
+        href={href}
+        title={name}
+        description={about.charAt(0).toLocaleUpperCase() + about.slice(1)}
+      />
     );
   };
+  const rows = (names: (keyof typeof messages)[]) =>
+    names.map((m) => (
+      <p key={m} className={ROW}>
+        {t(m)}
+      </p>
+    ));
 
   return (
-    <div className="max-w-3xl">
-      <div className="mb-8">
+    <>
+      <div className="mb-6">
         <h3 className="heading">{t('guide')}</h3>
         <p className="description">{t('intro')}</p>
       </div>
 
-      <Section title={t('flowTitle')}>
-        <ol className="space-y-2 list-decimal pl-5 text-sm text-gray-300">
-          {(['flow1', 'flow2', 'flow3', 'flow4', 'flow5'] as const).map((m) => (
-            <li key={m}>{t(m)}</li>
-          ))}
+      <SettingsGroup title={t('flowTitle')}>
+        <ol>
+          {(['flow1', 'flow2', 'flow3', 'flow4', 'flow5'] as const).map(
+            (m, i) => (
+              <li
+                key={m}
+                className={`${ROW} flex items-start gap-3 border-subtle/70 not-first:border-t`}
+              >
+                <span
+                  className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-accent/30 text-xs font-semibold text-strong"
+                  aria-hidden="true"
+                >
+                  {i + 1}
+                </span>
+                <span>{t(m)}</span>
+              </li>
+            )
+          )}
         </ol>
-      </Section>
+      </SettingsGroup>
 
-      <Section title={t('pillsTitle')}>
-        <ul className="guide-pills divide-y divide-gray-700/60 light:divide-subtle">
-          <Pill label={t('labelPending')} tone="yellow">
-            {t('pillPending')}
-          </Pill>
-          <Pill label={t('labelRequested')} tone="indigo">
-            {t('pillRequested')}
-          </Pill>
-          <Pill label={t('labelWaiting')} tone="gray">
-            {t('pillWaiting')}
-          </Pill>
-          <Pill label={t('labelQueued')} tone="gray">
-            {t('pillQueued')}
-          </Pill>
-          <Pill
-            label={intl.formatMessage(messages.labelDownloading, {
-              percent: 42,
-            })}
-            tone="indigo"
-          >
-            {t('pillDownloading')}
-          </Pill>
-          <Pill label={t('labelStalled')} tone="yellow">
-            {t('pillStalled')}
-          </Pill>
-          <Pill label={t('labelFinishing')} tone="indigo">
-            {t('pillFinishing')}
-          </Pill>
-          <Pill label={t('labelImporting')} tone="green">
-            {t('pillImporting')}
-          </Pill>
-          <Pill label={t('labelAdding')} tone="green">
-            {t('pillAdding')}
-          </Pill>
-          <Pill label={t('labelAttention')} tone="yellow">
-            {t('pillAttention')}
-          </Pill>
-          <Pill label={t('labelFailed')} tone="red">
-            {t('pillFailed')}
-          </Pill>
-          <Pill label={t('labelPartial')} tone="green">
-            {t('pillPartial')}
-          </Pill>
-          <Pill label={t('labelAvailable')} tone="green">
-            {t('pillAvailable')}
-          </Pill>
-          <Pill label={t('labelDeleted')} tone="red">
-            {t('pillDeleted')}
-          </Pill>
-        </ul>
-      </Section>
+      <SettingsGroup title={t('pillsTitle')}>
+        <Pill label={t('labelPending')} tone="yellow">
+          {t('pillPending')}
+        </Pill>
+        <Pill label={t('labelRequested')} tone="indigo">
+          {t('pillRequested')}
+        </Pill>
+        <Pill label={t('labelWaiting')} tone="gray">
+          {t('pillWaiting')}
+        </Pill>
+        <Pill label={t('labelQueued')} tone="gray">
+          {t('pillQueued')}
+        </Pill>
+        <Pill
+          label={intl.formatMessage(messages.labelDownloading, {
+            percent: 42,
+          })}
+          tone="indigo"
+        >
+          {t('pillDownloading')}
+        </Pill>
+        <Pill label={t('labelStalled')} tone="yellow">
+          {t('pillStalled')}
+        </Pill>
+        <Pill label={t('labelFinishing')} tone="indigo">
+          {t('pillFinishing')}
+        </Pill>
+        <Pill label={t('labelImporting')} tone="green">
+          {t('pillImporting')}
+        </Pill>
+        <Pill label={t('labelAdding')} tone="green">
+          {t('pillAdding')}
+        </Pill>
+        <Pill label={t('labelAttention')} tone="yellow">
+          {t('pillAttention')}
+        </Pill>
+        <Pill label={t('labelFailed')} tone="red">
+          {t('pillFailed')}
+        </Pill>
+        <Pill label={t('labelPartial')} tone="green">
+          {t('pillPartial')}
+        </Pill>
+        <Pill label={t('labelAvailable')} tone="green">
+          {t('pillAvailable')}
+        </Pill>
+        <Pill label={t('labelDeleted')} tone="red">
+          {t('pillDeleted')}
+        </Pill>
+      </SettingsGroup>
 
-      <Section title={t('stuckTitle')}>
-        <div className="space-y-3 text-sm text-gray-300">
-          <p>{t('stuck1')}</p>
-          <p>{t('stuck2')}</p>
-          <p>{t('stuck3')}</p>
-          <p>{t('stuck4')}</p>
-        </div>
-      </Section>
+      <SettingsGroup title={t('stuckTitle')}>
+        {rows(['stuck1', 'stuck2', 'stuck3', 'stuck4'])}
+      </SettingsGroup>
 
       {currentSettings.musicReady && (
-        <Section title={t('musicTitle')}>
-          <div className="space-y-3 text-sm text-gray-300">
-            <p>{t('music1')}</p>
-            <p>{t('music2')}</p>
-            <p>{t('music3')}</p>
-            <p>{t('music4')}</p>
-          </div>
-        </Section>
+        <SettingsGroup title={t('musicTitle')}>
+          {rows(['music1', 'music2', 'music3', 'music4'])}
+        </SettingsGroup>
       )}
 
-      <Section title={t('subsTitle')}>
-        <p className="text-sm text-gray-300">{t('subs1')}</p>
-      </Section>
+      <SettingsGroup title={t('subsTitle')}>{rows(['subs1'])}</SettingsGroup>
 
-      <Section title={t('lookTitle')}>
-        <ul>
-          {where('/settings/health', 'lookHealth')}
-          {where('/settings/health', 'lookMatch')}
-          {where('/backfill', 'lookBackfill')}
-          {where('/settings/jobs', 'lookJobs')}
-          {where('/settings/logs', 'lookLogs')}
-        </ul>
-      </Section>
+      <SettingsGroup title={t('lookTitle')}>
+        {where('/settings/health', 'lookHealth')}
+        {where('/settings/health', 'lookMatch')}
+        {where('/backfill', 'lookBackfill')}
+        {where('/settings/jobs', 'lookJobs')}
+        {where('/settings/logs', 'lookLogs')}
+      </SettingsGroup>
 
-      <Section title={t('settingsTitle')}>
-        <ul>
-          {where('/settings/users', 'settingsUsers')}
-          {where('/settings/services', 'settingsServices')}
-          {where('/settings/backfill', 'settingsBackfill')}
-          {where('/settings/quality', 'settingsQuality')}
-          {where('/settings/ai', 'settingsAi')}
-          {where('/settings/notifications/email', 'settingsNotifications')}
-        </ul>
-      </Section>
-    </div>
+      <SettingsGroup title={t('settingsTitle')}>
+        {where('/settings/users', 'settingsUsers')}
+        {where('/settings/services', 'settingsServices')}
+        {where('/settings/backfill', 'settingsBackfill')}
+        {where('/settings/quality', 'settingsQuality')}
+        {where('/settings/ai', 'settingsAi')}
+        {where('/settings/notifications', 'settingsNotifications')}
+      </SettingsGroup>
+    </>
   );
 };
 

@@ -47,7 +47,10 @@ export const singleSignOnOutcome = (
   providers: { id: string; name: string }[]
 ): { outcome: OidcOutcome; message: string } | undefined => {
   const outcome = query.sso as OidcOutcome;
-  if (typeof query.sso !== 'string' || !(outcome in OUTCOME_MESSAGES)) {
+  if (
+    typeof query.sso !== 'string' ||
+    !Object.hasOwn(OUTCOME_MESSAGES, outcome)
+  ) {
     return undefined;
   }
   const id = typeof query.provider === 'string' ? query.provider : '';

@@ -209,14 +209,14 @@ export class LidarrIndex {
     this.albumsByArtist.set(entry.artistMbid, list);
   }
 
-  /** The only Lidarr artist with this folder, if unique. */
+  /** The only artist with this folder, on however many Lidarrs. */
   public artistByFolder(path?: string): IndexArtist | undefined {
     const key = folderKey(path);
     const found = key ? this.byFolder.get(key) : undefined;
     return unique(found);
   }
 
-  /** The only Lidarr artist with this name, if unique. */
+  /** The only artist with this name, on however many Lidarrs. */
   public artistByName(name?: string): IndexArtist | undefined {
     const key = normalizeName(name);
     return key ? unique(this.byName.get(key)) : undefined;
@@ -289,8 +289,8 @@ export class LidarrIndex {
   }
 }
 
-const unique = <T>(list?: T[]): T | undefined =>
-  list && list.length === 1 ? list[0] : undefined;
+const unique = (list: IndexArtist[] = []): IndexArtist | undefined =>
+  list.every((artist) => artist.mbid === list[0].mbid) ? list[0] : undefined;
 
 /** An album as a media server lists it. */
 export interface ServerAlbum {

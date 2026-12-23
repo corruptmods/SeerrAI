@@ -124,6 +124,9 @@ describe('talking to them', () => {
     slots: [],
   };
 
+  /** A job that finishes as the queue is answered, if any. */
+  let finishing: { id: string; finished: boolean } | undefined;
+
   before(async () => {
     const listen = (handler: http.RequestListener) =>
       new Promise<number>((resolve) => {
@@ -158,6 +161,21 @@ describe('talking to them', () => {
         );
       }
       const ids = (url.searchParams.get('nzo_ids') ?? '').split(',');
+      if (finishing) {
+        const job = finishing;
+        if (url.searchParams.get('mode') === 'queue') {
+          // Slow enough that a history read at the same time comes first.
+          setTimeout(() => {
+            job.finished = true;
+            res.end(JSON.stringify({ queue: { slots: [] } }));
+          }, 50);
+          return;
+        }
+        const slots = job.finished
+          ? [{ nzo_id: job.id, status: 'Completed', bytes: 5 }]
+          : [];
+        return res.end(JSON.stringify({ history: { slots } }));
+      }
       if (
         url.searchParams.get('mode') === 'queue' &&
         !url.searchParams.has('nzo_ids')
@@ -288,6 +306,18 @@ describe('talking to them', () => {
     assert.equal(found.get(UUID_JOB)?.step, 'unpacking', 'current SABnzbd');
     assert.equal(found.get('sabnzbd_nzo_one')?.stage, 'downloading');
     assert.equal(found.get('sabnzbd_nzo_two')?.step, 'script');
+  });
+
+  it('finds a SABnzbd job that finishes while it is asked', async () => {
+    finishing = { id: 'SABnzbd_nzo_one', finished: false };
+    try {
+      assert.ok(await sab('right').getJob('SABnzbd_nzo_one'));
+      finishing.finished = false;
+      const found = await sab('right').getDownloads(['SABnzbd_nzo_one']);
+      assert.equal(found.has('sabnzbd_nzo_one'), true);
+    } finally {
+      finishing = undefined;
+    }
   });
 
   it('deletes a SABnzbd job from its queue, or from its history once it has finished', async () => {

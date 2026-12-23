@@ -200,6 +200,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
             autoDismiss: true,
           });
         }
+        return response.data;
       } catch (e) {
         setIsValidated(false);
         if (initialLoad.current) {
@@ -254,7 +255,7 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
           activeProfileId: sonarr?.activeProfileId,
           activeLanguageProfileId: sonarr?.activeLanguageProfileId,
           rootFolder: sonarr?.activeDirectory,
-          seriesType: sonarr?.seriesType,
+          seriesType: sonarr?.seriesType ?? 'standard',
           animeSeriesType: sonarr?.animeSeriesType ?? 'anime',
           activeAnimeProfileId: sonarr?.activeAnimeProfileId,
           activeAnimeLanguageProfileId: sonarr?.activeAnimeLanguageProfileId,
@@ -327,7 +328,10 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
 
             onSave();
           } catch {
-            // set error here
+            addToast(intl.formatMessage(globalMessages.error), {
+              appearance: 'error',
+              autoDismiss: true,
+            });
           }
         }}
       >
@@ -357,17 +361,17 @@ const SonarrModal = ({ onClose, sonarr, onSave }: SonarrModalProps) => {
                   ? intl.formatMessage(globalMessages.testing)
                   : intl.formatMessage(globalMessages.test)
               }
-              onSecondary={() => {
+              onSecondary={async () => {
                 if (values.apiKey && values.hostname && values.port) {
-                  testConnection({
+                  const tested = await testConnection({
                     apiKey: values.apiKey,
                     baseUrl: values.baseUrl,
                     hostname: values.hostname,
                     port: values.port,
                     useSsl: values.ssl,
                   });
-                  if (!values.baseUrl || values.baseUrl === '/') {
-                    setFieldValue('baseUrl', testResponse.urlBase);
+                  if (tested && (!values.baseUrl || values.baseUrl === '/')) {
+                    setFieldValue('baseUrl', tested.urlBase);
                   }
                 }
               }}

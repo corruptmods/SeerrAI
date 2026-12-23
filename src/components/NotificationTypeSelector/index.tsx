@@ -4,7 +4,7 @@ import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import sortBy from 'lodash/sortBy';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.NotificationTypeSelector', {
@@ -175,7 +175,6 @@ const NotificationTypeSelector = ({
   const intl = useIntl();
   const settings = useSettings();
   const { hasPermission } = useUser({ id: user?.id });
-  const [allowedTypes, setAllowedTypes] = useState(enabledTypes);
 
   const availableTypes = useMemo(() => {
     const allRequestsAutoApproved =
@@ -479,28 +478,13 @@ const NotificationTypeSelector = ({
           : []
     );
 
-    const newAllowedTypes = filteredTypes
-      .filter((type) => !type.turnedOff)
-      .reduce((a, v) => a + v.value, 0);
-    if (newAllowedTypes !== allowedTypes) {
-      setAllowedTypes(newAllowedTypes);
-    }
-
     // Admin-disabled types go last.
     return sortBy(
       filteredTypes,
       (type) => (type.turnedOff ? 1 : 0),
       ...(user ? [(type: NotificationItem) => type.hasNotifyUser] : [])
     );
-  }, [
-    user,
-    hasPermission,
-    settings,
-    intl,
-    allowedTypes,
-    enabledTypes,
-    channel,
-  ]);
+  }, [user, hasPermission, settings, intl, enabledTypes, channel]);
 
   if (!availableTypes.length) {
     return null;

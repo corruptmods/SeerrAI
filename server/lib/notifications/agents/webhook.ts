@@ -107,6 +107,9 @@ export const KeyMap: Record<string, string | KeyMapFunction> = {
 /** A template variable such as {{subject}}. */
 const VARIABLE = /\{\{(\w+)\}\}/g;
 
+/** Template sections, sent as null when the notification has no such thing. */
+const SECTIONS = ['media', 'request', 'issue', 'comment'] as const;
+
 /** A variable's value as text; '' when unset. */
 const variableValue = (
   key: string,
@@ -154,41 +157,17 @@ class WebhookAgent
   ): Record<string, unknown> {
     Object.keys(finalPayload).forEach((key) => {
       if (key === '{{extra}}') {
+        // Values, not template: nothing in them is filled.
         finalPayload.extra = payload.extra ?? [];
         delete finalPayload[key];
-        key = 'extra';
-      } else if (key === '{{media}}') {
-        if (payload.media) {
-          finalPayload.media = finalPayload[key];
-        } else {
-          finalPayload.media = null;
-        }
+        return;
+      }
+
+      const section = SECTIONS.find((name) => key === `{{${name}}}`);
+      if (section) {
+        finalPayload[section] = payload[section] ? finalPayload[key] : null;
         delete finalPayload[key];
-        key = 'media';
-      } else if (key === '{{request}}') {
-        if (payload.request) {
-          finalPayload.request = finalPayload[key];
-        } else {
-          finalPayload.request = null;
-        }
-        delete finalPayload[key];
-        key = 'request';
-      } else if (key === '{{issue}}') {
-        if (payload.issue) {
-          finalPayload.issue = finalPayload[key];
-        } else {
-          finalPayload.issue = null;
-        }
-        delete finalPayload[key];
-        key = 'issue';
-      } else if (key === '{{comment}}') {
-        if (payload.comment) {
-          finalPayload.comment = finalPayload[key];
-        } else {
-          finalPayload.comment = null;
-        }
-        delete finalPayload[key];
-        key = 'comment';
+        key = section;
       }
 
       if (typeof finalPayload[key] === 'string') {

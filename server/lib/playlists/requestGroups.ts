@@ -4,9 +4,9 @@ import type { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import type { PlaylistRequestGroup } from '@server/interfaces/api/requestInterfaces';
 import { accessibleListIds } from '@server/lib/listAccess';
-import { playlistView } from '@server/lib/playlists/view';
+import { songViews } from '@server/lib/playlists/view';
 import type { SelectQueryBuilder } from 'typeorm';
-import { In } from 'typeorm';
+import { In, Not } from 'typeorm';
 
 /*
  * A playlist import makes many song requests at once, so request rows
@@ -70,32 +70,45 @@ export const playlistRequestGroups = async (
     .map(([id]) => id);
   if (!listIds.length) return [];
 
-  const [lists, openable] = await Promise.all([
+  // Every playlist's songs in one go, not list by list.
+  const [lists, openable, listSongs] = await Promise.all([
     getRepository(MediaList).find({ where: { id: In(listIds) } }),
     accessibleListIds(viewer.id),
+    getRepository(MediaListSong).find({
+      where: { listId: In(listIds), state: Not('removed') },
+      order: { position: 'ASC' },
+    }),
   ]);
-  const people = new Map<number, User>();
+  const views = await songViews(listSongs);
+  const songsOf = (listId: number) =>
+    views.filter((_, i) => listSongs[i].listId === listId);
+  const importers = [
+    ...new Set(
+      lists.flatMap((list) =>
+        list.sourceUserId && list.sourceUserId !== list.ownerId
+          ? [list.sourceUserId]
+          : []
+      )
+    ),
+  ];
+  const people = new Map(
+    importers.length
+      ? (await getRepository(User).find({ where: { id: In(importers) } })).map(
+          (person) => [person.id, person]
+        )
+      : []
+  );
   const groups: PlaylistRequestGroup[] = [];
   for (const id of listIds) {
     const list = lists.find((l) => l.id === id);
     if (!list) continue;
-    const view = await playlistView(list);
+    const shown = songsOf(id);
     const count = (...states: string[]) =>
-      view.songs.filter((s) => states.includes(s.state)).length;
-    const requesterId = list.sourceUserId ?? list.ownerId;
-    let requester = requesterId === list.ownerId ? list.owner : undefined;
-    if (!requester) {
-      requester =
-        people.get(requesterId) ??
-        (await getRepository(User).findOne({ where: { id: requesterId } })) ??
-        list.owner;
-      people.set(requesterId, requester);
-    }
+      shown.filter((s) => states.includes(s.state)).length;
+    const requester = people.get(list.sourceUserId ?? 0) ?? list.owner;
     const covers = [
       ...new Set(
-        view.songs
-          .map((s) => s.albumMbid)
-          .filter((mbid): mbid is string => !!mbid)
+        shown.map((s) => s.albumMbid).filter((mbid): mbid is string => !!mbid)
       ),
     ].slice(0, COVERS);
     groups.push({
@@ -106,12 +119,14 @@ export const playlistRequestGroups = async (
         displayName: requester.displayName,
         avatar: requester.avatar,
       },
-      songs: view.songs.length,
+      songs: shown.length,
       here: count('here'),
       onTheWay: count('requested'),
       approval: count('approval'),
       waiting: count('queued', 'limit', 'matching'),
       failed: count('failed', 'notGot'),
+      declined: count('declined'),
+      unmatched: count('unmatched'),
       albums: covers,
       latestAt: (latest.get(list.id) ?? new Date()).toISOString(),
     });

@@ -1,5 +1,8 @@
 import CachedImage from '@app/components/Common/CachedImage';
-import { mountedImages } from '@app/components/Common/ImageFader/mounted';
+import {
+  mountedImages,
+  nextImage,
+} from '@app/components/Common/ImageFader/mounted';
 import type { ForwardRefRenderFunction, HTMLAttributes } from 'react';
 import React, { useEffect, useState } from 'react';
 
@@ -25,16 +28,18 @@ const ImageFader: ForwardRefRenderFunction<HTMLDivElement, ImageFaderProps> = (
   const [activeIndex, setIndex] = useState(0);
   const [rotated, setRotated] = useState(false);
 
+  // Counted, not compared: a new array each render would restart the timer.
+  const imageCount = backgroundImages.length;
   useEffect(() => {
     const interval = setInterval(() => {
-      setIndex((ai) => (ai + 1) % backgroundImages.length);
+      setIndex((ai) => nextImage(ai, imageCount));
       setRotated(true);
     }, rotationSpeed);
 
     return () => {
       clearInterval(interval);
     };
-  }, [backgroundImages, rotationSpeed]);
+  }, [imageCount, rotationSpeed]);
 
   // Both follow the theme (globals.css); the darker one fades into the page
   // like a title page's backdrop.

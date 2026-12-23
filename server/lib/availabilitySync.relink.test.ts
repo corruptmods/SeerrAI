@@ -1620,3 +1620,254 @@ describe('keeping a title from Maintainerr', () => {
     assert.equal(deletedByMaintainerr(MediaType.MOVIE, 9876), true);
   });
 });
+
+describe('a show whose own status lags its seasons', () => {
+  it('keeps every season when only some are available', async () => {
+    const show = await saveShow(9901, { ratingKey: 'rk-9901' });
+    show.status = MediaStatus.PROCESSING;
+    show.seasons[1].status = MediaStatus.PROCESSING;
+    await getRepository(Media).save(show);
+    listIn('1', plexShow('rk-9901', ['tmdb://9901'], [1]));
+
+    await availabilitySync.run();
+
+    const media = await reload(9901);
+    assert.deepEqual(
+      media.seasons.map((season) => [season.seasonNumber, season.status]),
+      [
+        [1, MediaStatus.AVAILABLE],
+        [2, MediaStatus.PROCESSING],
+      ]
+    );
+  });
+
+  it('marks its last available season removed', async () => {
+    const show = await saveShow(9902, { ratingKey: 'rk-9902' });
+    show.status = MediaStatus.PROCESSING;
+    show.seasons[1].status = MediaStatus.PROCESSING;
+    await getRepository(Media).save(show);
+
+    await availabilitySync.run();
+
+    const media = await reload(9902);
+    assert.equal(media.seasons.length, 2);
+    assert.equal(media.seasons[0].status, MediaStatus.DELETED);
+  });
+});
+
+describe('a show a scan changes while it is checked', () => {
+  afterEach(() =>
+    Object.defineProperty(availabilitySync.tmdb, 'getTvShowForScan', {
+      value: tmdbShow,
+      configurable: true,
+    })
+  );
+
+  it('keeps what the scan found', async () => {
+    const show = await saveShow(9903, { ratingKey: 'rk-9903' });
+    await getRepository(Season).update(show.seasons[1].id, {
+      status: MediaStatus.UNKNOWN,
+    });
+    listIn('1', plexShow('rk-9903', ['tmdb://9903'], [1]));
+    Object.defineProperty(availabilitySync.tmdb, 'getTvShowForScan', {
+      value: async (ids: { tvId: number }) => {
+        await getRepository(Season).update(show.seasons[1].id, {
+          status: MediaStatus.AVAILABLE,
+        });
+        return tmdbShow(ids);
+      },
+      configurable: true,
+    });
+
+    await availabilitySync.run();
+
+    const media = await reload(9903);
+    assert.equal(media.seasons[1].status, MediaStatus.AVAILABLE);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+  });
+
+  it('writes nothing for a show that is all there', async () => {
+    const show = await saveShow(9904, { ratingKey: 'rk-9904' });
+    const before = new Date('2020-01-01T00:00:00Z');
+    await getRepository(Media).update(show.id, { lastSeasonChange: before });
+    listIn('1', plexShow('rk-9904', ['tmdb://9904']));
+
+    await availabilitySync.run();
+
+    assert.equal(
+      (await reload(9904)).lastSeasonChange.getTime(),
+      before.getTime()
+    );
+  });
+});
+
+describe('Sonarr or Radarr answering in part', () => {
+  /** Each server's series, by port; one missing refuses the connection. */
+  const servers = (
+    byPort: Record<number, SonarrSeries | undefined>,
+    down: number[] = []
+  ) => {
+    getSettings().sonarr = Object.keys(byPort).map(
+      (port, id) =>
+        ({
+          id,
+          name: `Sonarr ${id}`,
+          hostname: 'localhost',
+          port: Number(port),
+          apiKey: 'key',
+          is4k: false,
+        }) as SonarrSettings
+    );
+    const portOf = (api: unknown) => {
+      const port = Number(
+        new URL(
+          (api as { axios: { defaults: { baseURL: string } } }).axios.defaults
+            .baseURL
+        ).port
+      );
+      if (down.includes(port)) throw new Error('connect ECONNREFUSED');
+      return port;
+    };
+    stub(
+      SonarrAPI.prototype,
+      'getSeriesById',
+      async function (this: unknown, id: number) {
+        const series = byPort[portOf(this)];
+        if (series?.id === id) return series;
+        throw notFound();
+      }
+    );
+    stub(
+      SonarrAPI.prototype,
+      'getSeriesByTvdbId',
+      async function (this: unknown) {
+        const series = byPort[portOf(this)];
+        if (series) return series;
+        throw new Error('Series not found');
+      }
+    );
+  };
+
+  afterEach(() => {
+    stub(SonarrAPI.prototype, 'getSeriesById', async (id: number) => {
+      if (sonarrSeries?.id === id) return sonarrSeries;
+      throw notFound();
+    });
+    stub(SonarrAPI.prototype, 'getSeriesByTvdbId', async () => {
+      if (sonarrSeries) return sonarrSeries;
+      throw new Error('Series not found');
+    });
+  });
+
+  it('keeps the link, and every season, of a series on two servers', async () => {
+    const show = await saveShow(9911, {
+      serviceId: 0,
+      externalServiceId: 41,
+      externalServiceSlug: 'glasswing',
+    });
+    const holding = (id: number, season: number): SonarrSeries => {
+      const series = seriesWith(show, 13, id);
+      for (const s of series.seasons) {
+        s.statistics!.episodeFileCount = s.seasonNumber === season ? 13 : 0;
+      }
+      return series;
+    };
+    servers({ 8001: holding(41, 1), 8002: holding(77, 2) });
+
+    await availabilitySync.run();
+
+    const media = await reload(9911);
+    assert.deepEqual([media.serviceId, media.externalServiceId], [0, 41]);
+    assert.deepEqual(
+      media.seasons.map((season) => season.status),
+      [MediaStatus.AVAILABLE, MediaStatus.AVAILABLE]
+    );
+  });
+
+  it('links a series found on another server to that server', async () => {
+    const show = await saveShow(9912, {
+      serviceId: 0,
+      externalServiceId: 41,
+      externalServiceSlug: 'old',
+    });
+    const moved = { ...seriesWith(show, 26, 77), titleSlug: 'new' };
+    servers({ 8001: undefined, 8002: moved });
+
+    await availabilitySync.run();
+
+    const media = await reload(9912);
+    assert.deepEqual(
+      [media.serviceId, media.externalServiceId, media.externalServiceSlug],
+      [1, 77, 'new']
+    );
+  });
+
+  it('keeps the seasons only Sonarr had, however long it is down', async () => {
+    const show = await saveShow(9913, {
+      ratingKey: 'rk-9913',
+      serviceId: 0,
+      externalServiceId: 41,
+    });
+    listIn('1', plexShow('rk-9913', ['tmdb://9913'], [1]));
+    servers({ 8001: seriesWith(show, 26) }, [8001]);
+    await getRepository(Season).update(show.seasons[1].id, {
+      missingSince: new Date(Date.now() - (MISSING_GRACE_HOURS + 1) * HOUR),
+    });
+
+    await availabilitySync.run();
+
+    assert.equal((await reload(9913)).seasons[1].status, MediaStatus.AVAILABLE);
+  });
+});
+
+describe('a server that contradicts itself', () => {
+  it('keeps a film whose item answers 404 while Plex still lists it', async () => {
+    radarr();
+    const film = await saveMovie(9921, { ratingKey: 'rk-9921' });
+    await placeIn(film, '2', 'rk-9921');
+    listIn('2', plexMovie('rk-9921', ['tmdb://9921']));
+    delete plexItems['rk-9921'];
+
+    await availabilitySync.run();
+
+    const media = await reload(9921);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.equal(media.ratingKey, 'rk-9921');
+    assert.equal(
+      await getRepository(MediaLibraryItem).countBy({ mediaId: film.id }),
+      1
+    );
+  });
+
+  it('keeps a series Jellyfin cannot open while it still lists it', async () => {
+    connect('jellyfin');
+    await saveShow(9922, { jellyfinMediaId: 'jf-9922' });
+    jellyfinLibrary = [
+      {
+        Id: 'jf-9922',
+        Type: 'Series',
+        ProviderIds: { Tmdb: '9922' },
+      } as JellyfinLibraryItemExtended,
+    ];
+
+    await availabilitySync.run();
+
+    const media = await reload(9922);
+    assert.equal(media.status, MediaStatus.AVAILABLE);
+    assert.equal(media.jellyfinMediaId, 'jf-9922');
+  });
+
+  it('waits when Plex lists a show without a single season', async () => {
+    await saveShow(9923, { ratingKey: 'rk-9923' });
+    listIn('1', plexShow('rk-9923', ['tmdb://9923'], []));
+
+    await availabilitySync.run();
+
+    const media = await reload(9923);
+    assert.deepEqual(
+      media.seasons.map((season) => season.status),
+      [MediaStatus.AVAILABLE, MediaStatus.AVAILABLE]
+    );
+    assert.ok(media.seasons[0].missingSince);
+  });
+});

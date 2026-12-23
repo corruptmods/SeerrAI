@@ -24,6 +24,7 @@ import {
   siloMovie,
   siloSeries,
 } from '@server/test/fakeSilo';
+import { AxiosError } from 'axios';
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 
@@ -47,6 +48,8 @@ const season = (number: number, count: number): TmdbTvSeasonResult => ({
 
 const shows = new Map<number, TmdbTvDetails>();
 const tvdbToTmdb = new Map<number, number>();
+/** TMDB can't be reached. */
+let tmdbDown = false;
 
 const fakeShow = (
   id: number,
@@ -71,6 +74,11 @@ const scanner = (isRecentOnly = false) => {
   const made = new SiloScanner({ isRecentOnly, updateRate: 0 });
   Object.defineProperty(made.tmdb, 'getTvShowForScan', {
     value: async ({ tvId }: { tvId: number }) => {
+      if (tmdbDown) {
+        throw new Error('TMDB failed', {
+          cause: new AxiosError('connect ECONNREFUSED'),
+        });
+      }
       const show = shows.get(tvId);
       if (!show) throw new Error('not found');
       return show;
@@ -112,6 +120,7 @@ beforeEach(() => {
   silo.reset();
   shows.clear();
   tvdbToTmdb.clear();
+  tmdbDown = false;
   const settings = getSettings();
   settings.main.mediaServerType = MediaServerType.SILO;
   settings.main.enableSpecialEpisodes = false;
@@ -264,6 +273,103 @@ describe('the Silo full scan', () => {
     assert.ok(
       !silo.calls.some((c) => c.path === '/admin/catalog/items'),
       'no listing asked for'
+    );
+  });
+});
+
+describe('a Silo scan that does not get everything', () => {
+  it('keeps which library holds a series while TMDB is down', async () => {
+    shows.set(9501, fakeShow(9501, 'Glasswing', [season(1, 1)]));
+    silo.items = [
+      siloSeries('series-tmdb-9501', { tmdbId: 9501 }),
+      siloEpisode('series-tmdb-9501', 1, 1),
+    ];
+    await scanner().run();
+    assert.equal(await getRepository(MediaLibraryItem).count(), 1);
+
+    tmdbDown = true;
+    await scanner().run();
+    assert.equal(await getRepository(MediaLibraryItem).count(), 1);
+  });
+
+  it('looks again at what was added while TMDB was down', async () => {
+    shows.set(9502, fakeShow(9502, 'Glasswing', [season(1, 1)]));
+    const addedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    silo.items = [
+      siloSeries('series-tmdb-9502', { tmdbId: 9502, addedAt }),
+      siloEpisode('series-tmdb-9502', 1, 1, { addedAt }),
+    ];
+    tmdbDown = true;
+    await scanner(true).run();
+    assert.equal(await getRepository(Media).countBy({ tmdbId: 9502 }), 0);
+
+    tmdbDown = false;
+    await scanner(true).run();
+    assert.equal(
+      (await media(9502, MediaType.TV)).status,
+      MediaStatus.AVAILABLE
+    );
+  });
+
+  it('leaves the last scan as it was when a full scan stops while listing', async () => {
+    const before = Date.now() - 60 * 60 * 1000;
+    for (const library of getSettings().silo.libraries) {
+      library.lastScan = before;
+    }
+    const list = SiloAPI.prototype.listCatalogItems;
+    const listing = mock.method(
+      SiloAPI.prototype,
+      'listCatalogItems',
+      async function (this: SiloAPI, query?: CatalogQuery) {
+        if (query?.libraryId === '3') throw new Error('Silo stopped');
+        return list.call(this, query);
+      }
+    );
+    try {
+      await scanner().run();
+    } finally {
+      listing.mock.restore();
+    }
+    assert.deepEqual(
+      getSettings().silo.libraries.map((library) => library.lastScan),
+      [before, before, before, before]
+    );
+  });
+
+  it('keeps which library held its films when it lists hardly any', async () => {
+    const films = [9511, 9512, 9513, 9514, 9515, 9516].map((tmdbId) =>
+      siloMovie(`movie-tmdb-${tmdbId}`, { tmdbId })
+    );
+    silo.items = films;
+    await scanner().run();
+    assert.equal(await getRepository(MediaLibraryItem).count(), 6);
+
+    // Its storage is offline: only one film is left.
+    silo.items = films.slice(0, 1);
+    await scanner().run();
+    assert.equal(await getRepository(MediaLibraryItem).count(), 6);
+
+    // Marked removed since, they are forgotten.
+    await getRepository(Media).update(
+      { tmdbId: 9512 },
+      { siloMediaId: null, status: MediaStatus.DELETED }
+    );
+    await scanner().run();
+    assert.equal(await getRepository(MediaLibraryItem).count(), 5);
+
+    // A film or two gone is no such thing.
+    silo.items = films.slice(0, 4);
+    await scanner().run();
+    assert.deepEqual(
+      (await getRepository(MediaLibraryItem).find())
+        .map((row) => row.itemId)
+        .sort(),
+      [
+        'movie-tmdb-9511',
+        'movie-tmdb-9512',
+        'movie-tmdb-9513',
+        'movie-tmdb-9514',
+      ]
     );
   });
 });
@@ -489,6 +595,29 @@ describe('Silo availability', () => {
     const show = await recreated([{ standard: false, uhd: true }]);
     assert.equal(show.status, MediaStatus.DELETED);
     assert.equal(show.siloMediaId4k, null);
+  });
+
+  it('waits on a series Silo still has when no episodes of it are recorded', async () => {
+    shows.set(9405, fakeShow(9405, 'Static Garden', [season(1, 1)]));
+    silo.items = [
+      siloSeries('series-tmdb-9405', { tmdbId: 9405 }),
+      siloEpisode('series-tmdb-9405', 1, 1),
+    ];
+    await scanner().run();
+    // A full scan while Silo lists the series but not its episodes.
+    silo.items = silo.items.filter((item) => item.type === 'series');
+    await scanner().run();
+    assert.equal(await getRepository(SiloEpisode).count(), 0);
+    Object.defineProperty(availabilitySync.tmdb, 'getTvShowForScan', {
+      value: async ({ tvId }: { tvId: number }) => shows.get(tvId),
+      configurable: true,
+    });
+
+    await availabilitySync.run();
+
+    const show = await media(9405, MediaType.TV);
+    assert.equal(show.seasons[0].status, MediaStatus.AVAILABLE);
+    assert.ok(show.seasons[0].missingSince);
   });
 
   it('changes nothing while Silo is down', async () => {

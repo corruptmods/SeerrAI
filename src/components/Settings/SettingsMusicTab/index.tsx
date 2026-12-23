@@ -5,6 +5,10 @@ import { NOT_ON_MUSIC_PAGE } from '@app/components/Common/FeatureSwitches/shown'
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
+import {
+  SettingsGroup,
+  SettingsLinkRow,
+} from '@app/components/Common/SettingsCards';
 import { useFeaturesForEveryone } from '@app/components/Settings/SettingsFeatures';
 import type {
   MusicSourceValues,
@@ -46,7 +50,6 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
   inAllTip:
     'Shows artist and album rows below the other results. They load last, so they never slow search down. Starts on once Lidarr is set up.',
   offForEveryone: 'Music is off for everyone. Turn it on to set it up.',
-  metadata: 'Where Music Comes From',
   whereItLives: 'Where It Lives',
   whereItLivesDescription:
     'The rest of music’s settings stay with what they belong to.',
@@ -63,7 +66,7 @@ const messages = defineMessages('components.Settings.SettingsMusicTab', {
   albumLimitsTip:
     'How many albums each person may request, like seasons for series.',
   discoverRows: 'Music on Discover',
-  discoverRowsWhere: 'Discover → Customize Discover',
+  discoverRowsWhere: 'Discover → Customize this page',
   discoverRowsTip: 'The music rows on Discover, moved or hidden like any row.',
   loadFailed: 'Music settings could not be loaded.',
 });
@@ -127,7 +130,7 @@ const MusicSettingsForm = () => {
       initialValues={{ inAll: data.search.inAll, ...musicSourceValues(data) }}
       validationSchema={Yup.object().shape(musicSourceSchema(intl))}
       enableReinitialize
-      onSubmit={async ({ inAll, ...sources }) => {
+      onSubmit={async ({ inAll, ...sources }, { resetForm }) => {
         try {
           // Sent only when changed; otherwise it follows whether Lidarr is set up.
           const response = await axios.post<ShownMusicSettings>(
@@ -138,6 +141,13 @@ const MusicSettingsForm = () => {
             }
           );
           await mutate(response.data, { revalidate: false });
+          // Clears the typed key and Remove, which saving leaves unchanged.
+          resetForm({
+            values: {
+              inAll: response.data.search.inAll,
+              ...musicSourceValues(response.data),
+            },
+          });
           // The search page reads whether music is in All from the public settings.
           await globalMutate('/api/v1/settings/public');
           addToast(intl.formatMessage(sourceMessages.saved), {
@@ -154,7 +164,10 @@ const MusicSettingsForm = () => {
     >
       {({ isSubmitting, isValid }) => (
         <Form>
-          <div className="section">
+          <SettingsGroup
+            title={intl.formatMessage(messages.search)}
+            description={intl.formatMessage(messages.searchDescription)}
+          >
             <div className="form-row">
               <label htmlFor="inAll" className="checkbox-label">
                 {intl.formatMessage(messages.inAll)}
@@ -166,35 +179,26 @@ const MusicSettingsForm = () => {
                 <Field type="checkbox" id="inAll" name="inAll" />
               </div>
             </div>
-          </div>
-
-          <div className="mt-10 mb-6">
-            <h3 className="heading">{intl.formatMessage(messages.metadata)}</h3>
-            <p className="description">
-              {intl.formatMessage(sourceMessages.musicDescription)}
-            </p>
-          </div>
-          <div className="section">
-            <MusicSources hasTheAudioDbApiKey={data.hasTheAudioDbApiKey} />
-            <SaveBar>
-              <div className="flex justify-end">
-                <span className="ml-3 inline-flex rounded-md shadow-xs">
-                  <Button
-                    buttonType="primary"
-                    type="submit"
-                    disabled={isSubmitting || !isValid}
-                  >
-                    <ArrowDownOnSquareIcon />
-                    <span>
-                      {isSubmitting
-                        ? intl.formatMessage(globalMessages.saving)
-                        : intl.formatMessage(globalMessages.save)}
-                    </span>
-                  </Button>
-                </span>
-              </div>
-            </SaveBar>
-          </div>
+          </SettingsGroup>
+          <MusicSources hasTheAudioDbApiKey={data.hasTheAudioDbApiKey} />
+          <SaveBar>
+            <div className="flex justify-end">
+              <span className="ml-3 inline-flex rounded-md shadow-xs">
+                <Button
+                  buttonType="primary"
+                  type="submit"
+                  disabled={isSubmitting || !isValid}
+                >
+                  <ArrowDownOnSquareIcon />
+                  <span>
+                    {isSubmitting
+                      ? intl.formatMessage(globalMessages.saving)
+                      : intl.formatMessage(globalMessages.save)}
+                  </span>
+                </Button>
+              </span>
+            </div>
+          </SaveBar>
         </Form>
       )}
     </Formik>
@@ -244,58 +248,42 @@ const SettingsMusicTab = () => {
           </p>
         </Alert>
       )}
-      <div className="section">
-        <FeatureSwitches
-          disabled={disabled}
-          saving={saving}
-          aiReady={currentSettings.aiReady}
-          musicReady
-          hidden={NOT_ON_MUSIC_PAGE}
-          onChange={change}
-        />
-      </div>
-
-      <div className="mt-10 mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.search)}</h3>
-        <p className="description">
-          {intl.formatMessage(
-            on ? messages.searchDescription : messages.offForEveryone
-          )}
+      <FeatureSwitches
+        disabled={disabled}
+        saving={saving}
+        aiReady={currentSettings.aiReady}
+        musicReady
+        hidden={NOT_ON_MUSIC_PAGE}
+        onChange={change}
+      />
+      {!on && (
+        <p className="mt-4 text-sm text-muted">
+          {intl.formatMessage(messages.offForEveryone)}
         </p>
-      </div>
+      )}
       {on && <MusicSettingsForm />}
 
       {on && currentSettings.musicReady && <SongPace />}
 
       {on && currentSettings.musicReady && (
-        <>
-          <div className="mt-10 mb-6">
-            <h3 className="heading">
-              {intl.formatMessage(messages.whereItLives)}
-            </h3>
-            <p className="description">
-              {intl.formatMessage(messages.whereItLivesDescription)}
-            </p>
-          </div>
-          <ul className="section space-y-5">
-            {PLACES.map((place) => (
-              <li key={place.href}>
-                <Link
-                  href={place.href}
-                  className="font-medium text-indigo-400 hover:underline light:text-accent-text"
-                >
-                  {intl.formatMessage(place.title)}
-                </Link>
-                <span className="ml-2 text-sm text-gray-500">
+        <SettingsGroup
+          title={intl.formatMessage(messages.whereItLives)}
+          description={intl.formatMessage(messages.whereItLivesDescription)}
+        >
+          {PLACES.map((place) => (
+            <SettingsLinkRow
+              key={place.href}
+              href={place.href}
+              title={intl.formatMessage(place.title)}
+              description={
+                <>
                   {intl.formatMessage(place.where)}
-                </span>
-                <p className="mt-1 text-sm text-gray-400">
-                  {intl.formatMessage(place.tip)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </>
+                  <span className="block">{intl.formatMessage(place.tip)}</span>
+                </>
+              }
+            />
+          ))}
+        </SettingsGroup>
       )}
     </>
   );

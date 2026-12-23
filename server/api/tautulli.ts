@@ -117,6 +117,14 @@ interface TautulliInfoResponse {
 
 const TAUTULLI_TIMEOUT_MS = 15000;
 
+/** The plays in an answer. Tautulli can report an error with a 200 and no plays. */
+const playsIn = ({ response }: TautulliHistoryResponse) => {
+  if (response.result === 'error') {
+    throw new Error(response.message || 'Tautulli answered with an error');
+  }
+  return response.data.data ?? [];
+};
+
 class TautulliAPI {
   private axios: AxiosInstance;
 
@@ -198,7 +206,7 @@ class TautulliAPI {
         length: 5000,
       },
     });
-    return response.data.response.data.data ?? [];
+    return playsIn(response.data);
   }
 
   /**
@@ -222,7 +230,7 @@ class TautulliAPI {
         length,
       },
     });
-    return response.data.response.data.data ?? [];
+    return playsIn(response.data);
   }
 
   public async getMediaWatchUsers(

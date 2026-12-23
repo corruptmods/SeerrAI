@@ -47,7 +47,7 @@ const messages = defineMessages('components.UserList', {
   jellyfinImportSkipped:
     'Not imported, as another account already uses their name as its email: {names}. They can sign in with it and link {mediaServerName}.',
   newJellyfinsigninenabled:
-    '<strong>Enable New {mediaServerName} Sign-In</strong> is on, so {mediaServerName} users with library access can sign in without being imported.',
+    '<strong>New {mediaServerName} users</strong> is on, so {mediaServerName} users with library access can sign in without being imported.',
 });
 
 const JellyfinImportModal: React.FC<JellyfinImportProps> = ({
@@ -325,6 +325,13 @@ const JellyfinImportModal: React.FC<JellyfinImportProps> = ({
             </div>
           </div>
         </>
+      ) : error && !data ? (
+        <Alert
+          title={intl.formatMessage(messages.importfromJellyfinerror, {
+            mediaServerName,
+          })}
+          type="error"
+        />
       ) : (
         <Alert
           title={intl.formatMessage(messages.noJellyfinuserstoimport, {

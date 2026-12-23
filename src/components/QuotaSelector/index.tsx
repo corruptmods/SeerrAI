@@ -30,6 +30,8 @@ interface QuotaSelectorProps {
   dayFieldName: string;
   limitFieldName: string;
   isDisabled?: boolean;
+  /** Accessible name, where the text beside it is short. */
+  label?: string;
   onChange: (fieldName: string, value: number) => void;
 }
 
@@ -42,12 +44,15 @@ const QuotaSelector = ({
   dayOverride,
   limitOverride,
   isDisabled = false,
+  label,
   onChange,
 }: QuotaSelectorProps) => {
   const initialDays = defaultDays ?? 7;
   const initialLimit = defaultLimit ?? 0;
   const [quotaDays, setQuotaDays] = useState(initialDays);
   const [quotaLimit, setQuotaLimit] = useState(initialLimit);
+  const shownLimit = limitOverride ?? quotaLimit;
+  const shownDays = dayOverride ?? quotaDays;
   const intl = useIntl();
 
   useEffect(() => {
@@ -59,7 +64,7 @@ const QuotaSelector = ({
   }, [limitFieldName, onChange, quotaLimit]);
 
   return (
-    <div className={`${isDisabled ? 'opacity-50' : ''}`}>
+    <div className={`sm:text-right ${isDisabled ? 'opacity-50' : ''}`}>
       {intl.formatMessage(
         mediaType === 'movie'
           ? messages.movieRequests
@@ -72,8 +77,9 @@ const QuotaSelector = ({
           quotaLimit: (
             <select
               id={limitFieldName}
+              aria-label={label}
               className="short inline"
-              value={limitOverride ?? quotaLimit}
+              value={shownLimit}
               onChange={(e) => setQuotaLimit(Number(e.target.value))}
               disabled={isDisabled}
             >
@@ -92,7 +98,7 @@ const QuotaSelector = ({
               id={dayFieldName}
               aria-label={intl.formatMessage(messages.perDays)}
               className="short inline"
-              value={dayOverride ?? quotaDays}
+              value={shownDays}
               onChange={(e) => setQuotaDays(Number(e.target.value))}
               disabled={isDisabled}
             >
@@ -106,17 +112,13 @@ const QuotaSelector = ({
               ))}
             </select>
           ),
-          movies: intl.formatMessage(messages.movies, { count: quotaLimit }),
-          seasons: intl.formatMessage(messages.seasons, { count: quotaLimit }),
-          albums: intl.formatMessage(messages.albums, { count: quotaLimit }),
-          songs: intl.formatMessage(messages.songs, { count: quotaLimit }),
-          days: intl.formatMessage(messages.days, { count: quotaDays }),
+          movies: intl.formatMessage(messages.movies, { count: shownLimit }),
+          seasons: intl.formatMessage(messages.seasons, { count: shownLimit }),
+          albums: intl.formatMessage(messages.albums, { count: shownLimit }),
+          songs: intl.formatMessage(messages.songs, { count: shownLimit }),
+          days: intl.formatMessage(messages.days, { count: shownDays }),
           quotaUnits: function quotaUnits(msg) {
-            return (
-              <span className={limitOverride || quotaLimit ? '' : 'hidden'}>
-                {msg}
-              </span>
-            );
+            return <span className={shownLimit ? '' : 'hidden'}>{msg}</span>;
           },
         }
       )}

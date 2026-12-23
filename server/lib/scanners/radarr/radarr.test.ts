@@ -476,6 +476,37 @@ describe('Radarr Scanner', () => {
       assert.strictEqual(updatedExisting.status, MediaStatus.AVAILABLE);
     });
 
+    it('still reads the other servers when one does not answer, and resets nothing', async () => {
+      const mediaRepository = getRepository(Media);
+      const missing = new Media();
+      missing.tmdbId = 911;
+      missing.mediaType = MediaType.MOVIE;
+      missing.status = MediaStatus.PROCESSING;
+      await mediaRepository.save(missing);
+      const downloaded = new Media();
+      downloaded.tmdbId = 912;
+      downloaded.mediaType = MediaType.MOVIE;
+      downloaded.status = MediaStatus.PROCESSING;
+      await mediaRepository.save(downloaded);
+      configureRadarr([
+        { syncEnabled: true, id: 0, hostname: 'server-a' },
+        { syncEnabled: true, id: 1, hostname: 'server-b' },
+      ]);
+      let callCount = 0;
+      getMoviesImpl = async () => {
+        callCount++;
+        if (callCount === 1) throw new Error('ECONNREFUSED');
+        return [fakeRadarrMovie({ tmdbId: 912, id: 12 })];
+      };
+
+      await runWithMockTimers(() => radarrScanner.run());
+
+      const status = async (tmdbId: number) =>
+        (await mediaRepository.findOneByOrFail({ tmdbId })).status;
+      assert.strictEqual(await status(912), MediaStatus.AVAILABLE);
+      assert.strictEqual(await status(911), MediaStatus.PROCESSING);
+    });
+
     it('does not reset a movie added to Radarr after the scan started', async () => {
       const mediaRepository = getRepository(Media);
 
@@ -520,6 +551,29 @@ describe('Radarr Scanner', () => {
         where: { tmdbId: 911 },
       });
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
+    });
+
+    it('keeps a movie that became available while Radarr was asked', async () => {
+      const mediaRepository = getRepository(Media);
+      const { id } = await mediaRepository.save(
+        new Media({
+          tmdbId: 913,
+          mediaType: MediaType.MOVIE,
+          status: MediaStatus.PROCESSING,
+        })
+      );
+
+      configureRadarr([{ syncEnabled: true }]);
+      getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 111 })];
+      getLibraryMoviesByTmdbIdImpl = async () => {
+        await mediaRepository.update(id, { status: MediaStatus.AVAILABLE });
+        return [];
+      };
+
+      await radarrScanner.run();
+
+      const updated = await mediaRepository.findOneByOrFail({ id });
+      assert.strictEqual(updated.status, MediaStatus.AVAILABLE);
     });
 
     it('resets a movie when the server returns no row matching its id', async () => {

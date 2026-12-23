@@ -406,7 +406,8 @@ export const clip = (text: string, max: number) => {
   if (clean.length <= max) {
     return clean;
   }
-  const cut = clean.slice(0, max);
+  // Not through an emoji: half of one makes the whole request invalid.
+  const cut = clean.slice(0, max).replace(/[\ud800-\udbff]$/, '');
   const space = cut.lastIndexOf(' ');
   return `${space > max * 0.6 ? cut.slice(0, space) : cut}…`;
 };

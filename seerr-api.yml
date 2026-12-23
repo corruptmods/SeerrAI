@@ -60,6 +60,42 @@ servers:
 
 components:
   schemas:
+    CatchNewState:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: Catch New Episodes and Backfill are both on in Settings.
+        mode:
+          type: string
+          enum: ['on', 'off', null]
+          nullable: true
+        on:
+          type: boolean
+        why:
+          type: string
+        episodes:
+          type: array
+          items:
+            type: object
+            properties:
+              episodeId:
+                type: number
+              label:
+                type: string
+              airedAt:
+                type: string
+              stage:
+                type: string
+                enum: [waiting, downloading, agent, done, stopped]
+              note:
+                type: string
+              nextAt:
+                type: string
+                nullable: true
+              runId:
+                type: number
+                nullable: true
     MatchFix:
       type: object
       description: A wrong Plex match fixed from Seerr AI, kept so it can be undone.
@@ -310,6 +346,11 @@ components:
           type: number
         replaceFailed:
           type: boolean
+        failedPerDay:
+          type: integer
+          minimum: 1
+          maximum: 50
+          description: Downloads of one title that may fail in a day before the next is left for an admin. 6 by default.
         historyDays:
           type: number
         blockedGroups:
@@ -336,6 +377,31 @@ components:
               type: integer
               minimum: 7
               maximum: 365
+        catchNew:
+          type: object
+          description: Catch New Episodes. A newly aired episode is searched through Sonarr soon after it airs; when Sonarr refuses everything it finds, or nothing has come in time, the admin agent fetches it. Off by default; kept as it is when left out. Each show can be turned on or off through /backfill/catch-new/{serverId}/{seriesId}.
+          properties:
+            enabled:
+              type: boolean
+            shows:
+              type: string
+              enum: [requested, all, ticked]
+              description: Shows followed unless a show says otherwise.
+            firstCheckHours:
+              type: number
+              minimum: 0
+              maximum: 48
+            recheckHours:
+              type: array
+              maxItems: 6
+              items:
+                type: number
+                minimum: 0
+                maximum: 168
+            aiAfterHours:
+              type: number
+              minimum: 1
+              maximum: 168
         archiveOrg:
           type: object
           description: The Internet Archive (archive.org) as a fallback source. When nothing usable is found for a title, archive.org is searched and what it has is offered for an admin to approve, with its licence and collection; it is never downloaded on its own. Needs a torrent client other than rTorrent. Off by default; kept as it is when left out.
@@ -3436,6 +3502,12 @@ components:
         episodesUnknown:
           type: boolean
           description: The media server holds some of the season, but nothing yet says which episodes
+        episodesHere:
+          type: number
+          description: Episodes in the library, on a series' details; absent when not known
+        episodesAired:
+          type: number
+          description: Episodes that have aired; absent when only the season's date is known
     TvDetails:
       type: object
       properties:
@@ -8229,6 +8301,63 @@ paths:
                     agent:
                       type: boolean
                       description: The admin agent (an AI) is looking for it right now
+  /backfill/catch-new/{serverId}/{seriesId}:
+    parameters:
+      - in: path
+        name: serverId
+        required: true
+        schema:
+          type: number
+      - in: path
+        name: seriesId
+        required: true
+        schema:
+          type: number
+    get:
+      summary: "A show's Catch New Episodes choice and the new episodes it follows"
+      tags:
+        - backfill
+      parameters:
+        - in: query
+          name: tmdbId
+          required: false
+          schema:
+            type: number
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatchNewState'
+    put:
+      summary: 'Turn Catch New Episodes on or off for a show, or follow Settings (null)'
+      tags:
+        - backfill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - mode
+              properties:
+                mode:
+                  type: string
+                  enum: ['on', 'off', null]
+                  nullable: true
+                title:
+                  type: string
+                tmdbId:
+                  type: number
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatchNewState'
   /backfill/series/{id}:
     parameters:
       - in: path
@@ -8428,6 +8557,17 @@ paths:
       summary: 'End a backfill and remove its download; imported files stay'
       tags:
         - backfill
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                search:
+                  type: boolean
+                  default: false
+                  description: Drop this release and look for another
       responses:
         '200':
           description: OK
@@ -9068,6 +9208,22 @@ paths:
       summary: Titles Maintainerr will delete soon
       tags:
         - maintainerr
+      parameters:
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title in the home page row
+            under `titles` (at most 25).
+          schema:
+            type: boolean
+            default: false
+        - in: query
+          name: quick
+          description: >-
+            Don't wait for titles that aren't ready: they come as null.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: What is due, and what each title allows
@@ -9244,6 +9400,30 @@ paths:
                             type: number
                           changes:
                             type: number
+  /settings/health/services:
+    get:
+      summary: Whether each connected service answers
+      description: Admin only. The service checks from Health, without what each reported.
+      tags:
+        - settings
+      responses:
+        '200':
+          description: One entry per connected service
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      example: radarr:0
+                    status:
+                      type: string
+                      enum: [ok, warning, error]
+                    reachable:
+                      type: boolean
   /settings/health/resources:
     get:
       summary: What Seerr's own container is using
@@ -10691,6 +10871,15 @@ paths:
                               type: number
                             vsize:
                               type: number
+  /settings/cache/images/flush:
+    post:
+      summary: Clear the image cache
+      description: Deletes every cached image. They are fetched again when next shown.
+      tags:
+        - settings
+      responses:
+        '204':
+          description: 'Image cache cleared'
   /settings/cache/{cacheId}/flush:
     post:
       summary: Flush a specific cache
@@ -10775,6 +10964,32 @@ paths:
                     timestamp:
                       type: string
                       example: '2020-12-15T16:20:00.069Z'
+  /settings/notifications:
+    get:
+      summary: Which notification agents are on
+      description: Each agent, whether it is on and how many kinds of notification it sends. Their settings are at their own addresses.
+      tags:
+        - settings
+      responses:
+        '200':
+          description: The agents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      example: email
+                    enabled:
+                      type: boolean
+                    types:
+                      type: number
+                    host:
+                      type: string
+                      description: Email only. The mail server.
   /settings/notifications/email:
     get:
       summary: Get email notification settings
@@ -13330,6 +13545,14 @@ paths:
             type: number
             nullable: true
             example: 0
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25).
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: User's requests returned
@@ -14929,6 +15152,13 @@ paths:
           schema:
             type: string
             enum: [added-desc, added-asc, title]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title, as its `card`.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Watchlist data returned
@@ -17695,6 +17925,13 @@ paths:
           schema:
             type: string
             enum: [added-desc, added-asc, title]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title, as its `card`.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Watchlist data returned
@@ -17804,6 +18041,14 @@ paths:
             type: string
             maxLength: 100
             example: lantern
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25): its name, date, overview, pictures, score and status.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Requests returned
@@ -17818,6 +18063,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaRequest'
+                  titles:
+                    type: array
+                    description: With titles=true, what a card shows of each title; card is null for one that took too long to read.
+                    items:
+                      type: object
                   playlists:
                     type: array
                     description: With playlists=group, one entry per playlist whose song requests were left out.
@@ -17842,6 +18092,10 @@ paths:
                         waiting:
                           type: integer
                         failed:
+                          type: integer
+                        declined:
+                          type: integer
+                        unmatched:
                           type: integer
                         albums:
                           type: array
@@ -19063,6 +19317,14 @@ paths:
           schema:
             type: string
             enum: [movie, tv, music]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25): its name, date, overview, pictures, score and status.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Returned media
@@ -19077,6 +19339,11 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/MediaInfo'
+                  titles:
+                    type: array
+                    description: With titles=true, what a card shows of each title; card is null for one that took too long to read.
+                    items:
+                      type: object
   /titles:
     get:
       summary: Several titles' details

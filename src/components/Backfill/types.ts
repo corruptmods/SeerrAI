@@ -147,11 +147,13 @@ export interface JobView {
   replacedById: number | null;
   /** Agent run that started it. */
   agentRunId: number | null;
+  /** On its own page: hours without progress until it is dropped; 0 never. */
+  stallHours?: number;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
   files?: (EntryView & {
-    state: 'waiting' | 'importing' | 'imported' | 'failed';
+    state: 'waiting' | 'importing' | 'imported' | 'here' | 'failed';
     note?: string;
   })[];
   log?: LogLine[];

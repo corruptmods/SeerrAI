@@ -18,6 +18,7 @@ import RegionSelector from '@app/components/RegionSelector';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
+import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
 import { ArrowDownIcon, ArrowUpIcon } from '@heroicons/react/20/solid';
 import {
   CheckCircleIcon,
@@ -32,7 +33,6 @@ import type {
 import { readStreamingRow } from '@server/constants/streamingServices';
 import type { UserResultsResponse } from '@server/interfaces/api/userInterfaces';
 import type {
-  Keyword,
   ProductionCompany,
   WatchProviderDetails,
 } from '@server/models/common';
@@ -142,12 +142,7 @@ export const CompanySelector = ({
     }
 
     const results = await axios.get<TmdbCompanySearchResponse>(
-      '/api/v1/search/company',
-      {
-        params: {
-          query: encodeURIExtraParams(inputValue),
-        },
-      }
+      tmdbSearchUrl('company', inputValue)
     );
 
     return results.data.results.map((result) => ({
@@ -202,6 +197,7 @@ export const GenreSelector = ({
   useEffect(() => {
     const loadDefaultGenre = async (): Promise<void> => {
       if (!defaultValue) {
+        setDefaultDataValue(null);
         return;
       }
 
@@ -347,23 +343,7 @@ export const KeywordSelector = ({
         return;
       }
 
-      const keywords = await Promise.all(
-        defaultValue.split(',').map(async (keywordId) => {
-          const keyword = await axios.get<Keyword | null>(
-            `/api/v1/keyword/${keywordId}`
-          );
-          return keyword.data;
-        })
-      );
-
-      const validKeywords: Keyword[] = keywords.filter(
-        (keyword): keyword is Keyword => keyword !== null
-      );
-
-      const nextValue = validKeywords.map((keyword) => ({
-        label: keyword.name,
-        value: keyword.id,
-      }));
+      const nextValue = await keywordOptions(defaultValue);
 
       setSelectedValue(isMulti ? nextValue : (nextValue[0] ?? null));
     };
@@ -373,12 +353,7 @@ export const KeywordSelector = ({
 
   const loadKeywordOptions = async (inputValue: string) => {
     const results = await axios.get<TmdbKeywordSearchResponse>(
-      '/api/v1/search/keyword',
-      {
-        params: {
-          query: encodeURIExtraParams(inputValue),
-        },
-      }
+      tmdbSearchUrl('keyword', inputValue)
     );
 
     return results.data.results.map((result) => ({
@@ -736,7 +711,7 @@ export const UserSelector = ({
 
   const loadUserOptions = async (inputValue: string) => {
     const res = await axios.get(
-      `/api/v1/user${inputValue ? `?q=${encodeURIComponent(inputValue)}` : ''}`
+      `/api/v1/user${inputValue ? `?q=${encodeURIExtraParams(inputValue)}` : ''}`
     );
     const results: UserResultsResponse = res.data;
 

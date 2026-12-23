@@ -54,6 +54,10 @@ export const tmdbImageSrc = (src: string, cacheImages: boolean): string =>
 export const titleBackdrop = (backdropPath: string) =>
   `https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${backdropPath}`;
 
+/** The poster size on a card. */
+export const cardPoster = (posterPath: string) =>
+  `https://image.tmdb.org/t/p/w300_and_h450_face${posterPath}`;
+
 export const titlePoster = (posterPath: string) =>
   `https://image.tmdb.org/t/p/w600_and_h900_bestv2${posterPath}`;
 

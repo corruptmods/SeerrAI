@@ -26,6 +26,30 @@ export const escapeMarkdown = (text: string): string =>
 export const escapeSlack = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/**
+ * Escapes text and, when the result is over a service's length limit, cuts it
+ * to fit, ending in "…". Cut between characters, never inside an escape.
+ */
+export const fitText = (
+  text: string,
+  limit: number,
+  escape: (text: string) => string = (t) => t
+): string => {
+  const whole = escape(text);
+  if (whole.length <= limit) {
+    return whole;
+  }
+  let kept = '';
+  for (const character of text) {
+    const next = escape(character);
+    if (kept.length + next.length > limit - 1) {
+      break;
+    }
+    kept += next;
+  }
+  return `${kept.trimEnd()}…`;
+};
+
 /** Escapes text for HTML. */
 export const escapeHtml = (text: string): string =>
   text.replace(

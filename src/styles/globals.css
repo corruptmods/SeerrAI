@@ -670,6 +670,112 @@ ul.cards-horizontal {
   @apply relative mt-6 mb-4 flex;
 }
 
+/* As far from the search bar, whose border is 1px into the page, as the first
+ * row's name is from it. */
+.spotlight-frame {
+  margin-top: calc(1.5rem + 1px);
+}
+
+/* How long each title stays: its dot fills up, then the next one comes. With
+ * reduced motion it stays full, and nothing changes by itself. */
+@media (prefers-reduced-motion: no-preference) {
+  .spotlight-timer {
+    animation: spotlight-timer 6s linear both;
+  }
+}
+
+@keyframes spotlight-timer {
+  from {
+    /* The pill's full width (w-8), not a share of it: it is still growing. */
+    transform: translateX(-2rem);
+  }
+}
+
+/* Swiped sideways between titles (useSwipe); up and down still scrolls. */
+.spotlight {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* The new title fades in over the one before, which stays whole underneath
+ * until it is covered: fading both would let the dark page show through. The
+ * old words go first, so the two names are never read on top of each other. */
+.spotlight {
+  --fade: 1200ms;
+}
+
+.spotlight-slide {
+  transition: opacity var(--fade) cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.spotlight-slide[inert] {
+  opacity: 0;
+  transition: opacity 0s var(--fade);
+}
+
+.spotlight-words {
+  transition: opacity 600ms ease-out 400ms;
+}
+
+.spotlight-slide[inert] .spotlight-words {
+  opacity: 0;
+  transition: opacity 350ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight {
+    --fade: 0ms;
+  }
+
+  .spotlight .spotlight-words {
+    transition: none;
+  }
+}
+
+.spotlight[data-swiping] .spotlight-slide .spotlight-words {
+  opacity: 1;
+  transition: none;
+}
+
+/* While a finger moves them, the slides sit side by side and follow it. */
+.spotlight[data-swiping] .spotlight-slide {
+  opacity: 1;
+  transform: translateX(calc(var(--drag, 0px) + var(--place, 0) * 100%));
+  transition: none;
+}
+
+.spotlight[data-swiping] .spotlight-slide[inert] {
+  --place: var(--side);
+}
+
+/* The buttons passing by would be under them. */
+.spotlight[data-swiping] .spotlight-dots {
+  opacity: 0;
+}
+
+.spotlight[data-settling] .spotlight-slide {
+  transition: transform 250ms ease-out;
+}
+
+/* Behind the words on the home page's big title: from the side, or from below
+ * on a phone. */
+.spotlight-shade {
+  background: linear-gradient(
+    0deg,
+    rgb(var(--page)) 8%,
+    rgb(var(--page) / 0.7) 50%,
+    transparent
+  );
+
+  @variant sm {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--page)) 0%,
+      rgb(var(--page) / 0.75) 42%,
+      transparent 80%
+    );
+  }
+}
+
 .service-error-banner {
   @apply mb-2 flex items-center gap-2 rounded-md border border-warning bg-warning/20 px-3 py-2 text-sm text-yellow-200 light:text-warning-text;
 }
@@ -972,6 +1078,186 @@ h1 .media-year {
   }
 }
 
+/*
+ * A film's or series' buttons: the four that matter and the dots for the
+ * rest. One row beside or under the title; on a phone two rows on one grid,
+ * so the gap between the buttons runs straight down through both.
+ */
+.title-actions {
+  @apply relative mt-4 flex min-w-0 flex-wrap items-stretch justify-center gap-2 2xl:mt-0 2xl:justify-end;
+}
+
+/* One with nothing to show leaves no gap. */
+.title-action:empty {
+  display: none;
+}
+
+/* A menu opened from the first row lies over the second. */
+.title-action {
+  z-index: 20;
+}
+
+.title-action-play,
+.title-action-request {
+  z-index: 30;
+}
+
+.title-action-more-label {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .title-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
+    width: 100%;
+  }
+
+  .title-action {
+    min-width: 0;
+  }
+
+  .title-action-play {
+    grid-area: 1 / 1;
+  }
+
+  .title-action-request {
+    grid-area: 1 / 2 / auto / -1;
+  }
+
+  /* Only one of the two: the whole row. */
+  .title-actions:has(> .title-action-play:empty) > .title-action-request,
+  .title-actions:has(> .title-action-request:empty) > .title-action-play {
+    grid-column: 1 / -1;
+  }
+
+  .title-action-follow {
+    grid-area: 2 / 1;
+  }
+
+  .title-action-list {
+    grid-area: 2 / 2;
+  }
+
+  .title-action-more {
+    grid-area: 2 / 3;
+  }
+
+  .title-actions:has(> .title-action-more:empty) > .title-action-list {
+    grid-column: 2 / -1;
+  }
+
+  .title-action-keep {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  /* No new seasons to follow (a film): the list and the dots, in halves. */
+  .title-actions:not(:has(> .title-action-follow:not(:empty))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    & > .title-action-list {
+      grid-column: 1;
+    }
+
+    & > .title-action-more {
+      grid-column: 2;
+
+      & .title-action-more-label {
+        display: inline;
+        margin-left: 0.375rem;
+      }
+    }
+
+    &:has(> .title-action-more:empty) > .title-action-list {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Each fills its place; a split button's main part takes what is left. */
+  .title-action > *,
+  .title-action > .relative > [data-seerr='button'] {
+    width: 100%;
+    height: 100%;
+  }
+
+  .title-action > .relative > .button-md:first-child {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .title-action .button-md {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+    text-align: center;
+    white-space: normal;
+
+    & svg {
+      flex-shrink: 0;
+      margin-right: 0.375rem;
+    }
+
+    /* Over the rule that keeps every button's label on one line. */
+    & > span {
+      justify-content: center;
+      min-width: 0;
+      white-space: normal;
+    }
+  }
+
+  /* Play and Request stay one line high, whatever the language. */
+  .title-action:is(.title-action-play, .title-action-request)
+    > .relative
+    > .button-md:first-child
+    > span:not(.sr-only) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* From the left of its button: from the arrow, it left the screen. */
+  .title-action-play > .relative > .relative {
+    position: static;
+  }
+
+  .title-action-play [role='menu'] {
+    right: auto;
+    left: 0;
+    margin-right: 0;
+  }
+}
+
+/* Narrow phones: the words get the icons' room. */
+@media (min-width: 360px) and (max-width: 385px) {
+  .title-action:is(.title-action-play, .title-action-request)
+    > .relative
+    > .button-md:first-child
+    > svg {
+    display: none;
+  }
+}
+
+/* The smallest phones: Play and Request a row each. */
+@media (max-width: 359px) {
+  .title-actions > .title-action-play {
+    grid-column: 1 / -1;
+  }
+
+  .title-actions > .title-action-request {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .title-actions
+    > :is(.title-action-follow, .title-action-list, .title-action-more) {
+    grid-row: 3;
+  }
+
+  .title-actions > .title-action-keep {
+    grid-row: 4;
+  }
+}
+
 .media-overview {
   @apply flex flex-col pt-8 pb-4 text-strong lg:flex-row;
 }
@@ -1135,6 +1421,11 @@ label,
 
 label.checkbox-label {
   @apply sm:mt-1;
+}
+
+/* A label's look on a heading or a line that labels no single field. */
+:where(.text-label:not(label)) {
+  @apply text-sm leading-5 font-bold text-muted;
 }
 
 label.text-label {
@@ -1407,6 +1698,217 @@ input[type='range']::-moz-range-thumb {
 }
 
 /*
+ * Settings pages (SettingsLayout, UserSettings): rows in cards, the label on
+ * the left and its control on the right, checkboxes drawn as switches. A page
+ * groups its rows with SettingsGroup; rows outside one that follow each other
+ * make a card of their own.
+ */
+[data-seerr='settings'] {
+  @apply max-w-[51.25rem] text-sm;
+}
+
+[data-seerr='settings'] > .section,
+[data-seerr='settings'] .section .section {
+  @apply mt-0;
+}
+
+.settings-group {
+  @apply mt-7;
+}
+
+.settings-group-header {
+  @apply mb-2 flex items-center justify-between gap-4;
+}
+
+.settings-group-title {
+  @apply text-[0.9375rem] font-semibold text-strong;
+  line-height: 1.375rem;
+}
+
+.settings-group-description {
+  @apply text-[0.8125rem] text-muted;
+}
+
+.settings-card > * + *,
+.settings-more-rows > * + * {
+  @apply border-t border-subtle/70;
+}
+
+.settings-card {
+  @apply rounded-xl border border-subtle bg-surface/55;
+}
+
+.settings-more-rows {
+  @apply border-t border-subtle/70 bg-page/40 pl-3 sm:pl-4;
+}
+
+/* A form of its own inside a row that opens. */
+.settings-more-rows form > * + * {
+  @apply border-t border-subtle/70;
+}
+
+.settings-more-rows .actions {
+  @apply mt-0 px-4 py-3;
+}
+
+.settings-more-plain {
+  @apply border-t border-subtle/70 bg-page/40 px-4 py-4;
+}
+
+.settings-card > :first-child,
+.settings-card > :first-child > :first-child > .settings-row {
+  @apply rounded-t-xl;
+}
+
+.settings-card > :last-child {
+  @apply rounded-b-xl;
+}
+
+.settings-row {
+  @apply flex w-full min-w-0 items-center gap-4 px-4 py-3 text-left sm:px-[1.125rem];
+  min-height: 3.375rem;
+}
+
+.settings-row-open {
+  @apply cursor-pointer transition-colors hover:bg-surface-raised/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset;
+}
+
+.settings-row-text {
+  @apply block min-w-0 flex-1;
+}
+
+.settings-row .settings-row-title,
+.settings-tile .settings-row-title {
+  @apply block font-medium break-words whitespace-normal text-gray-100;
+}
+
+.settings-row .settings-row-description,
+.settings-tile .settings-row-description {
+  @apply block text-[0.8125rem] font-normal break-words whitespace-normal text-muted;
+}
+
+.settings-row-end {
+  @apply flex flex-none items-center gap-3;
+}
+
+.settings-row-chevron {
+  @apply h-4 w-4 flex-none text-gray-500 transition-transform;
+}
+
+.settings-logo {
+  @apply h-7 w-7 flex-none object-contain;
+}
+
+.settings-tile {
+  @apply flex items-center gap-3 rounded-xl border border-subtle px-3.5 py-2.5;
+}
+
+/* Form rows. */
+[data-seerr='settings'] .form-row {
+  @apply mt-0 flex max-w-none flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-[1.125rem];
+  min-height: 3.375rem;
+}
+
+[data-seerr='settings'] .form-row:not(.settings-card *, .settings-more *) {
+  @apply border-x border-t border-subtle bg-surface/55;
+}
+
+[data-seerr='settings']
+  .form-row:not(.settings-card *, .settings-more *, .form-row + .form-row) {
+  @apply mt-5 rounded-t-xl;
+}
+
+[data-seerr='settings']
+  .form-row:not(.settings-card *, .settings-more *, :has(+ .form-row)) {
+  @apply rounded-b-xl border-b;
+}
+
+[data-seerr='settings'] .form-row > label,
+[data-seerr='settings'] .form-row > .group-label,
+[data-seerr='settings'] .form-row > .text-label {
+  @apply mt-0 mb-0 min-w-0 flex-1 font-medium text-gray-100;
+}
+
+[data-seerr='settings'] .form-row .label-tip {
+  @apply text-[0.8125rem] font-normal text-muted;
+}
+
+[data-seerr='settings'] .form-row > .form-input-area {
+  @apply w-full min-w-0 flex-none sm:w-[17rem];
+}
+
+[data-seerr='settings'] .form-input-field {
+  @apply max-w-none;
+}
+
+/* A switch keeps to the end of its row, on a phone too. */
+[data-seerr='settings']
+  .form-row:has(> .form-input-area > input[type='checkbox']:only-child) {
+  @apply flex-nowrap;
+
+  & > .form-input-area {
+    @apply flex w-auto justify-end;
+  }
+}
+
+/* What needs the whole width goes under its label: long text, lists. */
+[data-seerr='settings'] .form-row.form-row-wide,
+[data-seerr='settings'] .form-row:has(textarea),
+[data-seerr='settings']
+  .form-row:has(> .form-input-area input[type='checkbox'] ~ *),
+[data-seerr='settings'] .form-row:has(> .form-input-area > .max-w-lg) {
+  @apply block;
+
+  & > .form-input-area {
+    @apply mt-2.5 w-full;
+  }
+}
+
+[data-seerr='settings'] input.short,
+[data-seerr='settings'] select.short {
+  @apply flex-none sm:ml-auto;
+}
+
+[data-seerr='settings'] input[type='text'],
+[data-seerr='settings'] input[type='password'],
+[data-seerr='settings'] input[type='email'],
+[data-seerr='settings'] input[type='url'],
+[data-seerr='settings'] input[type='number'],
+[data-seerr='settings'] select,
+[data-seerr='settings'] textarea {
+  @apply rounded-lg;
+}
+
+[data-seerr='settings'] .rounded-l-only {
+  @apply rounded-r-none;
+}
+
+[data-seerr='settings'] .rounded-r-only {
+  @apply rounded-l-none;
+}
+
+/* Switches. Tick boxes in a table pick its rows, so they stay as they are. */
+[data-seerr='settings'] input[type='checkbox']:not(table *) {
+  @apply h-6 w-10 flex-none cursor-pointer rounded-full border-0 bg-gray-600 disabled:cursor-not-allowed disabled:opacity-45;
+  background-image: radial-gradient(
+    circle closest-side,
+    white 94%,
+    transparent 100%
+  );
+  background-size: 18px 18px;
+  background-position: 3px center;
+  background-repeat: no-repeat;
+  transition:
+    background-position 0.15s ease-in-out,
+    background-color 0.15s ease-in-out;
+
+  &:checked {
+    @apply bg-accent;
+    background-position: calc(100% - 3px) center;
+  }
+}
+
+/*
  * Compact spacing (Profile → Settings → Appearance): less room between
  * rows, cards, form fields and menu items, so more fits on the screen.
  */
@@ -1418,6 +1920,16 @@ input[type='range']::-moz-range-thumb {
   @apply mt-3 sm:mt-3;
 }
 
+:root[data-spacing='compact'] [data-seerr='settings'] .form-row,
+:root[data-spacing='compact'] .settings-row {
+  @apply py-2;
+  min-height: 2.75rem;
+}
+
+:root[data-spacing='compact'] .settings-group {
+  @apply mt-5;
+}
+
 :root[data-spacing='compact'] ul.cards-vertical,
 :root[data-spacing='compact'] ul.cards-horizontal {
   @apply gap-2.5;
@@ -1425,6 +1937,10 @@ input[type='range']::-moz-range-thumb {
 
 :root[data-spacing='compact'] .slider-header {
   @apply mt-4 mb-2;
+}
+
+:root[data-spacing='compact'] .spotlight-frame {
+  margin-top: calc(1rem + 1px);
 }
 
 :root[data-spacing='compact'] .sidebar nav > * + * {
@@ -1462,13 +1978,6 @@ input[type='range']::-moz-range-thumb {
 :root[data-mode='dark']:is(:not([data-theme='classic']), [data-season])
   .cell-head {
   background-color: rgb(var(--gray-700));
-}
-
-:root[data-mode='dark']:is(:not([data-theme='classic']), [data-season])
-  .guide-pills
-  > :not([hidden])
-  ~ :not([hidden]) {
-  border-color: rgb(var(--border-subtle));
 }
 
 /* Menu items and the items of drop-down lists. */

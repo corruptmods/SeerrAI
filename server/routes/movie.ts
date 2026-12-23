@@ -2,6 +2,7 @@ import IMDBRadarrProxy from '@server/api/rating/imdbRadarrProxy';
 import RottenTomatoes from '@server/api/rating/rottentomatoes';
 import { type RatingResponse } from '@server/api/ratings';
 import TheMovieDb from '@server/api/themoviedb';
+import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
 import { MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
@@ -18,19 +19,32 @@ import { Router } from 'express';
 const movieRoutes = Router();
 
 /**
+ * A film from TMDB in this language, with its overview in English where that
+ * language has none: TMDB doesn't fall back itself.
+ */
+export const movieWithOverview = async (
+  id: number,
+  language?: string
+): Promise<TmdbMovieDetails> => {
+  const tmdb = new TheMovieDb();
+  const movie = await tmdb.getMovie({ movieId: id, language });
+  if (movie.overview) {
+    return movie;
+  }
+  const { overview } = await tmdb.getMovie({ movieId: id });
+  return { ...movie, overview };
+};
+
+/**
  * A film's page details as the viewer may see them: what GET /movie/:id
  * answers, and each title of a batch (GET /titles).
  */
 export const movieDetails = async (
-  req: Request,
+  req: Pick<Request, 'locale' | 'user'>,
   id: number,
   language?: string
 ): Promise<MovieDetails> => {
-  const tmdb = new TheMovieDb();
-  const tmdbMovie = await tmdb.getMovie({
-    movieId: id,
-    language: language ?? req.locale,
-  });
+  const tmdbMovie = await movieWithOverview(id, language ?? req.locale);
 
   const media = await Media.getMedia(tmdbMovie.id, MediaType.MOVIE);
   await limitToLibraries([media], req.user);
@@ -45,19 +59,11 @@ export const movieDetails = async (
     },
   });
 
-  const data = mapMovieDetails(
+  return mapMovieDetails(
     tmdbMovie,
     mediaForViewer(media, req.user),
     onUserWatchlist
   );
-
-  // TMDB doesn't fall back to English when the requested locale has no
-  // overview.
-  if (!data.overview) {
-    const tvEnglish = await tmdb.getMovie({ movieId: id });
-    data.overview = tvEnglish.overview;
-  }
-  return data;
 };
 
 movieRoutes.get('/:id', async (req, res, next) => {

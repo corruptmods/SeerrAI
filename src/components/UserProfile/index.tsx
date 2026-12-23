@@ -6,6 +6,7 @@ import RequestCard from '@app/components/RequestCard';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import ProfileHeader from '@app/components/UserProfile/ProfileHeader';
+import { sentCard } from '@app/hooks/useCardTitle';
 import useFeature from '@app/hooks/useFeature';
 import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -15,13 +16,13 @@ import { connectedAccountServers } from '@app/utils/mediaServerAccounts';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import type { VideoMediaType } from '@server/constants/media';
 import type { WatchlistResponse } from '@server/interfaces/api/discoverInterfaces';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 import type {
   QuotaResponse,
+  QuotaStatus,
   UserRequestsResponse,
   UserWatchDataResponse,
 } from '@server/interfaces/api/userInterfaces';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useState } from 'react';
@@ -45,7 +46,65 @@ const messages = defineMessages('components.UserProfile', {
     'Titles on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink> show here.',
 });
 
-type MediaTitle = MovieDetails | TvDetails;
+/** A request limit: how much of it is left, or that there is none. */
+const QuotaTile = ({ quota, label }: { quota: QuotaStatus; label: string }) => {
+  const intl = useIntl();
+  return (
+    <div
+      className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
+        quota.restricted
+          ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
+          : 'ring-gray-700'
+      } sm:p-6`}
+    >
+      <dt
+        className={`text-sm font-bold wrap-break-word ${
+          quota.restricted ? 'text-red-500' : 'text-gray-300'
+        }`}
+      >
+        {quota.limit
+          ? intl.formatMessage(messages.pastdays, {
+              type: label,
+              days: quota.days,
+            })
+          : label}
+      </dt>
+      <dd
+        className={`mt-1 flex items-center text-sm ${
+          quota.restricted ? 'text-danger-text' : 'text-strong'
+        }`}
+      >
+        {quota.limit ? (
+          <>
+            <ProgressCircle
+              progress={Math.round(
+                ((quota.remaining ?? 0) / (quota.limit ?? 1)) * 100
+              )}
+              useHeatLevel
+              className="mr-2 h-8 w-8"
+            />
+            <div>
+              {intl.formatMessage(messages.requestsperdays, {
+                limit: (
+                  <span className="text-3xl font-semibold">
+                    {intl.formatMessage(messages.limit, {
+                      remaining: quota.remaining,
+                      limit: quota.limit,
+                    })}
+                  </span>
+                ),
+              })}
+            </div>
+          </>
+        ) : (
+          <span className="text-3xl font-semibold">
+            {intl.formatMessage(messages.unlimited)}
+          </span>
+        )}
+      </dd>
+    </div>
+  );
+};
 
 const UserProfile = () => {
   const intl = useIntl();
@@ -58,7 +117,7 @@ const UserProfile = () => {
   });
   const { user: currentUser, hasPermission: currentHasPermission } = useUser();
   const [availableTitles, setAvailableTitles] = useState<
-    Record<number, MediaTitle>
+    Record<number, CardTitle>
   >({});
 
   const { data: requests, error: requestError } = useSWR<UserRequestsResponse>(
@@ -68,18 +127,18 @@ const UserProfile = () => {
           [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
           { type: 'or' }
         ))
-      ? `/api/v1/user/${user?.id}/requests?take=10&skip=0`
+      ? `/api/v1/user/${user?.id}/requests?take=10&skip=0&titles=true`
       : null
   );
-  const { data: quota } = useSWR<QuotaResponse>(
-    user &&
-      (user.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-          { type: 'and' }
-        ))
-      ? `/api/v1/user/${user.id}/quota`
-      : null
+  const seesQuota =
+    !!user &&
+    (user.id === currentUser?.id ||
+      currentHasPermission(
+        [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
+        { type: 'and' }
+      ));
+  const { data: quota, error: quotaError } = useSWR<QuotaResponse>(
+    seesQuota ? `/api/v1/user/${user.id}/quota` : null
   );
   // Watch history (Tautulli) and Plex watchlist need a linked account on a
   // connected Plex.
@@ -100,14 +159,13 @@ const UserProfile = () => {
 
   const { data: watchlistItems, error: watchlistError } =
     useSWR<WatchlistResponse>(
-      user?.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_REQUESTS, Permission.WATCHLIST_VIEW],
-          {
-            type: 'or',
-          }
-        )
-        ? `/api/v1/user/${user?.id}/watchlist`
+      user &&
+        (user.id === currentUser?.id ||
+          currentHasPermission(
+            [Permission.MANAGE_REQUESTS, Permission.WATCHLIST_VIEW],
+            { type: 'or' }
+          ))
+        ? `/api/v1/user/${user.id}/watchlist?titles=true`
         : null,
       {
         revalidateOnMount: true,
@@ -115,7 +173,7 @@ const UserProfile = () => {
     );
 
   const updateAvailableTitles = useCallback(
-    (requestId: number, mediaTitle: MediaTitle) => {
+    (requestId: number, mediaTitle: CardTitle) => {
       setAvailableTitles((titles) => ({
         ...titles,
         [requestId]: mediaTitle,
@@ -160,209 +218,62 @@ const UserProfile = () => {
         </div>
       )}
       <ProfileHeader user={user} />
-      {quota &&
-        (user.id === currentUser?.id ||
-          currentHasPermission(
-            [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-            { type: 'and' }
-          )) && (
-          <div className="relative z-40">
-            <dl
-              className={`mt-5 grid grid-cols-1 gap-5 ${
-                showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-              }`}
-            >
-              <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6 light:bg-surface/90">
-                <dt className="text-sm font-bold wrap-break-word text-gray-300">
-                  {intl.formatMessage(messages.totalrequests)}
-                </dt>
-                <dd className="mt-1 text-3xl font-semibold text-strong">
-                  <Link
-                    href={
-                      currentHasPermission(
-                        [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                        { type: 'or' }
-                      )
-                        ? `/users/${user?.id}/requests?filter=all`
-                        : '/requests'
-                    }
-                  >
-                    {intl.formatNumber(user.requestCount)}
-                  </Link>
-                </dd>
-              </div>
-              <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                  quota.movie.restricted
-                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                    : 'ring-gray-700'
-                } sm:p-6`}
-              >
-                <dt
-                  className={`text-sm font-bold wrap-break-word ${
-                    quota.movie.restricted ? 'text-red-500' : 'text-gray-300'
-                  }`}
+      {/* Their place while they load, so the rows below don't move. */}
+      {!quota && !quotaError && seesQuota && (
+        <div
+          className={`mt-5 grid grid-cols-1 gap-5 ${
+            showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          }`}
+          aria-busy="true"
+        >
+          {Array.from({ length: showMusic ? 4 : 3 }, (_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-lg bg-surface" />
+          ))}
+        </div>
+      )}
+      {quota && seesQuota && (
+        <div className="relative z-40">
+          <dl
+            className={`mt-5 grid grid-cols-1 gap-5 ${
+              showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+            }`}
+          >
+            <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6 light:bg-surface/90">
+              <dt className="text-sm font-bold wrap-break-word text-gray-300">
+                {intl.formatMessage(messages.totalrequests)}
+              </dt>
+              <dd className="mt-1 text-3xl font-semibold text-strong">
+                <Link
+                  href={
+                    currentHasPermission(
+                      [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+                      { type: 'or' }
+                    )
+                      ? `/users/${user?.id}/requests?filter=all`
+                      : '/requests'
+                  }
                 >
-                  {quota.movie.limit
-                    ? intl.formatMessage(messages.pastdays, {
-                        type: intl.formatMessage(messages.movierequests),
-                        days: quota?.movie.days,
-                      })
-                    : intl.formatMessage(messages.movierequests)}
-                </dt>
-                <dd
-                  className={`mt-1 flex items-center text-sm ${
-                    quota.movie.restricted ? 'text-danger-text' : 'text-strong'
-                  }`}
-                >
-                  {quota.movie.limit ? (
-                    <>
-                      <ProgressCircle
-                        progress={Math.round(
-                          ((quota?.movie.remaining ?? 0) /
-                            (quota?.movie.limit ?? 1)) *
-                            100
-                        )}
-                        useHeatLevel
-                        className="mr-2 h-8 w-8"
-                      />
-                      <div>
-                        {intl.formatMessage(messages.requestsperdays, {
-                          limit: (
-                            <span className="text-3xl font-semibold">
-                              {intl.formatMessage(messages.limit, {
-                                remaining: quota.movie.remaining,
-                                limit: quota.movie.limit,
-                              })}
-                            </span>
-                          ),
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-3xl font-semibold">
-                      {intl.formatMessage(messages.unlimited)}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              <div
-                className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                  quota.tv.restricted
-                    ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                    : 'ring-gray-700'
-                } sm:p-6`}
-              >
-                <dt
-                  className={`text-sm font-bold wrap-break-word ${
-                    quota.tv.restricted ? 'text-red-500' : 'text-gray-300'
-                  }`}
-                >
-                  {quota.tv.limit
-                    ? intl.formatMessage(messages.pastdays, {
-                        type: intl.formatMessage(messages.seriesrequest),
-                        days: quota?.tv.days,
-                      })
-                    : intl.formatMessage(messages.seriesrequest)}
-                </dt>
-                <dd
-                  className={`mt-1 flex items-center text-sm ${
-                    quota.tv.restricted ? 'text-danger-text' : 'text-strong'
-                  }`}
-                >
-                  {quota.tv.limit ? (
-                    <>
-                      <ProgressCircle
-                        progress={Math.round(
-                          ((quota?.tv.remaining ?? 0) /
-                            (quota?.tv.limit ?? 1)) *
-                            100
-                        )}
-                        useHeatLevel
-                        className="mr-2 h-8 w-8"
-                      />
-                      <div>
-                        {intl.formatMessage(messages.requestsperdays, {
-                          limit: (
-                            <span className="text-3xl font-semibold">
-                              {intl.formatMessage(messages.limit, {
-                                remaining: quota.tv.remaining,
-                                limit: quota.tv.limit,
-                              })}
-                            </span>
-                          ),
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <span className="text-3xl font-semibold">
-                      {intl.formatMessage(messages.unlimited)}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              {showMusic && (
-                <div
-                  className={`overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 light:bg-surface/90 ${
-                    quota.music.restricted
-                      ? 'bg-linear-to-t/srgb from-red-900 to-transparent ring-red-500'
-                      : 'ring-gray-700'
-                  } sm:p-6`}
-                >
-                  <dt
-                    className={`text-sm font-bold wrap-break-word ${
-                      quota.music.restricted ? 'text-red-500' : 'text-gray-300'
-                    }`}
-                  >
-                    {quota.music.limit
-                      ? intl.formatMessage(messages.pastdays, {
-                          type: intl.formatMessage(messages.musicrequests),
-                          days: quota?.music.days,
-                        })
-                      : intl.formatMessage(messages.musicrequests)}
-                  </dt>
-                  <dd
-                    className={`mt-1 flex items-center text-sm ${
-                      quota.music.restricted
-                        ? 'text-danger-text'
-                        : 'text-strong'
-                    }`}
-                  >
-                    {quota.music.limit ? (
-                      <>
-                        <ProgressCircle
-                          progress={Math.round(
-                            ((quota?.music.remaining ?? 0) /
-                              (quota?.music.limit ?? 1)) *
-                              100
-                          )}
-                          useHeatLevel
-                          className="mr-2 h-8 w-8"
-                        />
-                        <div>
-                          {intl.formatMessage(messages.requestsperdays, {
-                            limit: (
-                              <span className="text-3xl font-semibold">
-                                {intl.formatMessage(messages.limit, {
-                                  remaining: quota.music.remaining,
-                                  limit: quota.music.limit,
-                                })}
-                              </span>
-                            ),
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <span className="text-3xl font-semibold">
-                        {intl.formatMessage(messages.unlimited)}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        )}
+                  {intl.formatNumber(user.requestCount)}
+                </Link>
+              </dd>
+            </div>
+            <QuotaTile
+              quota={quota.movie}
+              label={intl.formatMessage(messages.movierequests)}
+            />
+            <QuotaTile
+              quota={quota.tv}
+              label={intl.formatMessage(messages.seriesrequest)}
+            />
+            {showMusic && (
+              <QuotaTile
+                quota={quota.music}
+                label={intl.formatMessage(messages.musicrequests)}
+              />
+            )}
+          </dl>
+        </div>
+      )}
       {(user.id === currentUser?.id ||
         currentHasPermission(
           [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
@@ -394,6 +305,7 @@ const UserProfile = () => {
                 <RequestCard
                   key={`request-slider-item-${request.id}`}
                   request={request}
+                  sent={sentCard(requests?.titles, request.media)}
                   onTitleData={updateAvailableTitles}
                 />
               ))}
@@ -446,6 +358,7 @@ const UserProfile = () => {
                 <TmdbTitleCard
                   id={item.tmdbId}
                   key={`watchlist-slider-item-${item.ratingKey}`}
+                  sent={item.card ?? undefined}
                   tmdbId={item.tmdbId}
                   type={item.mediaType}
                 />

@@ -1,6 +1,6 @@
 // Runs unit tests using the `node:test` runner.
 
-import { Command, Option } from 'commander';
+import { Command, InvalidArgumentError, Option } from 'commander';
 import { createWriteStream } from 'node:fs';
 import { glob } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -43,6 +43,22 @@ program
     'How many test files run at once (1 for a shared database, as Postgres is)',
     (v) => Number(v)
   )
+  .option(
+    '--shard <index/total>',
+    'Run one part of the files, as 1/3 for the first of three',
+    (v) => {
+      const [index, total] = v.split('/').map(Number);
+      if (
+        !Number.isInteger(index) ||
+        !Number.isInteger(total) ||
+        index < 1 ||
+        index > total
+      ) {
+        throw new InvalidArgumentError('Write it as 1/3.');
+      }
+      return { index, total };
+    }
+  )
   // Ignore extra options passed by the VS Code test runner.
   .addOption(new Option('--test').hideHelp())
   .parse();
@@ -54,6 +70,7 @@ const opts = program.opts<{
   testReporterDestination: string[];
   experimentalTestCoverage: boolean;
   concurrency?: number;
+  shard?: { index: number; total: number };
 }>();
 
 let files: string[];
@@ -95,6 +112,7 @@ const stream = run({
   ],
   testNamePatterns: opts.testNamePattern,
   ...(opts.concurrency ? { concurrency: opts.concurrency } : {}),
+  ...(opts.shard ? { shard: opts.shard } : {}),
 });
 
 // run() reports failures but leaves the exit code alone; without this a failing

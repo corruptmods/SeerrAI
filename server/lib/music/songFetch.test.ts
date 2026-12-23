@@ -737,6 +737,31 @@ describe('taking a song from its album', () => {
     assert.deepEqual(fetches[1].recordings, [OPENING]);
   });
 
+  it('takes a song again when it is asked for again later', async () => {
+    const request = await requestSongs([LANTERN]);
+    await startFetching();
+    done = true;
+    await songFetcher.tick();
+    await songFetcher.tick();
+    await getRepository(SongFetch).update(
+      { albumMbid: STATIC_GARDEN },
+      { status: 'done', finishedAt: new Date(Date.now() - 60_000) }
+    );
+    await getRepository(MediaRequest).delete({ id: request.id });
+    // Deleted with its album since, then wanted once more.
+    await getRepository(MusicAlbum).update(
+      { mbId: STATIC_GARDEN },
+      { status: MediaStatus.DELETED }
+    );
+    await requestSongs([LANTERN]);
+    const album = await getRepository(MusicAlbum).findOneBy({
+      mbId: STATIC_GARDEN,
+    });
+    assert.notEqual(album?.status, MediaStatus.DELETED);
+    await songFetcher.tick();
+    assert.equal(await getRepository(SongFetch).count(), 2);
+  });
+
   it('takes two songs of one album in one download', async () => {
     await requestSongs([LANTERN]);
     await requestSongs([OPENING]);
@@ -1049,6 +1074,32 @@ describe('taking a song from its album', () => {
       albumMbid: STATIC_GARDEN,
     });
     assert.deepEqual(first.recordings, [LANTERN]);
+  });
+
+  it('moves no song to another album while MusicBrainz doesn’t answer', async () => {
+    lidarr.tracksOnAdd.set(STATIC_GARDEN, [
+      {
+        id: 502,
+        title: 'Lantern Song',
+        foreignRecordingId: LANTERN,
+        hasFile: false,
+      },
+    ]);
+    await requestSongs([LANTERN, OPENING]);
+    let asked = 0;
+    mock.method(MusicBrainz.prototype, 'getRecording', async (id: string) => {
+      if (id !== OPENING) return RECORDINGS[id] ?? null;
+      // Answers while the album is looked at, then goes down.
+      if (++asked === 1) return RECORDINGS[id];
+      throw new Error('MusicBrainz is down');
+    });
+    await startFetching();
+    const opening = await getRepository(SongRequest).findOneByOrFail({
+      recordingMbid: OPENING,
+    });
+    assert.ok(asked > 1, 'it looked for another album');
+    assert.equal(opening.status, MediaRequestStatus.APPROVED, 'not failed');
+    assert.equal(opening.sourceAlbumMbid, STATIC_GARDEN);
   });
 
   it('takes a song no edition of its albums has from its single', async () => {
@@ -1989,6 +2040,32 @@ describe('reading a release of an album', () => {
         'Glasswing - Static Garden (1997) "01 - Opening.flac"',
         'Static Garden',
         'Glasswing'
+      ),
+      true
+    );
+    // A title that is part of the artist's name isn't in every release of
+    // theirs.
+    assert.equal(
+      namesAlbum(
+        'Harbour Lights - Static Garden (2003) FLAC',
+        'Harbour',
+        'Harbour Lights'
+      ),
+      false
+    );
+    assert.equal(
+      namesAlbum(
+        'Harbour Lights - Harbour (2001) FLAC',
+        'Harbour',
+        'Harbour Lights'
+      ),
+      true
+    );
+    assert.equal(
+      namesAlbum(
+        'The Best of Harbour Lights (2010)',
+        'The Best of Harbour Lights',
+        'Harbour Lights'
       ),
       true
     );

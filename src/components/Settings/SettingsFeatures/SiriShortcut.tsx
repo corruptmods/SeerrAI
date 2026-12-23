@@ -1,5 +1,6 @@
 import Button from '@app/components/Common/Button';
 import SaveBar from '@app/components/Common/SaveBar';
+import { SettingsGroup } from '@app/components/Common/SettingsCards';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -62,12 +63,15 @@ const SiriShortcut = () => {
   };
 
   return (
-    <section className="mt-10" aria-labelledby={`${id}-heading`}>
-      <h3 id={`${id}-heading`} className="heading">
-        {intl.formatMessage(messages.siriShortcut)}
-      </h3>
-      <p className="description">
-        {intl.formatMessage(messages.siriShortcutTip, {
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <SettingsGroup
+        title={intl.formatMessage(messages.siriShortcut)}
+        description={intl.formatMessage(messages.siriShortcutTip, {
           link: (text: React.ReactNode) => (
             <a
               key="link"
@@ -80,13 +84,6 @@ const SiriShortcut = () => {
             </a>
           ),
         })}
-      </p>
-      <form
-        className="section"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
       >
         <div className="form-row">
           <label htmlFor={id} className="text-label">
@@ -108,24 +105,24 @@ const SiriShortcut = () => {
             </div>
           </div>
         </div>
-        <SaveBar>
-          <div className="flex justify-end">
-            <Button
-              buttonType="primary"
-              type="submit"
-              disabled={!data || saving || value.trim() === data.shortcutUrl}
-            >
-              <ArrowDownOnSquareIcon />
-              <span>
-                {intl.formatMessage(
-                  saving ? globalMessages.saving : globalMessages.save
-                )}
-              </span>
-            </Button>
-          </div>
-        </SaveBar>
-      </form>
-    </section>
+      </SettingsGroup>
+      <SaveBar>
+        <div className="flex justify-end">
+          <Button
+            buttonType="primary"
+            type="submit"
+            disabled={!data || saving || value.trim() === data.shortcutUrl}
+          >
+            <ArrowDownOnSquareIcon />
+            <span>
+              {intl.formatMessage(
+                saving ? globalMessages.saving : globalMessages.save
+              )}
+            </span>
+          </Button>
+        </div>
+      </SaveBar>
+    </form>
   );
 };
 

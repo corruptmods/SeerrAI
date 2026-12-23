@@ -2,20 +2,20 @@ import Button from '@app/components/Common/Button';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
+import {
+  SettingsGroup,
+  SettingsMore,
+  SettingsRow,
+} from '@app/components/Common/SettingsCards';
+import OpenRowEnd from '@app/components/Settings/OpenRowEnd';
 import ContainerResources from '@app/components/Settings/SettingsHealth/ContainerResources';
 import { itemKeys } from '@app/components/Settings/SettingsHealth/itemKeys';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import {
-  Disclosure,
-  DisclosureButton,
-  DisclosurePanel,
-} from '@headlessui/react';
-import {
   ArrowPathIcon,
   ArrowUturnLeftIcon,
-  ChevronDownIcon,
   MagnifyingGlassIcon,
   TrashIcon,
   WrenchIcon,
@@ -174,7 +174,7 @@ const SecretsNote = ({
 }) => {
   const intl = useIntl();
   return (
-    <div className="space-y-1 py-1 text-sm text-gray-400">
+    <div className="space-y-1 px-4 py-3 text-sm text-muted sm:px-[1.125rem]">
       <p>
         {intl.formatMessage(SECRETS_TIP[secrets.state], {
           keyId: secrets.keyId ?? '',
@@ -206,6 +206,13 @@ interface HealthResponse {
 }
 
 const PAGE_SIZE = 10;
+
+/** A part of an opened check, and one finding in it. */
+const PANEL_PART = 'px-4 py-3 sm:px-[1.125rem]';
+const FINDING =
+  'flex flex-col items-start gap-x-4 gap-y-2 border-subtle/70 px-4 py-2.5 text-sm not-first:border-t sm:flex-row sm:items-center sm:px-[1.125rem]';
+const PANEL_TITLE =
+  'px-4 pt-3 pb-1 text-[0.8125rem] font-semibold text-strong sm:px-[1.125rem]';
 
 const DOT: Record<HealthStatus, string> = {
   ok: 'bg-green-500',
@@ -251,7 +258,7 @@ const SearchButton = ({
     <Button
       buttonType="ghost"
       buttonSize="sm"
-      className="mt-2"
+      className="flex-none"
       disabled={state !== 'idle'}
       onClick={async () => {
         setState('busy');
@@ -310,7 +317,7 @@ const SearchAll = ({ onDone }: { onDone: () => void }) => {
 
   if (state === 'idle') {
     return (
-      <div className="py-2">
+      <div className={PANEL_PART}>
         <Button
           buttonType="primary"
           buttonSize="sm"
@@ -325,7 +332,7 @@ const SearchAll = ({ onDone }: { onDone: () => void }) => {
   }
 
   return (
-    <div className="my-2 rounded-md border border-gray-700 bg-gray-800 p-3">
+    <div className={PANEL_PART}>
       <p className="text-sm text-gray-300">
         {intl.formatMessage(messages.searchAllExplain)}
       </p>
@@ -411,19 +418,20 @@ const MatchSetting = ({
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) => (
-  <div className="flex items-start gap-3 py-2">
-    <input
-      type="checkbox"
-      id={id}
-      className="mt-0.5 flex-none"
-      checked={checked}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.checked)}
-    />
-    <label htmlFor={id} className="min-w-0 text-sm">
-      <span className="text-gray-100">{label}</span>
-      <span className="block text-xs text-gray-400">{tip}</span>
+  <div className="form-row">
+    <label htmlFor={id} className="checkbox-label">
+      {label}
+      <span className="label-tip">{tip}</span>
     </label>
+    <div className="form-input-area">
+      <input
+        type="checkbox"
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </div>
   </div>
 );
 
@@ -460,7 +468,7 @@ const MatchSettings = ({ onChanged }: { onChanged: () => void }) => {
   };
 
   return (
-    <div className="border-b border-gray-700 py-1">
+    <>
       <MatchSetting
         id="matchCheckOnImport"
         label={intl.formatMessage(messages.checkOnImport)}
@@ -477,17 +485,15 @@ const MatchSettings = ({ onChanged }: { onChanged: () => void }) => {
         disabled={!data || saving}
         onChange={(matchFix) => save({ matchFix })}
       />
-      <div className="pl-6">
-        <MatchSetting
-          id="matchFixAuto"
-          label={intl.formatMessage(messages.fixAuto)}
-          tip={intl.formatMessage(messages.fixAutoTip)}
-          checked={auto}
-          disabled={!data || saving || !fix}
-          onChange={(matchFixAuto) => save({ matchFixAuto })}
-        />
-      </div>
-    </div>
+      <MatchSetting
+        id="matchFixAuto"
+        label={intl.formatMessage(messages.fixAuto)}
+        tip={intl.formatMessage(messages.fixAutoTip)}
+        checked={auto}
+        disabled={!data || saving || !fix}
+        onChange={(matchFixAuto) => save({ matchFixAuto })}
+      />
+    </>
   );
 };
 
@@ -545,7 +551,7 @@ const FixButton = ({
     <Button
       buttonType="ghost"
       buttonSize="sm"
-      className="mt-2"
+      className="flex-none"
       disabled={busy}
       onClick={async () => {
         setBusy(true);
@@ -603,41 +609,45 @@ const FixedLately = ({ onChanged }: { onChanged: () => void }) => {
     });
 
   return (
-    <div className="border-b border-gray-700 py-2">
-      <h5 className="text-xs font-semibold tracking-wider text-gray-400 uppercase">
+    <div>
+      <h5 className={PANEL_TITLE}>
         {intl.formatMessage(messages.fixedLately)}
       </h5>
       <ul>
         {data.fixes.map((fix) => (
-          <li key={fix.id} className="py-1.5 text-sm">
-            <span className="wrap-break-word text-gray-100">{fix.folder}</span>
-            <span className="mt-0.5 block text-xs wrap-break-word text-gray-400">
-              {intl.formatMessage(messages.fixedFromTo, {
-                from: titled(fix.from),
-                to: titled(fix.to),
-              })}
-              {!fix.confirmed &&
-                ` · ${intl.formatMessage(messages.fixUnconfirmed)}`}
-            </span>
-            <span className="mt-0.5 block text-xs text-gray-500">
-              {fix.by === 'auto'
-                ? intl.formatMessage(messages.fixedByItself, {
-                    time: when(fix.at),
-                  })
-                : intl.formatMessage(messages.fixedBy, {
-                    name: fix.byName ?? '',
-                    time: when(fix.at),
-                  })}
-            </span>
+          <li key={fix.id} className={FINDING}>
+            <div className="min-w-0 flex-1">
+              <span className="wrap-break-word text-gray-100">
+                {fix.folder}
+              </span>
+              <span className="mt-0.5 block text-xs wrap-break-word text-gray-400">
+                {intl.formatMessage(messages.fixedFromTo, {
+                  from: titled(fix.from),
+                  to: titled(fix.to),
+                })}
+                {!fix.confirmed &&
+                  ` · ${intl.formatMessage(messages.fixUnconfirmed)}`}
+              </span>
+              <span className="mt-0.5 block text-xs text-gray-500">
+                {fix.by === 'auto'
+                  ? intl.formatMessage(messages.fixedByItself, {
+                      time: when(fix.at),
+                    })
+                  : intl.formatMessage(messages.fixedBy, {
+                      name: fix.byName ?? '',
+                      time: when(fix.at),
+                    })}
+              </span>
+            </div>
             {fix.undoneAt ? (
-              <span className="mt-1 block text-xs text-gray-500">
+              <span className="flex-none text-xs text-muted">
                 {intl.formatMessage(messages.undone)}
               </span>
             ) : (
               <Button
                 buttonType="ghost"
                 buttonSize="sm"
-                className="mt-2"
+                className="flex-none"
                 disabled={busy !== undefined}
                 onClick={async () => {
                   setBusy(fix.id);
@@ -672,8 +682,14 @@ const FixedLately = ({ onChanged }: { onChanged: () => void }) => {
 };
 
 /** One finding: its title (a link when it has a page) and its detail. */
-const ItemText = ({ item }: { item: HealthItem }) => (
-  <>
+const ItemText = ({
+  item,
+  children,
+}: {
+  item: HealthItem;
+  children?: React.ReactNode;
+}) => (
+  <div className="min-w-0 flex-1">
     {item.href ? (
       <Link
         href={item.href}
@@ -689,7 +705,8 @@ const ItemText = ({ item }: { item: HealthItem }) => (
         {item.detail}
       </span>
     )}
-  </>
+    {children}
+  </div>
 );
 
 const CheckRow = ({
@@ -768,184 +785,168 @@ const CheckRow = ({
     check.items.length > 0 ||
     (check.status !== 'ok' && !!check.detail);
 
-  const row = (open?: boolean) => (
-    <div className="space-x-3 flex w-full items-center px-4 py-3 text-left">
-      <StatusDot status={check.status} />
-      <span className="min-w-0 flex-1 text-sm font-medium wrap-break-word text-gray-100">
-        {name}
-      </span>
-      <span
-        className={`flex-none text-sm ${
-          check.status === 'ok' ? 'text-gray-400' : 'text-gray-200'
-        }`}
-      >
-        {summary}
-      </span>
-      {expandable && (
-        <ChevronDownIcon
-          className={`h-4 w-4 flex-none text-gray-400 transition-transform ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
-      )}
-    </div>
+  const icon = <StatusDot status={check.status} />;
+  const state = (
+    <span
+      className={`text-[0.8125rem] ${
+        check.status === 'ok' ? 'text-muted' : 'text-strong'
+      }`}
+    >
+      {summary}
+    </span>
   );
 
   if (!expandable) {
     return (
-      <li className="border-b border-gray-700 last:border-b-0">{row()}</li>
+      <SettingsRow title={name} icon={icon}>
+        {state}
+      </SettingsRow>
     );
   }
 
   return (
-    <li className="border-b border-gray-700 last:border-b-0">
-      <Disclosure>
-        {({ open }) => (
-          <>
-            <DisclosureButton className="w-full hover:bg-gray-700/40 focus:outline-hidden focus-visible:bg-gray-700/40">
-              {row(open)}
-            </DisclosureButton>
-            <DisclosurePanel className="border-t border-gray-700 bg-gray-900/40 px-4 py-2">
-              {check.secrets && (
-                <SecretsNote secrets={check.secrets} detail={check.detail} />
-              )}
-              {matchCheck && <MatchSettings onChanged={onChanged} />}
-              {matchCheck && <FixedLately onChanged={onChanged} />}
-              {recent.length > 0 && (
-                <div className="border-b border-gray-700 py-2">
-                  <h5 className="text-xs font-semibold tracking-wider text-gray-400 uppercase">
-                    {intl.formatMessage(messages.recentRequests)}
-                  </h5>
-                  <ul>
-                    {recent.map((item, index) => (
-                      <li
-                        key={`${item.at}-${index}`}
-                        className="py-1.5 text-sm"
-                      >
-                        <ItemText item={item} />
-                        {item.at && (
-                          <span className="mt-0.5 block text-xs text-gray-500">
-                            {intl.formatMessage(messages.foundAt, {
-                              time: intl.formatDate(item.at, {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: 'numeric',
-                                minute: '2-digit',
-                              }),
-                            })}
-                          </span>
-                        )}
-                        {item.fix && (
-                          <FixButton fixKey={item.fix} onFixed={onChanged} />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {matchCheck && recent.length > 0 && (
-                <h5 className="pt-2 text-xs font-semibold tracking-wider text-gray-400 uppercase">
-                  {intl.formatMessage(messages.nightlyCheck)}
-                </h5>
-              )}
-              {(check.group === 'services' || matchCheck) && check.detail && (
-                <p
-                  className={`py-1 text-sm ${
-                    check.reachable || check.group !== 'services'
-                      ? 'text-gray-400'
-                      : 'text-red-300'
-                  }`}
-                >
-                  {check.detail}
-                </p>
-              )}
-              <ul className={pageLoading ? 'opacity-60' : undefined}>
-                {items.map((item, index) => (
-                  <li
-                    key={keys[index]}
-                    // Stacked, so a long detail can't squeeze the title to a few letters on
-                    // a phone.
-                    className="py-1.5 text-sm"
-                  >
-                    <ItemText item={item} />
-                    {item.searchable && (
-                      <SearchButton
-                        mediaId={item.searchable.mediaId}
-                        is4k={item.searchable.is4k}
-                        mediaType={item.searchable.mediaType}
-                      />
-                    )}
-                    {item.fix && (
-                      <FixButton
-                        fixKey={item.fix}
-                        onFixed={() => {
-                          void refreshPage();
-                          onChanged();
-                        }}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {check.group !== 'services' && pages > 1 && (
-                <nav
-                  className="mt-1 flex items-center justify-between py-1 text-xs"
-                  aria-label={intl.formatMessage(messages.pageOf, {
-                    page,
-                    pages,
-                  })}
-                >
-                  <button
-                    type="button"
-                    className="py-1 pr-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
-                    disabled={page === 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    ‹ {intl.formatMessage(messages.previous)}
-                  </button>
-                  <span className="text-gray-400">
-                    {intl.formatMessage(messages.pageOf, { page, pages })}
-                  </span>
-                  <button
-                    type="button"
-                    className="py-1 pl-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
-                    disabled={page >= pages}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    {intl.formatMessage(messages.next)} ›
-                  </button>
-                </nav>
-              )}
-              {check.id === 'stuckProcessing' &&
-                check.items.some((item) => item.searchable) && (
-                  <SearchAll
-                    onDone={() => {
-                      setPage(1);
-                      onChanged();
-                    }}
-                  />
-                )}
-              {check.id === 'unlinkedRequests' && check.count > 0 && (
-                <div className="py-2">
-                  <ConfirmButton
-                    onClick={() => removeUnlinked()}
-                    confirmText={intl.formatMessage(globalMessages.areyousure)}
-                    className="w-full sm:w-auto"
-                  >
-                    <TrashIcon />
-                    <span>
-                      {intl.formatMessage(messages.removeUnlinked, {
-                        count: check.count,
+    <SettingsMore
+      title={name}
+      icon={icon}
+      end={<OpenRowEnd>{state}</OpenRowEnd>}
+    >
+      {check.secrets && (
+        <SecretsNote secrets={check.secrets} detail={check.detail} />
+      )}
+      {matchCheck && <MatchSettings onChanged={onChanged} />}
+      {matchCheck && <FixedLately onChanged={onChanged} />}
+      {recent.length > 0 && (
+        <div>
+          <h5 className={PANEL_TITLE}>
+            {intl.formatMessage(messages.recentRequests)}
+          </h5>
+          <ul>
+            {recent.map((item, index) => (
+              <li key={`${item.at}-${index}`} className={FINDING}>
+                <ItemText item={item}>
+                  {item.at && (
+                    <span className="mt-0.5 block text-xs text-gray-500">
+                      {intl.formatMessage(messages.foundAt, {
+                        time: intl.formatDate(item.at, {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        }),
                       })}
                     </span>
-                  </ConfirmButton>
-                </div>
+                  )}
+                </ItemText>
+                {item.fix && (
+                  <FixButton fixKey={item.fix} onFixed={onChanged} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {matchCheck && recent.length > 0 && (
+        <h5 className={PANEL_TITLE}>
+          {intl.formatMessage(messages.nightlyCheck)}
+        </h5>
+      )}
+      {(check.group === 'services' || matchCheck) && check.detail && (
+        <p
+          className={`${PANEL_PART} text-sm ${
+            check.reachable || check.group !== 'services'
+              ? 'text-gray-400'
+              : 'text-danger-text'
+          }`}
+        >
+          {check.detail}
+        </p>
+      )}
+      {items.length > 0 && (
+        <ul className={`${pageLoading ? 'opacity-60' : ''}`}>
+          {items.map((item, index) => (
+            <li
+              key={keys[index]}
+              // Stacked on a phone, so a long detail can't squeeze the title.
+              className={FINDING}
+            >
+              <ItemText item={item} />
+              {item.searchable && (
+                <SearchButton
+                  mediaId={item.searchable.mediaId}
+                  is4k={item.searchable.is4k}
+                  mediaType={item.searchable.mediaType}
+                />
               )}
-            </DisclosurePanel>
-          </>
+              {item.fix && (
+                <FixButton
+                  fixKey={item.fix}
+                  onFixed={() => {
+                    void refreshPage();
+                    onChanged();
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {check.group !== 'services' &&
+        check.group !== 'security' &&
+        pages > 1 && (
+          <nav
+            className="flex items-center justify-between px-4 py-2 text-[0.8125rem] sm:px-[1.125rem]"
+            aria-label={intl.formatMessage(messages.pageOf, {
+              page,
+              pages,
+            })}
+          >
+            <button
+              type="button"
+              className="py-1 pr-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              ‹ {intl.formatMessage(messages.previous)}
+            </button>
+            <span className="text-gray-400">
+              {intl.formatMessage(messages.pageOf, { page, pages })}
+            </span>
+            <button
+              type="button"
+              className="py-1 pl-3 text-indigo-400 hover:text-indigo-300 disabled:text-gray-600 light:text-accent-text light:hover:text-accent-text"
+              disabled={page >= pages}
+              onClick={() => setPage(page + 1)}
+            >
+              {intl.formatMessage(messages.next)} ›
+            </button>
+          </nav>
         )}
-      </Disclosure>
-    </li>
+      {check.id === 'stuckProcessing' &&
+        check.items.some((item) => item.searchable) && (
+          <SearchAll
+            onDone={() => {
+              setPage(1);
+              onChanged();
+            }}
+          />
+        )}
+      {check.id === 'unlinkedRequests' && check.count > 0 && (
+        <div className={PANEL_PART}>
+          <ConfirmButton
+            onClick={() => removeUnlinked()}
+            confirmText={intl.formatMessage(globalMessages.areyousure)}
+            className="w-full sm:w-auto"
+          >
+            <TrashIcon />
+            <span>
+              {intl.formatMessage(messages.removeUnlinked, {
+                count: check.count,
+              })}
+            </span>
+          </ConfirmButton>
+        </div>
+      )}
+    </SettingsMore>
   );
 };
 
@@ -991,16 +992,14 @@ const WeekActivity = ({ activity }: { activity: HealthActivity }) => {
   }
   if (!lines.length) return null;
   return (
-    <div className="mt-3 rounded-md border border-gray-700 bg-gray-800 px-4 py-3 text-sm shadow-sm">
-      <div className="mb-1 font-medium text-strong">
-        {intl.formatMessage(messages.thisWeek)}
-      </div>
-      {lines.map((line) => (
-        <p key={line} className="text-gray-400">
+    <SettingsRow
+      title={intl.formatMessage(messages.thisWeek)}
+      description={lines.map((line) => (
+        <span key={line} className="block">
           {line}
-        </p>
+        </span>
       ))}
-    </div>
+    />
   );
 };
 
@@ -1057,8 +1056,6 @@ const SettingsHealth = () => {
         </Button>
       </div>
 
-      <ContainerResources />
-
       {!data && !error && <LoadingSpinner />}
       {error && !data && (
         <p className="text-sm text-red-300 light:text-danger-text">
@@ -1067,73 +1064,71 @@ const SettingsHealth = () => {
       )}
 
       {data && (
-        <div className="section space-y-8 max-w-3xl xl:max-w-none">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <StatusDot
-              status={
-                data.checks.some((check) => check.status === 'error')
-                  ? 'error'
-                  : problems > 0
-                    ? 'warning'
-                    : 'ok'
+        <>
+          <div className="settings-card">
+            <SettingsRow
+              icon={
+                <StatusDot
+                  status={
+                    data.checks.some((check) => check.status === 'error')
+                      ? 'error'
+                      : problems > 0
+                        ? 'warning'
+                        : 'ok'
+                  }
+                />
               }
-            />
-            <span className="text-lg font-semibold text-strong">
-              {problems === 0
-                ? intl.formatMessage(messages.allClear)
-                : intl.formatMessage(messages.problems, { count: problems })}
-            </span>
-            <span className="basis-full text-sm text-gray-400 sm:basis-auto">
-              {intl.formatMessage(messages.checkedAt, {
-                time: intl.formatTime(data.checkedAt, {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                }),
-              })}
-            </span>
-          </div>
-
-          {/* One column on a phone; groups side by side on wide screens. */}
-          <div className="space-y-8 xl:space-y-0 xl:grid xl:grid-cols-2 xl:items-start xl:gap-x-6 xl:gap-y-8">
-            {GROUPS.map((group) => {
-              const checks = data.checks.filter((c) => c.group === group.id);
-              // Backfill's group only shows while Backfill is on.
-              if (!checks.length && group.id === 'backfill') {
-                return null;
+              title={
+                problems === 0
+                  ? intl.formatMessage(messages.allClear)
+                  : intl.formatMessage(messages.problems, { count: problems })
               }
-
-              return (
-                <div key={group.id}>
-                  <h4 className="mb-2 text-sm font-semibold tracking-wider text-gray-400 uppercase">
-                    {intl.formatMessage(messages[group.label])}
-                  </h4>
-                  {checks.length === 0 ? (
-                    group.id === 'services' && (
-                      <p className="text-sm text-gray-400">
-                        {intl.formatMessage(messages.noServices)}
-                      </p>
-                    )
-                  ) : (
-                    <ul className="overflow-hidden rounded-md border border-gray-700 bg-gray-800 shadow-sm">
-                      {checks.map((check) => (
-                        <CheckRow
-                          key={check.id}
-                          check={check}
-                          checkedAt={data.checkedAt}
-                          onChanged={() => mutate()}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                  {group.id === 'backfill' && data.activity && (
-                    <WeekActivity activity={data.activity} />
-                  )}
-                </div>
-              );
-            })}
+            >
+              <span className="text-[0.8125rem] text-muted">
+                {intl.formatMessage(messages.checkedAt, {
+                  time: intl.formatTime(data.checkedAt, {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  }),
+                })}
+              </span>
+            </SettingsRow>
           </div>
-        </div>
+          {GROUPS.map((group) => {
+            const checks = data.checks.filter((c) => c.group === group.id);
+            // Without checks only Services shows, to say so.
+            if (!checks.length && group.id !== 'services') {
+              return null;
+            }
+
+            return (
+              <SettingsGroup
+                key={group.id}
+                title={intl.formatMessage(messages[group.label])}
+              >
+                {checks.length === 0 && (
+                  <SettingsRow
+                    title={intl.formatMessage(messages.noServices)}
+                  />
+                )}
+                {checks.map((check) => (
+                  <CheckRow
+                    key={check.id}
+                    check={check}
+                    checkedAt={data.checkedAt}
+                    onChanged={() => mutate()}
+                  />
+                ))}
+                {group.id === 'backfill' && data.activity && (
+                  <WeekActivity activity={data.activity} />
+                )}
+              </SettingsGroup>
+            );
+          })}
+        </>
       )}
+
+      <ContainerResources />
     </>
   );
 };

@@ -10,6 +10,7 @@ import {
 } from '@server/lib/deletingSoon';
 import { featureEnabled } from '@server/lib/features';
 import logger from '@server/logger';
+import { titlesWithList } from '@server/routes/titles';
 import { Router } from 'express';
 import { In } from 'typeorm';
 import { z } from 'zod';
@@ -24,6 +25,13 @@ const maintainerrRoutes = Router();
 
 /** TMDB ids per lookup; well under SQLite's 999 bound parameters. */
 const LOOKUP_CHUNK = 500;
+
+/**
+ * How long the home page itself waits for this row's titles (?quick=true).
+ * Knowing whether the row shows matters more; the page asks again for the
+ * titles that weren't ready.
+ */
+const QUICK_WAIT_MS = 150;
 
 maintainerrRoutes.get('/deleting', async (req, res, next) => {
   try {
@@ -70,6 +78,14 @@ maintainerrRoutes.get('/deleting', async (req, res, next) => {
         showInRow: item.showInRow,
         canKeep: item.canKeep,
       })),
+      // The home page row's, so its cards come drawn.
+      ...(String(req.query.titles) === 'true' && {
+        titles: await titlesWithList(
+          req,
+          items.filter((item) => item.showInRow),
+          String(req.query.quick) === 'true' ? QUICK_WAIT_MS : undefined
+        ),
+      }),
     });
   } catch (e) {
     return next({ status: 500, message: e.message });

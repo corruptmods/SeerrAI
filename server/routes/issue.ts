@@ -12,6 +12,7 @@ import autofix from '@server/lib/autofix';
 import { Permission } from '@server/lib/permissions';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { countEach } from '@server/utils/countEach';
 import { pageOf } from '@server/utils/pagination';
 import { Router } from 'express';
 
@@ -176,62 +177,22 @@ issueRoutes.get('/count', async (req, res, next) => {
       [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
       { type: 'or' }
     );
-    const query = () => {
-      const counted = issueRepository.createQueryBuilder('issue');
-      return seesAll
-        ? counted
-        : counted.andWhere('issue.createdById = :userId', {
-            userId: req.user?.id,
-          });
-    };
+    const query = issueRepository.createQueryBuilder('issue').select([]);
+    if (!seesAll) {
+      query.where('issue.createdBy = :userId', { userId: req.user?.id ?? 0 });
+    }
 
-    const totalCount = await query().getCount();
-
-    const videoCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.VIDEO,
+    return res.status(200).json(
+      await countEach(query, {
+        total: '1 = 1',
+        video: `issue.issueType = ${IssueType.VIDEO}`,
+        audio: `issue.issueType = ${IssueType.AUDIO}`,
+        subtitles: `issue.issueType = ${IssueType.SUBTITLES}`,
+        others: `issue.issueType = ${IssueType.OTHER}`,
+        open: `issue.status = ${IssueStatus.OPEN}`,
+        closed: `issue.status = ${IssueStatus.RESOLVED}`,
       })
-      .getCount();
-
-    const audioCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.AUDIO,
-      })
-      .getCount();
-
-    const subtitlesCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.SUBTITLES,
-      })
-      .getCount();
-
-    const othersCount = await query()
-      .andWhere('issue.issueType = :issueType', {
-        issueType: IssueType.OTHER,
-      })
-      .getCount();
-
-    const openCount = await query()
-      .andWhere('issue.status = :issueStatus', {
-        issueStatus: IssueStatus.OPEN,
-      })
-      .getCount();
-
-    const closedCount = await query()
-      .andWhere('issue.status = :issueStatus', {
-        issueStatus: IssueStatus.RESOLVED,
-      })
-      .getCount();
-
-    return res.status(200).json({
-      total: totalCount,
-      video: videoCount,
-      audio: audioCount,
-      subtitles: subtitlesCount,
-      others: othersCount,
-      open: openCount,
-      closed: closedCount,
-    });
+    );
   } catch (e) {
     logger.debug('Something went wrong retrieving issue counts.', {
       label: 'API',

@@ -1,11 +1,10 @@
-import Button from '@app/components/Common/Button';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
+import { SettingsState } from '@app/components/Common/SettingsCards';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import {
   ComputerDesktopIcon,
   DevicePhoneMobileIcon,
-  LockClosedIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid';
 import { useIntl } from 'react-intl';
@@ -42,80 +41,68 @@ const DeviceItem = ({
 }: DeviceItemProps) => {
   const intl = useIntl();
   const parsedUserAgent = UAParser(device.userAgent);
+  const details = [
+    {
+      name: intl.formatMessage(messages.operatingsystem),
+      value: parsedUserAgent.os.name,
+    },
+    {
+      name: intl.formatMessage(messages.browser),
+      value: parsedUserAgent.browser.name,
+    },
+    {
+      name: intl.formatMessage(messages.engine),
+      value: parsedUserAgent.engine.name,
+    },
+  ].filter(({ value }) => device.userAgent && value);
 
   return (
-    <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-4 text-gray-400 shadow-md ring-1 ring-gray-700 xl:h-28 xl:flex-row">
-      <div className="relative flex w-full flex-col justify-between overflow-hidden sm:flex-row">
-        <div className="relative z-10 flex w-full items-center overflow-hidden pr-4 pl-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
-          <div className="relative h-auto w-12 shrink-0 scale-100 transform-gpu overflow-hidden rounded-md transition duration-300 hover:scale-105">
-            {parsedUserAgent.device.type === 'mobile' ? (
-              <DevicePhoneMobileIcon />
-            ) : (
-              <ComputerDesktopIcon />
-            )}
-          </div>
-          <div className="flex flex-col justify-center overflow-hidden pl-2 xl:pl-4">
-            <div className="pt-0.5 text-xs font-medium text-strong sm:pt-1">
-              {device.createdAt
-                ? intl.formatDate(device.createdAt, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })
-                : 'N/A'}
-            </div>
-            <div className="mr-2 min-w-0 text-lg font-bold wrap-break-word text-strong hover:underline xl:truncate xl:text-xl">
-              {device.userAgent && parsedUserAgent.device.model
-                ? parsedUserAgent.device.model
-                : intl.formatMessage(messages.unknown)}
-            </div>
-          </div>
-        </div>
-        <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
-          <div className="card-field">
-            <span className="card-field-name">
-              {intl.formatMessage(messages.operatingsystem)}
+    <li className="settings-row flex-wrap sm:flex-nowrap">
+      <span className="h-6 w-6 flex-none text-gray-400" aria-hidden="true">
+        {parsedUserAgent.device.type === 'mobile' ? (
+          <DevicePhoneMobileIcon />
+        ) : (
+          <ComputerDesktopIcon />
+        )}
+      </span>
+      <div className="settings-row-text">
+        <span className="settings-row-title">
+          {device.userAgent && parsedUserAgent.device.model
+            ? parsedUserAgent.device.model
+            : intl.formatMessage(messages.unknown)}
+        </span>
+        <span className="settings-row-description">
+          {details.map(({ name, value }) => (
+            <span key={name} title={name}>
+              {value}
+              {' · '}
             </span>
-            <span className="flex min-w-0 text-sm wrap-break-word text-gray-300 xl:truncate">
-              {device.userAgent ? parsedUserAgent.os.name : 'N/A'}
-            </span>
-          </div>
-          <div className="card-field">
-            <span className="card-field-name">
-              {intl.formatMessage(messages.browser)}
-            </span>
-            <span className="flex min-w-0 text-sm wrap-break-word text-gray-300 xl:truncate">
-              {device.userAgent ? parsedUserAgent.browser.name : 'N/A'}
-            </span>
-          </div>
-          <div className="card-field">
-            <span className="card-field-name">
-              {intl.formatMessage(messages.engine)}
-            </span>
-            <span className="flex min-w-0 text-sm wrap-break-word text-gray-300 xl:truncate">
-              {device.userAgent ? parsedUserAgent.engine.name : 'N/A'}
-            </span>
-          </div>
-        </div>
+          ))}
+          {device.createdAt
+            ? intl.formatDate(device.createdAt, {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })
+            : 'N/A'}
+        </span>
       </div>
-      <div className="z-10 space-y-2 mt-4 flex w-full flex-col justify-center pr-4 pl-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
+      <div className="settings-row-end ml-auto">
         {subEndpoint === device.endpoint ? (
-          <Button buttonType="primary" className="w-full" disabled>
-            <LockClosedIcon />{' '}
-            <span>{intl.formatMessage(messages.activesubscription)}</span>
-          </Button>
+          <SettingsState tone="good">
+            {intl.formatMessage(messages.activesubscription)}
+          </SettingsState>
         ) : (
           <ConfirmButton
             onClick={() => deletePushSubscriptionFromBackend(device.endpoint)}
             confirmText={intl.formatMessage(globalMessages.areyousure)}
-            className="w-full"
           >
             <TrashIcon />
             <span>{intl.formatMessage(messages.deletesubscription)}</span>
           </ConfirmButton>
         )}
       </div>
-    </div>
+    </li>
   );
 };
 

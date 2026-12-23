@@ -2,11 +2,12 @@ import TheMovieDb from '@server/api/themoviedb';
 import { MediaStatus, MediaType } from '@server/constants/media';
 import dataSource, { getRepository } from '@server/datasource';
 import { Blocklist } from '@server/entity/Blocklist';
-import Issue from '@server/entity/Issue';
 import Media from '@server/entity/Media';
-import { MediaRequest } from '@server/entity/MediaRequest';
 import type { BlocklistResultsResponse } from '@server/interfaces/api/blocklistInterfaces';
-import { removeBlocklistedFromLibrary } from '@server/lib/blocklistRemoval';
+import {
+  releaseBlocklistedMedia,
+  removeBlocklistedFromLibrary,
+} from '@server/lib/blocklistRemoval';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
 import { Permission } from '@server/lib/permissions';
 import logger from '@server/logger';
@@ -15,37 +16,10 @@ import { isUniqueViolation } from '@server/utils/isUniqueViolation';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
 import { pageOf } from '@server/utils/pagination';
 import { Router } from 'express';
-import type { EntityManager } from 'typeorm';
 import { EntityNotFoundError, In, QueryFailedError } from 'typeorm';
 import { z } from 'zod';
 
 const blocklistRoutes = Router();
-
-/*
- * Release a title from the blocklist. Media that exists only because of the
- * blocklist is removed; media with requests or issues is reset instead, since
- * removing it would cascade-delete that history.
- */
-const releaseBlocklistedMedia = async (
-  mediaItem: Media,
-  manager: EntityManager = getRepository(Media).manager
-) => {
-  const [requests, issues] = await Promise.all([
-    manager
-      .getRepository(MediaRequest)
-      .countBy({ media: { id: mediaItem.id } }),
-    manager.getRepository(Issue).countBy({ media: { id: mediaItem.id } }),
-  ]);
-
-  if (requests || issues) {
-    await manager.getRepository(Media).update(mediaItem.id, {
-      status: MediaStatus.UNKNOWN,
-      status4k: MediaStatus.UNKNOWN,
-    });
-  } else {
-    await manager.getRepository(Media).remove(mediaItem);
-  }
-};
 
 export const blocklistAdd = z.object({
   tmdbId: z.coerce.number(),
@@ -103,7 +77,7 @@ blocklistRoutes.get(
       }
 
       if (search) {
-        query = query.andWhere('blocklist.title like :title', {
+        query = query.andWhere('LOWER(blocklist.title) LIKE LOWER(:title)', {
           title: `%${search}%`,
         });
       }
@@ -462,31 +436,30 @@ blocklistRoutes.delete(
         const blocklistRepository = em.getRepository(Blocklist);
         const mediaRepository = em.getRepository(Media);
 
-        await Promise.all(
-          collection.parts.map(async (part) => {
-            const blocklistItem = await blocklistRepository.findOne({
-              where: { tmdbId: part.id, mediaType: MediaType.MOVIE },
-            });
-
-            if (blocklistItem) {
-              await blocklistRepository.remove(blocklistItem);
-              await recordMediaEvent({
-                tmdbId: blocklistItem.tmdbId,
-                mediaType: MediaType.MOVIE,
-                type: MediaEventType.UNBLOCKLISTED,
-                userId: req.user?.id,
-              });
-
-              const mediaItem = await mediaRepository.findOne({
-                where: { tmdbId: part.id, mediaType: MediaType.MOVIE },
-              });
-
-              if (mediaItem) {
-                await releaseBlocklistedMedia(mediaItem, em);
-              }
-            }
-          })
-        );
+        for (const part of collection.parts) {
+          const where = {
+            tmdbId: part.id,
+            mediaType: MediaType.MOVIE as const,
+          };
+          const blocklistItem = await blocklistRepository.findOne({ where });
+          if (!blocklistItem) {
+            continue;
+          }
+          await blocklistRepository.remove(blocklistItem);
+          await recordMediaEvent(
+            {
+              tmdbId: part.id,
+              mediaType: MediaType.MOVIE,
+              type: MediaEventType.UNBLOCKLISTED,
+              userId: req.user?.id,
+            },
+            em
+          );
+          const mediaItem = await mediaRepository.findOne({ where });
+          if (mediaItem) {
+            await releaseBlocklistedMedia(mediaItem, em);
+          }
+        }
       });
 
       return res.status(204).send();

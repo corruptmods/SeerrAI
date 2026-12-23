@@ -1,10 +1,8 @@
 import TitleCard from '@app/components/TitleCard';
-import useNearScreen, { useLoadWhenNear } from '@app/hooks/useNearScreen';
-import { freshTitle } from '@app/hooks/useTitleBatch';
+import useCardTitle from '@app/hooks/useCardTitle';
+import useNearScreen from '@app/hooks/useNearScreen';
 import { Permission, useUser } from '@app/hooks/useUser';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
-import useSWR from 'swr';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 
 export interface TmdbTitleCardProps {
   id: number;
@@ -14,11 +12,17 @@ export interface TmdbTitleCardProps {
   canExpand?: boolean;
   isAddedToWatchlist?: boolean;
   mutateParent?: () => void;
+  /** See TitleCard. */
+  deletingSoon?: boolean;
+  /** Its title, when the row's list came with it. */
+  sent?: CardTitle;
+  /** It is on its way with the list: not to be read here meanwhile. */
+  coming?: boolean;
 }
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
-};
+const isMovie = (
+  title: CardTitle
+): title is Extract<CardTitle, { title: string }> => 'title' in title;
 
 const TmdbTitleCard = ({
   id,
@@ -28,6 +32,9 @@ const TmdbTitleCard = ({
   canExpand,
   isAddedToWatchlist = false,
   mutateParent,
+  deletingSoon,
+  sent,
+  coming = false,
 }: TmdbTitleCardProps) => {
   const { hasPermission } = useUser();
 
@@ -36,11 +43,7 @@ const TmdbTitleCard = ({
   const { ref, near } = useNearScreen();
   const url =
     type === 'movie' ? `/api/v1/movie/${tmdbId}` : `/api/v1/tv/${tmdbId}`;
-  const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey, {
-    // A row that just read its titles together needn't read each again.
-    revalidateOnMount: !freshTitle(titleKey),
-  });
+  const { data: title, error } = useCardTitle(url, near && !coming, sent);
 
   if (!title && !error) {
     return (
@@ -79,6 +82,7 @@ const TmdbTitleCard = ({
       mediaType={'movie'}
       canExpand={canExpand}
       mutateParent={mutateParent}
+      deletingSoon={deletingSoon}
     />
   ) : (
     <TitleCard
@@ -98,6 +102,7 @@ const TmdbTitleCard = ({
       mediaType={'tv'}
       canExpand={canExpand}
       mutateParent={mutateParent}
+      deletingSoon={deletingSoon}
     />
   );
 };

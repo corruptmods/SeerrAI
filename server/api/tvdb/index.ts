@@ -41,6 +41,28 @@ const enum TvdbIdStatus {
 type TvdbId = number;
 type ValidTvdbId = Exclude<TvdbId, TvdbIdStatus.INVALID>;
 
+/**
+ * How many of a season's episodes have aired. One without a date has if a later
+ * one has. Undefined when none has a date: it isn't known.
+ */
+export const airedCount = (
+  episodes: Pick<TvdbEpisode, 'aired' | 'number'>[],
+  today = new Date().toISOString().slice(0, 10)
+): number | undefined => {
+  if (!episodes.some((episode) => episode.aired)) {
+    return undefined;
+  }
+  const last = Math.max(
+    0,
+    ...episodes
+      .filter((episode) => episode.aired && episode.aired <= today)
+      .map((episode) => episode.number)
+  );
+  return episodes.filter((episode) =>
+    episode.aired ? episode.aired <= today : episode.number < last
+  ).length;
+};
+
 class Tvdb extends ExternalAPI implements TvShowProvider {
   static instance: Tvdb;
   private readonly tmdb: TheMovieDb;
@@ -314,13 +336,14 @@ class Tvdb extends ExternalAPI implements TvShowProvider {
       };
     }
 
-    const episodeCount = tvdbData.episodes.filter(
+    const episodes = tvdbData.episodes.filter(
       (episode) => episode.seasonNumber === season.number
-    ).length;
+    );
 
     return {
       id: tvdbData.id,
-      episode_count: episodeCount,
+      episode_count: episodes.length,
+      aired_count: airedCount(episodes),
       name: `${season.number}`,
       overview: '',
       season_number: season.number,
@@ -461,7 +484,7 @@ class Tvdb extends ExternalAPI implements TvShowProvider {
       overview: '',
       id: season.id,
       air_date: season.firstAired,
-      season_number: episodes.length,
+      season_number: seasonNumber,
     };
   }
 
@@ -498,7 +521,7 @@ class Tvdb extends ExternalAPI implements TvShowProvider {
       overview: '',
       id: seasons.id,
       air_date: seasons.firstAired,
-      season_number: episodes.length,
+      season_number: seasonNumber,
     };
   }
 

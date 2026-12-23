@@ -18,6 +18,11 @@ export interface SiloCheck {
   gone: boolean;
   /** For a series: the seasons with an episode on this side. */
   seasons?: Set<number>;
+  /**
+   * No episode of the series is recorded: a scan hasn't read them yet, or
+   * Silo listed none, so its seasons aren't known to be gone.
+   */
+  unsure?: boolean;
 }
 
 export class SiloAvailability {
@@ -114,10 +119,12 @@ export class SiloAvailability {
       };
     }
 
+    const rows = await this.remainingEpisodes(id);
     return {
       exists: true,
       gone: false,
-      seasons: this.seasonsIn(await this.remainingEpisodes(id), is4k),
+      seasons: this.seasonsIn(rows, is4k),
+      unsure: !rows.length,
     };
   }
 

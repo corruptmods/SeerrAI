@@ -1,4 +1,8 @@
-import { escapesFolder, mapRemotePath } from '@server/lib/backfill/paths';
+import {
+  escapesFolder,
+  mapRemotePath,
+  within,
+} from '@server/lib/backfill/paths';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -50,5 +54,19 @@ describe('a client path as the app sees it', () => {
       mapRemotePath('D:\\Downloads2\\b.mkv', 'qbit', mappings),
       'D:\\Downloads2\\b.mkv'
     );
+  });
+});
+
+describe('a file’s path inside a folder', () => {
+  it('leaves out the folder, whatever the separators', () => {
+    assert.equal(
+      within('/data/Extras/', '/data/Extras/Lantern Song/a.mkv'),
+      'Lantern Song/a.mkv'
+    );
+    assert.equal(
+      within('D:\\dl\\Static Garden', 'D:\\dl\\Static Garden\\CD1\\a.mkv'),
+      'CD1/a.mkv'
+    );
+    assert.equal(within('/data/dl', '/data/dl2/a.mkv'), '/data/dl2/a.mkv');
   });
 });

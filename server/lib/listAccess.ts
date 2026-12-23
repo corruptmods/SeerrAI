@@ -31,15 +31,18 @@ export const loadAccessibleList = async (
 
 /** Ids of every list a user can see: their own plus those shared with them. */
 export const accessibleListIds = async (userId: number): Promise<number[]> => {
-  const owned = await getRepository(MediaList).find({
-    select: { id: true },
-    where: { ownerId: userId },
-  });
-
-  const shared = await getRepository(MediaList).find({
-    select: { id: true },
-    where: { members: { userId } },
-  });
+  const [owned, shared] = await Promise.all([
+    getRepository(MediaList).find({
+      select: { id: true },
+      where: { ownerId: userId },
+      loadEagerRelations: false,
+    }),
+    getRepository(MediaList).find({
+      select: { id: true },
+      where: { members: { userId } },
+      loadEagerRelations: false,
+    }),
+  ]);
 
   return [...new Set([...owned, ...shared].map((list) => list.id))];
 };

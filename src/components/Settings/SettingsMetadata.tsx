@@ -1,14 +1,19 @@
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsState,
+} from '@app/components/Common/SettingsCards';
 import MetadataSelector, {
   MetadataProviderType,
 } from '@app/components/MetadataSelector';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
@@ -21,17 +26,15 @@ import useSWR from 'swr';
 
 const messages = defineMessages('components.Settings', {
   metadataProviderSettings: 'Metadata Providers',
-  general: 'General',
   settings: 'Settings',
   seriesMetadataProvider: 'Series metadata provider',
   animeMetadataProvider: 'Anime metadata provider',
-  metadataSettings: 'Settings for metadata provider',
+  metadataSettings: 'Where the details of series and anime come from.',
   clickTest: 'Use Test to check the metadata providers respond',
   notTested: 'Not Tested',
   failed: 'Does not work',
   operational: 'Operational',
   providerStatus: 'Metadata Provider Status',
-  chooseProvider: 'Choose metadata providers for different content types',
   metadataProviderSelection: 'Metadata Provider Selection',
   tmdbProviderDoesnotWork:
     'TMDB isn’t working. Choose another metadata provider.',
@@ -200,17 +203,6 @@ const SettingsMetadata = () => {
     }
   };
 
-  const getStatusClass = (status: ProviderStatus): string => {
-    switch (status) {
-      case 'ok':
-        return 'text-green-500';
-      case 'not tested':
-        return 'text-warning-text';
-      case 'failed':
-        return 'text-danger-text';
-    }
-  };
-
   const getStatusMessage = (status: ProviderStatus): string => {
     switch (status) {
       case 'ok':
@@ -222,29 +214,20 @@ const SettingsMetadata = () => {
     }
   };
 
-  const getBadgeType = (
-    status: ProviderStatus
-  ):
-    | 'default'
-    | 'primary'
-    | 'danger'
-    | 'warning'
-    | 'success'
-    | 'dark'
-    | 'light'
-    | undefined => {
-    switch (status) {
-      case 'ok':
-        return 'success';
-      case 'not tested':
-        return 'warning';
-      case 'failed':
-        return 'danger';
-    }
-  };
+  const statusRow = (name: string, status: ProviderStatus, testId: string) => (
+    <SettingsRow title={name}>
+      <span data-testid={testId}>
+        <SettingsState
+          tone={status === 'ok' ? 'good' : status === 'failed' ? 'bad' : 'off'}
+        >
+          {getStatusMessage(status)}
+        </SettingsState>
+      </span>
+    </SettingsRow>
+  );
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   const initialValues: MetadataValues = data?.metadata || {
@@ -256,7 +239,7 @@ const SettingsMetadata = () => {
     <>
       <PageTitle
         title={[
-          intl.formatMessage(messages.general),
+          intl.formatMessage(messages.metadataProviderSettings),
           intl.formatMessage(globalMessages.settings),
         ]}
       />
@@ -270,74 +253,37 @@ const SettingsMetadata = () => {
         </p>
       </div>
 
-      <div className="mb-6 rounded-lg bg-gray-800 p-4">
-        <h4 className="mb-3 text-lg font-medium">
-          {intl.formatMessage(messages.providerStatus)}
-        </h4>
-        <div className="space-y-3 flex flex-col">
-          <div className="flex items-center">
-            <span className="mr-2 w-24">TheMovieDB:</span>
-            <span
-              className={`text-sm ${getStatusClass(providerStatus.tmdb)}`}
-              data-testid="tmdb-status-container"
-            >
-              <Badge badgeType={getBadgeType(providerStatus.tmdb)}>
-                {getStatusMessage(providerStatus.tmdb)}
-              </Badge>
-            </span>
-          </div>
-          <div className="flex items-center">
-            <span className="mr-2 w-24">TheTVDB:</span>
-            <span
-              className={`text-sm ${getStatusClass(providerStatus.tvdb)}`}
-              data-testid="tvdb-status"
-            >
-              <Badge badgeType={getBadgeType(providerStatus.tvdb)}>
-                {getStatusMessage(providerStatus.tvdb)}
-              </Badge>
-            </span>
-          </div>
-        </div>
-      </div>
+      <Formik
+        initialValues={{ metadata: initialValues }}
+        onSubmit={async (values) => {
+          try {
+            const result = await saveSettings(values.metadata);
 
-      <div className="section">
-        <Formik
-          initialValues={{ metadata: initialValues }}
-          onSubmit={async (values) => {
-            try {
-              const result = await saveSettings(values.metadata);
-
-              if (data) {
-                data.metadata = result.metadata;
-              }
-
-              addToast(intl.formatMessage(messages.metadataSettingsSaved), {
-                appearance: 'success',
-                autoDismiss: true,
-              });
-            } catch {
-              addToast(
-                intl.formatMessage(messages.failedToSaveMetadataSettings),
-                {
-                  appearance: 'error',
-                  autoDismiss: true,
-                }
-              );
+            if (data) {
+              data.metadata = result.metadata;
             }
-          }}
-        >
-          {({ isSubmitting, isValid, values, setFieldValue }) => {
-            return (
-              <Form className="section" data-testid="settings-main-form">
-                <div className="mb-6">
-                  <h2 className="heading">
-                    {intl.formatMessage(messages.metadataProviderSelection)}
-                  </h2>
-                  <p className="description">
-                    {intl.formatMessage(messages.chooseProvider)}
-                  </p>
-                </div>
 
+            addToast(intl.formatMessage(messages.metadataSettingsSaved), {
+              appearance: 'success',
+              autoDismiss: true,
+            });
+          } catch {
+            addToast(
+              intl.formatMessage(messages.failedToSaveMetadataSettings),
+              {
+                appearance: 'error',
+                autoDismiss: true,
+              }
+            );
+          }
+        }}
+      >
+        {({ isSubmitting, isValid, values, setFieldValue }) => {
+          return (
+            <Form data-testid="settings-main-form">
+              <SettingsGroup
+                title={intl.formatMessage(messages.metadataProviderSelection)}
+              >
                 <div className="form-row">
                   <label
                     htmlFor="tv-metadata-provider"
@@ -379,94 +325,100 @@ const SettingsMetadata = () => {
                     />
                   </div>
                 </div>
+              </SettingsGroup>
+              <SettingsGroup
+                title={intl.formatMessage(messages.providerStatus)}
+                description={intl.formatMessage(messages.clickTest)}
+              >
+                {statusRow('TheMovieDB', providerStatus.tmdb, 'tmdb-status')}
+                {statusRow('TheTVDB', providerStatus.tvdb, 'tvdb-status')}
+              </SettingsGroup>
+              <SaveBar>
+                <div className="flex justify-end">
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
+                    <Button
+                      buttonType="warning"
+                      type="button"
+                      disabled={isSubmitting || !isValid}
+                      onClick={async () => {
+                        setIsTesting(true);
+                        try {
+                          const resp = await testConnection(values.metadata);
 
-                <SaveBar>
-                  <div className="flex justify-end">
-                    <span className="ml-3 inline-flex rounded-md shadow-xs">
-                      <Button
-                        buttonType="warning"
-                        type="button"
-                        disabled={isSubmitting || !isValid}
-                        onClick={async () => {
-                          setIsTesting(true);
-                          try {
-                            const resp = await testConnection(values.metadata);
-
-                            if (resp.tvdb === 'failed') {
-                              addToast(
-                                intl.formatMessage(
-                                  messages.tvdbProviderDoesnotWork
-                                ),
-                                {
-                                  appearance: 'error',
-                                  autoDismiss: true,
-                                }
-                              );
-                            } else if (resp.tmdb === 'failed') {
-                              addToast(
-                                intl.formatMessage(
-                                  messages.tmdbProviderDoesnotWork
-                                ),
-                                {
-                                  appearance: 'error',
-                                  autoDismiss: true,
-                                }
-                              );
-                            } else {
-                              addToast(
-                                intl.formatMessage(
-                                  messages.allChosenProvidersAreOperational
-                                ),
-                                {
-                                  appearance: 'success',
-                                  autoDismiss: true,
-                                }
-                              );
-                            }
-                          } catch {
+                          if (resp.tvdb === 'failed') {
                             addToast(
-                              intl.formatMessage(messages.connectionTestFailed),
+                              intl.formatMessage(
+                                messages.tvdbProviderDoesnotWork
+                              ),
                               {
                                 appearance: 'error',
                                 autoDismiss: true,
                               }
                             );
-                          } finally {
-                            setIsTesting(false);
+                          } else if (resp.tmdb === 'failed') {
+                            addToast(
+                              intl.formatMessage(
+                                messages.tmdbProviderDoesnotWork
+                              ),
+                              {
+                                appearance: 'error',
+                                autoDismiss: true,
+                              }
+                            );
+                          } else {
+                            addToast(
+                              intl.formatMessage(
+                                messages.allChosenProvidersAreOperational
+                              ),
+                              {
+                                appearance: 'success',
+                                autoDismiss: true,
+                              }
+                            );
                           }
-                        }}
-                      >
-                        <BeakerIcon />
-                        <span>
-                          {isTesting
-                            ? intl.formatMessage(globalMessages.testing)
-                            : intl.formatMessage(globalMessages.test)}
-                        </span>
-                      </Button>
-                    </span>
+                        } catch {
+                          addToast(
+                            intl.formatMessage(messages.connectionTestFailed),
+                            {
+                              appearance: 'error',
+                              autoDismiss: true,
+                            }
+                          );
+                        } finally {
+                          setIsTesting(false);
+                        }
+                      }}
+                    >
+                      <BeakerIcon />
+                      <span>
+                        {isTesting
+                          ? intl.formatMessage(globalMessages.testing)
+                          : intl.formatMessage(globalMessages.test)}
+                      </span>
+                    </Button>
+                  </span>
 
-                    <span className="ml-3 inline-flex rounded-md shadow-xs">
-                      <Button
-                        data-testid="metadata-save-button"
-                        buttonType="primary"
-                        type="submit"
-                        disabled={isSubmitting || !isValid || isTesting}
-                      >
-                        <ArrowDownOnSquareIcon />
-                        <span>
-                          {isSubmitting
-                            ? intl.formatMessage(globalMessages.saving)
-                            : intl.formatMessage(globalMessages.save)}
-                        </span>
-                      </Button>
-                    </span>
-                  </div>
-                </SaveBar>
-              </Form>
-            );
-          }}
-        </Formik>
-      </div>
+                  <span className="ml-3 inline-flex rounded-md shadow-xs">
+                    <Button
+                      data-testid="metadata-save-button"
+                      buttonType="primary"
+                      type="submit"
+                      disabled={isSubmitting || !isValid || isTesting}
+                    >
+                      <ArrowDownOnSquareIcon />
+                      <span>
+                        {isSubmitting
+                          ? intl.formatMessage(globalMessages.saving)
+                          : intl.formatMessage(globalMessages.save)}
+                      </span>
+                    </Button>
+                  </span>
+                </div>
+              </SaveBar>
+            </Form>
+          );
+        }}
+      </Formik>
       {/* Points to music's sources, which moved to Settings → Music. */}
       {currentSettings.musicReady && (
         <p className="mt-10 text-sm text-gray-400">

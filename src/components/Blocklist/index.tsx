@@ -138,7 +138,9 @@ const Blocklist = () => {
     `/api/v1/blocklist/?take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&filter=${currentFilter}${
-      debouncedSearchFilter ? `&search=${debouncedSearchFilter}` : ''
+      debouncedSearchFilter
+        ? `&search=${encodeURIComponent(debouncedSearchFilter)}`
+        : ''
     }`,
     {
       refreshInterval: 0,
@@ -150,10 +152,13 @@ const Blocklist = () => {
     return <ErrorPage statusCode={500} />;
   }
 
-  const searchItem = (e: ChangeEvent<HTMLInputElement>) => {
-    // Drop ?page so the new search starts at the first page.
+  // Drop ?page so a new search or filter starts at the first page.
+  const toFirstPage = () => {
     if (router.query.page) router.replace(router.basePath);
+  };
 
+  const searchItem = (e: ChangeEvent<HTMLInputElement>) => {
+    toFirstPage();
     setSearchFilter(e.target.value as string);
   };
 
@@ -225,7 +230,10 @@ const Blocklist = () => {
             <div className="mt-4">
               <Button
                 buttonType="primary"
-                onClick={() => setCurrentFilter(Filter.ALL)}
+                onClick={() => {
+                  setCurrentFilter(Filter.ALL);
+                  toFirstPage();
+                }}
               >
                 {intl.formatMessage(messages.showAllBlocklisted)}
               </Button>
@@ -444,7 +452,9 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
 
         <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
           <div className="card-field">
-            <span className="card-field-name">Status</span>
+            <span className="card-field-name">
+              {intl.formatMessage(globalMessages.status)}
+            </span>
             <Badge badgeType="danger">
               {intl.formatMessage(globalMessages.blocklisted)}
             </Badge>

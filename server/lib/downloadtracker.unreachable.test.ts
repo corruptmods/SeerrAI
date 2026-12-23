@@ -35,6 +35,8 @@ const server = (name: string, port: number) => ({
 
 /** Which servers are down, by host name. */
 let down = new Set<string>();
+/** Which servers were asked anything, by host name. */
+let asked = new Set<string>();
 
 type Logged = { level: string; message: string; meta: Record<string, unknown> };
 let logged: Logged[] = [];
@@ -42,6 +44,7 @@ let logged: Logged[] = [];
 beforeEach(async () => {
   await downloadTracker.resetDownloadTracker();
   down = new Set();
+  asked = new Set();
   logged = [];
   const settings = getSettings();
   settings.downloadClients = [];
@@ -53,6 +56,7 @@ beforeEach(async () => {
   mock.method(axios, 'create', (config: { baseURL?: string }) => {
     const host = new URL(config.baseURL ?? 'http://none').hostname;
     const answer = async () => {
+      asked.add(host);
       if (down.has(host)) {
         throw new Error(`connect ECONNREFUSED ${host}`);
       }
@@ -178,5 +182,31 @@ describe('a server that stops answering', () => {
       'Radarr server Radarr is not answering; its downloads are left as they were',
     ]);
     assert.deepEqual(at('info', lines), []);
+  });
+});
+
+describe('a server listed twice', () => {
+  it('is followed when only its second entry is scanned', async () => {
+    const settings = getSettings();
+    for (const list of [settings.radarr, settings.sonarr] as {
+      id: number;
+      syncEnabled: boolean;
+    }[][]) {
+      list.unshift({ ...list[0], id: 1, syncEnabled: false });
+    }
+    asked = new Set();
+    await pass();
+    assert.deepEqual([...asked].sort(), ['lidarr', 'radarr', 'sonarr']);
+  });
+});
+
+describe('a server listed twice that never answered', () => {
+  it('leaves the others’ downloads readable', async () => {
+    const settings = getSettings();
+    settings.radarr.push({ ...settings.radarr[0], id: 1 });
+    await downloadTracker.resetDownloadTracker();
+    down = new Set(['radarr']);
+    await pass();
+    assert.deepEqual(downloadTracker.locate('Glasswing').servers, []);
   });
 });

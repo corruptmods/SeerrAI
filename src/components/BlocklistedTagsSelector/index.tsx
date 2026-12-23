@@ -1,14 +1,11 @@
 import Modal from '@app/components/Common/Modal';
 import Tooltip from '@app/components/Common/Tooltip';
 import CopyButton from '@app/components/Settings/CopyButton';
-import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
+import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
 import { Transition } from '@headlessui/react';
 import { ArrowDownIcon } from '@heroicons/react/24/solid';
-import type {
-  TmdbKeyword,
-  TmdbKeywordSearchResponse,
-} from '@server/api/themoviedb/interfaces';
+import type { TmdbKeywordSearchResponse } from '@server/api/themoviedb/interfaces';
 import type { Keyword } from '@server/models/common';
 import axios from 'axios';
 import { useFormikContext } from 'formik';
@@ -119,38 +116,14 @@ const ControlledKeywordSelector = ({
   const intl = useIntl();
 
   useEffect(() => {
-    const loadDefaultKeywords = async (): Promise<void> => {
-      if (!defaultValue) {
-        return;
-      }
-
-      const keywords = await Promise.all(
-        defaultValue.split(',').map(async (keywordId) => {
-          const { data } = await axios.get<Keyword | null>(
-            `/api/v1/keyword/${keywordId}`
-          );
-          return data;
-        })
-      );
-
-      const validKeywords: TmdbKeyword[] = keywords.filter(
-        (keyword): keyword is TmdbKeyword => keyword !== null
-      );
-
-      onChange(
-        validKeywords.map((keyword) => ({
-          label: keyword.name,
-          value: keyword.id,
-        }))
-      );
-    };
-
-    loadDefaultKeywords();
+    if (defaultValue) {
+      keywordOptions(defaultValue).then(onChange);
+    }
   }, [defaultValue, onChange]);
 
   const loadKeywordOptions = async (inputValue: string) => {
     const { data } = await axios.get<TmdbKeywordSearchResponse>(
-      `/api/v1/search/keyword?query=${encodeURIExtraParams(inputValue)}`
+      tmdbSearchUrl('keyword', inputValue)
     );
 
     return data.results.map((result) => ({

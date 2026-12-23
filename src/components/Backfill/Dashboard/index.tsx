@@ -1,4 +1,5 @@
 import { AgentPanel, useAgent } from '@app/components/Backfill/Agent/parts';
+import CancelJob from '@app/components/Backfill/CancelJob';
 import DownloadCheckPanel from '@app/components/Backfill/DownloadCheck';
 import SearchAllPanel, {
   SearchAllButton,
@@ -26,6 +27,7 @@ import Header from '@app/components/Common/Header';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useScrollToHash from '@app/hooks/useScrollToHash';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
@@ -148,7 +150,7 @@ const BackfillDashboard = () => {
   const [searching, setSearching] = useState<number[]>([]);
   const { data, error, mutate, isLoading } = useSWR<Overview>(
     `/api/v1/backfill?filter=${filter}${
-      search ? `&q=${encodeURIComponent(search)}` : ''
+      search ? `&q=${encodeURIExtraParams(search)}` : ''
     }`,
     {
       // Keep old data while switching tabs so the page doesn't shrink and jump.
@@ -375,54 +377,62 @@ const BackfillDashboard = () => {
                   </p>
                 )}
                 {data.jobs.map((job) => (
-                  <Link
-                    key={job.id}
-                    href={`/backfill/jobs/${job.id}`}
-                    className="-mx-2 flex gap-3 rounded-md px-2 py-1.5 hover:bg-gray-700/40"
-                  >
-                    <SeriesPoster
-                      src={job.series?.poster}
-                      title={job.series?.title ?? job.title}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 font-semibold wrap-break-word text-strong">
-                          {job.series?.title}
+                  <div key={job.id}>
+                    <Link
+                      href={`/backfill/jobs/${job.id}`}
+                      className="-mx-2 flex gap-3 rounded-md px-2 py-1.5 hover:bg-gray-700/40"
+                    >
+                      <SeriesPoster
+                        src={job.series?.poster}
+                        title={job.series?.title ?? job.title}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 font-semibold wrap-break-word text-strong">
+                            {job.series?.title}
+                          </div>
+                          <JobStatusBadge
+                            status={job.status}
+                            progress={job.progress}
+                            kind={job.series?.kind}
+                          />
                         </div>
-                        <JobStatusBadge
-                          status={job.status}
-                          progress={job.progress}
-                          kind={job.series?.kind}
-                        />
-                      </div>
-                      <div className="mt-0.5 text-xs [overflow-wrap:anywhere] text-gray-400">
-                        {job.title}
-                      </div>
-                      {job.stage && (
-                        <div className="text-xs wrap-break-word text-gray-500">
-                          {jobStage(intl, job)}
+                        <div className="mt-0.5 text-xs [overflow-wrap:anywhere] text-gray-400">
+                          {job.title}
                         </div>
-                      )}
-                      <div className="mt-2 flex justify-between text-xs text-gray-300">
-                        <span>
-                          {intl.formatMessage(messages.left, {
-                            size: formatBytes(job.sizeLeft),
-                            speed: formatBytes(job.speed),
-                          })}
-                        </span>
-                        <span>
-                          {job.secondsLeft
-                            ? intl.formatMessage(messages.eta, {
-                                time: formatDuration(intl, job.secondsLeft),
-                              })
-                            : `${job.progress}%`}
-                        </span>
+                        {job.stage && (
+                          <div className="text-xs wrap-break-word text-gray-500">
+                            {jobStage(intl, job)}
+                          </div>
+                        )}
+                        <div className="mt-2 flex justify-between text-xs text-gray-300">
+                          <span>
+                            {intl.formatMessage(messages.left, {
+                              size: formatBytes(job.sizeLeft),
+                              speed: formatBytes(job.speed),
+                            })}
+                          </span>
+                          <span>
+                            {job.secondsLeft
+                              ? intl.formatMessage(messages.eta, {
+                                  time: formatDuration(intl, job.secondsLeft),
+                                })
+                              : `${job.progress}%`}
+                          </span>
+                        </div>
+                        <div className="mt-1.5">
+                          <ProgressBar value={job.progress} />
+                        </div>
                       </div>
-                      <div className="mt-1.5">
-                        <ProgressBar value={job.progress} />
-                      </div>
+                    </Link>
+                    <div className="text-right">
+                      <CancelJob
+                        job={job}
+                        series={job.series?.kind === 'series'}
+                        small
+                      />
                     </div>
-                  </Link>
+                  </div>
                 ))}
               </div>
             </section>

@@ -12,7 +12,8 @@ import logger from '@server/logger';
  * details): it is removed from the download client with its files. Radarr's,
  * Sonarr's and Lidarr's grabs are removed from their queues and the release
  * blocklisted, so it isn't grabbed again; they then search for another unless
- * told not to. Backfill's own downloads end their job.
+ * told not to. Backfill's own downloads end their job, and it looks for another
+ * release in the same way.
  */
 
 export class DownloadNotFoundError extends Error {}
@@ -88,7 +89,7 @@ export const cancelDownload = async (
 
   for (const jobId of backfillJobs) {
     try {
-      await backfill.end(jobId, user);
+      await backfill.end(jobId, user, { search });
       removedFrom.push('Backfill');
     } catch (e) {
       failures.push(`Backfill: ${e.message}`);

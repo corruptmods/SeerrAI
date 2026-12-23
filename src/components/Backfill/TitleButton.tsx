@@ -5,8 +5,8 @@ import Tooltip from '@app/components/Common/Tooltip';
 import useLazyModule from '@app/hooks/useLazyModule';
 import defineMessages from '@app/utils/defineMessages';
 import { DocumentMagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/router';
+import { useState, type ReactNode } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Backfill.TitleButton', {
@@ -19,27 +19,45 @@ const messages = defineMessages('components.Backfill.TitleButton', {
 
 const loadStart = () => import('@app/components/Backfill/StartSearchModal');
 
-/*
- * Admin button on a title's page: opens its Backfill page, or starts a search
- * if not followed. The dialog loads on open.
+/**
+ * What an admin can do with a title in Backfill: open its page there, or
+ * start a search when it isn't followed. The dialog loads on open. Nothing
+ * without a target.
  */
-const BackfillTitleButton = ({
-  id,
-  target,
-}: {
+export const useBackfillAction = (
   /** TMDB id, or MusicBrainz id for an album. */
-  id: number | string;
-  target: LibraryTitle;
-}) => {
+  id: number | string,
+  target: LibraryTitle | undefined
+): {
+  label: string;
+  /** Something is downloading or waits for approval. */
+  active: boolean;
+  onClick: () => void;
+  dialog: ReactNode;
+} | null => {
   const intl = useIntl();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const tracked = useBackfillForTitle(id, target);
   const loaded = useLazyModule(loadStart, open, () => setOpen(false));
   const Start = loaded?.default;
 
-  if (tracked) {
-    const jobs = tracked.jobs ?? [];
-    const label =
+  if (!target) {
+    return null;
+  }
+  if (!tracked) {
+    return {
+      label: intl.formatMessage(messages.search),
+      active: false,
+      onClick: () => setOpen(true),
+      dialog: Start && (
+        <Start show={open} onClose={() => setOpen(false)} target={target} />
+      ),
+    };
+  }
+  const jobs = tracked.jobs ?? [];
+  return {
+    label:
       jobs.length > 1
         ? intl.formatMessage(messages.runningMany, { count: jobs.length })
         : tracked.job
@@ -48,40 +66,41 @@ const BackfillTitleButton = ({
             })
           : tracked.readyCount
             ? intl.formatMessage(messages.waiting)
-            : intl.formatMessage(messages.open);
-    return (
-      <Tooltip content={label}>
-        <Link href={`/backfill/series/${tracked.id}`} passHref legacyBehavior>
-          <Button
-            as="a"
-            buttonType="ghost"
-            className="media-action-icon relative"
-            aria-label={label}
-          >
-            <DocumentMagnifyingGlassIcon className="mr-0!" />
-            {(tracked.readyCount > 0 || tracked.job) && (
-              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-indigo-500" />
-            )}
-          </Button>
-        </Link>
-      </Tooltip>
-    );
-  }
+            : intl.formatMessage(messages.open),
+    active: tracked.readyCount > 0 || !!tracked.job,
+    onClick: () => void router.push(`/backfill/series/${tracked.id}`),
+    dialog: null,
+  };
+};
 
+/** The same as an icon button, on an album's page. */
+const BackfillTitleButton = ({
+  id,
+  target,
+}: {
+  id: string;
+  target: LibraryTitle;
+}) => {
+  const action = useBackfillAction(id, target);
+  if (!action) {
+    return null;
+  }
   return (
     <>
-      <Tooltip content={intl.formatMessage(messages.search)}>
+      <Tooltip content={action.label}>
         <Button
           buttonType="ghost"
-          className="media-action-icon"
-          onClick={() => setOpen(true)}
+          className="media-action-icon relative"
+          aria-label={action.label}
+          onClick={action.onClick}
         >
           <DocumentMagnifyingGlassIcon className="mr-0!" />
+          {action.active && (
+            <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-indigo-500" />
+          )}
         </Button>
       </Tooltip>
-      {Start && (
-        <Start show={open} onClose={() => setOpen(false)} target={target} />
-      )}
+      {action.dialog}
     </>
   );
 };

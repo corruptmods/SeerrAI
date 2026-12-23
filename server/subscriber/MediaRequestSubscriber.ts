@@ -18,7 +18,15 @@ import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
 import SongRequest from '@server/entity/SongRequest';
 import { User } from '@server/entity/User';
+import {
+  failRequest,
+  prepareLater,
+  sendApproved,
+  unsentRequests,
+} from '@server/lib/arrSend';
 import { markAwaitingSonarr } from '@server/lib/awaitingSeasons';
+import { seriesRequestHere } from '@server/lib/episodeRequests';
+import { homeTitlesChanged } from '@server/lib/homeTitlesChanged';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
 import { lidarrApi } from '@server/lib/music/access';
 import { notifyAvailableMusic } from '@server/lib/music/completion';
@@ -40,13 +48,14 @@ import {
   requestServerIssue,
 } from '@server/lib/requestServers';
 import { resolveSeasonMonitorTarget } from '@server/lib/seasonMonitorTarget';
-import type { LidarrSettings } from '@server/lib/settings';
+import type { LidarrSettings, SonarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import { sonarrRouting } from '@server/lib/sonarrRouting';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
+import { titleNotice } from '@server/utils/titleNotice';
 import { isAxiosError } from 'axios';
-import { isEqual, truncate } from 'lodash';
+import { isEqual } from 'lodash';
 import type {
   EntityManager,
   EntitySubscriberInterface,
@@ -105,6 +114,36 @@ const forWatcher = (
 });
 
 /**
+ * How long to wait for Sonarr to list a new series' episodes, and when to
+ * look again after: Sonarr answers an add at once, then reads the episodes
+ * and scans the folder, which sets their monitoring by season again.
+ */
+export const newSeriesWaits = {
+  everyMs: 3_000,
+  forMs: 180_000,
+  againMs: [20_000, 90_000],
+};
+
+const pause = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms).unref();
+  });
+
+/** A series request naming single episodes, not only whole seasons. */
+const namesEpisodes = (entity: MediaRequest): boolean =>
+  !!entity.seasons?.some((season) => season.episodes?.length);
+
+/** The Sonarr a request goes to: the one chosen on it, or the default. */
+const sonarrOf = (entity: MediaRequest): SonarrSettings | undefined => {
+  const servers = getSettings().sonarr;
+  return entity.serverId != null && entity.serverId >= 0
+    ? servers.find((server) => server.id === entity.serverId)
+    : servers.find(
+        (server) => server.isDefault && !!server.is4k === !!entity.is4k
+      );
+};
+
+/**
  * Reconciles Sonarr episode monitoring for this request's seasons against the
  * union of all live requests for the series.
  *
@@ -114,11 +153,29 @@ const forWatcher = (
 export const applySeasonMonitoring = async (
   sonarr: SonarrAPI,
   sonarrSeriesId: number,
-  entity: MediaRequest
+  entity: MediaRequest,
+  options: {
+    /** The Sonarr it was sent to, when known. */
+    server?: SonarrSettings;
+    /** Just added: wait for Sonarr to list the episodes. */
+    added?: boolean;
+    /** Only monitoring, for another look after the search. */
+    noSearch?: boolean;
+  } = {}
 ): Promise<void> => {
   try {
-    const episodes = await sonarr.getEpisodes(sonarrSeriesId);
+    let episodes = await sonarr.getEpisodes(sonarrSeriesId);
 
+    if (!episodes.length && options.added) {
+      const until = Date.now() + newSeriesWaits.forMs;
+      while (!episodes.length && Date.now() < until) {
+        await pause(newSeriesWaits.everyMs);
+        episodes = await sonarr.getEpisodes(sonarrSeriesId);
+      }
+      if (!episodes.length) {
+        throw new Error('Sonarr has not listed the episodes of the new series');
+      }
+    }
     if (!episodes.length) {
       return;
     }
@@ -165,12 +222,10 @@ export const applySeasonMonitoring = async (
     await sonarr.setEpisodeMonitoring(toUnmonitor, false);
     await sonarr.setEpisodeMonitoring(toMonitor, true);
 
-    const settings = getSettings();
-    const sonarrSettings = settings.sonarr.find(
-      (server) => server.id === entity.serverId
-    );
-
-    if (!sonarrSettings?.preventSearch) {
+    if (
+      !options.noSearch &&
+      !(options.server ?? sonarrOf(entity))?.preventSearch
+    ) {
       await sonarr.searchEpisodes(toSearch);
     }
   } catch (e) {
@@ -245,8 +300,10 @@ const reconcileMonitoringAfterRemoval = async (
     }
 
     const settings = getSettings();
+    // The Sonarr the series id is from. Most requests name no server.
+    const inSonarr = media[is4k ? 'serviceId4k' : 'serviceId'] ?? serverId;
     const sonarrSettings = settings.sonarr.find(
-      (server) => server.id === serverId
+      (server) => server.id === inSonarr
     );
 
     if (!sonarrSettings) {
@@ -308,10 +365,10 @@ const reconcileMonitoringAfterRemoval = async (
 };
 
 /**
- * Lidarr sends deferred until the approving save commits, keyed by that save's
+ * Sends to the *arrs deferred until the approving save commits, keyed by that save's
  * connection.
  */
-const lidarrSendsAfterCommit = new WeakMap<QueryRunner, (() => void)[]>();
+const sendsAfterCommit = new WeakMap<QueryRunner, (() => void)[]>();
 
 /** Lidarr sends still running: they finish after the request is saved. */
 const lidarrSendsRunning = new Set<Promise<unknown>>();
@@ -418,18 +475,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         notifyAdmin: false,
         notifySystem: true,
         notifyUser: entity.requesterMuted ? undefined : entity.requestedBy,
-        subject: `${movie.title}${
-          movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
-        }`,
-        message: truncate(movie.overview, {
-          length: 500,
-          separator: /\s/,
-          omission: '…',
-        }),
+        ...titleNotice(movie),
         media: latestMedia,
-        image: movie.poster_path
-          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`
-          : undefined,
         request: entity,
       };
 
@@ -473,18 +520,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       return;
     }
 
-    const requestedSeasons =
-      entity.seasons?.map((entitySeason) => entitySeason.seasonNumber) ?? [];
-    const availableSeasons = latestMedia.seasons.filter(
-      (season) =>
-        season[entity.is4k ? 'status4k' : 'status'] === MediaStatus.AVAILABLE &&
-        requestedSeasons.includes(season.seasonNumber)
-    );
-    const isMediaAvailable =
-      availableSeasons.length > 0 &&
-      availableSeasons.length === requestedSeasons.length;
-
-    if (!isMediaAvailable) {
+    if (!(await seriesRequestHere(entity, latestMedia, event?.manager))) {
       return;
     }
 
@@ -499,20 +535,10 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
       const seriesPayload: NotificationPayload = {
         ...requestAvailableEvent(MediaType.TV, entity.is4k),
-        subject: `${tv.name}${
-          tv.first_air_date ? ` (${tv.first_air_date.slice(0, 4)})` : ''
-        }`,
-        message: truncate(tv.overview, {
-          length: 500,
-          separator: /\s/,
-          omission: '…',
-        }),
+        ...titleNotice(tv),
         notifyAdmin: false,
         notifySystem: true,
         notifyUser: entity.requesterMuted ? undefined : entity.requestedBy,
-        image: tv.poster_path
-          ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tv.poster_path}`
-          : undefined,
         media: latestMedia,
         extra: [
           {
@@ -747,67 +773,34 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         };
 
         // Not awaited, so the UI doesn't wait on Radarr.
-        radarr
-          .addMovie(radarrMovieOptions)
-          .then(async (radarrMovie) => {
-            // Runs detached from the request transaction, so use the global
-            // repository and refetch media.
-            const mediaRepository = getRepository(Media);
-            const media = await mediaRepository.findOne({
-              where: { id: entity.media.id },
-            });
-
-            if (!media) {
-              throw new Error('Media data not found');
-            }
-
-            media[entity.is4k ? 'externalServiceId4k' : 'externalServiceId'] =
-              radarrMovie.id;
-            media[
-              entity.is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'
-            ] = radarrMovie.titleSlug;
-            media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
-              radarrSettings?.id;
-            await mediaRepository.save(media);
-          })
-          .catch(async () => {
-            try {
-              const requestRepository = getRepository(MediaRequest);
-
-              if (entity.status !== MediaRequestStatus.FAILED) {
-                entity.status = MediaRequestStatus.FAILED;
-                await requestRepository.save(entity);
-              }
-            } catch (saveError) {
-              logger.error('Failed to mark request as FAILED', {
-                label: 'Media Request',
-                requestId: entity.id,
-                errorMessage:
-                  saveError instanceof Error
-                    ? saveError.message
-                    : String(saveError),
+        this.afterCommit(entity, manager, 'Radarr', () => {
+          void sendApproved({
+            request: entity,
+            media,
+            app: 'Radarr',
+            send: () => radarr.addMovie(radarrMovieOptions),
+            sent: async (radarrMovie) => {
+              // Runs detached from the request transaction, so use the global
+              // repository and refetch media.
+              const mediaRepository = getRepository(Media);
+              const media = await mediaRepository.findOne({
+                where: { id: entity.media.id },
               });
-            }
 
-            logger.warn(
-              'Something went wrong sending movie request to Radarr, marking status as FAILED',
-              {
-                label: 'Media Request',
-                requestId: entity.id,
-                mediaId: entity.media.id,
-                radarrMovieOptions,
+              if (!media) {
+                throw new Error('Media data not found');
               }
-            );
 
-            if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-              MediaRequest.sendNotification(
-                entity,
-                media,
-                Notification.MEDIA_FAILED
-              );
-            }
-          })
-          .finally(() => {
+              media[entity.is4k ? 'externalServiceId4k' : 'externalServiceId'] =
+                radarrMovie.id;
+              media[
+                entity.is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'
+              ] = radarrMovie.titleSlug;
+              media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
+                radarrSettings?.id;
+              await mediaRepository.save(media);
+            },
+          }).finally(() => {
             radarr.clearCache({
               tmdbId: movie.id,
               externalId: entity.is4k
@@ -815,39 +808,34 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
                 : media.externalServiceId,
             });
           });
+        });
         logger.info('Sent request to Radarr', {
           label: 'Media Request',
           requestId: entity.id,
           mediaId: entity.media.id,
         });
       } catch (e) {
-        const requestRepository = manager.getRepository(MediaRequest);
+        if (
+          prepareLater(entity, e, (request) =>
+            this.sendToRadarr(request, getRepository(MediaRequest).manager)
+          )
+        ) {
+          return;
+        }
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
         });
 
         if (media) {
-          entity.status = MediaRequestStatus.FAILED;
-          await requestRepository.save(entity);
-
-          logger.warn(
-            'Failed to send movie request to Radarr due to connection or configuration error, marking status as FAILED',
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              errorMessage: e.message,
-            }
+          await failRequest(
+            entity,
+            media,
+            `The request could not be sent to Radarr: ${
+              e instanceof Error ? e.message : String(e)
+            }`,
+            manager
           );
-
-          if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-            MediaRequest.sendNotification(
-              entity,
-              media,
-              Notification.MEDIA_FAILED
-            );
-          }
         }
       }
     }
@@ -1099,80 +1087,64 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           tags,
           monitored: true,
           monitorNewItems: sonarrSettings.monitorNewItems,
-          searchNow: !sonarrSettings.preventSearch,
+          // For single episodes the search follows once only those are
+          // monitored; this one would take the whole season.
+          searchNow: !sonarrSettings.preventSearch && !namesEpisodes(entity),
         };
 
         // Not awaited, so the UI doesn't wait on Sonarr.
-        sonarr
-          .addSeries(sonarrSeriesOptions)
-          .then(async (sonarrSeries) => {
-            // Runs detached from the request transaction, so use the global
-            // repository and refetch media.
-            const mediaRepository = getRepository(Media);
-            const media = await mediaRepository.findOne({
-              where: { id: entity.media.id },
-            });
-
-            if (!media) {
-              throw new Error('Media data not found');
-            }
-
-            media[entity.is4k ? 'externalServiceId4k' : 'externalServiceId'] =
-              sonarrSeries.id;
-            media[
-              entity.is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'
-            ] = sonarrSeries.titleSlug;
-            media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
-              sonarrSettings?.id;
-            await mediaRepository.save(media);
-
-            await applySeasonMonitoring(
-              sonarr,
-              sonarrSeries.id as number,
-              entity
-            );
-            // Seasons announced but not yet on TheTVDB: monitored by the
-            // Sonarr scan once Sonarr lists them.
-            await markAwaitingSonarr(entity, sonarrSeries);
-          })
-          .catch(async () => {
-            try {
-              const requestRepository = getRepository(MediaRequest);
-
-              if (entity.status !== MediaRequestStatus.FAILED) {
-                entity.status = MediaRequestStatus.FAILED;
-                await requestRepository.save(entity);
-              }
-            } catch (saveError) {
-              logger.error('Failed to mark request as FAILED', {
-                label: 'Media Request',
-                requestId: entity.id,
-                errorMessage:
-                  saveError instanceof Error
-                    ? saveError.message
-                    : String(saveError),
+        this.afterCommit(entity, manager, 'Sonarr', () => {
+          void sendApproved({
+            request: entity,
+            media,
+            app: 'Sonarr',
+            send: () => sonarr.addSeries(sonarrSeriesOptions),
+            sent: async (sonarrSeries) => {
+              // Runs detached from the request transaction, so use the global
+              // repository and refetch media.
+              const mediaRepository = getRepository(Media);
+              const media = await mediaRepository.findOne({
+                where: { id: entity.media.id },
               });
-            }
 
-            logger.warn(
-              'Something went wrong sending series request to Sonarr, marking status as FAILED',
-              {
-                label: 'Media Request',
-                requestId: entity.id,
-                mediaId: entity.media.id,
-                sonarrSeriesOptions,
+              if (!media) {
+                throw new Error('Media data not found');
               }
-            );
 
-            if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-              MediaRequest.sendNotification(
+              media[entity.is4k ? 'externalServiceId4k' : 'externalServiceId'] =
+                sonarrSeries.id;
+              media[
+                entity.is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'
+              ] = sonarrSeries.titleSlug;
+              media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
+                sonarrSettings?.id;
+              await mediaRepository.save(media);
+
+              const added = namesEpisodes(entity);
+              await applySeasonMonitoring(
+                sonarr,
+                sonarrSeries.id as number,
                 entity,
-                media,
-                Notification.MEDIA_FAILED
+                { server: sonarrSettings, added }
               );
-            }
-          })
-          .finally(() => {
+              if (added) {
+                void (async () => {
+                  for (const ms of newSeriesWaits.againMs) {
+                    await pause(ms);
+                    await applySeasonMonitoring(
+                      sonarr,
+                      sonarrSeries.id as number,
+                      entity,
+                      { server: sonarrSettings, noSearch: true }
+                    );
+                  }
+                })();
+              }
+              // Seasons announced but not yet on TheTVDB: monitored by the
+              // Sonarr scan once Sonarr lists them.
+              await markAwaitingSonarr(entity, sonarrSeries);
+            },
+          }).finally(() => {
             sonarr.clearCache({
               tvdbId,
               externalId: entity.is4k
@@ -1181,39 +1153,34 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               title: series.name,
             });
           });
+        });
         logger.info('Sent request to Sonarr', {
           label: 'Media Request',
           requestId: entity.id,
           mediaId: entity.media.id,
         });
       } catch (e) {
-        const requestRepository = manager.getRepository(MediaRequest);
+        if (
+          prepareLater(entity, e, (request) =>
+            this.sendToSonarr(request, getRepository(MediaRequest).manager)
+          )
+        ) {
+          return;
+        }
         const mediaRepository = manager.getRepository(Media);
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
         });
 
         if (media) {
-          entity.status = MediaRequestStatus.FAILED;
-          await requestRepository.save(entity);
-
-          logger.warn(
-            'Failed to send series request to Sonarr due to connection or configuration error, marking status as FAILED',
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              errorMessage: e.message,
-            }
+          await failRequest(
+            entity,
+            media,
+            `The request could not be sent to Sonarr: ${
+              e instanceof Error ? e.message : String(e)
+            }`,
+            manager
           );
-
-          if (await claimDelivery(entity.id, Notification.MEDIA_FAILED)) {
-            MediaRequest.sendNotification(
-              entity,
-              media,
-              Notification.MEDIA_FAILED
-            );
-          }
         }
       }
     }
@@ -1275,18 +1242,29 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     }
 
     // Never rejects: failures mark the request failed with the reason.
-    const send = () => tracked(this.dispatchToLidarr(entity, lidarrSettings));
+    this.afterCommit(entity, manager, 'Lidarr', () =>
+      tracked(this.dispatchToLidarr(entity, lidarrSettings))
+    );
+  }
 
-    // Send after the save commits. Started inside it, a quick failure was
-    // written on another connection that couldn't see the new request yet
-    // (Postgres), so the request stayed approved while "failed" notifications
-    // went out.
+  /**
+   * Sends a request once the save approving it commits. Started inside it, a
+   * quick failure was written on another connection that couldn't see the new
+   * request yet (Postgres), so the request stayed approved while "failed"
+   * notifications went out.
+   */
+  private afterCommit(
+    entity: MediaRequest,
+    manager: EntityManager,
+    app: 'Radarr' | 'Sonarr' | 'Lidarr',
+    send: () => void
+  ): void {
     const queryRunner = manager.queryRunner;
     if (!queryRunner?.isTransactionActive) {
       send();
       return;
     }
-    const waiting = lidarrSendsAfterCommit.get(queryRunner) ?? [];
+    const waiting = sendsAfterCommit.get(queryRunner) ?? [];
     waiting.push(() => {
       // Skip if the save was rolled back or the request changed since.
       tracked(
@@ -1300,7 +1278,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
             }
           })
           .catch((e) => {
-            logger.error('Could not send an approved request to Lidarr', {
+            logger.error(`Could not send an approved request to ${app}`, {
               label: 'Media Request',
               requestId: entity.id,
               errorMessage: e instanceof Error ? e.message : String(e),
@@ -1308,7 +1286,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           })
       );
     });
-    lidarrSendsAfterCommit.set(queryRunner, waiting);
+    sendsAfterCommit.set(queryRunner, waiting);
   }
 
   public afterTransactionCommit(event: TransactionCommitEvent): void {
@@ -1316,14 +1294,14 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     if (event.queryRunner.isTransactionActive) {
       return;
     }
-    const waiting = lidarrSendsAfterCommit.get(event.queryRunner);
-    lidarrSendsAfterCommit.delete(event.queryRunner);
+    const waiting = sendsAfterCommit.get(event.queryRunner);
+    sendsAfterCommit.delete(event.queryRunner);
     waiting?.forEach((send) => send());
   }
 
   public afterTransactionRollback(event: TransactionRollbackEvent): void {
     if (!event.queryRunner.isTransactionActive) {
-      lidarrSendsAfterCommit.delete(event.queryRunner);
+      sendsAfterCommit.delete(event.queryRunner);
     }
   }
 
@@ -1791,6 +1769,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       media.mediaType === MediaType.MOVIE &&
       entity.status === MediaRequestStatus.DECLINED &&
       !blocklisted &&
+      // Declining a request changes nothing about a film that is here.
+      media[statusKey] !== MediaStatus.AVAILABLE &&
       media[statusKey] !== MediaStatus.DELETED
     ) {
       media[statusKey] = MediaStatus.UNKNOWN;
@@ -1874,6 +1854,9 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       entity.status === MediaRequestStatus.APPROVED
     ) {
       for (const season of entity.seasons) {
+        // Here already, while the request waited: it stays completed, or the
+        // request would wait for it to arrive again.
+        if (season.status === MediaRequestStatus.COMPLETED) continue;
         season.status = MediaRequestStatus.APPROVED;
         await seasonRequestRepository.save(season);
       }
@@ -2200,6 +2183,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     }
 
     await this.recordRequestHistory(event.entity, undefined, event.manager);
+    homeTitlesChanged();
 
     try {
       await this.sendToRadarr(event.entity as MediaRequest, event.manager);
@@ -2301,3 +2285,24 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     return MediaRequest;
   }
 }
+
+/**
+ * Sends what a restart kept from reaching Radarr or Sonarr (unsentRequests).
+ * Without it such a request stays approved until a library scan, finding the
+ * title in neither, declines it.
+ */
+export const resumeUnsentRequests = async (): Promise<void> => {
+  try {
+    const { manager } = getRepository(MediaRequest);
+    const subscriber = new MediaRequestSubscriber();
+    for (const request of await unsentRequests()) {
+      await subscriber.sendToRadarr(request, manager);
+      await subscriber.sendToSonarr(request, manager);
+    }
+  } catch (e) {
+    logger.error('Could not resume sending approved requests', {
+      label: 'Media Request',
+      errorMessage: e instanceof Error ? e.message : String(e),
+    });
+  }
+};

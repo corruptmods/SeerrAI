@@ -1,8 +1,8 @@
-import { getMetadataProvider } from '@server/api/metadata';
 import IMDBGraphQL from '@server/api/rating/imdbGraphql';
 import RottenTomatoes from '@server/api/rating/rottentomatoes';
 import type { RatingResponse } from '@server/api/ratings';
 import TheMovieDb from '@server/api/themoviedb';
+import type { TmdbTvDetails } from '@server/api/themoviedb/interfaces';
 import type { DownloadStage } from '@server/constants/downloads';
 import {
   MediaRequestStatus,
@@ -14,7 +14,6 @@ import Episode from '@server/entity/Episode';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { Watchlist } from '@server/entity/Watchlist';
-import { detectAnime } from '@server/lib/animeDecision';
 import downloadTracker from '@server/lib/downloadtracker';
 import episodeSync from '@server/lib/episodeSync';
 import { featureEnabled } from '@server/lib/features';
@@ -30,6 +29,8 @@ import {
 import { limitToLibraries } from '@server/lib/libraryVisibility';
 import mediaForViewer from '@server/lib/mediaForViewer';
 import { Permission } from '@server/lib/permissions';
+import { episodesHere } from '@server/lib/seasonEpisodes';
+import { seriesProvider } from '@server/lib/seriesMetadata';
 import logger from '@server/logger';
 import { mapTvResult } from '@server/models/Search';
 import type { SeasonRequestCoverage, TvDetails } from '@server/models/Tv';
@@ -38,10 +39,10 @@ import type { Request } from 'express';
 import { Router } from 'express';
 import { In } from 'typeorm';
 
-/** Rank of an episode's download stages; the furthest along is shown. */
 /** How long a season page waits for Sonarr when its episodes are unmarked. */
 const TITLE_READ_WAIT_MS = 1_500;
 
+/** Rank of an episode's download stages; the furthest along is shown. */
 const STAGE_ORDER: Record<DownloadStage, number> = {
   failed: 0,
   needsAttention: 1,
@@ -58,23 +59,34 @@ const STAGE_ORDER: Record<DownloadStage, number> = {
 const tvRoutes = Router();
 
 /**
+ * A series from its metadata provider in this language, with its overview in
+ * English where that language has none.
+ */
+export const seriesWithOverview = async (
+  id: number,
+  language?: string
+): Promise<TmdbTvDetails> => {
+  const provider = await seriesProvider(
+    await new TheMovieDb().getTvShow({ tvId: id })
+  );
+  const series = await provider.getTvShow({ tvId: id, language });
+  if (series.overview) {
+    return series;
+  }
+  const { overview } = await provider.getTvShow({ tvId: id });
+  return { ...series, overview };
+};
+
+/**
  * A series' page details as the viewer may see them: what GET /tv/:id
  * answers, and each title of a batch (GET /titles).
  */
 export const tvDetails = async (
-  req: Request,
+  req: Pick<Request, 'locale' | 'user'>,
   id: number,
   language?: string
 ): Promise<TvDetails> => {
-  const tmdb = new TheMovieDb();
-  const tmdbTv = await tmdb.getTvShow({ tvId: id });
-  const metadataProvider = detectAnime(tmdbTv)
-    ? await getMetadataProvider('anime')
-    : await getMetadataProvider('tv');
-  const tv = await metadataProvider.getTvShow({
-    tvId: id,
-    language: language ?? req.locale,
-  });
+  const tv = await seriesWithOverview(id, language ?? req.locale);
   const media = await Media.getMedia(tv.id, MediaType.TV);
   await limitToLibraries([media], req.user);
 
@@ -93,12 +105,9 @@ export const tvDetails = async (
     mediaForViewer(media, req.user),
     onUserWatchlist
   );
-
-  // TMDB doesn't fall back to English when the requested locale has no
-  // overview.
-  if (!data.overview) {
-    const tvEnglish = await metadataProvider.getTvShow({ tvId: id });
-    data.overview = tvEnglish.overview;
+  const here = await episodesHere(media, data.seasons);
+  for (const season of data.seasons) {
+    season.episodesHere = here.get(season.seasonNumber);
   }
   return data;
 };
@@ -130,9 +139,7 @@ tvRoutes.get('/:id/season/:seasonNumber', async (req, res, next) => {
     const tmdbTv = await tmdb.getTvShow({
       tvId: Number(req.params.id),
     });
-    const metadataProvider = detectAnime(tmdbTv)
-      ? await getMetadataProvider('anime')
-      : await getMetadataProvider('tv');
+    const metadataProvider = await seriesProvider(tmdbTv);
 
     const season = await metadataProvider.getTvSeason({
       tvId: Number(req.params.id),

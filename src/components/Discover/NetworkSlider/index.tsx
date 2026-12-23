@@ -2,18 +2,10 @@ import CompanyCard from '@app/components/CompanyCard';
 import {
   networkLogoUrl,
   parseDiscoverNetworks,
-  serializeDiscoverNetworks,
 } from '@app/components/Discover/networks';
 import Slider from '@app/components/Slider';
 import defineMessages from '@app/utils/defineMessages';
-import dynamic from 'next/dynamic';
 import { useIntl } from 'react-intl';
-
-// Admin-only editor, loaded on demand.
-const NetworkSliderEditor = dynamic(
-  () => import('@app/components/Discover/NetworkSlider/Editor'),
-  { ssr: false }
-);
 
 const messages = defineMessages('components.Discover.NetworkSlider', {
   networks: 'Networks',
@@ -22,28 +14,14 @@ const messages = defineMessages('components.Discover.NetworkSlider', {
 
 interface NetworkSliderProps {
   data?: string | null;
-  isEditing?: boolean;
-  onChange?: (data: string | null) => void;
 }
 
-const NetworkSlider = ({
-  data,
-  isEditing = false,
-  onChange,
-}: NetworkSliderProps) => {
+const NetworkSlider = ({ data }: NetworkSliderProps) => {
   const intl = useIntl();
   const networks = parseDiscoverNetworks(data);
 
   return (
     <>
-      {isEditing && onChange && (
-        <NetworkSliderEditor
-          networks={networks}
-          onChange={(nextNetworks) =>
-            onChange(serializeDiscoverNetworks(nextNetworks))
-          }
-        />
-      )}
       <div className="slider-header">
         <div className="slider-title">
           <span>{intl.formatMessage(messages.networks)}</span>

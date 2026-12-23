@@ -2,6 +2,7 @@ import { musicImageSrc } from '@app/components/Music/musicHelpers';
 import { NearScreen } from '@app/hooks/useNearScreen';
 import useSettings from '@app/hooks/useSettings';
 import { convertible, sourcesFor, tmdbImageSrc } from '@app/utils/imageSources';
+import { keepPicture, wasShown } from '@app/utils/keptPictures';
 import { pictureLoading } from '@app/utils/nearScreen';
 import type { ImageLoader, ImageProps } from 'next/image';
 import Image from 'next/image';
@@ -59,7 +60,15 @@ const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
   }
 
   // Loads early inside a card or row near the screen (see nearScreen).
-  const loading = pictureLoading(nearness, { loading: props.loading });
+  // One shown before is drawn with the page, not a moment later.
+  const seen = wasShown(imageUrl);
+  const loading = seen
+    ? ({ loading: 'eager', decoding: 'sync' } as const)
+    : pictureLoading(nearness, { loading: props.loading });
+  const onLoad: ImageProps['onLoad'] = (e) => {
+    keepPicture(imageUrl, e.currentTarget);
+    props.onLoad?.(e);
+  };
 
   // The proxy can't convert it: no <picture> sources.
   if (!convertible(imageUrl)) {
@@ -70,6 +79,7 @@ const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
         src={imageUrl}
         {...props}
         {...(props.priority || props.preload ? {} : loading)}
+        onLoad={onLoad}
       />
     );
   }
@@ -98,6 +108,8 @@ const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
         sizes={sizes}
         {...imageProps}
         {...(urgent ? pictureLoading(null, { urgent }) : loading)}
+        {...(seen && { decoding: 'sync' as const })}
+        onLoad={onLoad}
       />
     </picture>
   );

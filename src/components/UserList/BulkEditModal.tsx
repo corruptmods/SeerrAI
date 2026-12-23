@@ -1,11 +1,11 @@
 import Modal from '@app/components/Common/Modal';
 import PermissionEdit from '@app/components/PermissionEdit';
+import { sharedPermissions } from '@app/components/UserList/selection';
 import useToasts from '@app/hooks/useToasts';
 import type { User } from '@app/hooks/useUser';
-import { Permission, useUser } from '@app/hooks/useUser';
+import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { hasPermission } from '@server/lib/permissions';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -70,20 +70,7 @@ const BulkEditModal = ({
   useEffect(() => {
     if (users) {
       const selectedUsers = users.filter((u) => selectedUserIds.includes(u.id));
-      const { permissions: allPermissionsEqual } = selectedUsers.reduce(
-        ({ permissions: aPerms }, { permissions: bPerms }) => {
-          return {
-            permissions:
-              aPerms === bPerms || hasPermission(Permission.ADMIN, aPerms)
-                ? aPerms
-                : NaN,
-          };
-        },
-        { permissions: selectedUsers[0].permissions }
-      );
-      if (allPermissionsEqual) {
-        setCurrentPermission(allPermissionsEqual);
-      }
+      setCurrentPermission(sharedPermissions(selectedUsers) ?? 0);
     }
   }, [users, selectedUserIds]);
 
@@ -97,7 +84,7 @@ const BulkEditModal = ({
       okText={intl.formatMessage(globalMessages.save)}
       onCancel={onCancel}
     >
-      <div className="mb-6">
+      <div className="mb-6" data-seerr="settings">
         <PermissionEdit
           actingUser={currentUser}
           currentPermission={currentPermission}

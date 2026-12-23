@@ -2,11 +2,15 @@ import ShowMoreCard from '@app/components/MediaSlider/ShowMoreCard';
 import PersonCard from '@app/components/PersonCard';
 import Slider from '@app/components/Slider';
 import TitleCard from '@app/components/TitleCard';
-import { useNearObserver } from '@app/hooks/useNearScreen';
+import useEmptyRow from '@app/hooks/useEmptyRow';
+import { bothRefs, useNearObserver } from '@app/hooks/useNearScreen';
 import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
+import useReadOnReturn from '@app/hooks/useReadOnReturn';
 import useSettings from '@app/hooks/useSettings';
 import useTitleChanged, { pageHolds } from '@app/hooks/useTitleChanged';
 import { useUser } from '@app/hooks/useUser';
+import { rowPageUrl } from '@app/utils/homeRows';
+import { visibleTitles } from '@app/utils/visibleTitles';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import { Permission } from '@server/lib/permissions';
@@ -16,7 +20,7 @@ import type {
   TvResult,
 } from '@server/models/Search';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useSWRConfig } from 'swr';
 import useSWRInfinite from 'swr/infinite';
 
@@ -48,8 +52,7 @@ const MediaSlider = ({
 }: MediaSliderProps) => {
   const settings = useSettings();
   const { hasPermission } = useUser();
-  const pageUrl = (page: number) =>
-    `${url}?page=${page}${extraParams ? `&${extraParams}` : ''}`;
+  const pageUrl = (page: number) => rowPageUrl({ url, extraParams }, page);
   // Fetch once near the screen, so top rows aren't queued behind lower ones.
   // Cached rows (e.g. going back) show at once.
   const { ref: rowRef, near } = useNearObserver();
@@ -80,6 +83,7 @@ const MediaSlider = ({
   });
 
   useOnItsWayRefresh(data, mutate);
+  useReadOnReturn(data, mutate);
 
   // Skip pages without results (a damaged cached copy) instead of breaking the row.
   let titles = (data ?? []).reduce(
@@ -87,32 +91,7 @@ const MediaSlider = ({
     [] as (MovieResult | TvResult | PersonResult)[]
   );
 
-  if (settings.currentSettings.hideAvailable) {
-    titles = titles.filter(
-      (i) =>
-        !(i.mediaType === 'movie' || i.mediaType === 'tv') ||
-        (i.mediaInfo?.status !== MediaStatus.AVAILABLE &&
-          i.mediaInfo?.status !== MediaStatus.PARTIALLY_AVAILABLE)
-    );
-  }
-
-  if (settings.currentSettings.hideBlocklisted) {
-    titles = titles.filter(
-      (i) =>
-        !(i.mediaType === 'movie' || i.mediaType === 'tv') ||
-        i.mediaInfo?.status !== MediaStatus.BLOCKLISTED
-    );
-  }
-
-  if (settings.currentSettings.hideRequested) {
-    titles = titles.filter((i) => {
-      if (i.mediaType !== 'movie' && i.mediaType !== 'tv') {
-        return true;
-      }
-
-      return !i.mediaInfo?.hasActiveRequest;
-    });
-  }
+  titles = visibleTitles(titles, settings.currentSettings);
 
   useEffect(() => {
     // One more page at a time, once the last arrived.
@@ -132,9 +111,14 @@ const MediaSlider = ({
     }
   }, [titles, setSize, size, data, onNewTitles]);
 
-  // Hide only once known empty; before that the row must render to be observed.
-  if (hideWhenEmpty && data && (data[0]?.results ?? []).length === 0) {
-    return null;
+  const { hidden, slot } = useEmptyRow(
+    hideWhenEmpty ? sliderKey : undefined,
+    !hideWhenEmpty ? false : data && (data[0]?.results ?? []).length === 0
+  );
+  const hiddenRef = useMemo(() => bothRefs(rowRef, slot), [rowRef, slot]);
+  if (hidden) {
+    // Its place, at no height, so it is still read when near the screen.
+    return <div ref={hiddenRef} />;
   }
 
   const blocklistVisibility = hasPermission(

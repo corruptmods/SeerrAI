@@ -331,7 +331,13 @@ export interface ImportedDownload {
   serverId: number;
   item: DownloadingItem;
   at: number;
+  /** Every entry of the same Radarr, Sonarr or Lidarr, this one included. */
+  sharing?: number[];
 }
+
+/** Whether an import was held for this server, or for another entry of it. */
+const heldFor = (held: ImportedDownload, serverId: number) =>
+  held.serverId === serverId || !!held.sharing?.includes(serverId);
 
 const itemKey = (item: DownloadingItem) =>
   `${item.downloadId ?? ''}|${item.episode?.id ?? ''}|${item.album?.id ?? ''}|${
@@ -492,7 +498,7 @@ class DownloadTracker {
         continue;
       }
       for (const serverId of serverIds) {
-        imported.push(this.hold(kind, serverId, item, now));
+        imported.push(this.hold(kind, serverId, item, now, serverIds));
       }
     }
     if (imported.length) this.importedNow(imported);
@@ -575,7 +581,7 @@ class DownloadTracker {
       if (inQueue.has(itemKey(item))) continue;
       for (const serverId of serverIds) {
         if (!this.imported.has(`${kind}:${serverId}:${itemKey(item)}`)) {
-          held.push(this.hold(kind, serverId, item, startedAt));
+          held.push(this.hold(kind, serverId, item, startedAt, serverIds));
         }
       }
     }
@@ -587,11 +593,13 @@ class DownloadTracker {
     kind: ImportedDownload['kind'],
     serverId: number,
     item: DownloadingItem,
-    now: number
+    now: number,
+    sharing?: number[]
   ): ImportedDownload {
     const held: ImportedDownload = {
       kind,
       serverId,
+      sharing,
       at: now,
       item: {
         ...item,
@@ -654,6 +662,14 @@ class DownloadTracker {
     return false;
   }
 
+  /** The names of the imported downloads still awaiting listing. */
+  public awaitingListing(now = Date.now()): string[] {
+    this.isHoldingImports(now);
+    return [
+      ...new Set([...this.imported.values()].map((held) => held.item.title)),
+    ];
+  }
+
   private importedFor(
     kind: ImportedDownload['kind'],
     serverId: number,
@@ -700,7 +716,7 @@ class DownloadTracker {
     for (const [key, held] of this.imported) {
       if (
         held.kind === 'music' &&
-        held.serverId === serverId &&
+        heldFor(held, serverId) &&
         held.item.album?.id === albumId &&
         held.at <= before
       ) {
@@ -722,7 +738,7 @@ class DownloadTracker {
     for (const [key, held] of this.imported) {
       if (
         held.kind === kind &&
-        held.serverId === serverId &&
+        heldFor(held, serverId) &&
         held.item.externalId === externalId &&
         held.at <= before
       ) {
@@ -1129,178 +1145,112 @@ class DownloadTracker {
     }
   }
 
-  private async updateRadarrDownloads() {
-    const settings = getSettings();
-
-    const filteredServers = uniqWith(settings.radarr, (radarrA, radarrB) => {
-      return (
-        radarrA.hostname === radarrB.hostname &&
-        radarrA.port === radarrB.port &&
-        radarrA.baseUrl === radarrB.baseUrl
-      );
-    });
-
-    await Promise.all(
-      filteredServers.map(async (server) => {
-        if (server.syncEnabled) {
-          const radarr = new RadarrAPI({
-            apiKey: server.apiKey,
-            url: RadarrAPI.buildUrl(server, '/api/v3'),
-          });
-
-          try {
-            await radarr.refreshMonitoredDownloads();
-            const queueItems = await radarr.getQueue();
-            this.queueAnswered('Radarr', server);
-
-            const before = this.radarrServers[server.id] ?? [];
-            this.radarrServers[server.id] = queueItems.map((item) =>
-              trackedItem(item, MediaType.MOVIE, item.movieId)
-            );
-            const sharing = settings.radarr
-              .filter(
-                (rs) =>
-                  rs.id === server.id ||
-                  (rs.syncEnabled &&
-                    rs.hostname === server.hostname &&
-                    rs.port === server.port &&
-                    rs.baseUrl === server.baseUrl)
-              )
-              .map((rs) => rs.id);
-            this.noteImported(
-              'movie',
-              sharing,
-              before,
-              this.radarrServers[server.id]
-            );
-            await this.noteImportedFromHistory(
-              'movie',
-              radarr,
-              `Radarr ${server.id}`,
-              sharing,
-              this.radarrServers[server.id]
-            );
-
-            if (queueItems.length > 0) {
-              logger.debug(
-                `Found ${queueItems.length} item(s) in progress on Radarr server: ${server.name}`,
-                { label: 'Download Tracker' }
-              );
-            }
-          } catch (e) {
-            this.queueFailed('Radarr', server, e);
-          }
-
-          // Copy to entries sharing this address.
-          const matchingServers = settings.radarr.filter(
-            (rs) =>
-              rs.hostname === server.hostname &&
-              rs.port === server.port &&
-              rs.baseUrl === server.baseUrl &&
-              rs.id !== server.id
-          );
-
-          if (matchingServers.length > 0) {
-            logger.debug(
-              `Matching download data to ${matchingServers.length} other Radarr server(s)`,
-              { label: 'Download Tracker' }
-            );
-          }
-
-          matchingServers.forEach((ms) => {
-            if (ms.syncEnabled) {
-              this.radarrServers[ms.id] = this.radarrServers[server.id];
-            }
-          });
-        }
-      })
+  private updateRadarrDownloads(): Promise<void> {
+    return this.updateQueues(
+      'Radarr',
+      'movie',
+      getSettings().radarr,
+      () => this.radarrServers,
+      (server) => {
+        const api = new RadarrAPI({
+          apiKey: server.apiKey,
+          url: RadarrAPI.buildUrl(server, '/api/v3'),
+        });
+        return {
+          api,
+          read: async () => {
+            const queue = await api.getQueue();
+            return {
+              found: queue.length,
+              items: queue.map((item) =>
+                trackedItem(item, MediaType.MOVIE, item.movieId)
+              ),
+            };
+          },
+        };
+      }
     );
   }
 
-  private async updateSonarrDownloads() {
-    const settings = getSettings();
-
-    const filteredServers = uniqWith(settings.sonarr, (sonarrA, sonarrB) => {
-      return (
-        sonarrA.hostname === sonarrB.hostname &&
-        sonarrA.port === sonarrB.port &&
-        sonarrA.baseUrl === sonarrB.baseUrl
-      );
-    });
-
-    await Promise.all(
-      filteredServers.map(async (server) => {
-        if (server.syncEnabled) {
-          const sonarr = new SonarrAPI({
-            apiKey: server.apiKey,
-            url: SonarrAPI.buildUrl(server, '/api/v3'),
-          });
-
-          try {
-            await sonarr.refreshMonitoredDownloads();
-            const queueItems = await sonarr.getQueue();
-            this.queueAnswered('Sonarr', server);
-
-            const before = this.sonarrServers[server.id] ?? [];
-            this.sonarrServers[server.id] = airedEpisodesOf(queueItems).map(
-              (item) =>
+  private updateSonarrDownloads(): Promise<void> {
+    return this.updateQueues(
+      'Sonarr',
+      'series',
+      getSettings().sonarr,
+      () => this.sonarrServers,
+      (server) => {
+        const api = new SonarrAPI({
+          apiKey: server.apiKey,
+          url: SonarrAPI.buildUrl(server, '/api/v3'),
+        });
+        return {
+          api,
+          read: async () => {
+            const queue = await api.getQueue();
+            return {
+              found: queue.length,
+              items: airedEpisodesOf(queue).map((item) =>
                 trackedItem(item, MediaType.TV, item.seriesId, item.episode)
-            );
-            const sharing = settings.sonarr
-              .filter(
-                (ss) =>
-                  ss.id === server.id ||
-                  (ss.syncEnabled &&
-                    ss.hostname === server.hostname &&
-                    ss.port === server.port &&
-                    ss.baseUrl === server.baseUrl)
-              )
-              .map((ss) => ss.id);
-            this.noteImported(
-              'series',
-              sharing,
-              before,
-              this.sonarrServers[server.id]
-            );
-            await this.noteImportedFromHistory(
-              'series',
-              sonarr,
-              `Sonarr ${server.id}`,
-              sharing,
-              this.sonarrServers[server.id]
-            );
+              ),
+            };
+          },
+        };
+      }
+    );
+  }
 
-            if (queueItems.length > 0) {
-              logger.debug(
-                `Found ${queueItems.length} item(s) in progress on Sonarr server: ${server.name}`,
-                { label: 'Download Tracker' }
-              );
-            }
-          } catch (e) {
-            this.queueFailed('Sonarr', server, e);
-          }
+  /**
+   * Each scanned Radarr's or Sonarr's queue into `tracked`, by server id. One
+   * listed twice (same address) is asked once, for all its scanned entries.
+   */
+  private async updateQueues<S extends DVRSettings>(
+    app: 'Radarr' | 'Sonarr',
+    kind: 'movie' | 'series',
+    all: S[],
+    tracked: () => Record<number, DownloadingItem[]>,
+    open: (server: S) => {
+      api: RadarrAPI | SonarrAPI;
+      read: () => Promise<{ found: number; items: DownloadingItem[] }>;
+    }
+  ): Promise<void> {
+    const servers = all.filter((server) => server.syncEnabled);
+    await Promise.all(
+      uniqWith(servers, sameServer).map(async (server) => {
+        const { api, read } = open(server);
+        const sharing = servers
+          .filter((other) => sameServer(other, server))
+          .map((other) => other.id);
+        try {
+          await api.refreshMonitoredDownloads();
+          const { found, items } = await read();
+          this.queueAnswered(app, server);
 
-          // Copy to entries sharing this address.
-          const matchingServers = settings.sonarr.filter(
-            (ss) =>
-              ss.hostname === server.hostname &&
-              ss.port === server.port &&
-              ss.baseUrl === server.baseUrl &&
-              ss.id !== server.id
+          const before = tracked()[server.id] ?? [];
+          for (const id of sharing) tracked()[id] = items;
+          this.noteImported(kind, sharing, before, items);
+          await this.noteImportedFromHistory(
+            kind,
+            api,
+            `${app} ${server.id}`,
+            sharing,
+            items
           );
 
-          if (matchingServers.length > 0) {
+          if (found > 0) {
             logger.debug(
-              `Matching download data to ${matchingServers.length} other Sonarr server(s)`,
+              `Found ${found} item(s) in progress on ${app} server: ${server.name}`,
               { label: 'Download Tracker' }
             );
           }
+        } catch (e) {
+          this.queueFailed(app, server, e);
+        }
 
-          matchingServers.forEach((ms) => {
-            if (ms.syncEnabled) {
-              this.sonarrServers[ms.id] = this.sonarrServers[server.id];
-            }
-          });
+        if (sharing.length > 1) {
+          logger.debug(
+            `Matching download data to ${sharing.length - 1} other ${app} server(s)`,
+            { label: 'Download Tracker' }
+          );
         }
       })
     );

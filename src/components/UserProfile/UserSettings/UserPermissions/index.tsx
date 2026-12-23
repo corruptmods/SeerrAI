@@ -22,6 +22,7 @@ const messages = defineMessages(
     toastSettingsSuccess: 'Permissions saved successfully!',
     toastSettingsFailure: 'Something went wrong while saving settings.',
     permissions: 'Permissions',
+    description: 'Pick what fits, or set each one below.',
     unauthorizedDescription: 'You can’t change your own permissions.',
   }
 );
@@ -77,6 +78,9 @@ const UserPermissions = () => {
       />
       <div className="mb-6">
         <h3 className="heading">{intl.formatMessage(messages.permissions)}</h3>
+        <p className="description">
+          {intl.formatMessage(messages.description)}
+        </p>
       </div>
       <Formik
         initialValues={{
@@ -107,16 +111,14 @@ const UserPermissions = () => {
         {({ isSubmitting, setFieldValue, values }) => {
           return (
             <Form className="section">
-              <div className="max-w-3xl">
-                <PermissionEdit
-                  actingUser={currentUser}
-                  currentUser={user}
-                  currentPermission={values.currentPermissions ?? 0}
-                  onUpdate={(newPermission) =>
-                    setFieldValue('currentPermissions', newPermission)
-                  }
-                />
-              </div>
+              <PermissionEdit
+                actingUser={currentUser}
+                currentUser={user}
+                currentPermission={values.currentPermissions ?? 0}
+                onUpdate={(newPermission) =>
+                  setFieldValue('currentPermissions', newPermission)
+                }
+              />
               <SaveBar>
                 <div className="flex justify-end">
                   <span className="ml-3 inline-flex rounded-md shadow-xs">

@@ -255,7 +255,10 @@ class Playlists {
         this.kick();
         return;
       }
-      return this.retryRequest(song.requestId);
+      const failed = request.status === MediaRequestStatus.FAILED;
+      const problem = await this.retryRequest(song.requestId);
+      if (failed && !problem) await this.retried(song);
+      return problem;
     }
     // Held back by a setting: try again in case it now allows.
     if (song.state === 'waiting') {
@@ -268,6 +271,26 @@ class Playlists {
       problem: null,
     });
     this.kick();
+  }
+
+  /**
+   * Has the playlist told of again once a retried song is here, or has failed
+   * again: it is otherwise left alone until its songs change.
+   */
+  private async retried(song: MediaListSong): Promise<void> {
+    await getRepository(MediaListSong).update(song.id, {
+      updatedAt: new Date(),
+    });
+    const lists = getRepository(MediaList);
+    const list = await lists.findOne({ where: { id: song.listId } });
+    if (list?.doneNotice?.failed) {
+      await lists.update(list.id, {
+        doneNotice: {
+          ...list.doneNotice,
+          failed: list.doneNotice.failed - 1,
+        },
+      });
+    }
   }
 
   /**
@@ -793,6 +816,7 @@ class Playlists {
     }
   }
 
+  /** Never a song taken off the playlist meanwhile: it stays off. */
   private async mark(
     songs: MediaListSong[],
     state: PlaylistSongState,
@@ -801,7 +825,7 @@ class Playlists {
   ): Promise<void> {
     if (!songs.length) return;
     await getRepository(MediaListSong).update(
-      { id: In(songs.map((s) => s.id)) },
+      { id: In(songs.map((s) => s.id)), state: Not('removed') },
       { state, problem, ...(requestId ? { requestId } : {}) }
     );
   }
@@ -897,11 +921,10 @@ class Playlists {
         const by = covered?.get(song.recordingMbid as string);
         if (by?.by === 'album') {
           // Its page follows that album: on its way until it's here.
-          await getRepository(MediaListSong).update(song.id, {
-            state: 'here',
-            problem: null,
-            albumMbid: by.albumMbid,
-          });
+          await getRepository(MediaListSong).update(
+            { id: song.id, state: Not('removed') },
+            { state: 'here', problem: null, albumMbid: by.albumMbid }
+          );
         } else {
           here.push(song);
         }

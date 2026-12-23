@@ -4,24 +4,31 @@ import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import StatusBadgeMini from '@app/components/Common/StatusBadgeMini';
 import Tooltip from '@app/components/Common/Tooltip';
-import { DeletingSoonMarker, KeepButton } from '@app/components/DeletingSoon';
+import {
+  DeletingSoonDays,
+  DeletingSoonMarker,
+  KeepButton,
+} from '@app/components/DeletingSoon';
 import RequestModal from '@app/components/RequestModal';
 import CardShell, { useCardDetail } from '@app/components/TitleCard/CardShell';
 import ErrorCard from '@app/components/TitleCard/ErrorCard';
 import Placeholder from '@app/components/TitleCard/Placeholder';
-import useMediaMarkers, { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
+import useMediaMarkers from '@app/hooks/useMediaMarkers';
 import useSettings from '@app/hooks/useSettings';
-import { announceTitleChanged } from '@app/hooks/useTitleChanged';
+import useTitleRequested from '@app/hooks/useTitleRequested';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { WATCHLIST_URL } from '@app/utils/homeRows';
 import {
+  cardPoster,
   preloadPicture,
   titleBackdrop,
   titlePoster,
   tmdbImageSrc,
 } from '@app/utils/imageSources';
+import { noteTitle } from '@app/utils/knownTitle';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { cardRequestable } from '@app/utils/outsideLibraries';
 import { withProperties } from '@app/utils/typeHelpers';
@@ -65,6 +72,11 @@ interface TitleCardProps {
   isAddedToWatchlist?: number | boolean;
   /** Replaces the request button with custom controls in the same slot. */
   actionSlot?: React.ReactNode;
+  /**
+   * About to be deleted: the days left and Keep are in view without opening
+   * the card's details.
+   */
+  deletingSoon?: boolean;
   /** Shows the compact add-to-list control beside the main action. */
   showListButton?: boolean;
   mutateParent?: () => void;
@@ -92,6 +104,7 @@ const TitleCard = ({
   mediaType,
   isAddedToWatchlist = false,
   actionSlot,
+  deletingSoon = false,
   showListButton = true,
   inProgress = false,
   canExpand = false,
@@ -99,6 +112,7 @@ const TitleCard = ({
 }: TitleCardProps) => {
   const intl = useIntl();
   const { mutate: globalMutate } = useSWRConfig();
+  const titleRequested = useTitleRequested();
   const { isOnList, isNotified } = useMediaMarkers();
   const onList = mediaType !== 'person' && isOnList(id, mediaType);
   const notified = mediaType !== 'person' && isNotified(id, mediaType);
@@ -117,6 +131,12 @@ const TitleCard = ({
 
   // Preload the page's header images alongside the navigation.
   const preloadPage = () => {
+    noteTitle(`${mediaType}/${id}`, {
+      title,
+      year: year?.slice(0, 4),
+      posterPath: image,
+      backdropPath: backdrop,
+    });
     if (backdrop) {
       preloadPicture(
         tmdbImageSrc(titleBackdrop(backdrop), currentSettings.cacheImages)
@@ -141,24 +161,9 @@ const TitleCard = ({
     (newStatus: MediaStatus) => {
       setCurrentStatus(newStatus);
       setShowRequestModal(false);
-
-      // The status prop comes from these responses and the effect above syncs
-      // it, so without a refresh the next render resets the card to
-      // unrequested.
-      globalMutate(
-        (key: unknown) =>
-          typeof key === 'string' &&
-          (key.startsWith('/api/v1/discover') ||
-            key.startsWith('/api/v1/search') ||
-            key.startsWith('/api/v1/media'))
-      );
-      globalMutate(MARKERS_KEY);
-      // Paged rows aren't covered by the refresh above.
-      if (mediaType === 'movie' || mediaType === 'tv') {
-        announceTitleChanged({ tmdbId: id, mediaType });
-      }
+      titleRequested(id, mediaType);
     },
-    [globalMutate, id, mediaType]
+    [titleRequested, id, mediaType]
   );
 
   const requestUpdating = useCallback(
@@ -179,7 +184,8 @@ const TitleCard = ({
         mediaType,
         title,
       });
-      globalMutate('/api/v1/discover/watchlist');
+      setToggleWatchlist(false);
+      globalMutate(WATCHLIST_URL);
       if (response.data) {
         addToast(
           <span>
@@ -198,7 +204,6 @@ const TitleCard = ({
       });
     } finally {
       setIsUpdating(false);
-      setToggleWatchlist((prevState) => !prevState);
     }
   };
 
@@ -208,6 +213,7 @@ const TitleCard = ({
       const response = await axios.delete<Watchlist>(
         `/api/v1/watchlist/${id}?mediaType=${mediaType}`
       );
+      setToggleWatchlist(true);
 
       if (response.status === 204) {
         addToast(
@@ -227,11 +233,10 @@ const TitleCard = ({
       });
     } finally {
       setIsUpdating(false);
-      globalMutate('/api/v1/discover/watchlist');
+      globalMutate(WATCHLIST_URL);
       if (mutateParent) {
         mutateParent();
       }
-      setToggleWatchlist((prevState) => !prevState);
     }
   };
 
@@ -300,54 +305,31 @@ const TitleCard = ({
 
     if (topNode) {
       try {
-        if (mediaType === 'collection') {
-          const res = await axios.delete(`/api/v1/blocklist/collection/${id}`);
+        const res = await axios.delete(
+          mediaType === 'collection'
+            ? `/api/v1/blocklist/collection/${id}`
+            : `/api/v1/blocklist/${id}?mediaType=${mediaType}`
+        );
 
-          if (res.status === 204) {
-            addToast(
-              <span>
-                {intl.formatMessage(globalMessages.removeFromBlocklistSuccess, {
-                  title,
-                  strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
-                })}
-              </span>,
-              { appearance: 'success', autoDismiss: true }
-            );
-            setCurrentStatus(MediaStatus.UNKNOWN);
-            if (mutateParent) {
-              mutateParent();
-            }
-          } else {
-            addToast(intl.formatMessage(globalMessages.blocklistError), {
-              appearance: 'error',
-              autoDismiss: true,
-            });
+        if (res.status === 204) {
+          addToast(
+            <span>
+              {intl.formatMessage(globalMessages.removeFromBlocklistSuccess, {
+                title,
+                strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
+              })}
+            </span>,
+            { appearance: 'success', autoDismiss: true }
+          );
+          setCurrentStatus(MediaStatus.UNKNOWN);
+          if (mutateParent) {
+            mutateParent();
           }
         } else {
-          const res = await axios.delete(
-            `/api/v1/blocklist/${id}?mediaType=${mediaType}`
-          );
-
-          if (res.status === 204) {
-            addToast(
-              <span>
-                {intl.formatMessage(globalMessages.removeFromBlocklistSuccess, {
-                  title,
-                  strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
-                })}
-              </span>,
-              { appearance: 'success', autoDismiss: true }
-            );
-            setCurrentStatus(MediaStatus.UNKNOWN);
-            if (mutateParent) {
-              mutateParent();
-            }
-          } else {
-            addToast(intl.formatMessage(globalMessages.blocklistError), {
-              appearance: 'error',
-              autoDismiss: true,
-            });
-          }
+          addToast(intl.formatMessage(globalMessages.blocklistError), {
+            appearance: 'error',
+            autoDismiss: true,
+          });
         }
       } catch {
         addToast(intl.formatMessage(globalMessages.blocklistError), {
@@ -428,7 +410,7 @@ const TitleCard = ({
           alt=""
           src={
             image
-              ? `https://image.tmdb.org/t/p/w300_and_h450_face${image}`
+              ? cardPoster(image)
               : `/images/seerr_poster_not_found_logo_top.png`
           }
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -459,9 +441,11 @@ const TitleCard = ({
               <BellAlertIcon className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" />
             </span>
           )}
-          {mediaType !== 'person' && mediaType !== 'collection' && (
-            <DeletingSoonMarker tmdbId={id} mediaType={mediaType} />
-          )}
+          {!deletingSoon &&
+            mediaType !== 'person' &&
+            mediaType !== 'collection' && (
+              <DeletingSoonMarker tmdbId={id} mediaType={mediaType} />
+            )}
           {currentStatus && currentStatus !== MediaStatus.UNKNOWN && (
             <StatusBadgeMini
               status={currentStatus}
@@ -547,6 +531,14 @@ const TitleCard = ({
       }
       onOpen={preloadPage}
       overline={year}
+      tag={
+        deletingSoon && <DeletingSoonDays tmdbId={id} mediaType={mediaType} />
+      }
+      pinned={
+        deletingSoon && (
+          <KeepButton tmdbId={id} mediaType={mediaType} title={title} compact />
+        )
+      }
       title={title}
       titleTestId="title-card-title"
       summary={summary}

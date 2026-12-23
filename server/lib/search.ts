@@ -1,5 +1,6 @@
 import TheMovieDb from '@server/api/themoviedb';
 import type {
+  TmdbExternalIdResponse,
   TmdbMovieDetails,
   TmdbMovieResult,
   TmdbPersonDetails,
@@ -90,41 +91,42 @@ searchProviders.push({
   },
 });
 
+/** What TMDB has for an IMDb or TVDB id, as a page of search results. */
+const externalIdPage = (
+  found: TmdbExternalIdResponse
+): TmdbSearchMultiResponse => {
+  // Searching by external id doesn't return media_type.
+  const results: (TmdbMovieResult | TmdbTvResult | TmdbPersonResult)[] = [
+    ...found.movie_results.map((movie) => ({
+      ...movie,
+      media_type: 'movie' as const,
+    })),
+    ...found.tv_results.map((tv) => ({ ...tv, media_type: 'tv' as const })),
+    ...found.person_results.map((person) => ({
+      ...person,
+      media_type: 'person' as const,
+    })),
+  ];
+  return {
+    page: 1,
+    total_pages: 1,
+    total_results: results.length,
+    results,
+  };
+};
+
 searchProviders.push({
   pattern: new RegExp(/(?<=imdb:)(tt|nm)\d+/),
   search: async ({ id, language }) => {
     const tmdb = new TheMovieDb();
 
-    const responses = await tmdb.getByExternalId({
-      externalId: id,
-      type: 'imdb',
-      language,
-    });
-
-    const results: (TmdbMovieResult | TmdbTvResult | TmdbPersonResult)[] = [];
-
-    // Searching by external id doesn't return media_type.
-    results.push(
-      ...(responses.movie_results.map((movie) => ({
-        ...movie,
-        media_type: 'movie',
-      })) as TmdbMovieResult[]),
-      ...(responses.tv_results.map((tv) => ({
-        ...tv,
-        media_type: 'tv',
-      })) as TmdbTvResult[]),
-      ...(responses.person_results.map((person) => ({
-        ...person,
-        media_type: 'person',
-      })) as TmdbPersonResult[])
+    return externalIdPage(
+      await tmdb.getByExternalId({
+        externalId: id,
+        type: 'imdb',
+        language,
+      })
     );
-
-    return {
-      page: 1,
-      total_pages: 1,
-      total_results: results.length,
-      results,
-    };
   },
 });
 
@@ -133,36 +135,13 @@ searchProviders.push({
   search: async ({ id, language }) => {
     const tmdb = new TheMovieDb();
 
-    const responses = await tmdb.getByExternalId({
-      externalId: parseInt(id),
-      type: 'tvdb',
-      language,
-    });
-
-    const results: (TmdbMovieResult | TmdbTvResult | TmdbPersonResult)[] = [];
-
-    // Searching by external id doesn't return media_type.
-    results.push(
-      ...(responses.movie_results.map((movie) => ({
-        ...movie,
-        media_type: 'movie',
-      })) as TmdbMovieResult[]),
-      ...(responses.tv_results.map((tv) => ({
-        ...tv,
-        media_type: 'tv',
-      })) as TmdbTvResult[]),
-      ...(responses.person_results.map((person) => ({
-        ...person,
-        media_type: 'person',
-      })) as TmdbPersonResult[])
+    return externalIdPage(
+      await tmdb.getByExternalId({
+        externalId: parseInt(id),
+        type: 'tvdb',
+        language,
+      })
     );
-
-    return {
-      page: 1,
-      total_pages: 1,
-      total_results: results.length,
-      results,
-    };
   },
 });
 

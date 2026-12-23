@@ -63,8 +63,3 @@ export const arrIndexerOrigins = (): Promise<ReadonlySet<string>> => {
   }
   return kept.origins;
 };
-
-/** Forgets the indexers read, so the next fetch reads them again. */
-export const forgetArrIndexerOrigins = (): void => {
-  kept = undefined;
-};

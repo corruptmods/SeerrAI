@@ -2,9 +2,13 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import SaveBar from '@app/components/Common/SaveBar';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
-import SettingsBadge from '@app/components/Settings/SettingsBadge';
+import {
+  SettingsGroup,
+  SettingsMore,
+} from '@app/components/Common/SettingsCards';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon, BeakerIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
@@ -44,6 +48,9 @@ const messages = defineMessages('components.Settings.Notifications', {
   allowselfsigned: 'Allow Self-Signed Certificates',
   senderName: 'Sender Name',
   validationEmail: 'You must provide a valid email address',
+  pgp: 'Signed and encrypted email',
+  pgpOff: 'Off. Add a PGP key to use it.',
+  pgpOn: 'On, with a PGP key',
   pgpPrivateKey: 'PGP Private Key',
   pgpPrivateKeyTip:
     'Sign encrypted email messages using <OpenPgpLink>OpenPGP</OpenPgpLink>',
@@ -129,8 +136,8 @@ const NotificationsEmail = () => {
     [['pgpPrivateKey', 'pgpPassword']]
   );
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
+  if (!data) {
+    return error ? <ErrorPage statusCode={500} /> : <LoadingSpinner />;
   }
 
   return (
@@ -256,7 +263,6 @@ const NotificationsEmail = () => {
             <div className="form-row">
               <label htmlFor="enabled" className="checkbox-label">
                 {intl.formatMessage(messages.agentenabled)}
-                <span className="label-required">*</span>
               </label>
               <div className="form-input-area">
                 <Field type="checkbox" id="enabled" name="enabled" />
@@ -452,73 +458,81 @@ const NotificationsEmail = () => {
                 </div>
               </div>
             </div>
-            <div className="form-row">
-              <label htmlFor="pgpPrivateKey" className="text-label">
-                <span className="mr-2">
-                  {intl.formatMessage(messages.pgpPrivateKey)}
-                </span>
-                <SettingsBadge badgeType="advanced" />
-                <span className="label-tip">
-                  {intl.formatMessage(messages.pgpPrivateKeyTip, {
-                    OpenPgpLink: OpenPgpLink,
-                  })}
-                </span>
-              </label>
-              <div className="form-input-area">
-                <div className="form-input-field">
-                  <SensitiveInput
-                    as="field"
-                    id="pgpPrivateKey"
-                    name="pgpPrivateKey"
-                    type="textarea"
-                    rows="10"
-                    className="font-mono text-xs"
-                    autoComplete="off"
-                    data-form-type="other"
-                    data-1pignore="true"
-                    data-lpignore="true"
-                    data-bwignore="true"
-                  />
+            <SettingsGroup>
+              <SettingsMore
+                title={intl.formatMessage(messages.pgp)}
+                description={intl.formatMessage(
+                  values.pgpPrivateKey ? messages.pgpOn : messages.pgpOff
+                )}
+                invalid={!!(errors.pgpPrivateKey || errors.pgpPassword)}
+              >
+                <div className="form-row">
+                  <label htmlFor="pgpPrivateKey" className="text-label">
+                    <span className="mr-2">
+                      {intl.formatMessage(messages.pgpPrivateKey)}
+                    </span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.pgpPrivateKeyTip, {
+                        OpenPgpLink: OpenPgpLink,
+                      })}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <SensitiveInput
+                        as="field"
+                        id="pgpPrivateKey"
+                        name="pgpPrivateKey"
+                        type="textarea"
+                        rows="10"
+                        className="font-mono text-xs"
+                        autoComplete="off"
+                        data-form-type="other"
+                        data-1pignore="true"
+                        data-lpignore="true"
+                        data-bwignore="true"
+                      />
+                    </div>
+                    {errors.pgpPrivateKey &&
+                      touched.pgpPrivateKey &&
+                      typeof errors.pgpPrivateKey === 'string' && (
+                        <div className="error">{errors.pgpPrivateKey}</div>
+                      )}
+                  </div>
                 </div>
-                {errors.pgpPrivateKey &&
-                  touched.pgpPrivateKey &&
-                  typeof errors.pgpPrivateKey === 'string' && (
-                    <div className="error">{errors.pgpPrivateKey}</div>
-                  )}
-              </div>
-            </div>
-            <div className="form-row">
-              <label htmlFor="pgpPassword" className="text-label">
-                <span className="mr-2">
-                  {intl.formatMessage(messages.pgpPassword)}
-                </span>
-                <SettingsBadge badgeType="advanced" />
-                <span className="label-tip">
-                  {intl.formatMessage(messages.pgpPasswordTip, {
-                    OpenPgpLink: OpenPgpLink,
-                  })}
-                </span>
-              </label>
-              <div className="form-input-area">
-                <div className="form-input-field">
-                  <SensitiveInput
-                    as="field"
-                    id="pgpPassword"
-                    name="pgpPassword"
-                    autoComplete="off"
-                    data-form-type="other"
-                    data-1pignore="true"
-                    data-lpignore="true"
-                    data-bwignore="true"
-                  />
+                <div className="form-row">
+                  <label htmlFor="pgpPassword" className="text-label">
+                    <span className="mr-2">
+                      {intl.formatMessage(messages.pgpPassword)}
+                    </span>
+                    <span className="label-tip">
+                      {intl.formatMessage(messages.pgpPasswordTip, {
+                        OpenPgpLink: OpenPgpLink,
+                      })}
+                    </span>
+                  </label>
+                  <div className="form-input-area">
+                    <div className="form-input-field">
+                      <SensitiveInput
+                        as="field"
+                        id="pgpPassword"
+                        name="pgpPassword"
+                        autoComplete="off"
+                        data-form-type="other"
+                        data-1pignore="true"
+                        data-lpignore="true"
+                        data-bwignore="true"
+                      />
+                    </div>
+                    {errors.pgpPassword &&
+                      touched.pgpPassword &&
+                      typeof errors.pgpPassword === 'string' && (
+                        <div className="error">{errors.pgpPassword}</div>
+                      )}
+                  </div>
                 </div>
-                {errors.pgpPassword &&
-                  touched.pgpPassword &&
-                  typeof errors.pgpPassword === 'string' && (
-                    <div className="error">{errors.pgpPassword}</div>
-                  )}
-              </div>
-            </div>
+              </SettingsMore>
+            </SettingsGroup>
             <SaveBar>
               <div className="flex justify-end">
                 <span className="ml-3 inline-flex rounded-md shadow-xs">

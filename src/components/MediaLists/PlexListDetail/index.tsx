@@ -3,14 +3,12 @@ import Header from '@app/components/Common/Header';
 import { PosterGridSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import type { PlexListPrivacy } from '@app/components/MediaLists/PlexLists';
-import {
-  detailOf,
-  messages as plexMessages,
-} from '@app/components/MediaLists/PlexLists';
+import { messages as plexMessages } from '@app/components/MediaLists/PlexLists';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import useToasts from '@app/hooks/useToasts';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import {
   ArrowTopRightOnSquareIcon,
   DocumentDuplicateIcon,

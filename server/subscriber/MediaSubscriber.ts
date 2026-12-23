@@ -7,12 +7,14 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
 import SeasonRequest from '@server/entity/SeasonRequest';
+import { homeTitlesChanged } from '@server/lib/homeTitlesChanged';
 import { MediaEventType, recordMediaEvent } from '@server/lib/mediaHistory';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
 import type {
   EntityManager,
   EntitySubscriberInterface,
+  InsertEvent,
   UpdateEvent,
 } from 'typeorm';
 import { EventSubscriber, In } from 'typeorm';
@@ -150,9 +152,22 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
     event.databaseEntity.seasons = seasons;
   }
 
+  public afterInsert(event: InsertEvent<Media>): void {
+    if (
+      event.entity?.status === MediaStatus.AVAILABLE ||
+      event.entity?.status === MediaStatus.PARTIALLY_AVAILABLE
+    ) {
+      homeTitlesChanged();
+    }
+  }
+
   public async afterUpdate(event: UpdateEvent<Media>): Promise<void> {
     if (!event.entity || !event.databaseEntity) {
       return;
+    }
+
+    if (event.entity.status !== event.databaseEntity.status) {
+      homeTitlesChanged();
     }
 
     // Record status changes in the title's history: processing, available, or

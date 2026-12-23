@@ -4,11 +4,12 @@
 
 ## Your own home page
 
-Press the pencil button at the bottom right of Discover.
+Press **Customize this page** at the bottom of Discover.
 
-- **Rows**: each row has **Show on my home page**. Your choice is yours alone; **Show All Rows** undoes it.
-- **Admins** get **Customize Discover** to arrange the page for everyone: order, rows on or off, new rows. There, a row's switch is **Shown to everyone**, and the eye hides it for you only. Resetting to default clears what everyone hid.
-- **Your networks**: in the **Networks** row, add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
+- **Big trending title**: the large picture at the top, taking turns between five trending titles, six seconds each; the long dot in the corner fills up until the next one. Swipe it, or tap a dot, for another; it waits while the mouse is over it, and stays put if your device is set to reduce motion. Switch it off if you'd rather start with the rows.
+- **Rows**: each has a switch. Your choice is yours alone; **Show All Rows** undoes it.
+- **Admins** also arrange the page for everyone: drag rows or use their arrows, add rows of your own under **Add a row**, and choose **Hide from everyone** in a row's **⋯**. The switch still changes only your own page, except that switching on a row hidden from everyone shows it to everyone. Resetting to default clears what everyone hid.
+- **Your networks**: press **Choose** in the **Networks** row to add networks by TMDB id, reorder or remove them (up to 50), or go back to the usual list.
 
 Save keeps it all; leaving drops it.
 
@@ -45,7 +46,7 @@ The chosen services are listed under **Only on** and **Not on** with a button to
 
 **Select all** shows what's on any service listed for the region (up to 100), leaving the ones you marked **Not on** as they are; pick the few you don't want to change them. **Deselect all** clears every choice.
 
-Admins' custom streaming service rows on Discover (Customize Discover → **Create Custom Slider**) can leave services out, and select or deselect all, the same way.
+Admins' custom streaming service rows on Discover (Customize this page → **Add a row**) can leave services out, and select or deselect all, the same way.
 
 ## Coming back where you were
 
@@ -126,8 +127,11 @@ On a list with two or more titles: **Movie Roulette**, **Show Roulette** or **Su
 
 ## Title pages
 
+- **The buttons:** Play, Request, **Get New Seasons** and **Add to List** are in view. The **⋯** beside them holds the rest: the watchlist (for accounts without Plex), Catch Me Up, Report an Issue, Backfill, the Manage panel and the blocklist, each only for those who may use it. A red dot on it means the title has an open issue.
+- **Seasons** show how much of each is in the library without opening it, such as **12 of 24** or **5 missing** (episodes still to air don't count as missing), and whether it's downloading, requested or waiting for approval. One that isn't there or requested has its own **Request** button. Open a season for its episodes.
+- **The side panel** starts with what is looked up most; **Show more details** has the rest, such as the original title and the countries.
 - **Trailers play in the page:** **Watch Trailer** opens the trailer in a player over the page (YouTube's privacy-enhanced player, which stores nothing until it plays). Esc or a click outside closes it and stops it; **Open on YouTube** is there too, and opening the button in a new tab still goes to YouTube. With a self-hosted YouTube set in Settings → General, the trailer opens there as before.
-- **Also Known As:** the other names a movie or series goes by on TMDB, with each one's country flags; the first three, then **Show More**.
+- **Also Known As:** the other names a movie or series goes by on TMDB, with each one's country flags; the first three, then **Show More**. Under **Show more details**.
 
 ## Release calendar
 

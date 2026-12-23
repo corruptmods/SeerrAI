@@ -8,17 +8,16 @@ import { useIntl } from 'react-intl';
 const messages = defineMessages(
   'components.Settings.SettingsBackfill.DownloadCheck',
   {
-    title: 'Download Check',
-    description:
-      'Checks what Sonarr and Radarr download, before it starts and when an import gets stuck. It rejects fakes and wrong titles, imports files that are the right title under another name, and leaves anything else for you. It works without the rest of Backfill.',
+    checkDownloads: 'Check downloads for fakes',
     off: 'Off',
-    offTip: 'Nothing is checked.',
+    offNote: 'Off: nothing is checked',
     report: 'Report only',
-    reportTip:
-      'Lists what it would do on the <link>Backfill page</link>, and changes nothing.',
+    reportNote:
+      'Report only: lists fakes and wrong titles on the <link>Backfill page</link>, nothing is changed',
     on: 'On',
-    onTip: 'Acts on what it finds.',
-    torrentFiles:
+    onNote:
+      'On: rejects fakes and wrong titles, and imports the right title under another name. Anything else is left for you',
+    torrentClientNote:
       'Torrent files are checked too once your torrent client is added in Settings → Services.',
     saved: 'Download Check is {mode}.',
     failed: 'That could not be saved.',
@@ -30,10 +29,16 @@ export type DownloadCheckMode = 'off' | 'report' | 'on';
 const MODES: DownloadCheckMode[] = ['off', 'report', 'on'];
 
 /**
- * Download Check's switch, saved on change apart from the form above: it needs
- * nothing else from Backfill.
+ * Download Check's row, saved on change apart from the form around it: it works
+ * without the rest of Backfill.
  */
-const DownloadCheck = ({ initial }: { initial: DownloadCheckMode }) => {
+const DownloadCheck = ({
+  initial,
+  hasTorrentClient,
+}: {
+  initial: DownloadCheckMode;
+  hasTorrentClient: boolean;
+}) => {
   const intl = useIntl();
   const { addToast } = useToasts();
   const [mode, setMode] = useState<DownloadCheckMode>(initial);
@@ -66,9 +71,9 @@ const DownloadCheck = ({ initial }: { initial: DownloadCheckMode }) => {
     }
   };
 
-  const tips: Record<DownloadCheckMode, React.ReactNode> = {
-    off: intl.formatMessage(messages.offTip),
-    report: intl.formatMessage(messages.reportTip, {
+  const notes: Record<DownloadCheckMode, React.ReactNode> = {
+    off: intl.formatMessage(messages.offNote),
+    report: intl.formatMessage(messages.reportNote, {
       link: (text: React.ReactNode) => (
         <Link
           key="link"
@@ -79,46 +84,43 @@ const DownloadCheck = ({ initial }: { initial: DownloadCheckMode }) => {
         </Link>
       ),
     }),
-    on: intl.formatMessage(messages.onTip),
+    on: intl.formatMessage(messages.onNote),
   };
 
   return (
-    <section aria-labelledby="download-check" className="mt-10">
-      <h3 id="download-check" className="heading">
-        {intl.formatMessage(messages.title)}
-      </h3>
-      <p className="description">{intl.formatMessage(messages.description)}</p>
-      <div className="section">
-        <div
-          className="space-y-3"
-          role="radiogroup"
-          aria-labelledby="download-check"
+    <div className="form-row" id="download-check">
+      <div className="text-label">
+        <label
+          htmlFor="download-check-mode"
+          className="mb-0! font-medium! text-gray-100!"
         >
-          <div className="space-y-3">
-            {MODES.map((m) => (
-              <label key={m} className="flex items-start gap-2">
-                <input
-                  type="radio"
-                  name="download-check-mode"
-                  checked={mode === m}
-                  disabled={busy}
-                  onChange={() => void change(m)}
-                />
-                <span className="font-medium text-strong">
-                  {intl.formatMessage(messages[m])}
-                  <span className="block text-sm font-normal text-gray-400">
-                    {tips[m]}
-                  </span>
-                </span>
-              </label>
-            ))}
-            <p className="pt-1 text-sm text-gray-500">
-              {intl.formatMessage(messages.torrentFiles)}
-            </p>
-          </div>
-        </div>
+          {intl.formatMessage(messages.checkDownloads)}
+        </label>
+        <span id="download-check-note" className="label-tip">
+          {notes[mode]}
+          {mode !== 'off' && !hasTorrentClient && (
+            <span className="block">
+              {intl.formatMessage(messages.torrentClientNote)}
+            </span>
+          )}
+        </span>
       </div>
-    </section>
+      <div className="form-input-area">
+        <select
+          id="download-check-mode"
+          value={mode}
+          disabled={busy}
+          aria-describedby="download-check-note"
+          onChange={(e) => void change(e.target.value as DownloadCheckMode)}
+        >
+          {MODES.map((m) => (
+            <option key={m} value={m}>
+              {intl.formatMessage(messages[m])}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
   );
 };
 

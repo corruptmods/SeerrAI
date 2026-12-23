@@ -19,7 +19,7 @@ With one server, nothing changes.
 | Sign in | Plex button | Name and password, or Quick Connect | Name and password | Name and password (directory accounts too), or a code approved in Silo |
 | Link accounts | Yes | Yes | Yes | Yes, and choose your household profile |
 | Import users | Yes, and automatically | Yes | Yes | Yes |
-| Remove Users Who Lose Access | Yes | Yes | Yes | Yes |
+| Remove people who lose access | Yes | Yes | Yes | Yes |
 | Delete a user from the server too | Ends the Plex share | Switches the account off | Switches the account off | Switches the account off (needs the admin:users scope) |
 | Watch history: Suggested for You, Who Watched, Pick for the Room, Catch Me Up, "up next" | Through Tautulli | From the server | From the server | From Seerr AI's copy of Silo's history |
 | What you're playing, for Siri's "Fix this show" | Yes | Yes | Yes | Yes |
@@ -88,18 +88,18 @@ Someone with Plex linked keeps their watchlist on Plex; everyone else keeps one 
 
 ### Connecting a server
 
-1. **Settings → Media Servers**. Each server has a card.
+1. **Settings → Media Servers**. Connected servers are listed first, with whether each answers; the others are under **Available to connect**.
 2. Press **Connect** on the one to add.
    - **Plex**: only the owner (the first account) can, because Seerr AI reaches Plex through the owner's Plex account. Sign in with the Plex account that owns the server, then pick the server or **Enter the address by hand**. A Plex account already someone else's here is refused.
    - **Jellyfin or Emby**: enter the address, then **Connect with** an administrator's sign-in (Seerr AI makes its own API key) or an API key and the **Administrator** to read libraries as. Tick **This is my account** to link it to yours. **External URL** is the address people use, for Play links.
    - **Silo**: see [Connecting Silo](#connecting-silo).
 3. The window lists the server's libraries: **Films and Series**, and **Music** while music is on. Switch on the ones to scan, then **Done**.
 
-Libraries are scanned straight away, then on the usual schedule; no restart. **Edit** on a card opens the server's settings: libraries (**Sync Libraries** lists them again), its address, and for Jellyfin, Emby and Silo the **External URL** people use (often not the internal one) and the **Forgot Password URL** their sign-in links to. For Plex, the button beside the server list fetches your servers from plex.tv. Each server's scans are listed in **Settings → Jobs & Cache**.
+Libraries are scanned straight away, then on the usual schedule; no restart. Pressing a server opens its settings: libraries (**Sync Libraries** lists them again), its address, and for Jellyfin, Emby and Silo the **External URL** people use (often not the internal one) and the **Forgot Password URL** their sign-in links to. For Plex, the button beside the server list fetches your servers from plex.tv. Each server's scans are listed in **Settings → Jobs & Cache**.
 
-Each card shows the server's name, libraries on, last scan, **Primary** on the primary one, and **Allow sign-in with …**. A Silo card also says which features its key can't offer.
+Each row shows the server's name, libraries on, last scan and **Primary** on the primary one. Its ⋯ menu has **Make Primary** and **Remove**. A Silo card also says which features its key can't offer.
 
-With Plex connected, the Plex extras work whatever the primary server is: Tautulli (Settings → Services), **Auto-Import Plex Users** (Settings → Users) and Plex watchlists.
+With Plex connected, the Plex extras work whatever the primary server is: Tautulli (Settings → Services), **Add Plex users** (Settings → Users) and Plex watchlists.
 
 ### Connecting Silo
 
@@ -121,7 +121,7 @@ Seerr AI lists Silo's film, series and mixed libraries (a mixed one counts for b
 
 **Silo's API version.** Seerr AI supports Silo's API v2. If Silo reports another version, Seerr AI stops reading Silo (scans, history) and says so on Health, while the other servers carry on.
 
-**A different Silo at the same address** (a rebuilt server) is asked about first: Seerr AI says what connecting it removes (every link to a Silo account, Seerr AI's copy of the old Silo's watch history, and the old Silo's title ids) and goes ahead only when you press **Connect Anyway** (**Save Anyway** under Settings → Silo). The question also says how many people sign in only with Silo. Those whose account here came from Silo, who have no password and no other way to sign in (another server or single sign-on), and whose permissions are no more than new users get (Settings → Users → Default Permissions), are linked again if they sign in with the new Silo under the same username within 30 days of the reset (or are picked up by **Import Silo Users** in that time). Names are matched as Silo matches them, ignoring case. That is never done for the owner, an administrator, someone who manages users or has any permission beyond the default ones, or anyone with a password or another way in (they sign in that way and link Silo under Linked Accounts). After 30 days nobody is linked back by name. Anyone left with no way to sign in is counted in the question, and can sign in once given a password. Everyone else links Silo again under Linked Accounts. Your own session stays, and if you connected by signing in to the new Silo, your account is linked to it. It's refused when the owner can sign in only with the old Silo (no password, and no other connected server or single sign-on that signs them in): set a password for the owner first. (Connecting Silo by signing in as the new Silo's administrator, when Silo isn't connected, also works for the owner, who is then linked to it.) While Seerr AI forgets the old Silo, nobody signs in, links or is imported through Silo and nothing is read from it: checks on whether someone may still sign in, library sharing, profiles and pictures wait, and anything that was already asking the old Silo when the new one was connected drops its answer (a scan stops, and a Match Check run keeps none of its Silo findings). If Seerr AI stops part-way, or a scan doesn't stop in time, it finishes at the next start or shortly after, without unlinking again anyone it already handled.
+**A different Silo at the same address** (a rebuilt server) is asked about first: Seerr AI says what connecting it removes (every link to a Silo account, Seerr AI's copy of the old Silo's watch history, and the old Silo's title ids) and goes ahead only when you press **Connect Anyway** (**Save Anyway** under Settings → Silo). The question also says how many people sign in only with Silo. Those whose account here came from Silo, who have no password and no other way to sign in (another server or single sign-on), and whose permissions are no more than new users get (Settings → Users → New people start as), are linked again if they sign in with the new Silo under the same username within 30 days of the reset (or are picked up by **Import Silo Users** in that time). Names are matched as Silo matches them, ignoring case. That is never done for the owner, an administrator, someone who manages users or has any permission beyond the default ones, or anyone with a password or another way in (they sign in that way and link Silo under Linked Accounts). After 30 days nobody is linked back by name. Anyone left with no way to sign in is counted in the question, and can sign in once given a password. Everyone else links Silo again under Linked Accounts. Your own session stays, and if you connected by signing in to the new Silo, your account is linked to it. It's refused when the owner can sign in only with the old Silo (no password, and no other connected server or single sign-on that signs them in): set a password for the owner first. (Connecting Silo by signing in as the new Silo's administrator, when Silo isn't connected, also works for the owner, who is then linked to it.) While Seerr AI forgets the old Silo, nobody signs in, links or is imported through Silo and nothing is read from it: checks on whether someone may still sign in, library sharing, profiles and pictures wait, and anything that was already asking the old Silo when the new one was connected drops its answer (a scan stops, and a Match Check run keeps none of its Silo findings). If Seerr AI stops part-way, or a scan doesn't stop in time, it finishes at the next start or shortly after, without unlinking again anyone it already handled.
 
 **Silo with no record of the one before.** If Seerr AI's settings were lost but its database kept, it can't tell whether the Silo you connect is the one people were linked to. When anyone still has a Silo link, connecting Silo is treated as connecting a different Silo: you're asked first, as above. Setting up Seerr AI again with Silo does the same without asking, and keeps the owner who signs in linked to the new Silo's administrator account. Until it's connected again, sign-ins and links from the new Silo are refused and Health says a different Silo answers.
 
@@ -133,11 +133,11 @@ The server chosen at setup is primary; **Make Primary** changes it. The primary 
 
 ### Sign-in switches
 
-Each card has **Allow sign-in with …**. The media server sign-in switch in **Settings → Users** turns them all on or off together. Turning off the last way anyone can sign in is refused.
+**Signing in** has **Allow sign-in with …** for each server. The media server sign-in switch in **Settings → Users** turns them all on or off together. Turning off the last way anyone can sign in is refused.
 
-**Settings → Users** has an **Import Users** button for each server. It also refreshes people imported before. People whose email or name another account already has are left out, and the import says who; they can link the server from their profile. **Import Silo Users** lists Silo's switched-on accounts not yet imported.
+**Settings → Users** has an **Import users** row for each server. It also refreshes people imported before. People whose email or name another account already has are left out, and the import says who; they can link the server from their profile. **Import Silo Users** lists Silo's switched-on accounts not yet imported.
 
-A Silo account that is deleted or switched off no longer signs anyone in, and with **Remove Users Who Lose Access** on, such users are removed after two checks in a row, as on the other servers.
+A Silo account that is deleted or switched off no longer signs anyone in, and with **Remove people who lose access** on, such users are removed after two checks in a row, as on the other servers.
 
 ### Unlinking (owner)
 
@@ -167,7 +167,7 @@ Plex sharing goes through the owner's Plex account, so it needs the owner's Plex
 - Title pages, cards, episode lists, lists, the Requests page and the AI show such a title as **Not in your libraries**, not as available, with no quality badges, and offer no **Request**: the file is already there, so a request would bring them nothing. To let them watch it, share the library with them.
 - **Play** links go only to libraries they can open. A title in two libraries links the copy in theirs.
 - With several servers, a title counts as theirs if any server lets them play it.
-- Requests themselves work as before, except that adding a title to a list doesn't request it once they're over their limit, even with **Send Requests Over the Limit to Admins** on.
+- Requests themselves work as before, except that adding a title to a list doesn't request it once they're over their limit, even with **Over the limit** on.
 
 Which library holds a title comes from the library scans, so after turning it on run a **full scan** of each server once (Settings → Jobs & Cache). Until a title has been scanned it shows as before. The nightly **Database Maintenance** job forgets libraries a server no longer lists and servers no longer connected; a library turned off here keeps what it held, so its titles stay hidden from people who can't open it. People's libraries are read from plex.tv, Jellyfin, Emby or Silo and kept for 10 minutes (**Library Access** in Jobs & Cache; changes made from Seerr AI apply at once). If a server can't be read, that person sees everything as before until it can, and the log says so.
 

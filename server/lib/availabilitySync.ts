@@ -7,7 +7,7 @@ import { getMetadataProvider } from '@server/api/metadata';
 import type { PlexLibraryItem, PlexMetadata } from '@server/api/plexapi';
 import PlexAPI from '@server/api/plexapi';
 import RadarrAPI, { type RadarrMovie } from '@server/api/servarr/radarr';
-import type { SonarrSeason, SonarrSeries } from '@server/api/servarr/sonarr';
+import type { SonarrSeries } from '@server/api/servarr/sonarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 import { SiloIncompatibleError } from '@server/api/silo/compat';
 import type { SiloCatalogItem } from '@server/api/silo/types';
@@ -69,6 +69,20 @@ import { recordSiloInfo, siloClient, siloSettings } from '@server/lib/silo';
 import { SiloAvailability } from '@server/lib/siloAvailability';
 import logger from '@server/logger';
 import { In, MoreThan } from 'typeorm';
+
+/** Reads one server's items for one version of a title. Throws when it can't. */
+interface ItemReader {
+  /**
+   * An item linked to the title: whether it holds this version, now holds
+   * another title, or is gone. Undefined for an answer that says nothing.
+   */
+  linked(itemId: string): Promise<boolean | 'another' | 'gone' | undefined>;
+  /** An item a lookup found; undefined when its version can't be told. */
+  found(itemId: string): Promise<boolean | undefined>;
+  /** Whether a show's item, read before, listed any season. */
+  hasSeasons(itemId: string): boolean;
+  hasSeason(itemIds: string[], season: Season): Promise<boolean>;
+}
 
 /** What one media server said about one version of a title. */
 interface ServerCheck {
@@ -239,11 +253,6 @@ class AvailabilitySync {
     itemId: string;
   }[];
 
-  /** Each series' seasons, with its TVDB id, by server and series id. */
-  private sonarrSeasonsCache: Record<
-    string,
-    { tvdbId: number; seasons: SonarrSeason[] }
-  >;
   private radarrServers: RadarrSettings[];
   private sonarrServers: SonarrSettings[];
   private enable4kMovie: boolean;
@@ -330,7 +339,6 @@ class AvailabilitySync {
     this.libraryAnswers = new Map();
     this.removals = [];
     this.forgotten = [];
-    this.sonarrSeasonsCache = {};
     this.radarrServers = settings.radarr;
     this.sonarrServers = settings.sonarr;
     this.enable4kMovie = this.radarrServers.some((server) => server.is4k);
@@ -626,9 +634,16 @@ class AvailabilitySync {
           seasonsMissing
         );
       } else {
-        if (seasonsGone) {
-          // No season to mark removed; the show's status may still change.
-          await this.seasonUpdater(media, seasons, is4k);
+        if (seasonsGone && media[column] === MediaStatus.AVAILABLE) {
+          // No season to mark removed, but the show may lack one it never
+          // had. Not if a scan changed it since it was read.
+          const fresh = await getRepository(Media).findOne({
+            where: { id: media.id },
+          });
+          if (fresh && this.snapshot(fresh) === this.snapshot(media)) {
+            await this.seasonUpdater(fresh, seasons, is4k);
+            media[column] = fresh[column];
+          }
         }
         if (exists && this.firmlyThere(checks, sonarrCheck)) {
           await this.foundAgain(media, is4k);
@@ -987,8 +1002,8 @@ class AvailabilitySync {
 
   /**
    * Saves the sync's changes to a title. Server ids are left out unless the
-   * sync cleared them (`clearing`): the title was read at page start, and
-   * writing that copy back would restore ids of a server removed since.
+   * sync cleared them (`clearing`): writing back the copy read before would
+   * restore ids of a server removed since.
    */
   private async saveTitle(
     media: Media,
@@ -1024,23 +1039,30 @@ class AvailabilitySync {
       { seasons: { status4k: MediaStatus.PARTIALLY_AVAILABLE } },
     ];
 
-    let mediaPage: Media[];
+    let page: Pick<Media, 'id'>[];
 
     // Page by id, not offset: titles marked deleted leave the set, and an
-    // offset would skip as many others.
+    // offset would skip as many others. Only ids: a condition on seasons
+    // also drops the seasons that don't meet it from the title, and saving
+    // the title would then detach them. Each title is read as it is checked.
     do {
-      mediaPage = await mediaRepository.find({
+      page = await mediaRepository.find({
+        select: { id: true },
         where: whereOptions.map((where) => ({
           ...where,
           mediaType: In(VIDEO_MEDIA_TYPES),
           id: MoreThan(lastId),
         })),
+        loadEagerRelations: false,
         order: { id: 'ASC' },
         take: pageSize,
       });
-      if (mediaPage.length > 0) lastId = mediaPage[mediaPage.length - 1].id;
-      yield* mediaPage;
-    } while (mediaPage.length > 0);
+      for (const { id } of page) {
+        lastId = id;
+        const media = await mediaRepository.findOne({ where: { id } });
+        if (media) yield media;
+      }
+    } while (page.length > 0);
   }
 
   /**
@@ -1148,11 +1170,9 @@ class AvailabilitySync {
     const checks: ServerCheck[] = [];
     for (const server of this.servers) {
       checks.push(
-        server === 'plex'
-          ? await this.mediaExistsInPlex(media, is4k)
-          : server === 'silo'
-            ? await this.mediaExistsInSilo(media, is4k)
-            : await this.mediaExistsInJellyfin(server, media, is4k)
+        server === 'silo'
+          ? await this.mediaExistsInSilo(media, is4k)
+          : await this.mediaExistsOn(server, media, is4k)
       );
     }
     return checks;
@@ -1372,6 +1392,18 @@ class AvailabilitySync {
     }
   }
 
+  /** The Radarr or Sonarr servers of a version, the one it is linked to first. */
+  private arrServers<T extends RadarrSettings | SonarrSettings>(
+    servers: T[],
+    media: Media,
+    is4k: boolean
+  ): T[] {
+    const linked = media[is4k ? 'serviceId4k' : 'serviceId'];
+    return servers
+      .filter((server) => server.is4k === is4k)
+      .sort((a, b) => Number(b.id === linked) - Number(a.id === linked));
+  }
+
   /**
    * Whether a Radarr server of this version has the movie with its file
    * (`exists`), or at all (`listed`). A stored id that is gone is looked up
@@ -1394,9 +1426,8 @@ class AvailabilitySync {
     );
 
     // The movie exists if any Radarr server of this version has it.
-    for (const server of this.radarrServers.filter(
-      (server) => server.is4k === is4k
-    )) {
+    const storedId = is4k ? media.externalServiceId4k : media.externalServiceId;
+    for (const server of this.arrServers(this.radarrServers, media, is4k)) {
       const radarrAPI = new RadarrAPI({
         apiKey: server.apiKey,
         url: RadarrAPI.buildUrl(server, '/api/v3'),
@@ -1405,9 +1436,6 @@ class AvailabilitySync {
       try {
         let radarr: RadarrMovie | undefined;
 
-        const storedId = is4k
-          ? media.externalServiceId4k
-          : media.externalServiceId;
         if (storedId) {
           radarr = await radarrAPI
             .getMovie({ id: storedId })
@@ -1415,7 +1443,7 @@ class AvailabilitySync {
               if (!notFound(e)) {
                 throw e;
               }
-              return this.relinked(media, is4k, () =>
+              return this.relinked(media, is4k, server.id, !listed, () =>
                 radarrAPI.getMovieByTmdbId(media.tmdbId)
               );
             });
@@ -1485,11 +1513,14 @@ class AvailabilitySync {
 
   /**
    * A title whose stored Radarr/Sonarr id is gone, looked up by its own id:
-   * if it was removed and added again, the new id is kept and it is used.
+   * if it was removed and added again, it is used, and linked under its new
+   * id (`link`) unless another server still has it under the stored one.
    */
-  private async relinked<T extends { id?: number }>(
+  private async relinked<T extends { id?: number; titleSlug?: string }>(
     media: Media,
     is4k: boolean,
+    serverId: number,
+    link: boolean,
     lookup: () => Promise<T>
   ): Promise<T | undefined> {
     // Not found is an answer ("Series not found", "Movie not found" or a
@@ -1503,9 +1534,23 @@ class AvailabilitySync {
     if (!found?.id) {
       return undefined;
     }
-    const column = is4k ? 'externalServiceId4k' : 'externalServiceId';
-    media[column] = found.id;
-    await getRepository(Media).update(media.id, { [column]: found.id });
+    if (!link) {
+      return found;
+    }
+    // An id only means something with the server it is on.
+    const linked: Partial<Media> = is4k
+      ? {
+          serviceId4k: serverId,
+          externalServiceId4k: found.id,
+          externalServiceSlug4k: found.titleSlug,
+        }
+      : {
+          serviceId: serverId,
+          externalServiceId: found.id,
+          externalServiceSlug: found.titleSlug,
+        };
+    Object.assign(media, linked);
+    await getRepository(Media).update(media.id, linked);
     logger.info(
       `Found the ${is4k ? '4K' : 'non-4K'} ${
         media.mediaType === 'movie' ? 'movie' : 'show'
@@ -1531,17 +1576,23 @@ class AvailabilitySync {
     const notes: string[] = [];
     let listed = false;
     const movie = media.mediaType === 'movie';
-    for (const server of (movie
-      ? this.radarrServers
-      : this.sonarrServers
-    ).filter((server) => server.is4k === is4k)) {
+    for (const server of this.arrServers<RadarrSettings | SonarrSettings>(
+      movie ? this.radarrServers : this.sonarrServers,
+      media,
+      is4k
+    )) {
       try {
         if (movie) {
-          const radarr = await this.relinked(media, is4k, () =>
-            new RadarrAPI({
-              apiKey: server.apiKey,
-              url: RadarrAPI.buildUrl(server, '/api/v3'),
-            }).getMovieByTmdbId(media.tmdbId)
+          const radarr = await this.relinked(
+            media,
+            is4k,
+            server.id,
+            !listed,
+            () =>
+              new RadarrAPI({
+                apiKey: server.apiKey,
+                url: RadarrAPI.buildUrl(server, '/api/v3'),
+              }).getMovieByTmdbId(media.tmdbId)
           );
           if (radarr) {
             listed = true;
@@ -1558,11 +1609,16 @@ class AvailabilitySync {
           if (tvdbId == null) {
             continue;
           }
-          const sonarr = await this.relinked(media, is4k, () =>
-            new SonarrAPI({
-              apiKey: server.apiKey,
-              url: SonarrAPI.buildUrl(server, '/api/v3'),
-            }).getSeriesByTvdbId(tvdbId)
+          const sonarr = await this.relinked(
+            media,
+            is4k,
+            server.id,
+            !listed,
+            () =>
+              new SonarrAPI({
+                apiKey: server.apiKey,
+                url: SonarrAPI.buildUrl(server, '/api/v3'),
+              }).getSeriesByTvdbId(tvdbId)
           );
           const files = sonarr?.statistics?.episodeFileCount ?? 0;
           if (sonarr) {
@@ -1605,13 +1661,14 @@ class AvailabilitySync {
     let existsInSonarr = false;
     let listed = false;
     let errored = false;
-    let preventSeasonSearch = false;
     const notes: string[] = [];
+    // The available seasons a Sonarr server has files of.
+    const seasonsMap: Map<number, boolean> = new Map();
+    const available = [...this.keptSeasons(media, is4k).keys()];
 
     // The series exists if any Sonarr server of this version has it.
-    for (const server of this.sonarrServers.filter((server) => {
-      return server.is4k === is4k;
-    })) {
+    const storedId = is4k ? media.externalServiceId4k : media.externalServiceId;
+    for (const server of this.arrServers(this.sonarrServers, media, is4k)) {
       const sonarrAPI = new SonarrAPI({
         apiKey: server.apiKey,
         url: SonarrAPI.buildUrl(server, '/api/v3'),
@@ -1620,9 +1677,6 @@ class AvailabilitySync {
       try {
         let sonarr: SonarrSeries | undefined;
 
-        const storedId = is4k
-          ? media.externalServiceId4k
-          : media.externalServiceId;
         if (storedId) {
           sonarr = await sonarrAPI
             .getSeriesById(storedId)
@@ -1631,7 +1685,7 @@ class AvailabilitySync {
                 throw e;
               }
               const tvdbId = media.tvdbId;
-              return this.relinked(media, is4k, () =>
+              return this.relinked(media, is4k, server.id, !listed, () =>
                 sonarrAPI.getSeriesByTvdbId(tvdbId)
               );
             });
@@ -1654,16 +1708,16 @@ class AvailabilitySync {
 
         if (sonarr) {
           listed = true;
-          const externalServiceId = is4k
-            ? media.externalServiceId4k
-            : media.externalServiceId;
-          this.sonarrSeasonsCache[`${server.id}-${externalServiceId}`] = {
-            tvdbId: sonarr.tvdbId,
-            seasons: sonarr.seasons,
-          };
-
-          if ((sonarr.statistics?.episodeFileCount ?? 0) > 0) {
+          if (files > 0) {
             existsInSonarr = true;
+          }
+          for (const { seasonNumber, statistics } of sonarr.seasons ?? []) {
+            if (
+              (statistics?.episodeFileCount ?? 0) > 0 &&
+              available.includes(seasonNumber)
+            ) {
+              seasonsMap.set(seasonNumber, true);
+            }
           }
         }
       } catch (ex) {
@@ -1671,7 +1725,6 @@ class AvailabilitySync {
           existsInSonarr = true;
           listed = true;
           errored = true;
-          preventSeasonSearch = true;
           notes.push(`${server.name}: could not answer (${ex.message})`);
           logger.debug(
             `Failure retrieving the ${is4k ? '4K' : 'non-4K'} show [TMDB ID ${
@@ -1686,87 +1739,14 @@ class AvailabilitySync {
       }
     }
 
-    // A non-404 API error prevents the season check.
-    const seasonsMap: Map<number, boolean> = new Map();
-
-    if (!preventSeasonSearch) {
-      const filteredSeasons = media.seasons.filter(
-        (season) =>
-          season[is4k ? 'status4k' : 'status'] === MediaStatus.AVAILABLE ||
-          season[is4k ? 'status4k' : 'status'] ===
-            MediaStatus.PARTIALLY_AVAILABLE
-      );
-
-      for (const season of filteredSeasons) {
-        const seasonExists = await this.seasonExistsInSonarr(
-          media,
-          season,
-          is4k
-        );
-
-        if (seasonExists) {
-          seasonsMap.set(season.seasonNumber, true);
-        }
-      }
-    }
-
     return {
       existsInSonarr,
       listed,
       note: notes.join(', ') || 'not listed',
       errored,
-      seasonsMap,
+      // One couldn't answer: its seasons are kept, as the show is.
+      seasonsMap: errored ? this.keptSeasons(media, is4k) : seasonsMap,
     };
-  }
-
-  private async seasonExistsInSonarr(
-    media: Media,
-    season: Season,
-    is4k: boolean
-  ): Promise<boolean> {
-    let seasonExists = false;
-
-    // Found on any Sonarr instance: exists, so no removal. Uses the cache
-    // built by mediaExistsInSonarr.
-    for (const server of this.sonarrServers.filter(
-      (server) => server.is4k === is4k
-    )) {
-      let sonarrSeries: { tvdbId: number; seasons: SonarrSeason[] } | undefined;
-
-      if (media.externalServiceId && !is4k) {
-        sonarrSeries =
-          this.sonarrSeasonsCache[`${server.id}-${media.externalServiceId}`];
-      }
-
-      if (media.externalServiceId4k && is4k) {
-        sonarrSeries =
-          this.sonarrSeasonsCache[`${server.id}-${media.externalServiceId4k}`];
-      }
-
-      // Another title may have cached a different series under this server
-      // and id: its id is only this title's on the server it was sent to.
-      if (
-        sonarrSeries &&
-        media.tvdbId != null &&
-        sonarrSeries.tvdbId !== media.tvdbId
-      ) {
-        continue;
-      }
-      const sonarrSeasons = sonarrSeries?.seasons;
-
-      const seasonIsAvailable = sonarrSeasons?.find(
-        ({ seasonNumber, statistics }) =>
-          season.seasonNumber === seasonNumber &&
-          statistics?.episodeFileCount &&
-          statistics?.episodeFileCount > 0
-      );
-
-      if (seasonIsAvailable && sonarrSeasons) {
-        seasonExists = true;
-      }
-    }
-
-    return seasonExists;
   }
 
   /**
@@ -1912,15 +1892,73 @@ class AvailabilitySync {
     return verified && !failed ? false : undefined;
   }
 
-  private async mediaExistsInPlex(
+  /** How Plex's items are read for mediaExistsOn. */
+  private plexReader(media: Media, is4k: boolean): ItemReader {
+    return {
+      linked: (itemId) => this.plexItemHas(media, itemId, is4k),
+      found: async (itemId) => {
+        const has = await this.plexItemHas(media, itemId, is4k, true);
+        return has === 'another' ? false : has;
+      },
+      hasSeasons: (itemId) => !!this.plexSeasonsCache[itemId]?.length,
+      hasSeason: (itemIds, season) =>
+        this.seasonExistsInPlex(itemIds, season, is4k),
+    };
+  }
+
+  /** How a Jellyfin or Emby server's items are read for mediaExistsOn. */
+  private jellyfinReader(
+    server: JellyfinFamilyKind,
+    media: Media,
+    is4k: boolean
+  ): ItemReader {
+    const client = this.jellyfinClients[server];
+    // Undefined once the server no longer has it.
+    const read = async (itemId: string) => {
+      if (!client) {
+        throw new Error(`${serverName(server)} is not connected.`);
+      }
+      const item = await client.getItemData(itemId);
+      if (item && media.mediaType === 'tv') {
+        this.jellyfinSeasonsCache[`${server}:${itemId}`] =
+          (await client.getSeasons(itemId)) ?? [];
+      }
+      return item;
+    };
+    return {
+      // Answered without the item: the id is stale. (A 500 for a deleted
+      // item reads the same: see getItemData.)
+      linked: async (itemId) => ((await read(itemId)) ? true : 'gone'),
+      found: async (itemId) => {
+        const item = await read(itemId);
+        return item ? this.jellyfinItemHas(server, media, item, is4k) : false;
+      },
+      hasSeasons: (itemId) =>
+        !!this.jellyfinSeasonsCache[`${server}:${itemId}`]?.length,
+      hasSeason: (itemIds, season) =>
+        this.seasonExistsInJellyfin(server, itemIds, season, is4k),
+    };
+  }
+
+  /** What Plex, Jellyfin or Emby says about one version of a title. */
+  private async mediaExistsOn(
+    server: Exclude<MediaServerKind, 'silo'>,
     media: Media,
     is4k: boolean
   ): Promise<ServerCheck> {
-    const stored = media[is4k ? 'ratingKey4k' : 'ratingKey'];
-    // Items Plex answered for, to check seasons in.
+    const reader =
+      server === 'plex'
+        ? this.plexReader(media, is4k)
+        : this.jellyfinReader(server, media, is4k);
+    const seasonsIn = (itemIds: string[]) =>
+      this.seasonsOn(media, is4k, (season) =>
+        reader.hasSeason(itemIds, season)
+      );
+    const stored = media[MEDIA_ID[server][is4k ? 1 : 0]];
+    // Items the server answered for, to check seasons in.
     const answered: string[] = [];
     const notes: string[] = [];
-    let existsInPlex = false;
+    let exists = false;
     // Found by an answer, not kept for want of one.
     let firm = false;
     let gone = false;
@@ -1928,48 +1966,49 @@ class AvailabilitySync {
     let preventSeasonSearch = false;
 
     // Found in any library: exists, so no removal.
-    const itemIds = await this.itemIds('plex', media, is4k);
-    for (const ratingKey of itemIds) {
-      const library = this.libraryOf('plex', media, ratingKey);
+    const itemIds = await this.itemIds(server, media, is4k);
+    for (const itemId of itemIds) {
+      const library = this.libraryOf(server, media, itemId);
       try {
-        const has = await this.plexItemHas(media, ratingKey, is4k);
+        const has = await reader.linked(itemId);
         if (has === undefined) {
-          // An empty answer: keep it, as for any Plex error.
-          notes.push(`item ${ratingKey} answered empty`);
-          existsInPlex = true;
+          // An empty answer: keep it, as for any error.
+          notes.push(`item ${itemId} answered empty`);
+          exists = true;
           preventSeasonSearch = true;
           continue;
         }
-        this.countAnswer(library, false);
-        if (has === 'another') {
-          // Plex matched this item to another title since: it is not this
-          // title's any more.
-          notes.push(`item ${ratingKey} now holds another title`);
-          gone ||= ratingKey === stored;
-          await this.forgetItem('plex', media, ratingKey);
+        this.countAnswer(library, has === 'gone');
+        if (has === 'gone' || has === 'another') {
+          // Matched to another title since, it is not this title's any more.
+          notes.push(
+            `item ${itemId} ${has === 'gone' ? 'is gone' : 'now holds another title'}`
+          );
+          gone ||= itemId === stored;
+          await this.forgetItem(server, media, itemId);
           continue;
         }
         if (has) {
-          existsInPlex = true;
+          exists = true;
           firm = true;
-          liveId ??= ratingKey;
+          liveId ??= itemId;
         } else {
-          notes.push(`item ${ratingKey} has no ${is4k ? '4K' : 'non-4K'} copy`);
+          notes.push(`item ${itemId} has no ${is4k ? '4K' : 'non-4K'} copy`);
         }
-        answered.push(ratingKey);
+        answered.push(itemId);
       } catch (ex) {
         if (notFound(ex)) {
           this.countAnswer(library, true);
-          notes.push(`404 on item ${ratingKey}`);
-          gone ||= ratingKey === stored;
-          await this.forgetItem('plex', media, ratingKey);
+          notes.push(`404 on item ${itemId}`);
+          gone ||= itemId === stored;
+          await this.forgetItem(server, media, itemId);
         } else {
-          existsInPlex = true;
+          exists = true;
           preventSeasonSearch = true;
           logger.debug(
             `Failure retrieving the ${is4k ? '4K' : 'non-4K'} ${
               media.mediaType === 'tv' ? 'show' : 'movie'
-            } [TMDB ID ${media.tmdbId}] from Plex.`,
+            } [TMDB ID ${media.tmdbId}] from ${serverName(server)}.`,
             {
               errorMessage: ex.message,
               label: 'AvailabilitySync',
@@ -1982,59 +2021,69 @@ class AvailabilitySync {
       notes.push('no item linked');
     }
 
-    // Plex couldn't answer for the show (non-404 error): keep seasons as
+    // It couldn't answer for the show (non-404 error): keep seasons as
     // they are. Otherwise every season reads as gone, and those Sonarr has
     // no files for would be marked deleted.
     let seasonsMap = preventSeasonSearch
       ? this.keptSeasons(media, is4k)
-      : await this.plexSeasons(media, is4k, answered);
+      : await seasonsIn(answered);
 
-    // Not where its ids say (or a season isn't): Plex may have it under
-    // another item. Look it up by its own ids, for a version it has.
+    // Not where its ids say (or a season isn't): the server may have it
+    // under another item. Look it up by its own ids, for a version it has.
     let unsure = false;
     let heldLibraries: string[] = [];
     if (
       !preventSeasonSearch &&
       this.versionPresent(media, is4k) &&
-      (!existsInPlex || this.seasonMissing(media, is4k, seasonsMap))
+      (!exists || this.seasonMissing(media, is4k, seasonsMap))
     ) {
-      const lookup = await this.lookUp('plex', media);
-      unsure = this.lookupUnsure(lookup);
+      const lookup = await this.lookUp(server, media);
+      // A show listed without a single season says nothing about them.
+      unsure =
+        this.lookupUnsure(lookup) ||
+        (media.mediaType === 'tv' &&
+          answered.some((id) => !reader.hasSeasons(id)));
       heldLibraries = lookup.held;
       let found = false;
       for (const item of lookup.items) {
         if (
-          itemIds.includes(item.itemId) ||
           answered.includes(item.itemId) ||
-          this.otherVersionsItem('plex', media, is4k, item.itemId)
+          this.otherVersionsItem(server, media, is4k, item.itemId)
         ) {
           continue;
         }
+        if (itemIds.includes(item.itemId)) {
+          this.stillListed(server, media, item.itemId, notes);
+          exists = true;
+          preventSeasonSearch = true;
+          gone &&= item.itemId !== stored;
+          continue;
+        }
         try {
-          const has = await this.plexItemHas(media, item.itemId, is4k, true);
+          const has = await reader.found(item.itemId);
           if (has === undefined) {
             // Its version can't be told yet (no episodes read): its "not
             // found" is no answer.
             unsure = true;
             continue;
           }
-          if (has !== true) {
+          if (!has) {
             continue;
           }
         } catch (ex) {
           if (!notFound(ex)) {
-            // Can't tell: keep it, as for any Plex error.
-            existsInPlex = true;
+            // Can't tell: keep it, as for any error.
+            exists = true;
             preventSeasonSearch = true;
           }
           continue;
         }
         found = true;
-        existsInPlex = true;
+        exists = true;
         firm = true;
         answered.push(item.itemId);
         const replace = !liveId;
-        await this.relink('plex', media, is4k, item, replace);
+        await this.relink(server, media, is4k, item, replace);
         if (replace) {
           liveId = item.itemId;
           gone = false;
@@ -2044,22 +2093,41 @@ class AvailabilitySync {
       if (found || preventSeasonSearch) {
         seasonsMap = preventSeasonSearch
           ? this.keptSeasons(media, is4k)
-          : await this.plexSeasons(media, is4k, answered);
+          : await seasonsIn(answered);
       }
     }
 
     const check: ServerCheck = {
-      server: 'plex',
-      exists: existsInPlex,
+      server,
+      exists,
       gone,
       ...(gone && liveId ? { liveId } : {}),
       notes,
       unsure,
       heldLibraries,
-      errored: existsInPlex && !firm,
+      errored: exists && !firm,
     };
 
     return media.mediaType === 'tv' ? { ...check, seasonsMap } : check;
+  }
+
+  /**
+   * An item whose own id answered "gone" is in its library's listing all the
+   * same: the server contradicts itself, so it is kept for this sync.
+   */
+  private stillListed(
+    server: MediaServerKind,
+    media: Media,
+    itemId: string,
+    notes: string[]
+  ): void {
+    notes.push(`item ${itemId} is listed all the same`);
+    this.forgotten = this.forgotten.filter(
+      (item) =>
+        item.mediaId !== media.id ||
+        item.server !== server ||
+        item.itemId !== itemId
+    );
   }
 
   /** What a lookup by a title's ids found, for the log. */
@@ -2151,11 +2219,11 @@ class AvailabilitySync {
     );
   }
 
-  /** The available seasons of a version these Plex items have. */
-  private async plexSeasons(
+  /** The available seasons of a version a server still has. */
+  private async seasonsOn(
     media: Media,
     is4k: boolean,
-    ratingKeys: string[]
+    has: (season: Season) => Promise<boolean>
   ): Promise<Map<number, boolean>> {
     const seasonsMap: Map<number, boolean> = new Map();
     if (media.mediaType !== 'tv') {
@@ -2165,7 +2233,7 @@ class AvailabilitySync {
       const season = media.seasons.find(
         (season) => season.seasonNumber === seasonNumber
       );
-      if (season && (await this.seasonExistsInPlex(ratingKeys, season, is4k))) {
+      if (season && (await has(season))) {
         seasonsMap.set(seasonNumber, true);
       }
     }
@@ -2429,9 +2497,12 @@ class AvailabilitySync {
         server: 'silo',
         exists: check.exists,
         gone: check.gone,
+        unsure: check.unsure,
         notes: [
           check.exists
-            ? 'has it'
+            ? check.unsure
+              ? 'has it, with no episodes recorded'
+              : 'has it'
             : check.gone
               ? `item ${media[is4k ? 'siloMediaId4k' : 'siloMediaId']} is gone`
               : media[is4k ? 'siloMediaId4k' : 'siloMediaId']
@@ -2475,6 +2546,16 @@ class AvailabilitySync {
     let found = false;
     let foundSeasons: Set<number> | undefined;
     let unsure = this.lookupUnsure(lookup);
+    if (result.gone && lookup.items.some((item) => item.itemId === stored)) {
+      // Listed all the same: Silo contradicts itself, so it is kept.
+      return {
+        ...result,
+        exists: true,
+        gone: false,
+        errored: true,
+        ...(media.mediaType === 'tv' ? { seasonsMap: kept() } : {}),
+      };
+    }
     for (const item of lookup.items) {
       const catalogItem = this.siloItems.get(item.itemId);
       if (
@@ -2524,162 +2605,6 @@ class AvailabilitySync {
       }
     }
     return result;
-  }
-
-  private async mediaExistsInJellyfin(
-    server: JellyfinFamilyKind,
-    media: Media,
-    is4k: boolean
-  ): Promise<ServerCheck> {
-    const stored = media[MEDIA_ID[server][is4k ? 1 : 0]];
-    const client = this.jellyfinClients[server];
-    const name = serverName(server);
-    // Items the server answered for, to check seasons in.
-    const answered: string[] = [];
-    const notes: string[] = [];
-    let existsInJellyfin = false;
-    // Found by an answer, not kept for want of one.
-    let firm = false;
-    let gone = false;
-    let liveId: string | undefined;
-    let preventSeasonSearch = false;
-
-    // Found in any library: exists, so no removal.
-    const itemIds = client ? await this.itemIds(server, media, is4k) : [];
-    for (const id of itemIds) {
-      const library = this.libraryOf(server, media, id);
-      try {
-        const jellyfinMedia = await client?.getItemData(id);
-        // Answered without the item: the id is stale.
-        if (jellyfinMedia === undefined) {
-          this.countAnswer(library, true);
-          notes.push(`item ${id} is gone`);
-          gone ||= id === stored;
-          await this.forgetItem(server, media, id);
-          continue;
-        }
-        this.countAnswer(library, false);
-
-        if (media.mediaType === 'tv') {
-          this.jellyfinSeasonsCache[`${server}:${id}`] =
-            (await client?.getSeasons(id)) ?? [];
-        }
-
-        existsInJellyfin = true;
-        firm = true;
-        liveId ??= id;
-        answered.push(id);
-      } catch (ex) {
-        // A 500 for a deleted item comes back as undefined (getItemData).
-        if (notFound(ex)) {
-          this.countAnswer(library, true);
-          notes.push(`item ${id} is gone (${ex.message})`);
-          gone ||= id === stored;
-          await this.forgetItem(server, media, id);
-        } else {
-          existsInJellyfin = true;
-          preventSeasonSearch = true;
-          logger.debug(
-            `Failure retrieving the ${is4k ? '4K' : 'non-4K'} ${
-              media.mediaType === 'tv' ? 'show' : 'movie'
-            } [TMDB ID ${media.tmdbId}] from ${name}.`,
-            {
-              errorMessage: ex.message,
-              label: 'AvailabilitySync',
-            }
-          );
-        }
-      }
-    }
-    if (client && !itemIds.length) {
-      notes.push('no item linked');
-    }
-
-    // Couldn't answer for the show (non-404 error): keep seasons as they
-    // are. Otherwise every season reads as gone, and those Sonarr has no
-    // files for would be marked deleted.
-    let seasonsMap = preventSeasonSearch
-      ? this.keptSeasons(media, is4k)
-      : await this.jellyfinSeasons(server, media, is4k, answered);
-
-    // Not where its ids say: the server may have it under another item.
-    // Looked up for a version it has.
-    let unsure = false;
-    let heldLibraries: string[] = [];
-    if (
-      client &&
-      !preventSeasonSearch &&
-      this.versionPresent(media, is4k) &&
-      (!existsInJellyfin || this.seasonMissing(media, is4k, seasonsMap))
-    ) {
-      const lookup = await this.lookUp(server, media);
-      unsure = this.lookupUnsure(lookup);
-      heldLibraries = lookup.held;
-      let found = false;
-      for (const item of lookup.items) {
-        if (
-          itemIds.includes(item.itemId) ||
-          answered.includes(item.itemId) ||
-          this.otherVersionsItem(server, media, is4k, item.itemId)
-        ) {
-          continue;
-        }
-        try {
-          const data = await client.getItemData(item.itemId);
-          if (!data) {
-            continue;
-          }
-          if (media.mediaType === 'tv') {
-            this.jellyfinSeasonsCache[`${server}:${item.itemId}`] =
-              (await client.getSeasons(item.itemId)) ?? [];
-          }
-          const has = await this.jellyfinItemHas(server, media, data, is4k);
-          if (has === undefined) {
-            // Its version can't be told: no video stream to measure.
-            unsure = true;
-            continue;
-          }
-          if (!has) {
-            continue;
-          }
-        } catch (ex) {
-          if (!notFound(ex)) {
-            existsInJellyfin = true;
-            preventSeasonSearch = true;
-          }
-          continue;
-        }
-        found = true;
-        existsInJellyfin = true;
-        firm = true;
-        answered.push(item.itemId);
-        const replace = !liveId;
-        await this.relink(server, media, is4k, item, replace);
-        if (replace) {
-          liveId = item.itemId;
-          gone = false;
-        }
-      }
-      notes.push(this.lookupNote(lookup, found));
-      if (found || preventSeasonSearch) {
-        seasonsMap = preventSeasonSearch
-          ? this.keptSeasons(media, is4k)
-          : await this.jellyfinSeasons(server, media, is4k, answered);
-      }
-    }
-
-    const check: ServerCheck = {
-      server,
-      exists: existsInJellyfin,
-      gone,
-      ...(gone && liveId ? { liveId } : {}),
-      notes,
-      unsure,
-      heldLibraries,
-      errored: existsInJellyfin && !firm,
-    };
-
-    return media.mediaType === 'tv' ? { ...check, seasonsMap } : check;
   }
 
   /**
@@ -2743,31 +2668,6 @@ class AvailabilitySync {
       }
     }
     return verified ? false : undefined;
-  }
-
-  /** The available seasons of a version these series items have. */
-  private async jellyfinSeasons(
-    server: JellyfinFamilyKind,
-    media: Media,
-    is4k: boolean,
-    seriesIds: string[]
-  ): Promise<Map<number, boolean>> {
-    const seasonsMap: Map<number, boolean> = new Map();
-    if (media.mediaType !== 'tv') {
-      return seasonsMap;
-    }
-    for (const seasonNumber of this.keptSeasons(media, is4k).keys()) {
-      const season = media.seasons.find(
-        (season) => season.seasonNumber === seasonNumber
-      );
-      if (
-        season &&
-        (await this.seasonExistsInJellyfin(server, seriesIds, season, is4k))
-      ) {
-        seasonsMap.set(seasonNumber, true);
-      }
-    }
-    return seasonsMap;
   }
 
   /**

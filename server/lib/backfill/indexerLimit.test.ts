@@ -183,6 +183,7 @@ beforeEach(() => {
     add(notice);
   });
   const sonarr = BackfillSonarr.prototype;
+  mock.method(sonarr, 'getQueuedEpisodes', async () => []);
   mock.method(sonarr, 'getSeriesEpisodes', async () => [
     ep(501, 1),
     ep(502, 2),

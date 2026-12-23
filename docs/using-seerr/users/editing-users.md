@@ -6,9 +6,9 @@ sidebar_position: 3
 
 # Editing Users
 
-From the **User List**, you can click the **Edit** button to modify a particular user's settings.
+From the **User List**, you can open the **⋯** menu beside a user and choose **Edit** to modify their settings.
 
-You can also click the check boxes and click the **Bulk Edit** button to set user permissions for multiple users at once.
+To set permissions for several users at once, click **Select**, choose them, then click **Edit permissions**.
 
 ## General
 
@@ -58,5 +58,7 @@ Passwords must be a minimum of 8 characters long.
 Users can configure their personal notification settings here. Please see [Notifications](/using-seerr/notifications/) for details on configuring and enabling notifications.
 
 ## Permissions
+
+Pick a level (**Can request**, **Trusted**, **Manager** or **Admin**), then change any single permission below it. Only the owner can make someone an admin.
 
 Users cannot modify their own permissions. Users with the **Manage Users** permission can manage permissions of other users, except those of users with the **Admin** permission.

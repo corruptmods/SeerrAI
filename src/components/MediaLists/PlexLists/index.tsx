@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import {
   ArrowPathIcon,
   LockClosedIcon,
@@ -54,11 +55,6 @@ export interface PlexListsResponse {
 /** Where a Plex list's page is in Seerr AI. */
 export const plexListHref = (list: { owner: string; slug: string }) =>
   `/lists/plex/${encodeURIComponent(list.owner)}/${encodeURIComponent(list.slug)}`;
-
-/** The error a request failed with, in words. */
-export const detailOf = (e: unknown) =>
-  (axios.isAxiosError(e) && e.response?.data?.message) ||
-  (e instanceof Error ? e.message : String(e));
 
 /** Plex's lists only reach a fixed size of name. */
 export const MAX_PLEX_LIST_NAME = 100;
@@ -165,7 +161,7 @@ const PlexLists = () => {
         )}
       </h2>
 
-      {error ? (
+      {error && !data ? (
         <p className="mb-4 text-sm text-yellow-400 light:text-warning-text">
           {intl.formatMessage(messages.failed, { detail: detailOf(error) })}
         </p>

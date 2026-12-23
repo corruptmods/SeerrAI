@@ -44,7 +44,7 @@ Object.defineProperty(SonarrAPI.prototype, 'getEpisodes', {
   },
 });
 
-const seriesWith = (id: number, files: number, episodes = 3) =>
+const seriesWith = (id: number, files: number, episodes = 3, sizeOnDisk = 0) =>
   ({
     id,
     title: `Series ${id}`,
@@ -56,7 +56,7 @@ const seriesWith = (id: number, files: number, episodes = 3) =>
           episodeFileCount: files,
           episodeCount: episodes,
           totalEpisodeCount: episodes,
-          sizeOnDisk: 0,
+          sizeOnDisk,
           percentOfEpisodes: 0,
         },
       },
@@ -133,6 +133,31 @@ describe('Episode Sync', () => {
     await episodeSync.run();
     assert.deepEqual(episodeCalls, [501, 501]);
     assert.equal(await availableOf(media), 2);
+  });
+
+  it('reads a series again when one episode went as another came', async () => {
+    const media = await show(70009, 509);
+    series = [seriesWith(509, 1, 3, 1_000)];
+    episodesOf[509] = files(1);
+    await episodeSync.run();
+
+    series = [seriesWith(509, 1, 3, 1_200)];
+    episodesOf[509] = files(3).map((episode) => ({
+      ...episode,
+      hasFile: episode.episodeNumber === 2,
+    }));
+    await episodeSync.run();
+
+    const here = await getRepository(Episode).find({
+      where: {
+        season: { media: { id: media.id } },
+        status: MediaStatus.AVAILABLE,
+      },
+    });
+    assert.deepEqual(
+      here.map((episode) => episode.episodeNumber),
+      [2]
+    );
   });
 
   it('skips a series that is no longer in Sonarr, quietly', async () => {

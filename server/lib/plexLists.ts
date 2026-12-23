@@ -604,10 +604,12 @@ class PlexListSync {
     const { detail, titles } = await plexListTitles(api, summary, true);
     const onList = new Set(titles.map((title) => title.plexId));
     // Titles taken off the list are forgotten, so putting one back counts
-    // as adding it; only when the whole list was read.
-    const kept = detail.truncated
-      ? follow.handled
-      : follow.handled.filter((id) => onList.has(id));
+    // as adding it; only when the whole list was read, or the next check
+    // would request every title a short answer left out.
+    const kept =
+      detail.truncated || detail.entries.length < (summary.itemCount ?? 0)
+        ? follow.handled
+        : follow.handled.filter((id) => onList.has(id));
     const handled = new Set(kept);
     const done: string[] = [];
 

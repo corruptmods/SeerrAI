@@ -19,10 +19,8 @@ import { useSWRConfig } from 'swr';
 const messages = defineMessages('components.DownloadBlock', {
   estimatedtime: 'Estimated {time}',
   waiting: 'Waiting',
-  waitingDetail:
-    'Waiting in case a better release turns up ({arr}’s delay profile)',
-  waitingFor:
-    'Waiting for a better release ({arr}’s delay profile). Downloads in {time}',
+  waitingDetail: 'In case a better release turns up ({arr}’s delay profile)',
+  downloadsIn: 'Downloads in {time}',
   hoursMinutes: '{hours} h {minutes} min',
   minutes: '{minutes} min',
   queued: 'Queued',
@@ -242,10 +240,22 @@ const DownloadBlock = ({
   const estimate = downloadItem.estimatedCompletionTime
     ? new Date(downloadItem.estimatedCompletionTime)
     : undefined;
+  const arrives =
+    !detail && estimate && estimate.getTime() > Date.now()
+      ? intl.formatMessage(messages.estimatedtime, {
+          time: (
+            <FormattedRelativeTime
+              value={Math.floor((estimate.getTime() - Date.now()) / 1000)}
+              updateIntervalInSeconds={1}
+              numeric="auto"
+            />
+          ),
+        })
+      : undefined;
 
   return (
     <div className="p-4">
-      <div className="mb-2 text-sm [overflow-wrap:anywhere]">
+      <div className="mb-3 text-sm [overflow-wrap:anywhere]">
         {hasPermission(Permission.ADMIN)
           ? downloadItem.title
           : downloadItem.episode && pack
@@ -266,17 +276,20 @@ const DownloadBlock = ({
                   })
                 : (downloadItem.album?.title ?? title)}
       </div>
-      <div className="relative mb-2 h-6 min-w-0 overflow-hidden rounded-full bg-gray-700">
-        <div
-          className="h-8 bg-accent transition-all duration-200 ease-in-out"
-          style={{ width: `${percent}%` }}
-        />
-        <div className="absolute inset-0 flex h-6 w-full items-center justify-center text-xs">
-          <span>{percent}%</span>
+      {/* Nothing has been downloaded yet while it is held back. */}
+      {downloadItem.stage !== 'waiting' && (
+        <div className="relative mb-2 h-6 min-w-0 overflow-hidden rounded-full bg-gray-700">
+          <div
+            className="h-8 bg-accent transition-all duration-200 ease-in-out"
+            style={{ width: `${percent}%` }}
+          />
+          <div className="absolute inset-0 flex h-6 w-full items-center justify-center text-xs">
+            <span>{percent}%</span>
+          </div>
         </div>
-      </div>
-      <div className="flex items-center justify-between text-xs">
-        <span>
+      )}
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="flex-none">
           {is4k && (
             <Badge badgeType="warning" className="mr-2">
               4K
@@ -286,29 +299,22 @@ const DownloadBlock = ({
             {intl.formatMessage(messages[stage.label])}
           </Badge>
         </span>
-        <span>
-          {heldFor
-            ? intl.formatMessage(messages.waitingFor, { arr, time: heldFor })
-            : detail
-              ? intl.formatMessage(messages[detail], {
-                  arr,
-                  mediaServer: downloadItem.matching,
-                })
-              : estimate && estimate.getTime() > Date.now()
-                ? intl.formatMessage(messages.estimatedtime, {
-                    time: (
-                      <FormattedRelativeTime
-                        value={Math.floor(
-                          (estimate.getTime() - Date.now()) / 1000
-                        )}
-                        updateIntervalInSeconds={1}
-                        numeric="auto"
-                      />
-                    ),
-                  })
-                : ''}
-        </span>
+        {(heldFor || arrives) && (
+          <span className="min-w-0 text-right">
+            {heldFor
+              ? intl.formatMessage(messages.downloadsIn, { time: heldFor })
+              : arrives}
+          </span>
+        )}
       </div>
+      {detail && (
+        <p className="mt-2 text-xs text-muted">
+          {intl.formatMessage(messages[detail], {
+            arr,
+            mediaServer: downloadItem.matching,
+          })}
+        </p>
+      )}
       {cancellable &&
         (confirming ? (
           // The pop-up's React parent may be a card's link: keep clicks here.

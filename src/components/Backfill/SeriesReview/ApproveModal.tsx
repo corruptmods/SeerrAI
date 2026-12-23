@@ -232,8 +232,8 @@ const ApproveModal = ({
                 intl.formatMessage(messages.allDetail, {
                   files: pick.all.length,
                   size: bytes(pick.all),
-                  fill: fills,
-                  upgrade: upgrades,
+                  fill: pick.missing.length,
+                  upgrade: pick.all.length - pick.missing.length,
                 }),
                 true
               )}

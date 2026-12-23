@@ -2,7 +2,9 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import useAi from '@app/hooks/useAi';
 import useDebouncedState from '@app/hooks/useDebouncedState';
+import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
@@ -63,7 +65,7 @@ const ShareListModal = ({
     results: Person[];
   }>(
     `/api/v1/user?take=${PAGE_SIZE}&sort=displayname${
-      query ? `&q=${encodeURIComponent(query)}` : ''
+      query ? `&q=${encodeURIExtraParams(query)}` : ''
     }`
   );
 
@@ -97,10 +99,7 @@ const ShareListModal = ({
       });
       onComplete();
     } catch (e) {
-      setError(
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-          (e instanceof Error ? e.message : String(e))
-      );
+      setError(detailOf(e));
     } finally {
       setSaving(false);
     }
@@ -119,10 +118,7 @@ const ShareListModal = ({
       });
       onComplete();
     } catch (e) {
-      setError(
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-          (e instanceof Error ? e.message : String(e))
-      );
+      setError(detailOf(e));
     } finally {
       setSaving(false);
     }

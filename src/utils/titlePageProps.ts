@@ -28,6 +28,31 @@ export const serverDetails = async <T>(
   return response.data;
 };
 
+/** How long a page waits for what it can do without. */
+const EXTRA_WAIT_MS = 300;
+
+/**
+ * An answer worth sending with a page so nothing on it appears late, but not
+ * worth holding the page back for: none if it isn't ready almost at once.
+ */
+export const serverExtra = async <T>(
+  ctx: Pick<NextPageContext, 'req' | 'res'>,
+  url: string
+): Promise<T | undefined> => {
+  if (!ctx.req?.headers.cookie || !ctx.res || ctx.res.headersSent) {
+    return undefined;
+  }
+  try {
+    const response = await axios.get<T>(`http://${getHostAndPort()}${url}`, {
+      headers: { cookie: ctx.req.headers.cookie },
+      timeout: EXTRA_WAIT_MS,
+    });
+    return response.data;
+  } catch {
+    return undefined;
+  }
+};
+
 /** One path segment from the page's query. */
 export const segment = (value: string | string[] | undefined): string =>
   encodeURIComponent(String(value));

@@ -1,6 +1,6 @@
 # seerr-ai-chart
 
-![Version: 1.4.2](https://img.shields.io/badge/Version-1.4.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026.12.18](https://img.shields.io/badge/AppVersion-2026.12.18-informational?style=flat-square)
+![Version: 1.4.3](https://img.shields.io/badge/Version-1.4.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026.12.23](https://img.shields.io/badge/AppVersion-2026.12.23-informational?style=flat-square)
 
 Seerr AI helm chart for Kubernetes
 

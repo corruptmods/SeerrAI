@@ -546,7 +546,7 @@ const AppearanceFields = ({
 
         <section
           aria-labelledby="appearance-extras"
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3"
         >
           <h2
             id="appearance-extras"
@@ -554,48 +554,50 @@ const AppearanceFields = ({
           >
             {intl.formatMessage(messages.extras)}
           </h2>
-          <Segmented<ThemeSpacing>
-            label={intl.formatMessage(messages.spacing)}
-            value={values.spacing}
-            onChange={(value) => set('spacing', value)}
-            options={[
-              {
-                id: 'comfortable',
-                name: intl.formatMessage(messages.spacingComfortable),
-              },
-              {
-                id: 'compact',
-                name: intl.formatMessage(messages.spacingCompact),
-              },
-            ]}
-          />
-          <Segmented<ThemeCorners>
-            label={intl.formatMessage(messages.corners)}
-            value={values.corners}
-            onChange={(value) => set('corners', value)}
-            options={[
-              {
-                id: 'rounded',
-                name: intl.formatMessage(messages.cornersRounded),
-              },
-              {
-                id: 'square',
-                name: intl.formatMessage(messages.cornersSquare),
-              },
-            ]}
-          />
-          <Switch
-            label={intl.formatMessage(messages.blur)}
-            hint={intl.formatMessage(messages.blurHint)}
-            checked={values.blur}
-            onChange={() => set('blur', !values.blur)}
-          />
-          <Switch
-            label={intl.formatMessage(messages.solidPanels)}
-            hint={intl.formatMessage(messages.solidPanelsHint)}
-            checked={values.solidPanels}
-            onChange={() => set('solidPanels', !values.solidPanels)}
-          />
+          <div className="settings-card [&>*]:px-4 [&>*]:py-3">
+            <Segmented<ThemeSpacing>
+              label={intl.formatMessage(messages.spacing)}
+              value={values.spacing}
+              onChange={(value) => set('spacing', value)}
+              options={[
+                {
+                  id: 'comfortable',
+                  name: intl.formatMessage(messages.spacingComfortable),
+                },
+                {
+                  id: 'compact',
+                  name: intl.formatMessage(messages.spacingCompact),
+                },
+              ]}
+            />
+            <Segmented<ThemeCorners>
+              label={intl.formatMessage(messages.corners)}
+              value={values.corners}
+              onChange={(value) => set('corners', value)}
+              options={[
+                {
+                  id: 'rounded',
+                  name: intl.formatMessage(messages.cornersRounded),
+                },
+                {
+                  id: 'square',
+                  name: intl.formatMessage(messages.cornersSquare),
+                },
+              ]}
+            />
+            <Switch
+              label={intl.formatMessage(messages.blur)}
+              hint={intl.formatMessage(messages.blurHint)}
+              checked={values.blur}
+              onChange={() => set('blur', !values.blur)}
+            />
+            <Switch
+              label={intl.formatMessage(messages.solidPanels)}
+              hint={intl.formatMessage(messages.solidPanelsHint)}
+              checked={values.solidPanels}
+              onChange={() => set('solidPanels', !values.solidPanels)}
+            />
+          </div>
         </section>
 
         <ThemeChoices isOwn={isOwn} />

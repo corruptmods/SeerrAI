@@ -18,8 +18,9 @@ interface SonarrEpisodeState {
 }
 
 /**
- * Per-season episode and file counts from Sonarr's series list. If unchanged
- * since the last pass, the episodes can't have changed, so they aren't read.
+ * Per-season episode and file counts, and the files' size (one episode's file
+ * can go as another's comes), from Sonarr's series list. If unchanged since
+ * the last pass, the episodes can't have changed, so they aren't read.
  */
 const fingerprintOf = (series: SonarrSeries): string | null => {
   const seasons = series.seasons ?? [];
@@ -29,7 +30,7 @@ const fingerprintOf = (series: SonarrSeries): string | null => {
   return seasons
     .map(
       (season) =>
-        `${season.seasonNumber}:${season.statistics?.episodeFileCount}/${season.statistics?.episodeCount}/${season.statistics?.totalEpisodeCount}`
+        `${season.seasonNumber}:${season.statistics?.episodeFileCount}/${season.statistics?.episodeCount}/${season.statistics?.totalEpisodeCount}/${season.statistics?.sizeOnDisk}`
     )
     .sort()
     .join(',');

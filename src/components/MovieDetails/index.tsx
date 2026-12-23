@@ -3,12 +3,10 @@ import RTAudRotten from '@app/assets/rt_aud_rotten.svg';
 import RTFresh from '@app/assets/rt_fresh.svg';
 import RTRotten from '@app/assets/rt_rotten.svg';
 import ImdbLogo from '@app/assets/services/imdb.svg';
-import Spinner from '@app/assets/spinner.svg';
 import TmdbLogo from '@app/assets/tmdb_logo.svg';
 import AddToList from '@app/components/AddToList';
 import AlternativeTitles from '@app/components/AlternativeTitles';
 import BackfillForTitle from '@app/components/Backfill/ForTitle';
-import BackfillTitleButton from '@app/components/Backfill/TitleButton';
 import BlocklistModal from '@app/components/BlocklistModal';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
@@ -18,7 +16,7 @@ import { MediaPageSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import type { PlayButtonLink } from '@app/components/Common/PlayButton';
 import PlayButton from '@app/components/Common/PlayButton';
-import Tag from '@app/components/Common/Tag';
+import { PageBackdrop, PagePoster } from '@app/components/Common/TitlePictures';
 import Tooltip from '@app/components/Common/Tooltip';
 import TitleDeclineReason from '@app/components/DeclineReason/TitleDeclineReason';
 import { DeletingSoonBadge, KeepButton } from '@app/components/DeletingSoon';
@@ -35,6 +33,9 @@ import RequestedBy from '@app/components/RequestedBy';
 import Slider from '@app/components/Slider';
 import StatusBadge from '@app/components/StatusBadge';
 import SubtitlesCard from '@app/components/Subtitles/SubtitlesCard';
+import Keywords from '@app/components/TitlePage/Keywords';
+import MoreFacts from '@app/components/TitlePage/MoreFacts';
+import TitleMenu from '@app/components/TitlePage/TitleMenu';
 import TrailerModal from '@app/components/TrailerModal';
 import WatchedBy from '@app/components/WatchedBy';
 import useLocale from '@app/hooks/useLocale';
@@ -48,19 +49,14 @@ import ErrorPage from '@app/pages/_error';
 import blocklistAction from '@app/utils/blocklistAction';
 import { sortCrewPriority } from '@app/utils/creditHelpers';
 import defineMessages from '@app/utils/defineMessages';
-import { titleBackdrop, titlePoster } from '@app/utils/imageSources';
+import { knownTitle } from '@app/utils/knownTitle';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
 import { watchMedia } from '@app/utils/refreshIntervalHelper';
 import {
   ArrowRightCircleIcon,
   CloudIcon,
-  CogIcon,
-  ExclamationTriangleIcon,
-  EyeSlashIcon,
   FilmIcon,
-  MinusCircleIcon,
   PlayIcon,
-  StarIcon,
   TicketIcon,
 } from '@heroicons/react/24/outline';
 import {
@@ -68,7 +64,6 @@ import {
   ChevronDoubleUpIcon,
 } from '@heroicons/react/24/solid';
 import { type RatingResponse } from '@server/api/ratings';
-import { IssueStatus } from '@server/constants/issue';
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { MediaServerType } from '@server/constants/server';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
@@ -110,7 +105,6 @@ const messages = defineMessages('components.MovieDetails', {
   theatricalrelease: 'Theatrical Release',
   digitalrelease: 'Digital Release',
   physicalrelease: 'Physical Release',
-  reportissue: 'Report an Issue',
   managemovie: 'Manage Movie',
   rtcriticsscore: 'Rotten Tomatoes Tomatometer',
   rtaudiencescore: 'Rotten Tomatoes Audience Score',
@@ -120,8 +114,6 @@ const messages = defineMessages('components.MovieDetails', {
   watchlistDeleted:
     '<strong>{title}</strong> removed from watchlist successfully!',
   watchlistError: 'Something went wrong. Please try again.',
-  removefromwatchlist: 'Remove From Watchlist',
-  addtowatchlist: 'Add To Watchlist',
 });
 
 interface MovieDetailsProps {
@@ -190,7 +182,9 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   } = usePlayLinks(data?.mediaInfo);
 
   if (!data && !error) {
-    return <MediaPageSkeleton />;
+    return (
+      <MediaPageSkeleton known={knownTitle('movie', router.query.movieId)} />
+    );
   }
 
   if (!data) {
@@ -239,6 +233,9 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     });
   }
 
+  // Before the trailer joins them: there is something to play.
+  const canPlay = mediaLinks.length > 0;
+
   const trailerVideo = data.relatedVideos
     ?.filter((r) => r.type === 'Trailer')
     .sort((a, b) => a.size - b.size)
@@ -261,11 +258,12 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     });
   }
 
-  const discoverRegion = user?.settings?.discoverRegion
-    ? user.settings.discoverRegion
-    : settings.currentSettings.discoverRegion
-      ? settings.currentSettings.discoverRegion
-      : 'US';
+  // "All Regions" names none, so it goes by the server's.
+  const ownRegion = user?.settings?.discoverRegion;
+  const discoverRegion =
+    ownRegion && ownRegion !== 'all'
+      ? ownRegion
+      : settings.currentSettings.discoverRegion || 'US';
 
   const releases = data.releases.results.find(
     (r) => r.iso_3166_1 === discoverRegion
@@ -353,6 +351,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           { appearance: 'success', autoDismiss: true }
         );
       }
+      setOnWatchlist(true);
     } catch {
       addToast(intl.formatMessage(messages.watchlistError), {
         appearance: 'error',
@@ -361,7 +360,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     }
 
     setIsUpdating(false);
-    setOnWatchlist(true);
   };
 
   const onClickDeleteWatchlistBtn = async (): Promise<void> => {
@@ -380,6 +378,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         </span>,
         { appearance: 'info', autoDismiss: true }
       );
+      setOnWatchlist(false);
     } catch {
       addToast(intl.formatMessage(messages.watchlistError), {
         appearance: 'error',
@@ -387,7 +386,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
       });
     } finally {
       setIsUpdating(false);
-      setOnWatchlist(false);
     }
   };
 
@@ -460,6 +458,17 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     isAdmin: hasPermission(Permission.ADMIN),
   });
 
+  const canReport =
+    (data.mediaInfo?.status === MediaStatus.AVAILABLE ||
+      (settings.currentSettings.movie4kEnabled &&
+        hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE], {
+          type: 'or',
+        }) &&
+        data.mediaInfo?.status4k === MediaStatus.AVAILABLE)) &&
+    hasPermission([Permission.CREATE_ISSUES, Permission.MANAGE_ISSUES], {
+      type: 'or',
+    });
+
   return (
     <div
       className="media-page"
@@ -467,19 +476,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         height: 493,
       }}
     >
-      {data.backdropPath && (
-        <div className="media-page-bg-image">
-          <CachedImage
-            type="tmdb"
-            alt=""
-            src={titleBackdrop(data.backdropPath)}
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            fill
-            priority
-          />
-          <div className="media-page-fade" />
-        </div>
-      )}
+      <PageBackdrop path={data.backdropPath} />
       <PageTitle title={data.title} />
       <IssueModal
         onCancel={() => setShowIssueModal(false)}
@@ -521,22 +518,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         removesFiles={blocklist.removesFiles}
       />
       <div className="media-header" data-seerr="title-header">
-        <div className="media-poster" data-seerr="poster">
-          <CachedImage
-            type="tmdb"
-            src={
-              data.posterPath
-                ? titlePoster(data.posterPath)
-                : '/images/seerr_poster_not_found.png'
-            }
-            alt=""
-            sizes="100vw"
-            style={{ width: '100%', height: 'auto' }}
-            width={600}
-            height={900}
-            priority
-          />
-        </div>
+        <PagePoster path={data.posterPath} />
         <div className="media-title">
           <div className="media-status">
             <DeletingSoonBadge tmdbId={data.id} mediaType="movie" />
@@ -611,148 +593,78 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           />
           <TitleDeclineReason requests={data.mediaInfo?.requests} />
         </div>
-        <div className="media-actions">
-          {blocklist.show && (
-            <Tooltip
-              content={intl.formatMessage(globalMessages.addToBlocklist)}
-            >
-              <Button
-                buttonType={'ghost'}
-                className="media-action-icon z-40"
-                buttonSize={'md'}
-                onClick={() => setShowBlocklistModal(true)}
-              >
-                <EyeSlashIcon />
-              </Button>
-            </Tooltip>
-          )}
-          {data?.mediaInfo?.status !== MediaStatus.BLOCKLISTED &&
-            // Plex users keep their watchlist on Plex.
-            !hasAccountOn(user, 'plex') && (
-              <>
-                {toggleWatchlist ? (
-                  <Tooltip
-                    content={intl.formatMessage(messages.addtowatchlist)}
-                  >
-                    <Button
-                      buttonType={'ghost'}
-                      className="media-action-icon z-40"
-                      buttonSize={'md'}
-                      onClick={onClickWatchlistBtn}
-                    >
-                      {isUpdating ? (
-                        <Spinner />
-                      ) : (
-                        <StarIcon
-                          className={'text-amber-300 light:text-amber-600'}
-                        />
-                      )}
-                    </Button>
-                  </Tooltip>
-                ) : (
-                  <Tooltip
-                    content={intl.formatMessage(messages.removefromwatchlist)}
-                  >
-                    <Button
-                      className="media-action-icon z-40"
-                      buttonSize={'md'}
-                      onClick={onClickDeleteWatchlistBtn}
-                    >
-                      {isUpdating ? <Spinner /> : <MinusCircleIcon />}
-                    </Button>
-                  </Tooltip>
-                )}
-              </>
-            )}
-          <div className="media-action-wide z-20">
-            <PlayButton links={mediaLinks} />
+        <div className="title-actions">
+          <div className="title-action title-action-play">
+            <PlayButton links={mediaLinks} primary={canPlay} />
           </div>
-          <div className="z-20">
-            <AddToList mediaType="movie" tmdbId={data.id} />
-          </div>
-          <KeepButton tmdbId={data.id} mediaType="movie" title={data.title} />
-          <div className="media-action-wide">
+          <div className="title-action title-action-request">
             <RequestButton
               mediaType="movie"
               media={data.mediaInfo}
               tmdbId={data.id}
               onUpdate={() => revalidate()}
+              quiet={canPlay}
             />
           </div>
-          {(data.mediaInfo?.status === MediaStatus.AVAILABLE ||
-            (settings.currentSettings.movie4kEnabled &&
-              hasPermission(
-                [Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE],
-                {
-                  type: 'or',
-                }
-              ) &&
-              data.mediaInfo?.status4k === MediaStatus.AVAILABLE)) &&
-            hasPermission(
-              [Permission.CREATE_ISSUES, Permission.MANAGE_ISSUES],
-              {
-                type: 'or',
-              }
-            ) && (
-              <Tooltip content={intl.formatMessage(messages.reportissue)}>
-                <Button
-                  buttonType="warning"
-                  className="media-action-icon"
-                  onClick={() => setShowIssueModal(true)}
-                >
-                  <ExclamationTriangleIcon />
-                </Button>
-              </Tooltip>
-            )}
-          {hasPermission(Permission.ADMIN) &&
-            data.mediaInfo?.externalServiceId != null &&
-            data.mediaInfo.serviceId != null && (
-              <BackfillTitleButton
-                id={data.id}
-                target={{
-                  kind: 'movie',
-                  serverId: data.mediaInfo.serviceId,
-                  arrId: data.mediaInfo.externalServiceId,
-                  title: data.title,
-                }}
-              />
-            )}
-          {hasPermission(Permission.MANAGE_REQUESTS) &&
-            data.mediaInfo &&
-            (data.mediaInfo.jellyfinMediaId ||
-              data.mediaInfo.jellyfinMediaId4k ||
-              data.mediaInfo.embyMediaId ||
-              data.mediaInfo.embyMediaId4k ||
-              data.mediaInfo.siloMediaId ||
-              data.mediaInfo.siloMediaId4k ||
-              data.mediaInfo.status !== MediaStatus.UNKNOWN ||
-              data.mediaInfo.status4k !== MediaStatus.UNKNOWN) && (
-              <Tooltip content={intl.formatMessage(messages.managemovie)}>
-                <Button
-                  buttonType="ghost"
-                  onClick={() => setShowManager(true)}
-                  className="media-action-icon relative"
-                >
-                  <CogIcon className="mr-0!" />
-                  {hasPermission(
-                    [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
-                    {
-                      type: 'or',
+          <div className="title-action title-action-list">
+            <AddToList mediaType="movie" tmdbId={data.id} />
+          </div>
+          <div className="title-action title-action-keep">
+            <KeepButton tmdbId={data.id} mediaType="movie" title={data.title} />
+          </div>
+          <div className="title-action title-action-more">
+            <TitleMenu
+              id={data.id}
+              title={data.title}
+              media={data.mediaInfo}
+              watchlist={
+                data.mediaInfo?.status !== MediaStatus.BLOCKLISTED &&
+                // Plex users keep their watchlist on Plex.
+                !hasAccountOn(user, 'plex')
+                  ? {
+                      on: !toggleWatchlist,
+                      busy: isUpdating,
+                      onClick: toggleWatchlist
+                        ? onClickWatchlistBtn
+                        : onClickDeleteWatchlistBtn,
                     }
-                  ) &&
-                    (
-                      data.mediaInfo?.issues.filter(
-                        (issue) => issue.status === IssueStatus.OPEN
-                      ) ?? []
-                    ).length > 0 && (
-                      <>
-                        <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-600" />
-                        <div className="absolute -top-1 -right-1 h-3 w-3 animate-ping rounded-full bg-red-600" />
-                      </>
-                    )}
-                </Button>
-              </Tooltip>
-            )}
+                  : undefined
+              }
+              onReport={canReport ? () => setShowIssueModal(true) : undefined}
+              backfill={
+                hasPermission(Permission.ADMIN) &&
+                data.mediaInfo?.externalServiceId != null &&
+                data.mediaInfo.serviceId != null
+                  ? {
+                      kind: 'movie',
+                      serverId: data.mediaInfo.serviceId,
+                      arrId: data.mediaInfo.externalServiceId,
+                      title: data.title,
+                    }
+                  : undefined
+              }
+              manage={
+                hasPermission(Permission.MANAGE_REQUESTS) &&
+                data.mediaInfo &&
+                (data.mediaInfo.jellyfinMediaId ||
+                  data.mediaInfo.jellyfinMediaId4k ||
+                  data.mediaInfo.embyMediaId ||
+                  data.mediaInfo.embyMediaId4k ||
+                  data.mediaInfo.siloMediaId ||
+                  data.mediaInfo.siloMediaId4k ||
+                  data.mediaInfo.status !== MediaStatus.UNKNOWN ||
+                  data.mediaInfo.status4k !== MediaStatus.UNKNOWN)
+                  ? {
+                      label: intl.formatMessage(messages.managemovie),
+                      onClick: () => setShowManager(true),
+                    }
+                  : undefined
+              }
+              onBlocklist={
+                blocklist.show ? () => setShowBlocklistModal(true) : undefined
+              }
+            />
+          </div>
         </div>
       </div>
       <div className="media-overview">
@@ -787,19 +699,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
               </div>
             </>
           )}
-          {data.keywords.length > 0 && (
-            <div className="mt-6">
-              {data.keywords.map((keyword) => (
-                <Link
-                  href={`/discover/movies?keywords=${keyword.id}`}
-                  key={`keyword-id-${keyword.id}`}
-                  className="mr-2 mb-2 inline-flex last:mr-0"
-                >
-                  <Tag>{keyword.name}</Tag>
-                </Link>
-              ))}
-            </div>
-          )}
+          <Keywords keywords={data.keywords} path="/discover/movies" />
         </div>
         <div className="media-overview-right">
           {hasPermission(Permission.ADMIN) &&
@@ -955,14 +855,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
                 )}
               </div>
             )}
-            {data.originalTitle &&
-              data.originalLanguage !== locale.slice(0, 2) && (
-                <div className="media-fact">
-                  <span>{intl.formatMessage(messages.originaltitle)}</span>
-                  <span className="media-fact-value">{data.originalTitle}</span>
-                </div>
-              )}
-            <AlternativeTitles titles={data.alternativeTitles} />
             <div className="media-fact">
               <span>{intl.formatMessage(globalMessages.status)}</span>
               <span className="media-fact-value">{data.status}</span>
@@ -1046,76 +938,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
                 </div>
               )
             )}
-            {data.revenue > 0 && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.revenue)}</span>
-                <span className="media-fact-value">
-                  {intl.formatNumber(data.revenue, {
-                    currency: 'USD',
-                    style: 'currency',
-                  })}
-                </span>
-              </div>
-            )}
-            {data.budget > 0 && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.budget)}</span>
-                <span className="media-fact-value">
-                  {intl.formatNumber(data.budget, {
-                    currency: 'USD',
-                    style: 'currency',
-                  })}
-                </span>
-              </div>
-            )}
-            {data.originalLanguage && (
-              <div className="media-fact">
-                <span>{intl.formatMessage(messages.originallanguage)}</span>
-                <span className="media-fact-value">
-                  <Link
-                    href={`/discover/movies/language/${data.originalLanguage}`}
-                  >
-                    {intl.formatDisplayName(data.originalLanguage, {
-                      type: 'language',
-                      fallback: 'none',
-                    }) ??
-                      data.spokenLanguages.find(
-                        (lng) => lng.iso_639_1 === data.originalLanguage
-                      )?.name}
-                  </Link>
-                </span>
-              </div>
-            )}
-            {data.productionCountries.length > 0 && (
-              <div className="media-fact">
-                <span>
-                  {intl.formatMessage(messages.productioncountries, {
-                    countryCount: data.productionCountries.length,
-                  })}
-                </span>
-                <span className="media-fact-value">
-                  {data.productionCountries.map((c) => {
-                    return (
-                      <span
-                        className="flex items-center justify-end"
-                        key={`prodcountry-${c.iso_3166_1}`}
-                      >
-                        <Flag
-                          className="mr-1.5 text-xs leading-5"
-                          code={c.iso_3166_1}
-                        />
-                        <span>
-                          {intl.formatDisplayName(c.iso_3166_1, {
-                            type: 'region',
-                            fallback: 'none',
-                          }) ?? c.name}
-                        </span>
-                      </span>
-                    );
-                  })}
-                </span>
-              </div>
-            )}
             {data.productionCompanies.length > 0 && (
               <div className="media-fact">
                 <span>
@@ -1192,6 +1014,88 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
                 </span>
               </div>
             )}
+            <MoreFacts>
+              {data.originalTitle &&
+                data.originalLanguage !== locale.slice(0, 2) && (
+                  <div className="media-fact">
+                    <span>{intl.formatMessage(messages.originaltitle)}</span>
+                    <span className="media-fact-value">
+                      {data.originalTitle}
+                    </span>
+                  </div>
+                )}
+              <AlternativeTitles titles={data.alternativeTitles} />
+              {data.revenue > 0 && (
+                <div className="media-fact">
+                  <span>{intl.formatMessage(messages.revenue)}</span>
+                  <span className="media-fact-value">
+                    {intl.formatNumber(data.revenue, {
+                      currency: 'USD',
+                      style: 'currency',
+                    })}
+                  </span>
+                </div>
+              )}
+              {data.budget > 0 && (
+                <div className="media-fact">
+                  <span>{intl.formatMessage(messages.budget)}</span>
+                  <span className="media-fact-value">
+                    {intl.formatNumber(data.budget, {
+                      currency: 'USD',
+                      style: 'currency',
+                    })}
+                  </span>
+                </div>
+              )}
+              {data.originalLanguage && (
+                <div className="media-fact">
+                  <span>{intl.formatMessage(messages.originallanguage)}</span>
+                  <span className="media-fact-value">
+                    <Link
+                      href={`/discover/movies/language/${data.originalLanguage}`}
+                    >
+                      {intl.formatDisplayName(data.originalLanguage, {
+                        type: 'language',
+                        fallback: 'none',
+                      }) ??
+                        data.spokenLanguages.find(
+                          (lng) => lng.iso_639_1 === data.originalLanguage
+                        )?.name}
+                    </Link>
+                  </span>
+                </div>
+              )}
+              {data.productionCountries.length > 0 && (
+                <div className="media-fact">
+                  <span>
+                    {intl.formatMessage(messages.productioncountries, {
+                      countryCount: data.productionCountries.length,
+                    })}
+                  </span>
+                  <span className="media-fact-value">
+                    {data.productionCountries.map((c) => {
+                      return (
+                        <span
+                          className="flex items-center justify-end"
+                          key={`prodcountry-${c.iso_3166_1}`}
+                        >
+                          <Flag
+                            className="mr-1.5 text-xs leading-5"
+                            code={c.iso_3166_1}
+                          />
+                          <span>
+                            {intl.formatDisplayName(c.iso_3166_1, {
+                              type: 'region',
+                              fallback: 'none',
+                            }) ?? c.name}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </span>
+                </div>
+              )}
+            </MoreFacts>
             <div className="media-fact">
               <ExternalLinkBlock
                 mediaType="movie"

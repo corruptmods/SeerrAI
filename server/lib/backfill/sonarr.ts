@@ -161,6 +161,8 @@ export interface ArrSearchRelease {
   magnetUrl?: string;
   infoHash?: string;
   approved?: boolean;
+  /** False when the release can't be sent to a download client. */
+  downloadAllowed?: boolean;
   rejections?: (string | { reason?: string })[];
   fullSeason?: boolean;
   /** Undefined when the name has no season (see `seasonOrNone`). */
@@ -168,6 +170,9 @@ export interface ArrSearchRelease {
   /** Sonarr v5: every season a pack covers, "S01-S03" as [1, 2, 3]. */
   seasonNumbers?: number[];
   mappedEpisodeNumbers?: number[];
+  /** As its name reads, before Sonarr matches it to the library. */
+  episodeNumbers?: number[];
+  absoluteEpisodeNumbers?: number[];
   mappedSeasonNumber?: number;
   quality?: { quality: { id: number; name: string } };
   languages?: SonarrLanguage[];
@@ -196,7 +201,11 @@ export interface SonarrSeriesDetail {
   seriesType: 'standard' | 'daily' | 'anime';
   qualityProfileId: number;
   path: string;
-  alternateTitles?: { title: string; seasonNumber?: number }[];
+  alternateTitles?: {
+    title: string;
+    seasonNumber?: number;
+    sceneSeasonNumber?: number;
+  }[];
   /**
    * Sonarr v5: the original-language title. `title` is then in the series'
    * chosen language, which releases may not use.
@@ -337,6 +346,30 @@ class BackfillSonarr extends SonarrAPI {
           seasonNumber: seasonOrNone(release.seasonNumber),
         }))
       : [];
+  }
+
+  /**
+   * Has Sonarr grab one of its search's releases, as its Interactive Search
+   * does: it sends it to its own download client and imports it itself.
+   */
+  public async grabRelease(
+    release: Pick<ArrSearchRelease, 'guid' | 'indexerId'>
+  ): Promise<void> {
+    await this.axios.post('/release', {
+      guid: release.guid,
+      indexerId: release.indexerId,
+    });
+  }
+
+  /** Episodes of a series with a download in Sonarr's queue. */
+  public async getQueuedEpisodes(seriesId: number): Promise<number[]> {
+    const { data } = await this.axios.get<{ episodeId?: number }[]>(
+      '/queue/details',
+      { params: { seriesId } }
+    );
+    return (Array.isArray(data) ? data : []).flatMap((item) =>
+      item.episodeId ? [item.episodeId] : []
+    );
   }
 
   public async getSeriesQueueCount(seriesId: number): Promise<number> {

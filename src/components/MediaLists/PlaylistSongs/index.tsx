@@ -281,20 +281,21 @@ const PlaylistSongs = ({
               {label}
             </Badge>
           )}
-          {(song.state === 'unmatched' ||
-            song.state === 'failed' ||
-            song.state === 'notGot') && (
-            <Tooltip content={intl.formatMessage(messages.tryAgain)}>
-              <button
-                type="button"
-                className="rounded-sm p-1 text-gray-400 hover:text-strong"
-                aria-label={intl.formatMessage(messages.tryAgain)}
-                onClick={() => onRetry(song)}
-              >
-                <ArrowPathIcon className="h-4 w-4" />
-              </button>
-            </Tooltip>
-          )}
+          {isOwner &&
+            (song.state === 'unmatched' ||
+              song.state === 'failed' ||
+              song.state === 'notGot') && (
+              <Tooltip content={intl.formatMessage(messages.tryAgain)}>
+                <button
+                  type="button"
+                  className="rounded-sm p-1 text-gray-400 hover:text-strong"
+                  aria-label={intl.formatMessage(messages.tryAgain)}
+                  onClick={() => onRetry(song)}
+                >
+                  <ArrowPathIcon className="h-4 w-4" />
+                </button>
+              </Tooltip>
+            )}
           <Tooltip content={intl.formatMessage(messages.remove)}>
             <button
               type="button"
@@ -551,10 +552,12 @@ const PlaylistSongs = ({
                       count: playlist.waitingToSearch,
                     })}
                   </span>
-                  <Button buttonSize="sm" onClick={onSearchAgain}>
-                    <ArrowPathIcon />
-                    <span>{intl.formatMessage(messages.searchAgain)}</span>
-                  </Button>
+                  {isOwner && (
+                    <Button buttonSize="sm" onClick={onSearchAgain}>
+                      <ArrowPathIcon />
+                      <span>{intl.formatMessage(messages.searchAgain)}</span>
+                    </Button>
+                  )}
                 </div>
               )}
             </div>

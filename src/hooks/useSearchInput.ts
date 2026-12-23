@@ -28,13 +28,17 @@ const useSearchInput = (): SearchObject => {
   useEffect(() => {
     if (debouncedValue !== '' && searchOpen) {
       if (router.pathname.startsWith('/search')) {
-        router.replace({
-          pathname: router.pathname,
-          query: {
-            ...router.query,
-            query: debouncedValue,
-          },
-        });
+        // Unchanged after going back: replacing would count as a new visit
+        // and lose the place in the results.
+        if (router.query.query !== debouncedValue) {
+          router.replace({
+            pathname: router.pathname,
+            query: {
+              ...router.query,
+              query: debouncedValue,
+            },
+          });
+        }
       } else {
         setLastRoute(router.asPath);
         router

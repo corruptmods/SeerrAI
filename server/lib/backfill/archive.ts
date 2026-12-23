@@ -11,7 +11,11 @@ import type { PackFile, SeriesContext } from '@server/lib/backfill/matcher';
 import { sameShow } from '@server/lib/backfill/matcher';
 import type { MovieContext } from '@server/lib/backfill/movies';
 import { movieAsEpisodes } from '@server/lib/backfill/movies';
-import { baseName, titleForParse } from '@server/lib/backfill/naming';
+import {
+  baseName,
+  titleForParse,
+  withoutNames,
+} from '@server/lib/backfill/naming';
 import type { PlanEntry, PlanSummary } from '@server/lib/backfill/plan';
 import { decide, dedupe, summarize } from '@server/lib/backfill/plan';
 import type { SonarrEpisode } from '@server/lib/backfill/sonarr';
@@ -259,6 +263,9 @@ const videoRank = (a: ArchiveFile, b: ArchiveFile): number =>
   numberOf(b.height) - numberOf(a.height) ||
   numberOf(b.size) - numberOf(a.size);
 
+/** With spaces for underscores, which would hide where words end. */
+const spaced = (text: string) => text.replace(/_/g, ' ');
+
 /** Words that make a file not the title itself, whatever else it says. */
 const NEVER_THE_TITLE =
   /(^|[^a-z])(samples?|trailers?|teasers?|previews?|promos?|clips?|tv[ ._-]?spots?)([^a-z]|$)/i;
@@ -267,8 +274,6 @@ const NEVER_THE_TITLE =
 const EXTRA =
   /(^|[^a-z])(samples?|trailers?|teasers?|previews?|clips?|extras?|featurettes?|interviews?|bonus|reviews?|promos?|reels?|tv[ ._-]?spots?|behind[ ._-]?the[ ._-]?scenes|deleted[ ._-]?scenes?|making[ ._-]?of|outtakes?|bloopers?)([^a-z]|$)/i;
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
 /**
  * Whether a file is an extra, not counting words of the title's own name
  * (or, for a series, its episodes' titles: "The Interview"). A name with an
@@ -276,24 +281,9 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * sample or clip: "S01E04 Bonus Round" is an episode.
  */
 const isExtra = (file: ArchiveFile, names: string[]): boolean => {
-  const strip = (text: string) =>
-    names.reduce(
-      (t, n) =>
-        t.replace(
-          new RegExp(
-            n
-              .split(/[^\p{L}\p{N}]+/u)
-              .filter(Boolean)
-              .map(escape)
-              .join('[^\\p{L}\\p{N}]+'),
-            'giu'
-          ),
-          ' '
-        ),
-      text
-    );
-  return [baseName(file.name), String(file.title ?? '')].some((text) => {
-    const left = strip(text);
+  return [baseName(file.name), String(file.title ?? '')].some((said) => {
+    const text = spaced(said);
+    const left = withoutNames(text, names);
     return EPISODE_MARK.test(text)
       ? NEVER_THE_TITLE.test(left)
       : EXTRA.test(left);
@@ -868,11 +858,12 @@ export const checkSeries = (
     { pick: ArchivePick; by: string; numbered: boolean; timed: boolean }
   >();
   const lone = videos.filter((v) => v.source === 'original').length <= 1;
+  const itemTitle = spaced(find.title);
   let wrongLength = 0;
   let otherSeries = 0;
   for (const file of videos) {
-    const own = baseName(file.name);
-    const fileTitle = String(file.title ?? '');
+    const own = spaced(baseName(file.name));
+    const fileTitle = spaced(String(file.title ?? ''));
     // A file numbered for another series ("Lost in Space S01E02" for
     // "Lost"). A name without a number is left to the episode titles.
     if (
@@ -890,11 +881,11 @@ export const checkSeries = (
     const found =
       episodeIn(own, ctx) ??
       (fileTitle ? episodeIn(fileTitle, ctx) : undefined) ??
-      (lone ? episodeIn(find.title, ctx) : undefined);
+      (lone ? episodeIn(itemTitle, ctx) : undefined);
     if (!found || !wanted.has(found.episode.id)) continue;
     // Several episodes in one file are left out, wherever they are named.
     if (
-      [own, fileTitle, ...(fromItem ? [find.title] : [])].some((name) =>
+      [own, fileTitle, ...(fromItem ? [itemTitle] : [])].some((name) =>
         MULTI_EPISODE.test(name)
       )
     ) {
@@ -1245,8 +1236,10 @@ export const planSeries = async (
   return { plan: sorted, summary: summarize(sorted) };
 };
 
-const clock = (secs: number) =>
-  `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, '0')}`;
+const clock = (secs: number) => {
+  const total = Math.round(secs);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
 
 /** Whether a file's length is the track's: within 10 s or 5%. */
 export const sameTrackLength = (fileSeconds: number, trackMs: number) =>

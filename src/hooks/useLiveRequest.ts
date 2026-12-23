@@ -4,7 +4,7 @@ import {
 } from '@app/utils/refreshIntervalHelper';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 
 type Request = NonFunctionProperties<MediaRequest>;
@@ -17,23 +17,28 @@ type Request = NonFunctionProperties<MediaRequest>;
  * another page left behind.
  */
 const useLiveRequest = (request: Request, inView: boolean) => {
-  const swr = useSWR<Request>(`/api/v1/request/${request.id}`, {
-    fallbackData: request,
-    revalidateOnMount: false,
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    // Poll only while visible.
-    refreshInterval: inView
-      ? refreshIntervalHelper<Request>(watchRequest, request)
-      : 0,
-  });
+  const { data, error, mutate } = useSWR<Request>(
+    `/api/v1/request/${request.id}`,
+    {
+      fallbackData: request,
+      revalidateOnMount: false,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      // Poll only while visible.
+      refreshInterval: inView
+        ? refreshIntervalHelper<Request>(watchRequest, request)
+        : 0,
+    }
+  );
 
-  const { mutate } = swr;
+  // The kept copy may be the older one: it shows once the list's is in it.
+  const [given, setGiven] = useState<Request>();
   useEffect(() => {
     mutate(request, false);
+    setGiven(request);
   }, [request, mutate]);
 
-  return swr;
+  return { data: given === request ? data : request, error, mutate };
 };
 
 export default useLiveRequest;

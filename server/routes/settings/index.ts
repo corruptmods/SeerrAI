@@ -30,6 +30,7 @@ import {
   runHealthCheck,
   runHealthChecks,
   searchableStuckTitles,
+  serviceChecks,
 } from '@server/lib/health';
 import ImageProxy, { imageConversionAvailable } from '@server/lib/imageproxy';
 import matchWatch from '@server/lib/matchWatch';
@@ -70,6 +71,7 @@ import { requireMusicSettings } from '@server/middleware/music';
 import { perUserRateLimit } from '@server/middleware/perUserRateLimit';
 import { refuseSealedValues } from '@server/middleware/refuseSealed';
 import discoverSettingRoutes from '@server/routes/settings/discover';
+import { canMakePermissionsChange } from '@server/routes/user';
 import { appDataPath } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import { dnsCache } from '@server/utils/dnsCache';
@@ -77,7 +79,7 @@ import { isProxyAddress } from '@server/utils/trustedProxies';
 import { Router } from 'express';
 import fs from 'fs';
 import { escapeRegExp, merge, omit, set, sortBy } from 'lodash';
-import { rescheduleJob } from 'node-schedule';
+import { rescheduleJob, scheduleJob } from 'node-schedule';
 import path from 'path';
 import { In } from 'typeorm';
 import { URL } from 'url';
@@ -197,8 +199,23 @@ settingsRoutes.post('/main', async (req, res, next) => {
     });
   }
 
-  // The primary media server is changed only under Settings → Media Servers.
-  const update = omit(req.body, 'mediaServerType');
+  // Only the owner may make new accounts admins, as with any other account.
+  const defaultsAsked = (req.body as { defaultPermissions?: number })
+    .defaultPermissions;
+  if (
+    defaultsAsked !== undefined &&
+    defaultsAsked !== settings.main.defaultPermissions &&
+    !canMakePermissionsChange(defaultsAsked, req.user)
+  ) {
+    return next({
+      status: 403,
+      message: 'You do not have permission to grant this level of access',
+    });
+  }
+
+  // The primary media server is changed only under Settings → Media Servers,
+  // the API key only by making a new one.
+  const update = omit(req.body, 'mediaServerType', 'apiKey');
   settings.main = merge(settings.main, update);
   // This one sign-in switch applies to each connected server's own.
   applyMediaServerLogin(update.mediaServerLogin);
@@ -527,15 +544,21 @@ settingsRoutes.post('/plex', async (req, res, next) => {
 
     // `connected` and `signIn` are changed only under Settings → Media
     // Servers.
-    Object.assign(settings.plex, omit(req.body, 'connected', 'signIn'));
+    const changes = omit(req.body, 'connected', 'signIn');
 
-    const plexClient = new PlexAPI({ plexToken: admin.plexToken });
+    // Tested before it is used: one that doesn't answer must change nothing.
+    const plexClient = new PlexAPI({
+      plexToken: admin.plexToken,
+      plexSettings: { ...settings.plex, ...changes },
+    });
 
     const result = await plexClient.getStatus();
 
     if (!result?.MediaContainer?.machineIdentifier) {
       throw new Error('Server not found');
     }
+
+    Object.assign(settings.plex, changes);
 
     // Plex numbers every server's libraries 1, 2, 3…, so another server's
     // toggles and last scans would land on this one's libraries.
@@ -733,6 +756,21 @@ settingsRoutes.post('/plex/sync', (req, res) => {
 settingsRoutes.get('/health', async (_req, res, next) => {
   try {
     return res.status(200).json(await runHealthChecks());
+  } catch (e) {
+    return next({ status: 500, message: e.message });
+  }
+});
+
+/** Only the connected apps, for the pages that list them. */
+settingsRoutes.get('/health/services', async (_req, res, next) => {
+  try {
+    return res.status(200).json(
+      (await serviceChecks()).map(({ id, status, reachable }) => ({
+        id,
+        status,
+        reachable: reachable ?? status === 'ok',
+      }))
+    );
   } catch (e) {
     return next({ status: 500, message: e.message });
   }
@@ -1051,7 +1089,13 @@ settingsRoutes.get(
         .forEach((line) => {
           if (!line.length) return;
 
-          const logMessage = JSON.parse(line);
+          let logMessage;
+          try {
+            logMessage = JSON.parse(line);
+          } catch {
+            // A line cut short by a crash or a full disk.
+            return;
+          }
 
           if (!filter.includes(logMessage.level)) {
             return;
@@ -1244,6 +1288,18 @@ settingsRoutes.post<{ jobId: JobId }>(
       return next({ status: 404, message: 'Job not found.' });
     }
 
+    // Tried on its own first: rescheduleJob stops the job before reading the
+    // new schedule, and takes a blank one as every minute.
+    const wanted: unknown = req.body.schedule;
+    const probe =
+      typeof wanted === 'string' && wanted.trim()
+        ? scheduleJob(wanted, () => undefined)
+        : null;
+    if (!probe) {
+      return next({ status: 400, message: 'Invalid job schedule.' });
+    }
+    probe.cancel();
+
     const result = rescheduleJob(scheduledJob.job, req.body.schedule);
     const settings = getSettings();
 
@@ -1315,6 +1371,19 @@ settingsRoutes.get('/cache', async (_req, res) => {
       entries: dnsCache.getCacheEntries(),
     },
   });
+});
+
+settingsRoutes.post('/cache/images/flush', async (_req, res, next) => {
+  try {
+    await ImageProxy.clearAll();
+    return res.status(204).send();
+  } catch (e) {
+    logger.error('Could not clear the image cache', {
+      label: 'Image Cache',
+      errorMessage: e.message,
+    });
+    next({ status: 500, message: 'The image cache could not be cleared.' });
+  }
 });
 
 settingsRoutes.post<{ cacheId: AvailableCacheIds }>(

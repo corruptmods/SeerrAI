@@ -2,12 +2,12 @@ import Badge from '@app/components/Common/Badge';
 import CachedImage from '@app/components/Common/CachedImage';
 import MusicImage from '@app/components/Music/MusicImage';
 import MusicStatusBadge from '@app/components/Music/MusicStatusBadge';
+import { playlistStatus } from '@app/components/RequestCard/playlistStatus';
 import useNearScreen, { NearScreen } from '@app/hooks/useNearScreen';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { albumCoverUrl } from '@server/api/coverartarchive';
-import { MediaStatus } from '@server/constants/media';
 import type { PlaylistRequestGroup } from '@server/interfaces/api/requestInterfaces';
 import Link from 'next/link';
 import { useIntl } from 'react-intl';
@@ -21,26 +21,6 @@ const messages = defineMessages('components.RequestCard.PlaylistRequestCard', {
   waiting: '{count} still to request',
   failed: '{count} couldn’t be downloaded',
 });
-
-/**
- * A playlist's combined status pill: available, partly available, processing,
- * pending, or failed when every song failed.
- */
-export const playlistStatus = (
-  group: Pick<
-    PlaylistRequestGroup,
-    'here' | 'onTheWay' | 'approval' | 'waiting' | 'failed'
-  >
-): MediaStatus | 'failed' => {
-  if (group.here > 0) {
-    return group.onTheWay + group.approval + group.waiting > 0
-      ? MediaStatus.PARTIALLY_AVAILABLE
-      : MediaStatus.AVAILABLE;
-  }
-  if (group.onTheWay > 0) return MediaStatus.PROCESSING;
-  if (group.approval > 0 || group.waiting > 0) return MediaStatus.PENDING;
-  return group.failed > 0 ? 'failed' : MediaStatus.PENDING;
-};
 
 /** One card for all song requests from a playlist (Recent Requests). */
 const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
@@ -71,7 +51,7 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
   return (
     // Matches a title card's height (2:3 poster).
     <div
-      className="relative flex min-h-[9.5rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
+      className="relative flex h-full min-h-[10.75rem] w-72 overflow-hidden rounded-xl bg-surface p-4 text-muted shadow-sm ring-1 ring-subtle sm:min-h-[12.5rem] sm:w-96"
       data-testid="request-card"
       ref={ref}
     >
@@ -140,9 +120,9 @@ const PlaylistRequestCard = ({ group }: { group: PlaylistRequestGroup }) => {
           <span className="mr-2 hidden font-bold sm:block">
             {intl.formatMessage(globalMessages.status)}
           </span>
-          {status === 'failed' ? (
+          {status === 'failed' || status === 'declined' ? (
             <Badge badgeType="danger" href={href}>
-              {intl.formatMessage(globalMessages.failed)}
+              {intl.formatMessage(globalMessages[status])}
             </Badge>
           ) : (
             <MusicStatusBadge status={status} plain />

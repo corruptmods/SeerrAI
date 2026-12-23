@@ -146,7 +146,14 @@ const CreateIssueModal = ({
         }
       }}
     >
-      {({ handleSubmit, values, setFieldValue, errors, touched }) => {
+      {({
+        handleSubmit,
+        values,
+        setFieldValue,
+        errors,
+        touched,
+        isSubmitting,
+      }) => {
         return (
           <Modal
             backgroundClickable
@@ -156,6 +163,7 @@ const CreateIssueModal = ({
             cancelText={intl.formatMessage(globalMessages.close)}
             onOk={() => handleSubmit()}
             okText={intl.formatMessage(messages.submitissue)}
+            okDisabled={isSubmitting}
             loading={!data && !error}
             backdrop={`https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${data?.backdropPath}`}
           >

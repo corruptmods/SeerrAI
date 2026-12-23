@@ -352,11 +352,23 @@ class TelegramButtons {
     const actor = approver.user;
 
     const intl = getIntl(actor.settings?.locale as AvailableLocale);
-    const change = await changeRequestStatus(
-      pressed.requestId,
-      pressed.action,
-      actor
-    );
+    let change: Awaited<ReturnType<typeof changeRequestStatus>>;
+    try {
+      change = await changeRequestStatus(
+        pressed.requestId,
+        pressed.action,
+        actor
+      );
+    } catch (e) {
+      await this.call(token, 'answerCallbackQuery', {
+        callback_query_id: query.id,
+        text: intl
+          .formatMessage(requestActionMessages.failed, { applicationTitle })
+          .slice(0, ANSWER_LIMIT),
+        show_alert: true,
+      });
+      throw e;
+    }
     const line = statusChangeText(
       change,
       pressed.action,
@@ -371,10 +383,17 @@ class TelegramButtons {
       userId: actor.id,
     });
 
+    // Telegram takes answers for a short time only; the message still has to
+    // say what happened.
     await this.call(token, 'answerCallbackQuery', {
       callback_query_id: query.id,
       text: line.slice(0, ANSWER_LIMIT),
-    });
+    }).catch((e) =>
+      logger.debug('Could not answer a Telegram button press', {
+        label: 'Notifications',
+        errorMessage: troubleOf(e).detail,
+      })
+    );
 
     // A blocklisted title can't be approved but can still be declined.
     if (query.message && change.outcome !== 'blocklisted') {

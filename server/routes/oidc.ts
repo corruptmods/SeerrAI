@@ -1,4 +1,5 @@
 import type { OidcOutcome } from '@server/constants/oidc';
+import { escapeHtml } from '@server/lib/notifications/declineReason';
 import type { Correlation, OidcIdentity } from '@server/lib/oidc';
 import {
   CORRELATION_COOKIE,
@@ -61,15 +62,6 @@ const clearCorrelation = (req: Request, res: Response, path?: string) => {
  */
 export const clearOidcInProgress = (req: Request, res: Response): void =>
   clearCorrelation(req, res, `${req.baseUrl}/oidc`);
-
-const escapeHtml = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
-        c
-      ] as string
-  );
 
 /**
  * Navigate from the callback with a self-advancing page, not a redirect: the

@@ -5,6 +5,7 @@ import useFeature from '@app/hooks/useFeature';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
+import { detailOf } from '@app/utils/detailOf';
 import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
@@ -82,11 +83,7 @@ const WatchSuggestions = () => {
     } catch (e) {
       // Some may have saved before failing; reloading leaves only the rest
       // for a retry.
-      const detail =
-        (axios.isAxiosError(e) && e.response?.data?.message) ||
-        (e instanceof Error ? e.message : String(e));
-
-      addToast(intl.formatMessage(messages.failed, { detail }), {
+      addToast(intl.formatMessage(messages.failed, { detail: detailOf(e) }), {
         appearance: 'error',
         autoDismiss: true,
       });

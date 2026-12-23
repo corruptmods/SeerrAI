@@ -75,12 +75,19 @@ const body = z.object({
   stallHours: z.coerce.number().int().min(0).max(720),
   slowHours: z.coerce.number().int().min(0).max(2160).default(72),
   replaceFailed: z.boolean().default(true),
+  failedPerDay: z.coerce.number().int().min(1).max(50).default(6),
   historyDays: z.coerce.number().int().min(0).max(3650).default(90),
   agent: z
     .object({
       autoRun: z.boolean(),
       maxAutoRunsPerDay: z.coerce.number().int().min(0).max(200),
       maxGrabsPerDay: z.coerce.number().int().min(0).max(200),
+      failedReplacementsPerDay: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(20)
+        .default(3),
       maxSteps: z.coerce.number().int().min(5).max(80),
       autoContinue: z.coerce.number().int().min(0).max(10).default(3),
       maxSizeGb: z.coerce.number().min(1).max(10000).default(40),
@@ -91,6 +98,7 @@ const body = z.object({
       autoRun: true,
       maxAutoRunsPerDay: 12,
       maxGrabsPerDay: 10,
+      failedReplacementsPerDay: 3,
       maxSteps: 30,
       autoContinue: 3,
       maxSizeGb: 40,
@@ -101,6 +109,19 @@ const body = z.object({
     .object({
       enabled: z.boolean(),
       days: z.coerce.number().int().min(7).max(365),
+    })
+    .optional(),
+  // Left out by older pages: the saved choice stays.
+  catchNew: z
+    .object({
+      enabled: z.boolean(),
+      shows: z.enum(['requested', 'all', 'ticked']),
+      firstCheckHours: z.coerce.number().min(0).max(48),
+      recheckHours: z
+        .array(z.coerce.number().min(0).max(168))
+        .max(6)
+        .transform((hours) => [...new Set(hours)].sort((a, b) => a - b)),
+      aiAfterHours: z.coerce.number().min(1).max(168),
     })
     .optional(),
   // Left out by older pages: the saved choice stays.
@@ -145,6 +166,7 @@ const withKey = (data: z.infer<typeof body>): BackfillSettings => ({
   downloadCheck: getSettings().backfill.downloadCheck,
   stepDown: data.stepDown ?? getSettings().backfill.stepDown,
   archiveOrg: data.archiveOrg ?? getSettings().backfill.archiveOrg,
+  catchNew: data.catchNew ?? getSettings().backfill.catchNew,
 });
 
 const prowlarrFailed = (e: unknown) => {
@@ -254,9 +276,12 @@ backfillSettingsRoutes.put('/', async (req, res, next) => {
     }
   }
   const settings = getSettings();
-  settings.backfill = next_;
+  // Again from the settings as they are now: a release group blocked while
+  // the checks above ran must not be undone.
+  const saved = withKey(parsed.data);
+  settings.backfill = saved;
   await settings.save();
-  return res.status(200).json(shown(next_));
+  return res.status(200).json(shown(saved));
 });
 
 /** Prowlarr's connection for Settings → Services, without its API key. */

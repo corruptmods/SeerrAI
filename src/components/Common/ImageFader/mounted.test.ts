@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mountedImages } from './mounted';
+import { mountedImages, nextImage } from './mounted';
 
 describe('mountedImages', () => {
   it('starts with the image showing and the next one only', () => {
@@ -20,5 +20,18 @@ describe('mountedImages', () => {
 
   it('copes with no images at all', () => {
     assert.deepEqual([...mountedImages(0, 0, false)], [0]);
+  });
+});
+
+describe('nextImage', () => {
+  it('goes round', () => {
+    assert.equal(nextImage(0, 3), 1);
+    assert.equal(nextImage(2, 3), 0);
+  });
+
+  it('starts at the first image once images arrive', () => {
+    const waiting = nextImage(nextImage(0, 0), 0);
+    assert.equal(waiting, 0);
+    assert.equal(nextImage(waiting, 3), 1);
   });
 });

@@ -81,7 +81,9 @@ cat >"$ROOT/rtorrent/rtorrent.rc" <<RC
 directory.default.set = $ROOT/rtorrent/downloads
 session.path.set = $ROOT/rtorrent/session
 network.scgi.open_port = 127.0.0.1:5000
-network.port_range.set = 50000-50000
+# Below the ports Linux gives outgoing connections (from 32768): one of those
+# may already hold the port, and rTorrent then doesn't start.
+network.port_range.set = 26881-26899
 dht.mode.set = disable
 protocol.pex.set = no
 system.daemon.set = true

@@ -1,5 +1,4 @@
 import { useLoadWhenNear } from '@app/hooks/useNearScreen';
-import { freshTitle } from '@app/hooks/useTitleBatch';
 import type {
   CardTitle,
   ListedTitle,
@@ -26,11 +25,8 @@ const useCardTitle = (url: string, near: boolean, sent?: CardTitle) => {
   const key = sent ? url : whenNear;
   return useSWR<CardTitle>(key, {
     fallbackData: sent,
-    // A copy kept from the title's page may be older than what was sent; one
-    // that a row just read together needn't be read again.
-    revalidateOnMount: sent
-      ? cache.get(url)?.data !== undefined
-      : !freshTitle(key),
+    // A copy kept from the title's page may be older than what was sent.
+    revalidateOnMount: !sent || cache.get(url)?.data !== undefined,
   });
 };
 

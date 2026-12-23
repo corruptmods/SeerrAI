@@ -12,9 +12,9 @@ import autofix from '@server/lib/autofix';
 import { Permission } from '@server/lib/permissions';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { countEach } from '@server/utils/countEach';
 import { pageOf } from '@server/utils/pagination';
 import { Router } from 'express';
-import type { FindOptionsWhere } from 'typeorm';
 
 const issueRoutes = Router();
 
@@ -177,20 +177,22 @@ issueRoutes.get('/count', async (req, res, next) => {
       [Permission.MANAGE_ISSUES, Permission.VIEW_ISSUES],
       { type: 'or' }
     );
-    const count = (where: FindOptionsWhere<Issue> = {}) =>
-      issueRepository.countBy(
-        seesAll ? where : { ...where, createdBy: { id: req.user?.id ?? 0 } }
-      );
+    const query = issueRepository.createQueryBuilder('issue').select([]);
+    if (!seesAll) {
+      query.where('issue.createdBy = :userId', { userId: req.user?.id ?? 0 });
+    }
 
-    return res.status(200).json({
-      total: await count(),
-      video: await count({ issueType: IssueType.VIDEO }),
-      audio: await count({ issueType: IssueType.AUDIO }),
-      subtitles: await count({ issueType: IssueType.SUBTITLES }),
-      others: await count({ issueType: IssueType.OTHER }),
-      open: await count({ status: IssueStatus.OPEN }),
-      closed: await count({ status: IssueStatus.RESOLVED }),
-    });
+    return res.status(200).json(
+      await countEach(query, {
+        total: '1 = 1',
+        video: `issue.issueType = ${IssueType.VIDEO}`,
+        audio: `issue.issueType = ${IssueType.AUDIO}`,
+        subtitles: `issue.issueType = ${IssueType.SUBTITLES}`,
+        others: `issue.issueType = ${IssueType.OTHER}`,
+        open: `issue.status = ${IssueStatus.OPEN}`,
+        closed: `issue.status = ${IssueStatus.RESOLVED}`,
+      })
+    );
   } catch (e) {
     logger.debug('Something went wrong retrieving issue counts.', {
       label: 'API',

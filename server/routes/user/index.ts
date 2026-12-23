@@ -64,6 +64,7 @@ import {
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { checkAvatarChanged } from '@server/routes/avatarproxy';
+import { titlesWithList, withCards } from '@server/routes/titles';
 import { normalizeJellyfinGuid } from '@server/utils/jellyfin';
 import { pageOf } from '@server/utils/pagination';
 import { isOwnProfileOrAdmin } from '@server/utils/profileMiddleware';
@@ -678,6 +679,12 @@ router.get<{ id: string }, UserRequestsResponse>(
           page: Math.ceil(skip / pageSize) + 1,
         },
         results: requests,
+        ...(String(req.query.titles) === 'true' && {
+          titles: await titlesWithList(
+            req,
+            requests.map((r) => r.media)
+          ),
+        }),
       });
     } catch (e) {
       next({ status: 500, message: e.message });
@@ -1300,7 +1307,7 @@ router.get<{ id: string }, WatchlistResponse>(
         page: page,
         totalPages: Math.ceil(total / itemsPerPage),
         totalResults: total,
-        results: result,
+        results: await withCards(req, result),
       });
     }
 
@@ -1321,13 +1328,17 @@ router.get<{ id: string }, WatchlistResponse>(
       page,
       totalPages: Math.ceil(watchlist.totalSize / itemsPerPage),
       totalResults: watchlist.totalSize,
-      results: watchlist.items.map((item) => ({
-        id: item.tmdbId,
-        ratingKey: item.ratingKey,
-        title: item.title,
-        mediaType: item.type === 'show' ? 'tv' : 'movie',
-        tmdbId: item.tmdbId,
-      })),
+      results: await withCards(
+        req,
+        watchlist.items.map((item) => ({
+          id: item.tmdbId,
+          ratingKey: item.ratingKey,
+          title: item.title,
+          mediaType:
+            item.type === 'show' ? ('tv' as const) : ('movie' as const),
+          tmdbId: item.tmdbId,
+        }))
+      ),
     });
   }
 );

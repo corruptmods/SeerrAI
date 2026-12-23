@@ -6,6 +6,7 @@ import {
   stateOf,
   useServiceDialogs,
 } from '@app/components/Settings/ServiceKind';
+import { DELETING_KEY, DELETING_ROW_KEY } from '@app/hooks/useDeletingSoon';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
 import type { MaintainerrSettings } from '@server/lib/settings';
@@ -35,7 +36,8 @@ const useMaintainerrService = (): ServiceKind => {
   // Badges, the home row and Keep all read the schedule; refresh it too.
   const refresh = () => {
     void mutate();
-    void mutateGlobal('/api/v1/maintainerr/deleting');
+    void mutateGlobal(DELETING_KEY);
+    void mutateGlobal(DELETING_ROW_KEY);
   };
 
   const { edit, askRemove, dialogs } = useServiceDialogs<MaintainerrSettings>({

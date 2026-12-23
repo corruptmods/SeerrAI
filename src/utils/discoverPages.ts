@@ -1,9 +1,33 @@
 /**
- * Initial pages: enough to fill a tall screen. The first shows on arrival and
- * the rest are requested then; requesting all at once shows nothing until
- * every one arrives.
+ * Initial pages: enough to fill a tall screen. Those this screen shows come
+ * together (pagesOnScreen); the rest, below it, are requested after them.
  */
 export const START_PAGES = 3;
+
+const PER_PAGE = 20;
+/** The poster grid's (globals.css): narrowest column, and the gap. */
+const COLUMN = 150;
+const GAP = 16;
+/** Beside and above the grid: the menu on wide screens, header and filters. */
+const MENU = 256;
+const ABOVE = 200;
+
+/**
+ * Pages whose posters are on this screen when a list opens. Requested one
+ * after another, a wide screen's last rows would fill in while someone looks.
+ */
+export const pagesOnScreen = (
+  { width, height }: { width: number; height: number },
+  /** Titles are being left out here, so a page holds fewer. */
+  hiding = false
+): number => {
+  const room = width - (width >= 1024 ? MENU : 0) - 2 * GAP;
+  const columns = Math.max(1, Math.floor((room + GAP) / (COLUMN + GAP)));
+  const poster = ((room + GAP) / columns - GAP) * 1.5;
+  const rows = Math.max(1, Math.ceil((height - ABOVE) / (poster + GAP)));
+  const pages = Math.ceil((columns * rows) / PER_PAGE) + (hiding ? 1 : 0);
+  return Math.min(START_PAGES, pages);
+};
 
 interface Page {
   totalPages: number;

@@ -33,30 +33,44 @@ const listRoutes = Router();
 listRoutes.get('/markers', isAuthenticated(), async (req, res, next) => {
   try {
     const userId = req.user?.id as number;
-    const listIds = await accessibleListIds(userId);
-
-    const onLists = listIds.length
-      ? await getRepository(MediaListItem).find({
-          select: { tmdbId: true, mediaType: true },
-          where: { listId: In(listIds) },
-        })
-      : [];
-
     // Titles this user is notified about: their live requests unless muted,
-    // plus anything they explicitly watch.
-    const ownRequests = await getRepository(MediaRequest).find({
-      where: {
-        requestedBy: { id: userId },
-        status: In([MediaRequestStatus.PENDING, MediaRequestStatus.APPROVED]),
-        requesterMuted: false,
-      },
-      relations: { media: true },
-    });
-
-    const watched = await getRepository(MediaRequestWatcher).find({
-      where: { userId },
-      relations: { request: { media: true } },
-    });
+    // plus anything they explicitly watch. Only the titles are read, not who
+    // asked, the seasons and the rest.
+    const [onLists, ownRequests, watched] = await Promise.all([
+      accessibleListIds(userId).then((listIds) =>
+        listIds.length
+          ? getRepository(MediaListItem).find({
+              select: { tmdbId: true, mediaType: true },
+              where: { listId: In(listIds) },
+            })
+          : []
+      ),
+      getRepository(MediaRequest).find({
+        select: {
+          id: true,
+          media: { id: true, tmdbId: true, mediaType: true },
+        },
+        where: {
+          requestedBy: { id: userId },
+          status: In([MediaRequestStatus.PENDING, MediaRequestStatus.APPROVED]),
+          requesterMuted: false,
+        },
+        relations: { media: true },
+        loadEagerRelations: false,
+      }),
+      getRepository(MediaRequestWatcher).find({
+        select: {
+          id: true,
+          request: {
+            id: true,
+            media: { id: true, tmdbId: true, mediaType: true },
+          },
+        },
+        where: { userId },
+        relations: { request: { media: true } },
+        loadEagerRelations: false,
+      }),
+    ]);
 
     const notify = [...ownRequests, ...watched.map((w) => w.request)]
       .filter((request) => request?.media)

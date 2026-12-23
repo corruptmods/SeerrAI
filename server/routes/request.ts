@@ -91,6 +91,7 @@ import {
   requireMusic,
 } from '@server/middleware/music';
 import { titlesWithList } from '@server/routes/titles';
+import { countEach } from '@server/utils/countEach';
 import { pageOf } from '@server/utils/pagination';
 import requestLock, {
   mediaKey,
@@ -820,98 +821,34 @@ requestRoutes.get('/count', async (req, res, next) => {
       [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
       { type: 'or' }
     );
-    const query = () => {
-      const counted = requestRepository
-        .createQueryBuilder('request')
-        .innerJoinAndSelect('request.media', 'media')
-        .where('request.type IN (:...countedTypes)', { countedTypes });
-      return seesAll
-        ? counted
-        : counted.andWhere('request.requestedById = :userId', {
-            userId: req.user?.id,
-          });
+    // One query for every count: this runs on each page, beside many others.
+    const inStatus = (status: MediaRequestStatus) =>
+      `request.status = ${status}`;
+    const availableHere = `((request.is4k = false AND media.status = ${MediaStatus.AVAILABLE}) OR (request.is4k = true AND media.status4k = ${MediaStatus.AVAILABLE}))`;
+    const conditions = {
+      total: '1 = 1',
+      movie: `request.type = '${MediaType.MOVIE}'`,
+      tv: `request.type = '${MediaType.TV}'`,
+      music: `request.type = '${MediaType.MUSIC}'`,
+      pending: inStatus(MediaRequestStatus.PENDING),
+      approved: inStatus(MediaRequestStatus.APPROVED),
+      declined: inStatus(MediaRequestStatus.DECLINED),
+      processing: `${inStatus(MediaRequestStatus.APPROVED)} AND NOT ${availableHere}`,
+      available: `${inStatus(MediaRequestStatus.APPROVED)} AND ${availableHere}`,
+      completed: inStatus(MediaRequestStatus.COMPLETED),
     };
+    const query = requestRepository
+      .createQueryBuilder('request')
+      .innerJoin('request.media', 'media')
+      .select([])
+      .where('request.type IN (:...countedTypes)', { countedTypes });
+    if (!seesAll) {
+      query.andWhere('request.requestedById = :userId', {
+        userId: req.user?.id,
+      });
+    }
 
-    const totalCount = await query().getCount();
-
-    const movieCount = await query()
-      .andWhere('request.type = :requestType', {
-        requestType: MediaType.MOVIE,
-      })
-      .getCount();
-
-    const tvCount = await query()
-      .andWhere('request.type = :requestType', {
-        requestType: MediaType.TV,
-      })
-      .getCount();
-
-    const musicCount = await query()
-      .andWhere('request.type = :requestType', {
-        requestType: MediaType.MUSIC,
-      })
-      .getCount();
-
-    const pendingCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.PENDING,
-      })
-      .getCount();
-
-    const approvedCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
-      })
-      .getCount();
-
-    const declinedCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.DECLINED,
-      })
-      .getCount();
-
-    const processingCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
-      })
-      .andWhere(
-        '((request.is4k = false AND media.status != :availableStatus) OR (request.is4k = true AND media.status4k != :availableStatus))',
-        {
-          availableStatus: MediaStatus.AVAILABLE,
-        }
-      )
-      .getCount();
-
-    const availableCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
-      })
-      .andWhere(
-        '((request.is4k = false AND media.status = :availableStatus) OR (request.is4k = true AND media.status4k = :availableStatus))',
-        {
-          availableStatus: MediaStatus.AVAILABLE,
-        }
-      )
-      .getCount();
-
-    const completedCount = await query()
-      .andWhere('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.COMPLETED,
-      })
-      .getCount();
-
-    return res.status(200).json({
-      total: totalCount,
-      movie: movieCount,
-      tv: tvCount,
-      music: musicCount,
-      pending: pendingCount,
-      approved: approvedCount,
-      declined: declinedCount,
-      processing: processingCount,
-      available: availableCount,
-      completed: completedCount,
-    });
+    return res.status(200).json(await countEach(query, conditions));
   } catch (e) {
     logger.error('Something went wrong retrieving request counts', {
       label: 'API',

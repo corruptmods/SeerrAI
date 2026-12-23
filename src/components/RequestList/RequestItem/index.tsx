@@ -18,11 +18,9 @@ import RequestEta, {
 import RequestModal from '@app/components/RequestModal';
 import RequestServerIssue from '@app/components/RequestServerIssue';
 import StatusBadge from '@app/components/StatusBadge';
+import useCardTitle from '@app/hooks/useCardTitle';
 import useLiveRequest from '@app/hooks/useLiveRequest';
-import useNearScreen, {
-  bothRefs,
-  useLoadWhenNear,
-} from '@app/hooks/useNearScreen';
+import useNearScreen, { bothRefs } from '@app/hooks/useNearScreen';
 import usePlayLinks from '@app/hooks/usePlayLinks';
 import useRequestAction from '@app/hooks/useRequestAction';
 import type { RequestEta as RequestEtaData } from '@app/hooks/useRequestEtas';
@@ -50,14 +48,13 @@ import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { BackfillStatus } from '@server/interfaces/api/backfillStatus';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { RequestResultsResponse } from '@server/interfaces/api/requestInterfaces';
-import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 import axios from 'axios';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
-import useSWR, { mutate } from 'swr';
+import { mutate } from 'swr';
 
 const messages = defineMessages('components.RequestList.RequestItem', {
   seasons: '{seasonCount, plural, one {Season} other {Seasons}}',
@@ -79,9 +76,9 @@ const messages = defineMessages('components.RequestList.RequestItem', {
   profileName: 'Profile',
 });
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
-};
+const isMovie = (
+  title: CardTitle
+): title is Extract<CardTitle, { title: string }> => 'title' in title;
 
 interface RequestItemErrorProps {
   requestData?: NonFunctionProperties<MediaRequest>;
@@ -322,6 +319,8 @@ interface RequestItemProps {
   backfill?: BackfillLookup;
   /** For the requester: whether Backfill is searching or downloading it. */
   backfillStatus?: BackfillStatus;
+  /** Its title, sent with the list. */
+  sent?: CardTitle;
 }
 
 const RequestItem = ({
@@ -330,6 +329,7 @@ const RequestItem = ({
   eta,
   backfill,
   backfillStatus,
+  sent,
 }: RequestItemProps) => {
   // `near` preloads the title and pictures; `inView` gates request polling.
   const { ref: nearRef, near, nearness } = useNearScreen();
@@ -343,8 +343,7 @@ const RequestItem = ({
     request.type === 'movie'
       ? `/api/v1/movie/${request.media.tmdbId}`
       : `/api/v1/tv/${request.media.tmdbId}`;
-  const titleKey = useLoadWhenNear(url, near);
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(titleKey);
+  const { data: title, error } = useCardTitle(url, near, sent);
   const { data: requestData, mutate: revalidate } = useLiveRequest(
     request,
     inView

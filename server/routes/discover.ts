@@ -37,6 +37,7 @@ import {
   mapTvResult,
 } from '@server/models/Search';
 import { mapNetwork } from '@server/models/Tv';
+import { withCards } from '@server/routes/titles';
 import {
   parseSeasonKey,
   seasonDates,
@@ -963,7 +964,7 @@ discoverRoutes.get<Record<string, unknown>, WatchlistResponse>(
           page: page,
           totalPages: Math.ceil(total / itemsPerPage),
           totalResults: total,
-          results: result,
+          results: await withCards(req, result),
         });
       }
     }
@@ -985,13 +986,17 @@ discoverRoutes.get<Record<string, unknown>, WatchlistResponse>(
       page,
       totalPages: Math.ceil(watchlist.totalSize / itemsPerPage),
       totalResults: watchlist.totalSize,
-      results: watchlist.items.map((item) => ({
-        id: item.tmdbId,
-        ratingKey: item.ratingKey,
-        title: item.title,
-        mediaType: item.type === 'show' ? 'tv' : 'movie',
-        tmdbId: item.tmdbId,
-      })),
+      results: await withCards(
+        req,
+        watchlist.items.map((item) => ({
+          id: item.tmdbId,
+          ratingKey: item.ratingKey,
+          title: item.title,
+          mediaType:
+            item.type === 'show' ? ('tv' as const) : ('movie' as const),
+          tmdbId: item.tmdbId,
+        }))
+      ),
     });
   }
 );

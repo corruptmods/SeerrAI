@@ -14,7 +14,7 @@ import {
   MediaType,
 } from '@server/constants/media';
 import { MediaServerType } from '@server/constants/server';
-import { getRepository } from '@server/datasource';
+import dataSource, { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import MediaLibraryItem from '@server/entity/MediaLibraryItem';
 import { MediaRequest } from '@server/entity/MediaRequest';
@@ -3336,6 +3336,59 @@ describe('GET /request/count', () => {
       await loginAs('admin@seerr.dev', 'test1234')
     ).get('/request/count');
     assert.strictEqual(manager.body.total, 2);
+  });
+
+  it('counts each kind and status, by the standard or 4K copy asked for', async () => {
+    const admin = await getRepository(User).findOneByOrFail({
+      email: 'admin@seerr.dev',
+    });
+    const { APPROVED, COMPLETED, DECLINED, FAILED } = MediaRequestStatus;
+    const { AVAILABLE, PROCESSING } = MediaStatus;
+    // Kind, request status, 4K, then the title's standard and 4K status.
+    const rows = [
+      [MediaType.MOVIE, APPROVED, false, AVAILABLE, PROCESSING],
+      [MediaType.MOVIE, APPROVED, true, AVAILABLE, PROCESSING],
+      [MediaType.TV, APPROVED, true, PROCESSING, AVAILABLE],
+      [MediaType.TV, APPROVED, false, PROCESSING, AVAILABLE],
+      [MediaType.TV, COMPLETED, false, AVAILABLE, AVAILABLE],
+      [MediaType.MOVIE, DECLINED, false, PROCESSING, PROCESSING],
+      [MediaType.MOVIE, FAILED, false, PROCESSING, PROCESSING],
+    ] as const;
+    for (const [i, [type, status, is4k, here, here4k]] of rows.entries()) {
+      const media = await getRepository(Media).save(
+        new Media({
+          mediaType: type,
+          tmdbId: 88000 + i,
+          status: here,
+          status4k: here4k,
+        })
+      );
+      const added = await getRepository(MediaRequest).insert({
+        type,
+        status: MediaRequestStatus.PENDING,
+        is4k,
+        media,
+        requestedBy: admin,
+      });
+      // Set without what follows an approval, which would move it on.
+      await dataSource.query(
+        `UPDATE media_request SET status = ${status} WHERE id = ${added.identifiers[0].id}`
+      );
+    }
+    const agent = await loginAs('admin@seerr.dev', 'test1234');
+    const { body } = await agent.get('/request/count');
+    assert.deepStrictEqual(body, {
+      total: 7,
+      movie: 4,
+      tv: 3,
+      music: 0,
+      pending: 0,
+      approved: 4,
+      declined: 1,
+      processing: 2,
+      available: 2,
+      completed: 1,
+    });
   });
 });
 

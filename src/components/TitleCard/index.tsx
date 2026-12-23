@@ -20,6 +20,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { WATCHLIST_URL } from '@app/utils/homeRows';
 import {
   preloadPicture,
   titleBackdrop,
@@ -176,7 +177,7 @@ const TitleCard = ({
         title,
       });
       setToggleWatchlist(false);
-      globalMutate('/api/v1/discover/watchlist');
+      globalMutate(WATCHLIST_URL);
       if (response.data) {
         addToast(
           <span>
@@ -224,7 +225,7 @@ const TitleCard = ({
       });
     } finally {
       setIsUpdating(false);
-      globalMutate('/api/v1/discover/watchlist');
+      globalMutate(WATCHLIST_URL);
       if (mutateParent) {
         mutateParent();
       }

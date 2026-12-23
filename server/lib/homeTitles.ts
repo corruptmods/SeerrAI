@@ -182,6 +182,8 @@ const run = () => {
  * looks again now and then for those whose details have expired.
  */
 export const keepHomeTitlesReady = (): void => {
+  // The first page sent already knows whether Deleting Soon has anything.
+  void getDeletingSoon().catch(() => undefined);
   setTimeout(run, START_AFTER_MS).unref();
   setInterval(run, EVERY_MS).unref();
   whenHomeTitlesChange(() => {

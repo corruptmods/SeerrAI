@@ -61,7 +61,7 @@ const DiscoverWatchlist = () => {
           ? `user/${router.query.userId}`
           : 'discover'
     }/watchlist`,
-    sort ? { sort } : undefined
+    { ...(sort && { sort }), titles: true }
   );
 
   if (error) {

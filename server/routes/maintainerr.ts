@@ -10,6 +10,7 @@ import {
 } from '@server/lib/deletingSoon';
 import { featureEnabled } from '@server/lib/features';
 import logger from '@server/logger';
+import { titlesWithList } from '@server/routes/titles';
 import { Router } from 'express';
 import { In } from 'typeorm';
 import { z } from 'zod';
@@ -24,6 +25,12 @@ const maintainerrRoutes = Router();
 
 /** TMDB ids per lookup; well under SQLite's 999 bound parameters. */
 const LOOKUP_CHUNK = 500;
+
+/**
+ * The home page is sent with this row in it, so knowing whether it shows
+ * matters more than its titles: a card without one reads it itself.
+ */
+const ROW_TITLES_WAIT_MS = 150;
 
 maintainerrRoutes.get('/deleting', async (req, res, next) => {
   try {
@@ -70,6 +77,14 @@ maintainerrRoutes.get('/deleting', async (req, res, next) => {
         showInRow: item.showInRow,
         canKeep: item.canKeep,
       })),
+      // The home page row's, so its cards come drawn.
+      ...(String(req.query.titles) === 'true' && {
+        titles: await titlesWithList(
+          req,
+          items.filter((item) => item.showInRow),
+          ROW_TITLES_WAIT_MS
+        ),
+      }),
     });
   } catch (e) {
     return next({ status: 500, message: e.message });

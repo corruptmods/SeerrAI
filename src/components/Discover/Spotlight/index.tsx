@@ -8,7 +8,7 @@ import useTitleRequested from '@app/hooks/useTitleRequested';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { SPOTLIGHT_URL } from '@app/utils/homeRows';
+import { GENRES_URL, SPOTLIGHT_URL } from '@app/utils/homeRows';
 import { titleBackdrop } from '@app/utils/imageSources';
 import { cardRequestable } from '@app/utils/outsideLibraries';
 import { spotlightTitles } from '@app/utils/visibleTitles';
@@ -49,12 +49,12 @@ const nameOf = (title: Title) =>
   title.mediaType === 'movie' ? title.title : title.name;
 
 /** The first of a title's genres, by name. */
-const useGenre = (title: Title | undefined) => {
+const useGenre = (title: Title) => {
   const { data } = useSWR<{ id: number; name: string }[]>(
-    title ? `/api/v1/genres/${title.mediaType}` : null,
+    GENRES_URL[title.mediaType],
     { revalidateOnFocus: false }
   );
-  return data?.find((genre) => genre.id === title?.genreIds?.[0])?.name;
+  return data?.find((genre) => genre.id === title.genreIds?.[0])?.name;
 };
 
 interface SlideProps {
@@ -196,6 +196,9 @@ const Spotlight = () => {
     SPOTLIGHT_URL,
     { revalidateOnFocus: false }
   );
+  // Asked for along with the titles, so a title is never without its genre.
+  useSWR(GENRES_URL.movie, { revalidateOnFocus: false });
+  useSWR(GENRES_URL.tv, { revalidateOnFocus: false });
   const titles = spotlightTitles(data?.results ?? [], currentSettings);
 
   const [position, setPosition] = useState(0);

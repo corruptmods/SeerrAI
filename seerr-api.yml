@@ -9194,6 +9194,15 @@ paths:
       summary: Titles Maintainerr will delete soon
       tags:
         - maintainerr
+      parameters:
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title in the home page row
+            under `titles` (at most 25).
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: What is due, and what each title allows
@@ -13515,6 +13524,14 @@ paths:
             type: number
             nullable: true
             example: 0
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each film and series under `titles`
+            (at most 25).
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: User's requests returned
@@ -15114,6 +15131,13 @@ paths:
           schema:
             type: string
             enum: [added-desc, added-asc, title]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title, as its `card`.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Watchlist data returned
@@ -17880,6 +17904,13 @@ paths:
           schema:
             type: string
             enum: [added-desc, added-asc, title]
+        - in: query
+          name: titles
+          description: >-
+            Also send what a card shows of each title, as its `card`.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Watchlist data returned

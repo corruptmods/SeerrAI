@@ -1,6 +1,6 @@
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
-import useTitleBatch from '@app/hooks/useTitleBatch';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { WATCHLIST_URL } from '@app/utils/homeRows';
@@ -30,16 +30,17 @@ const PlexWatchlistSlider = () => {
   }>(WATCHLIST_URL, {
     revalidateOnMount: true,
   });
-  // One request for the row's titles, so the cards open with their posters.
-  const titlesReady = useTitleBatch(watchlistItems?.results);
 
-  if (
-    (watchlistItems &&
-      watchlistItems.results.length === 0 &&
-      !user?.settings?.watchlistSyncMovies &&
-      !user?.settings?.watchlistSyncTv) ||
+  const hidden = useEmptyRow(
+    'watchlist',
     watchlistError
-  ) {
+      ? true
+      : watchlistItems &&
+          watchlistItems.results.length === 0 &&
+          !user?.settings?.watchlistSyncMovies &&
+          !user?.settings?.watchlistSyncTv
+  );
+  if (hidden) {
     return null;
   }
 
@@ -53,7 +54,7 @@ const PlexWatchlistSlider = () => {
       </div>
       <Slider
         sliderKey="watchlist"
-        isLoading={!watchlistItems || !titlesReady}
+        isLoading={!watchlistItems}
         isEmpty={!!watchlistItems && watchlistItems.results.length === 0}
         emptyMessage={
           // Plex users see their Plex watchlist; others the local one.
@@ -72,17 +73,17 @@ const PlexWatchlistSlider = () => {
               })
             : intl.formatMessage(messages.emptywatchlistSeerr)
         }
-        items={(titlesReady ? (watchlistItems?.results ?? []) : []).map(
-          (item) => (
-            <TmdbTitleCard
-              id={item.tmdbId}
-              key={`watchlist-slider-item-${item.ratingKey}`}
-              tmdbId={item.tmdbId}
-              type={item.mediaType}
-              isAddedToWatchlist={true}
-            />
-          )
-        )}
+        items={(watchlistItems?.results ?? []).map((item) => (
+          <TmdbTitleCard
+            id={item.tmdbId}
+            key={`watchlist-slider-item-${item.ratingKey}`}
+            tmdbId={item.tmdbId}
+            type={item.mediaType}
+            isAddedToWatchlist={true}
+            // Its title came with the list.
+            sent={item.card ?? undefined}
+          />
+        ))}
       />
     </>
   );

@@ -1,6 +1,7 @@
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import { sentCard } from '@app/hooks/useCardTitle';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
@@ -21,8 +22,12 @@ const RecentlyAddedSlider = () => {
     { revalidateOnMount: true }
   );
 
+  const empty = useEmptyRow(
+    'media',
+    media && !media.results.length && !mediaError
+  );
   if (
-    (media && !media.results.length && !mediaError) ||
+    empty ||
     !hasPermission([Permission.MANAGE_REQUESTS, Permission.RECENT_VIEW], {
       type: 'or',
     })

@@ -21,10 +21,16 @@ export const recentRequestsUrl = (music = false): string =>
       : `mediaType=${encodeURIComponent('movie,tv')}&titles=true`
   }`;
 
+/** The names of genres, shown with the big title. */
+export const GENRES_URL = {
+  movie: '/api/v1/genres/movie',
+  tv: '/api/v1/genres/tv',
+} as const;
+
 /** What the big title at the top picks from: the Trending row's first page. */
 export const SPOTLIGHT_URL = '/api/v1/discover/trending?page=1';
 
-export const WATCHLIST_URL = '/api/v1/discover/watchlist';
+export const WATCHLIST_URL = '/api/v1/discover/watchlist?titles=true';
 
 /** A row of posters from one of Discover's lists. */
 export interface PosterRow {

@@ -2,6 +2,7 @@ import ArtistCard from '@app/components/Music/ArtistCard';
 import MusicCard from '@app/components/Music/MusicCard';
 import SongCard from '@app/components/Music/SongCard';
 import Slider from '@app/components/Slider';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
 import type {
   MusicAlbumResult,
@@ -50,7 +51,8 @@ const MusicSlider = ({
     }
   }, [loading, results.length, onLoaded]);
 
-  if (!loading && !results.length) {
+  const empty = useEmptyRow(sliderKey, loading ? undefined : !results.length);
+  if (empty) {
     return null;
   }
 

@@ -2,6 +2,7 @@ import ShowMoreCard from '@app/components/MediaSlider/ShowMoreCard';
 import PersonCard from '@app/components/PersonCard';
 import Slider from '@app/components/Slider';
 import TitleCard from '@app/components/TitleCard';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { useNearObserver } from '@app/hooks/useNearScreen';
 import useOnItsWayRefresh from '@app/hooks/useOnItsWayRefresh';
 import useReadOnReturn from '@app/hooks/useReadOnReturn';
@@ -110,9 +111,13 @@ const MediaSlider = ({
     }
   }, [titles, setSize, size, data, onNewTitles]);
 
-  // Hide only once known empty; before that the row must render to be observed.
-  if (hideWhenEmpty && data && (data[0]?.results ?? []).length === 0) {
-    return null;
+  const hidden = useEmptyRow(
+    sliderKey,
+    !hideWhenEmpty ? false : data && (data[0]?.results ?? []).length === 0
+  );
+  if (hidden) {
+    // Its place, at no height, so it is still read when near the screen.
+    return data ? null : <div ref={rowRef} />;
   }
 
   const blocklistVisibility = hasPermission(

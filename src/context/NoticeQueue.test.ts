@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { pickNotice } from './NoticeQueue';
+import { mayShow, pickNotice } from './NoticeQueue';
 
 const at = 10_000;
 const show = { state: 'show' as const, since: at };
@@ -85,5 +85,18 @@ describe('pickNotice', () => {
       pickNotice({ appUpdated: show, passkey: show }, 'passkey', at),
       { next: 'appUpdated' }
     );
+  });
+});
+
+describe('mayShow', () => {
+  it('holds a notice until a page opens, so it never pushes one down', () => {
+    assert.equal(mayShow('pushOptIn', undefined, false), false);
+    assert.equal(mayShow('pushOptIn', undefined, true), true);
+  });
+
+  it('lets an update, the next in line and an empty place in at once', () => {
+    assert.equal(mayShow('appUpdated', undefined, false), true);
+    assert.equal(mayShow('passkey', 'pushOptIn', false), true);
+    assert.equal(mayShow(undefined, 'passkey', false), true);
   });
 });

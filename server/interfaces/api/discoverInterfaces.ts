@@ -1,3 +1,4 @@
+import type { CardTitle } from '@server/interfaces/api/titlesInterfaces';
 export interface GenreSliderItem {
   id: number;
   name: string;
@@ -10,6 +11,8 @@ export interface WatchlistItem {
   tmdbId: number;
   mediaType: 'movie' | 'tv';
   title: string;
+  /** What its card shows, when asked for (?titles=true). */
+  card?: CardTitle | null;
 }
 
 export interface WatchlistResponse {

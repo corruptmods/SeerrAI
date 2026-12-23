@@ -6,6 +6,7 @@ import RequestCard from '@app/components/RequestCard';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
 import ProfileHeader from '@app/components/UserProfile/ProfileHeader';
+import { sentCard } from '@app/hooks/useCardTitle';
 import useFeature from '@app/hooks/useFeature';
 import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -126,18 +127,18 @@ const UserProfile = () => {
           [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
           { type: 'or' }
         ))
-      ? `/api/v1/user/${user?.id}/requests?take=10&skip=0`
+      ? `/api/v1/user/${user?.id}/requests?take=10&skip=0&titles=true`
       : null
   );
-  const { data: quota } = useSWR<QuotaResponse>(
-    user &&
-      (user.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-          { type: 'and' }
-        ))
-      ? `/api/v1/user/${user.id}/quota`
-      : null
+  const seesQuota =
+    !!user &&
+    (user.id === currentUser?.id ||
+      currentHasPermission(
+        [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
+        { type: 'and' }
+      ));
+  const { data: quota, error: quotaError } = useSWR<QuotaResponse>(
+    seesQuota ? `/api/v1/user/${user.id}/quota` : null
   );
   // Watch history (Tautulli) and Plex watchlist need a linked account on a
   // connected Plex.
@@ -164,7 +165,7 @@ const UserProfile = () => {
             [Permission.MANAGE_REQUESTS, Permission.WATCHLIST_VIEW],
             { type: 'or' }
           ))
-        ? `/api/v1/user/${user.id}/watchlist`
+        ? `/api/v1/user/${user.id}/watchlist?titles=true`
         : null,
       {
         revalidateOnMount: true,
@@ -217,54 +218,62 @@ const UserProfile = () => {
         </div>
       )}
       <ProfileHeader user={user} />
-      {quota &&
-        (user.id === currentUser?.id ||
-          currentHasPermission(
-            [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-            { type: 'and' }
-          )) && (
-          <div className="relative z-40">
-            <dl
-              className={`mt-5 grid grid-cols-1 gap-5 ${
-                showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
-              }`}
-            >
-              <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6 light:bg-surface/90">
-                <dt className="text-sm font-bold wrap-break-word text-gray-300">
-                  {intl.formatMessage(messages.totalrequests)}
-                </dt>
-                <dd className="mt-1 text-3xl font-semibold text-strong">
-                  <Link
-                    href={
-                      currentHasPermission(
-                        [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                        { type: 'or' }
-                      )
-                        ? `/users/${user?.id}/requests?filter=all`
-                        : '/requests'
-                    }
-                  >
-                    {intl.formatNumber(user.requestCount)}
-                  </Link>
-                </dd>
-              </div>
+      {/* Their place while they load, so the rows below don't move. */}
+      {!quota && !quotaError && seesQuota && (
+        <div
+          className={`mt-5 grid grid-cols-1 gap-5 ${
+            showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          }`}
+          aria-busy="true"
+        >
+          {Array.from({ length: showMusic ? 4 : 3 }, (_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-lg bg-surface" />
+          ))}
+        </div>
+      )}
+      {quota && seesQuota && (
+        <div className="relative z-40">
+          <dl
+            className={`mt-5 grid grid-cols-1 gap-5 ${
+              showMusic ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+            }`}
+          >
+            <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow-sm ring-1 ring-gray-700 sm:p-6 light:bg-surface/90">
+              <dt className="text-sm font-bold wrap-break-word text-gray-300">
+                {intl.formatMessage(messages.totalrequests)}
+              </dt>
+              <dd className="mt-1 text-3xl font-semibold text-strong">
+                <Link
+                  href={
+                    currentHasPermission(
+                      [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+                      { type: 'or' }
+                    )
+                      ? `/users/${user?.id}/requests?filter=all`
+                      : '/requests'
+                  }
+                >
+                  {intl.formatNumber(user.requestCount)}
+                </Link>
+              </dd>
+            </div>
+            <QuotaTile
+              quota={quota.movie}
+              label={intl.formatMessage(messages.movierequests)}
+            />
+            <QuotaTile
+              quota={quota.tv}
+              label={intl.formatMessage(messages.seriesrequest)}
+            />
+            {showMusic && (
               <QuotaTile
-                quota={quota.movie}
-                label={intl.formatMessage(messages.movierequests)}
+                quota={quota.music}
+                label={intl.formatMessage(messages.musicrequests)}
               />
-              <QuotaTile
-                quota={quota.tv}
-                label={intl.formatMessage(messages.seriesrequest)}
-              />
-              {showMusic && (
-                <QuotaTile
-                  quota={quota.music}
-                  label={intl.formatMessage(messages.musicrequests)}
-                />
-              )}
-            </dl>
-          </div>
-        )}
+            )}
+          </dl>
+        </div>
+      )}
       {(user.id === currentUser?.id ||
         currentHasPermission(
           [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
@@ -296,6 +305,7 @@ const UserProfile = () => {
                 <RequestCard
                   key={`request-slider-item-${request.id}`}
                   request={request}
+                  sent={sentCard(requests?.titles, request.media)}
                   onTitleData={updateAvailableTitles}
                 />
               ))}
@@ -348,6 +358,7 @@ const UserProfile = () => {
                 <TmdbTitleCard
                   id={item.tmdbId}
                   key={`watchlist-slider-item-${item.ratingKey}`}
+                  sent={item.card ?? undefined}
                   tmdbId={item.tmdbId}
                   type={item.mediaType}
                 />

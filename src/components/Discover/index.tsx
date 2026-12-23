@@ -26,6 +26,8 @@ import {
   musicRowLink,
   musicRowUrl,
 } from '@app/components/Music/musicRows';
+import { useDeletingRow } from '@app/hooks/useDeletingSoon';
+import { EmptyRowsContext } from '@app/hooks/useEmptyRow';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import usePageReturn from '@app/hooks/usePageReturn';
@@ -33,6 +35,7 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { emptyRowsFrom } from '@app/utils/emptyRows';
 import { firstRowUrls, posterRow } from '@app/utils/homeRows';
 import { ArrowPathIcon, PencilIcon } from '@heroicons/react/24/solid';
 import { DiscoverSliderType, MUSIC_SLIDERS } from '@server/constants/discover';
@@ -111,6 +114,9 @@ const mergeRefreshedSliders = (
 /** Rows a direct visit starts with: some are hidden when empty. */
 const FIRST_SLIDERS = 6;
 
+/** How long the rows wait to know whether Deleting Soon is one of them. */
+const DELETING_WAIT_MS = 600;
+
 /** What saving would store: the rows, their order and which are shown. */
 const layoutOf = (sliders: Partial<DiscoverSlider>[]) =>
   JSON.stringify(
@@ -125,7 +131,12 @@ const layoutOf = (sliders: Partial<DiscoverSlider>[]) =>
 
 interface DiscoverProps {
   /** Sent with the page on a direct visit, so it arrives with its rows. */
-  firstRows?: { sliders: DiscoverSlider[]; today: string };
+  firstRows?: {
+    sliders: DiscoverSlider[];
+    today: string;
+    /** Rows that were empty last time. */
+    empty: string[];
+  };
 }
 
 const Discover = ({ firstRows }: DiscoverProps) => {
@@ -290,7 +301,23 @@ const Discover = ({ firstRows }: DiscoverProps) => {
   const shownSliders = discoverData?.filter(
     (slider) => slider.enabled && !hiddenForMe(slider.id)
   );
-  if (!discoverData && !discoverError) {
+  // Whether Deleting Soon shows is known before the rows are drawn, so it
+  // never comes in above rows already there. Not for long: if Maintainerr
+  // hasn't answered by then, the others don't wait for it.
+  const { known: deletingKnown } = useDeletingRow(
+    !!shownSliders?.some(
+      (slider) => slider.type === DiscoverSliderType.DELETING_SOON
+    )
+  );
+  const [emptyBefore] = useState(
+    () => firstRows?.empty ?? emptyRowsFrom(globalThis.document?.cookie)
+  );
+  const [waited, setWaited] = useState(!!firstRows);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), DELETING_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if ((!discoverData && !discoverError) || (!deletingKnown && !waited)) {
     return <SliderRowsSkeleton />;
   }
 
@@ -470,100 +497,102 @@ const Discover = ({ firstRows }: DiscoverProps) => {
         </Head>
       )}
 
-      {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_SLIDERS))?.map(
-        (slider) => {
-          let sliderComponent: React.ReactNode;
+      <EmptyRowsContext.Provider value={emptyBefore}>
+        {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_SLIDERS))?.map(
+          (slider) => {
+            let sliderComponent: React.ReactNode;
 
-          // Music rows are absent without the music feature.
-          const musicRow = musicRowFor(slider.type);
-          if (musicRow && !featureIsOn('music')) {
-            return null;
-          }
-          if (musicRow) {
-            sliderComponent = (
-              <MusicSlider
-                sliderKey={`music-${musicRow.show}`}
-                title={intl.formatMessage(musicRow.title)}
-                url={musicRowUrl(musicRow)}
-                linkUrl={musicRowLink(musicRow)}
-              />
-            );
-          }
-
-          switch (slider.type) {
-            case DiscoverSliderType.SPOTLIGHT:
-              sliderComponent = <Spotlight />;
-              break;
-            case DiscoverSliderType.DELETING_SOON:
-              // Renders only while Maintainerr has items due and it is on.
-              sliderComponent = <DeletingSoonSlider />;
-              break;
-            case DiscoverSliderType.RECENTLY_ADDED:
-              sliderComponent = <RecentlyAddedSlider />;
-              break;
-            case DiscoverSliderType.RECENT_REQUESTS:
-              sliderComponent = <RecentRequestsSlider />;
-              break;
-            case DiscoverSliderType.MUSIC_RECENT_REQUESTS:
-              if (!featureIsOn('music')) {
-                return null;
-              }
-              sliderComponent = <RecentRequestsSlider music />;
-              break;
-            case DiscoverSliderType.PLEX_WATCHLIST:
-              sliderComponent = <PlexWatchlistSlider />;
-              break;
-            case DiscoverSliderType.MOVIE_GENRES:
-              sliderComponent = <MovieGenreSlider />;
-              break;
-            case DiscoverSliderType.STUDIOS:
-              sliderComponent = <StudioSlider />;
-              break;
-            case DiscoverSliderType.TV_GENRES:
-              sliderComponent = <TvGenreSlider />;
-              break;
-            case DiscoverSliderType.NETWORKS:
+            // Music rows are absent without the music feature.
+            const musicRow = musicRowFor(slider.type);
+            if (musicRow && !featureIsOn('music')) {
+              return null;
+            }
+            if (musicRow) {
               sliderComponent = (
-                // The user's own list, or the default.
-                <NetworkSlider data={savedNetworks} />
+                <MusicSlider
+                  sliderKey={`music-${musicRow.show}`}
+                  title={intl.formatMessage(musicRow.title)}
+                  url={musicRowUrl(musicRow)}
+                  linkUrl={musicRowLink(musicRow)}
+                />
               );
-              break;
-            default: {
-              const row = posterRow(slider, today);
-              // Suggested is per user; hidden when off or empty.
-              if (
-                row &&
-                (slider.type !== DiscoverSliderType.SUGGESTED ||
-                  featureIsOn('suggestedForYou'))
-              ) {
-                const { title, ...rest } = row;
+            }
+
+            switch (slider.type) {
+              case DiscoverSliderType.SPOTLIGHT:
+                sliderComponent = <Spotlight />;
+                break;
+              case DiscoverSliderType.DELETING_SOON:
+                // Renders only while Maintainerr has items due and it is on.
+                sliderComponent = <DeletingSoonSlider />;
+                break;
+              case DiscoverSliderType.RECENTLY_ADDED:
+                sliderComponent = <RecentlyAddedSlider />;
+                break;
+              case DiscoverSliderType.RECENT_REQUESTS:
+                sliderComponent = <RecentRequestsSlider />;
+                break;
+              case DiscoverSliderType.MUSIC_RECENT_REQUESTS:
+                if (!featureIsOn('music')) {
+                  return null;
+                }
+                sliderComponent = <RecentRequestsSlider music />;
+                break;
+              case DiscoverSliderType.PLEX_WATCHLIST:
+                sliderComponent = <PlexWatchlistSlider />;
+                break;
+              case DiscoverSliderType.MOVIE_GENRES:
+                sliderComponent = <MovieGenreSlider />;
+                break;
+              case DiscoverSliderType.STUDIOS:
+                sliderComponent = <StudioSlider />;
+                break;
+              case DiscoverSliderType.TV_GENRES:
+                sliderComponent = <TvGenreSlider />;
+                break;
+              case DiscoverSliderType.NETWORKS:
                 sliderComponent = (
-                  <MediaSlider
-                    {...rest}
-                    title={
-                      title
-                        ? intl.formatMessage(sliderTitles[title])
-                        : (slider.title ?? '')
-                    }
-                  />
+                  // The user's own list, or the default.
+                  <NetworkSlider data={savedNetworks} />
                 );
+                break;
+              default: {
+                const row = posterRow(slider, today);
+                // Suggested is per user; hidden when off or empty.
+                if (
+                  row &&
+                  (slider.type !== DiscoverSliderType.SUGGESTED ||
+                    featureIsOn('suggestedForYou'))
+                ) {
+                  const { title, ...rest } = row;
+                  sliderComponent = (
+                    <MediaSlider
+                      {...rest}
+                      title={
+                        title
+                          ? intl.formatMessage(sliderTitles[title])
+                          : (slider.title ?? '')
+                      }
+                    />
+                  );
+                }
               }
             }
-          }
 
-          if (!slider.enabled || hiddenForMe(slider.id)) {
-            return null;
-          }
+            if (!slider.enabled || hiddenForMe(slider.id)) {
+              return null;
+            }
 
-          return (
-            <div key={`discover-slider-${slider.id}`}>
-              <RowBoundary name={`${slider.type}-${slider.id}`}>
-                {sliderComponent}
-              </RowBoundary>
-            </div>
-          );
-        }
-      )}
+            return (
+              <div key={`discover-slider-${slider.id}`}>
+                <RowBoundary name={`${slider.type}-${slider.id}`}>
+                  {sliderComponent}
+                </RowBoundary>
+              </div>
+            );
+          }
+        )}
+      </EmptyRowsContext.Provider>
 
       {user && allRows && (
         <div className="mt-8 mb-4 flex justify-end">

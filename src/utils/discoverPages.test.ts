@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { START_PAGES, listProgress, returnedPagesReady } from './discoverPages';
+import {
+  START_PAGES,
+  listProgress,
+  pagesOnScreen,
+  returnedPagesReady,
+} from './discoverPages';
 
 const page = (totalPages: number, totalResults = totalPages * 20) => ({
   totalPages,
@@ -159,5 +164,17 @@ describe('returnedPagesReady', () => {
       }),
       false
     );
+  });
+});
+
+describe('pagesOnScreen', () => {
+  it('is one page for a phone, and as many as a large screen shows', () => {
+    assert.equal(pagesOnScreen({ width: 390, height: 844 }), 1);
+    assert.equal(pagesOnScreen({ width: 1920, height: 1080 }), 2);
+    assert.equal(pagesOnScreen({ width: 3840, height: 2160 }), START_PAGES);
+  });
+
+  it('allows for titles left out', () => {
+    assert.equal(pagesOnScreen({ width: 390, height: 844 }, true), 2);
   });
 });

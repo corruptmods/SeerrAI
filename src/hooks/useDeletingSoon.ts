@@ -1,7 +1,8 @@
 import useFeature from '@app/hooks/useFeature';
 import { derivedFrom } from '@app/utils/derived';
+import type { ListedTitle } from '@server/interfaces/api/titlesInterfaces';
 import axios from 'axios';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 
 export interface DeletingItem {
   mediaId: number | null;
@@ -14,12 +15,21 @@ export interface DeletingItem {
   canKeep: boolean;
 }
 
-interface DeletingResponse {
+export interface DeletingResponse {
   enabled: boolean;
   items: DeletingItem[];
+  /** What the row's cards show, when asked for with them. */
+  titles?: ListedTitle[];
 }
 
 export const DELETING_KEY = '/api/v1/maintainerr/deleting';
+/** With the titles in the home page row, so its cards come drawn. */
+export const DELETING_ROW_KEY = `${DELETING_KEY}?titles=true`;
+
+const OPTIONS = {
+  revalidateOnFocus: false,
+  refreshInterval: 15 * 60 * 1000,
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -33,27 +43,37 @@ const dueOf = derivedFrom((data: DeletingResponse | undefined) => {
     items.map((item) => [`${item.mediaType}:${item.tmdbId}`, item])
   );
   return {
-    /** Titles for the home page row. */
-    rowItems: items.filter((item) => item.showInRow),
     find: (tmdbId: number, mediaType: string): DeletingItem | undefined =>
       byKey.get(`${mediaType}:${tmdbId}`),
   };
 });
 
+/** The home page row: its titles, and whether that is known yet. */
+export const useDeletingRow = (shown = true) => {
+  const on = useFeature('deletingSoon') && shown;
+  const { data, error } = useSWR<DeletingResponse>(
+    on ? DELETING_ROW_KEY : null,
+    OPTIONS
+  );
+  return {
+    items: on ? (data?.items ?? []).filter((item) => item.showInRow) : [],
+    titles: data?.titles,
+    known: !on || !!data || !!error,
+  };
+};
+
 /** What Maintainerr is about to delete; one shared request for all posters. */
 export const useDeletingSoon = () => {
   // Off: no fetch, so no row, badge or Keep button.
   const on = useFeature('deletingSoon');
-  const { data, mutate } = useSWR<DeletingResponse>(on ? DELETING_KEY : null, {
-    revalidateOnFocus: false,
-    refreshInterval: 15 * 60 * 1000,
-  });
+  const { data } = useSWR<DeletingResponse>(on ? DELETING_KEY : null, OPTIONS);
+  const { mutate } = useSWRConfig();
 
   return {
     ...dueOf(data),
     keep: async (tmdbId: number, mediaType: string) => {
       await axios.post('/api/v1/maintainerr/keep', { tmdbId, mediaType });
-      await mutate();
+      await Promise.all([mutate(DELETING_KEY), mutate(DELETING_ROW_KEY)]);
     },
   };
 };

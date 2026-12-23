@@ -1,8 +1,8 @@
 import DeletionReview from '@app/components/Ai/DeletionReview';
 import Slider from '@app/components/Slider';
 import TmdbTitleCard from '@app/components/TitleCard/TmdbTitleCard';
-import useDeletingSoon from '@app/hooks/useDeletingSoon';
-import useTitleBatch from '@app/hooks/useTitleBatch';
+import { sentCard } from '@app/hooks/useCardTitle';
+import { useDeletingRow } from '@app/hooks/useDeletingSoon';
 import defineMessages from '@app/utils/defineMessages';
 import { useIntl } from 'react-intl';
 
@@ -16,9 +16,7 @@ const messages = defineMessages('components.Discover.DeletingSoonSlider', {
  */
 const DeletingSoonSlider = () => {
   const intl = useIntl();
-  const { rowItems: items } = useDeletingSoon();
-  // One request for the row's titles, so the cards open with their posters.
-  const titlesReady = useTitleBatch(items);
+  const { items, titles } = useDeletingRow();
 
   if (items.length === 0) {
     return null;
@@ -34,8 +32,9 @@ const DeletingSoonSlider = () => {
       </div>
       <Slider
         sliderKey="deleting-soon"
-        isLoading={!titlesReady}
-        items={(titlesReady ? items : []).map((item) => (
+        isLoading={false}
+        // Their titles came with them, so the cards open with their posters.
+        items={items.map((item) => (
           <TmdbTitleCard
             key={`deleting-soon-${item.mediaType}-${item.tmdbId}`}
             // 0 when Seerr has no record, so the error card clears nothing
@@ -44,6 +43,7 @@ const DeletingSoonSlider = () => {
             tmdbId={item.tmdbId}
             type={item.mediaType as 'movie' | 'tv'}
             deletingSoon
+            sent={sentCard(titles, item)}
           />
         ))}
       />

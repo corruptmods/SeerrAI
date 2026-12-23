@@ -4,7 +4,9 @@ import aiErrorMessage from '@app/utils/aiErrorMessage';
 import type { AiFeature } from '@server/constants/features';
 import useSWR from 'swr';
 
-interface AiStatus {
+export const AI_STATUS_URL = '/api/v1/ai/status';
+
+export interface AiStatus {
   features: Partial<Record<AiFeature, boolean>>;
   /** Answers left today; null for unlimited. */
   remaining: number | null;
@@ -18,7 +20,7 @@ const useAi = () => {
   const { currentSettings } = useSettings();
   const { user } = useUser();
   const { data, mutate } = useSWR<AiStatus>(
-    currentSettings.aiReady && user ? '/api/v1/ai/status' : null,
+    currentSettings.aiReady && user ? AI_STATUS_URL : null,
     { revalidateOnFocus: false }
   );
   return {

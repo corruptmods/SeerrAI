@@ -2,7 +2,7 @@ import Button from '@app/components/Common/Button';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
+import { RECENTLY_ADDED_URL, WATCHLIST_URL } from '@app/utils/homeRows';
 import { CheckIcon, TrashIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { useIntl } from 'react-intl';
@@ -47,7 +47,7 @@ const ErrorCard = ({ id, tmdbId, tvdbId, type, canExpand }: ErrorCardProps) => {
         autoDismiss: true,
       });
     });
-    globalMutate('/api/v1/discover/watchlist');
+    globalMutate(WATCHLIST_URL);
     globalMutate(RECENTLY_ADDED_URL);
     globalMutate(
       (key: unknown) =>

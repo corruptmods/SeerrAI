@@ -6,6 +6,7 @@ import { CardListSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestItem from '@app/components/RequestList/RequestItem';
+import { sentCard } from '@app/hooks/useCardTitle';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useFeature from '@app/hooks/useFeature';
 import useRequestEtas from '@app/hooks/useRequestEtas';
@@ -136,7 +137,7 @@ const RequestList = () => {
     error,
     mutate: revalidate,
   } = useSWR<RequestResultsResponse>(
-    `/api/v1/request?take=${currentPageSize}&skip=${
+    `/api/v1/request?titles=true&take=${currentPageSize}&skip=${
       pageIndex * currentPageSize
     }&filter=${encodeURIComponent(
       currentFilters.join(',') || 'all'
@@ -458,6 +459,7 @@ const RequestList = () => {
         return (
           <div className="list-row py-2" key={`request-list-${request.id}`}>
             <RequestItem
+              sent={sentCard(data.titles, request.media)}
               eta={etaFor(request.id)}
               backfill={backfill?.find(
                 (b) =>

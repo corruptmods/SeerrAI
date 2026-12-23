@@ -12,14 +12,18 @@ import { NoticeQueueProvider } from '@app/context/NoticeQueue';
 import { SettingsProvider } from '@app/context/SettingsContext';
 import { deviceAppearanceFrom, ThemeProvider } from '@app/context/ThemeContext';
 import { UserContext } from '@app/context/UserContext';
+import type { AiStatus } from '@app/hooks/useAi';
+import { AI_STATUS_URL } from '@app/hooks/useAi';
 import { PushDeviceProvider } from '@app/hooks/usePushDeviceState';
 import useResumePage from '@app/hooks/useResumePage';
 import type { User } from '@app/hooks/useUser';
 import '@app/styles/globals.css';
 import { retryWithFreshCsrfToken } from '@app/utils/csrfRetry';
-import { noteRead } from '@app/utils/freshAnswers';
 import { loginUrl, safeRedirect } from '@app/utils/loginRedirect';
+import { pageAnswers, readForPage } from '@app/utils/pageAnswers';
 import { polyfillIntl } from '@app/utils/polyfillIntl';
+import { startEarly } from '@app/utils/startEarly';
+import { serverExtra } from '@app/utils/titlePageProps';
 import { getHostAndPort } from '@app/utils/urlHelper';
 import '@fontsource-variable/inter';
 import { MediaServerType } from '@server/constants/server';
@@ -173,6 +177,8 @@ interface FirstPageProps {
   deviceAppearance?: Appearance;
   /** The page's date, for seasonal themes. */
   seasonDay?: string;
+  /** Which AI features are on, so their buttons are there from the start. */
+  aiStatus?: AiStatus;
 }
 
 /**
@@ -209,7 +215,11 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
     currentSettings,
     deviceAppearance,
     seasonDay,
+    aiStatus,
   } = firstPage;
+  const [onServer] = useState(() =>
+    typeof window === 'undefined' ? [startEarly()] : []
+  );
   let component: React.ReactNode;
   const [loadedMessages, setMessages] = useState<MessagesType>(
     messages ?? startStrings ?? {}
@@ -251,18 +261,16 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
   return (
     <SWRConfig
       value={{
-        fetcher: (url) =>
-          axios.get(url).then((res) => {
-            noteRead(url);
-            return res.data;
-          }),
+        fetcher: readForPage,
         // Returning to the installed app fires focus, which refetches every
         // mounted hook (20+ on home). At most once a minute; time-sensitive
         // data has its own polling.
         focusThrottleInterval: 60000,
         dedupingInterval: 5000,
+        use: onServer,
         fallback: {
           '/api/v1/auth/me': user,
+          ...(aiStatus && { [AI_STATUS_URL]: aiStatus }),
         },
       }}
     >
@@ -332,11 +340,17 @@ CoreApp.getInitialProps = async (initialProps) => {
   // CoreApp). Rebuilding them here would hand it a signed-out, unconfigured
   // copy while its checks are in flight.
   if (typeof window !== 'undefined') {
-    return App.getInitialProps(initialProps);
+    // The page opens with the latest of what it holds, if that is quick.
+    const [props] = await Promise.all([
+      App.getInitialProps(initialProps),
+      pageAnswers.open(initialProps.ctx.asPath ?? ''),
+    ]);
+    return props;
   }
 
   const { ctx, router } = initialProps;
   let user: User | undefined = undefined;
+  let aiStatus: AiStatus | undefined;
   let currentSettings: PublicSettingsResponse = {
     initialized: false,
     applicationTitle: '',
@@ -390,7 +404,7 @@ CoreApp.getInitialProps = async (initialProps) => {
         ? { cookie: ctx.req.headers.cookie }
         : undefined;
 
-    const [settingsResponse, userResponse] = await Promise.all([
+    const [settingsResponse, userResponse, ai] = await Promise.all([
       axios.get<PublicSettingsResponse>(
         `http://${getHostAndPort()}/api/v1/settings/public`
       ),
@@ -399,9 +413,13 @@ CoreApp.getInitialProps = async (initialProps) => {
           headers: cookieHeaders,
         })
         .catch(() => null),
+      serverExtra<AiStatus>(ctx, AI_STATUS_URL),
     ]);
 
     currentSettings = settingsResponse.data;
+    if (currentSettings.aiReady && userResponse) {
+      aiStatus = ai;
+    }
 
     // The service worker compares this with the owner of its cached Discover
     // rows, so an unseen sign-in can't show one user another's rows.
@@ -454,6 +472,7 @@ CoreApp.getInitialProps = async (initialProps) => {
   return {
     ...appInitialProps,
     user,
+    aiStatus,
     messages,
     locale,
     currentSettings,

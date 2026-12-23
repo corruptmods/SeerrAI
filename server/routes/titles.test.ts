@@ -1,4 +1,7 @@
 import TheMovieDb from '@server/api/themoviedb';
+import { MediaStatus, MediaType } from '@server/constants/media';
+import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import {
   parseTitles,
   TITLES_MAX,
@@ -9,6 +12,7 @@ import { setupTestDb } from '@server/test/db';
 import type { Request, Response } from 'express';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { SelectQueryBuilder } from 'typeorm';
 
 /*
  * GET /titles answers a row's titles in one request, each as the single
@@ -164,5 +168,59 @@ describe('titlesWithList', () => {
     );
     // Not the cast, crew and the rest of its page.
     assert.equal(titles[0].card && 'credits' in titles[0].card, false);
+  });
+
+  it('reads where they stand here in one query, and marks each its own', async () => {
+    Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
+      configurable: true,
+      set() {},
+      get() {
+        return async ({ movieId }: { movieId: number }) => ({
+          id: movieId,
+          title: 'Harbour Lights',
+          overview: 'A film.',
+        });
+      },
+    });
+    const ids = Array.from({ length: 20 }, (_, i) => 700 + i);
+    await getRepository(Media).save(
+      ids.map(
+        (tmdbId, i) =>
+          new Media({
+            mediaType: MediaType.MOVIE,
+            tmdbId,
+            status: i % 2 ? MediaStatus.AVAILABLE : MediaStatus.PROCESSING,
+          })
+      )
+    );
+    // A series with a film's id isn't that film.
+    await getRepository(Media).save(
+      new Media({
+        mediaType: MediaType.TV,
+        tmdbId: 700,
+        status: MediaStatus.PENDING,
+      })
+    );
+    let reads = 0;
+    const getMany = SelectQueryBuilder.prototype.getMany;
+    SelectQueryBuilder.prototype.getMany = function counted(this: never) {
+      reads += 1;
+      return getMany.call(this) as never;
+    };
+    try {
+      const titles = await titlesWithList(
+        { locale: 'en' } as Request,
+        ids.map((tmdbId) => ({ mediaType: 'movie', tmdbId }))
+      );
+      assert.deepEqual(
+        titles.map(({ card }) => card?.mediaInfo?.status),
+        ids.map((_, i) =>
+          i % 2 ? MediaStatus.AVAILABLE : MediaStatus.PROCESSING
+        )
+      );
+      assert.equal(reads, 1);
+    } finally {
+      SelectQueryBuilder.prototype.getMany = getMany;
+    }
   });
 });

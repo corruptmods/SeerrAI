@@ -3,6 +3,7 @@ import RequestCard from '@app/components/RequestCard';
 import PlaylistRequestCard from '@app/components/RequestCard/PlaylistRequestCard';
 import Slider from '@app/components/Slider';
 import { sentCard } from '@app/hooks/useCardTitle';
+import useEmptyRow from '@app/hooks/useEmptyRow';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { recentRequestsUrl } from '@app/utils/homeRows';
@@ -39,12 +40,14 @@ const RecentRequestsSlider = ({ music = false }: { music?: boolean }) => {
           ? 15_000
           : 0,
     });
-  if (
+  const empty = useEmptyRow(
+    music ? 'music-requests' : 'requests',
     requests &&
-    requests.results.length === 0 &&
-    !requests.playlists?.length &&
-    !requestError
-  ) {
+      requests.results.length === 0 &&
+      !requests.playlists?.length &&
+      !requestError
+  );
+  if (empty) {
     return null;
   }
 

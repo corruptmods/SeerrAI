@@ -3,7 +3,7 @@ import BazarrAPI from '@server/api/bazarr';
 import { MusicBrainz } from '@server/api/musicbrainz';
 import LidarrAPI from '@server/api/servarr/lidarr';
 import TheMovieDb from '@server/api/themoviedb';
-import { IssueType } from '@server/constants/issue';
+import { IssueStatus, IssueType } from '@server/constants/issue';
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import AgentRun from '@server/entity/AgentRun';
@@ -2452,6 +2452,349 @@ describe('Auto-fix: a season from AI Search and issues', () => {
     });
     assert.equal(issue.problemSeason, 6);
     assert.deepEqual(grabbed, ['good']);
+  });
+});
+
+// ---- several seasons, and replies --------------------------------------------------
+
+/**
+ * Quiet Ravens with seasons 1 to 3 on disk (two episodes each) and one
+ * special, with a season pack to be had for each season in `offered`.
+ */
+const threeSeasons = (offered = [1, 2, 3]) => {
+  episodes = [0, 1, 2, 3].flatMap((season) =>
+    (season ? [1, 2] : [1]).map((n) =>
+      episode(n, {
+        id: season * 100 + n,
+        seasonNumber: season,
+        absoluteEpisodeNumber: season * 10 + n,
+        episodeFileId: 1000 + season * 100 + n,
+      })
+    )
+  );
+  mock.method(
+    FixSonarr.prototype,
+    'seasonReleases',
+    async (_series: number, season: number) =>
+      offered.includes(season)
+        ? [
+            release({
+              guid: `pack-${season}`,
+              title: `Quiet.Ravens.S0${season}.1080p.WEB-DL-NEWGRP`,
+              fullSeason: true,
+              rejected: true,
+              rejections: [EXISTING],
+            }),
+          ]
+        : []
+  );
+};
+
+const report = async (
+  user: User,
+  over: Record<string, unknown>
+): Promise<number> => {
+  actingAs = user;
+  const res = await call('POST', '/api/v1/issue', {
+    issueType: IssueType.AUDIO,
+    message: 'The sound is out of sync',
+    mediaId: quietRavens.id,
+    problemSeason: 0,
+    ...over,
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  await autofix.idle();
+  return res.body.id;
+};
+
+const reply = async (user: User, issueId: number, message: string) => {
+  actingAs = user;
+  const res = await call('POST', `/api/v1/issue/${issueId}/comment`, {
+    message,
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  await autofix.idle();
+};
+
+const said = async (issueId: number) =>
+  (
+    await getRepository(IssueComment).find({
+      where: { issue: { id: issueId } },
+      order: { id: 'ASC' },
+    })
+  ).map((c) => c.message);
+
+const waitingRuns = () =>
+  getRepository(AgentRun).find({ where: { status: 'waiting' } });
+
+describe('Auto-fix: several seasons at once', () => {
+  it('replaces every season of an admin’s report on All Seasons, specials aside, and says so once', async () => {
+    threeSeasons([1, 3]);
+    const id = await report(admin, {});
+    assert.deepEqual(grabbed, ['pack-1', 'pack-3']);
+    assert.deepEqual(deleted, [1101, 1102, 1301, 1302]);
+    const comments = await said(id);
+    assert.equal(comments.length, 3, comments.join('\n'));
+    assert.match(
+      comments[1],
+      /^Automatic fix: Looking for other releases of seasons 1, 2 and 3, one season at a time/
+    );
+    assert.match(
+      comments[2],
+      /^Automatic fix: Replacing seasons 1 and 3 of Quiet Ravens:/
+    );
+    assert.match(comments[2], /- Season 3: the season pack Quiet\.Ravens\.S03/);
+    assert.match(
+      comments[2],
+      /No other release was found for season 2, so nothing changes there/
+    );
+
+    // Followed as one, and told once.
+    filesBack();
+    await agent.checkHeld();
+    assert.equal(
+      (await said(id))[3],
+      'Automatic fix: Seasons 1 and 3 of Quiet Ravens are back: all 4 new files have been imported.'
+    );
+  });
+
+  it('puts anyone else’s report on All Seasons to an admin as one approval, which a “yes” there gives', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {});
+    assert.deepEqual(done, []);
+    const [run, ...others] = await waitingRuns();
+    assert.equal(others.length, 0);
+    const { changes } = (
+      run.memory as { proposal: { changes: { params: { season: number } }[] } }
+    ).proposal;
+    assert.deepEqual(
+      changes.map((c) => c.params.season),
+      [1, 2, 3]
+    );
+    assert.match(
+      (await said(id))[2],
+      /Found other releases for seasons 1, 2 and 3\. .*waiting for an admin \(replying “yes” here approves it\)/
+    );
+
+    // Not theirs to approve, whoever filed it.
+    await reply(member, id, 'yes');
+    await reply(member, id, 'Replace them all');
+    assert.deepEqual(done, []);
+    assert.match((await said(id)).at(-1) ?? '', /already asked to be replaced/);
+
+    await reply(admin, id, 'Yes, replace them all');
+    await settled(run.id);
+    assert.deepEqual(grabbed, ['pack-1', 'pack-2', 'pack-3']);
+    assert.equal(deleted.length, 6);
+    assert.equal((await waitingRuns()).length, 0);
+    const answer = (await said(id)).at(-1) ?? '';
+    assert.match(
+      answer,
+      /^Admin agent: Approved by fix-admin\. Done: season 1:/
+    );
+    assert.match(answer, /Done: season 3:/);
+    assert.equal(
+      await getRepository(AgentRun).count({ where: { status: 'held' } }),
+      1
+    );
+  });
+
+  it('does not take another ask for an approval, and says when one cannot go through', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {});
+    // No Bazarr, so there is nothing to do for this one.
+    getSettings().bazarr = undefined as never;
+    await reply(admin, id, 'fix the subtitles please');
+    assert.equal((await waitingRuns()).length, 1);
+    assert.deepEqual(done, []);
+    // The AI was turned off since.
+    mock.method(agent, 'problem', () => 'The AI is off.');
+    await reply(admin, id, 'yes');
+    assert.equal(
+      (await said(id)).at(-1),
+      'Automatic fix: that could not be approved: The AI is off.'
+    );
+    // Over a week later.
+    const [run] = await waitingRuns();
+    const memory = run.memory as { proposal: { at: string } };
+    memory.proposal.at = new Date(Date.now() - 8 * 864e5).toISOString();
+    await getRepository(AgentRun).save(run);
+    await reply(admin, id, 'yes');
+    assert.match((await said(id)).at(-1) ?? '', /over a week old/);
+    assert.deepEqual(done, []);
+  });
+
+  it('declines what waits when an admin asks for something narrower, never doing both', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {});
+    await reply(admin, id, 'Just replace season 2');
+    assert.deepEqual(grabbed, ['pack-2']);
+    assert.equal((await waitingRuns()).length, 0);
+  });
+
+  it('replaces the season of a report on all its episodes, and one episode when its words name it', async () => {
+    threeSeasons();
+    await report(admin, { problemSeason: 2 });
+    assert.deepEqual(grabbed, ['pack-2']);
+    grabbed = [];
+    releases = [
+      release({
+        guid: 'single',
+        title: 'Quiet.Ravens.S03E02.1080p.WEB-NEWGRP',
+        releaseGroup: 'NEWGRP',
+        mappedEpisodeInfo: [{ id: 302 }],
+      }),
+    ];
+    const id = await report(admin, {
+      problemSeason: 3,
+      message: 'Episode 2 has no sound',
+    });
+    assert.deepEqual(grabbed, ['single']);
+    const issue = await getRepository(Issue).findOneOrFail({ where: { id } });
+    assert.equal(issue.problemEpisode, 2);
+  });
+
+  it('replaces the seasons a report names, and no others', async () => {
+    threeSeasons();
+    await report(admin, {
+      message: 'Seasons 1 and 3 have no sound',
+    });
+    assert.deepEqual(grabbed, ['pack-1', 'pack-3']);
+  });
+
+  it('asks which when only some episodes are bad, and does what the reply says', async () => {
+    threeSeasons();
+    const id = await report(admin, {
+      message: 'A few episodes have no sound',
+    });
+    assert.deepEqual(done, []);
+    assert.match((await said(id))[1], /Which episode is broken\?/);
+    await reply(admin, id, 'I am not sure yet, all of it was fine last week');
+    await reply(admin, id, 'They are all good now, thanks');
+    assert.deepEqual(done, []);
+    assert.equal((await said(id)).length, 4, 'chatter is left alone');
+    await reply(admin, id, 'Replace them all');
+    assert.deepEqual(grabbed, ['pack-1', 'pack-2', 'pack-3']);
+  });
+
+  it('answers a reply to the question older versions left on an issue', async () => {
+    threeSeasons();
+    const id = await report(admin, { message: 'One episode has no sound' });
+    const comments = getRepository(IssueComment);
+    const [, asked] = await comments.find({
+      where: { issue: { id } },
+      order: { id: 'ASC' },
+    });
+    asked.message =
+      'Automatic fix: Say which episode is broken (for example S02E05) and it will be replaced.';
+    await comments.save(asked);
+    releases = [
+      release({
+        guid: 'single',
+        title: 'Quiet.Ravens.S02E01.1080p.WEB-NEWGRP',
+        releaseGroup: 'NEWGRP',
+        mappedEpisodeInfo: [{ id: 201 }],
+      }),
+    ];
+    await reply(admin, id, 'S02E01');
+    assert.deepEqual(grabbed, ['single']);
+    assert.deepEqual(deleted, [1201]);
+  });
+
+  it('leaves a closed issue, and a reply when turned off, alone', async () => {
+    threeSeasons();
+    const id = await report(admin, { message: 'One episode has no sound' });
+    const become = async (status: IssueStatus) => {
+      const issue = await getRepository(Issue).findOneOrFail({ where: { id } });
+      await getRepository(Issue).save(Object.assign(issue, { status }));
+    };
+    await become(IssueStatus.RESOLVED);
+    await reply(admin, id, 'Replace them all');
+    await become(IssueStatus.OPEN);
+    getSettings().main.disabledFeatures = ['autoFix'];
+    await reply(admin, id, 'Replace them all');
+    assert.deepEqual(done, []);
+  });
+
+  it('carries on with the other seasons when Sonarr fails on one', async () => {
+    threeSeasons();
+    const releasesOf = FixSonarr.prototype.seasonReleases;
+    mock.method(
+      FixSonarr.prototype,
+      'seasonReleases',
+      async (series: number, season: number) => {
+        if (season === 2) throw new Error('timeout');
+        return releasesOf(series, season);
+      }
+    );
+    const id = await report(admin, {});
+    assert.deepEqual(grabbed, ['pack-1', 'pack-3']);
+    assert.match(
+      (await said(id)).at(-1) ?? '',
+      /Season 2 could not be looked at right now/
+    );
+  });
+
+  it('waits for approval, even an admin’s, when only the model read a report as whole seasons', async () => {
+    threeSeasons();
+    agentReady();
+    modelAnswer = JSON.stringify({ kind: 'replaceSeason' });
+    const id = await report(admin, {
+      issueType: IssueType.OTHER,
+      message: 'None of this is the quality I hoped for',
+    });
+    assert.deepEqual(done, []);
+    assert.equal((await waitingRuns()).length, 1);
+    assert.match((await said(id)).at(-1) ?? '', /waiting for your approval/);
+  });
+
+  it('AI Search offers every season, or those named, and replaces them once confirmed', async () => {
+    threeSeasons();
+    actingAs = admin;
+    const model = (over: Record<string, unknown> = {}) =>
+      JSON.stringify({
+        r: '',
+        titles: [{ t: 'Quiet Ravens', y: 2022, k: 'tv' }],
+        do: 'fix',
+        fx: 'replaceSeason',
+        ...over,
+      });
+    const chat = async (message: string, turns: unknown[] = []) =>
+      (await call('POST', '/api/v1/ai/chat', { message, turns })).body;
+
+    modelAnswer = model();
+    const all = await chat('Replace all the seasons');
+    assert.equal(all.confirm?.seasons, 'all', all.reply);
+    assert.match(all.reply, /every season of Quiet Ravens/);
+
+    // The model gives only the first.
+    modelAnswer = model({ se: 1 });
+    const named = await chat('Replace season 1, 2, and 3');
+    assert.deepEqual(named.confirm?.seasons, [1, 2, 3], named.reply);
+    assert.equal(named.confirm.seasonNumber, undefined);
+    assert.match(named.reply, /all the files of seasons 1, 2 and 3/);
+
+    // The example in its own question is not an answer.
+    modelAnswer = model();
+    const asked = await chat('Replace the season of quiet ravens');
+    assert.match(asked.reply, /Which season of Quiet Ravens/);
+    const then = await chat('all of them', [
+      {
+        ask: 'Replace the season of quiet ravens',
+        reply: asked.reply,
+        offered: [],
+      },
+    ]);
+    assert.equal(then.confirm?.seasons, 'all', then.reply);
+
+    const fixed = await call('POST', '/api/v1/ai/fix', named.confirm);
+    assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
+    assert.match(fixed.body.reply, /started replacing seasons 1, 2 and 3/);
+    await autofix.idle();
+    assert.deepEqual(grabbed, ['pack-1', 'pack-2', 'pack-3']);
   });
 });
 

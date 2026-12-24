@@ -12447,6 +12447,16 @@ paths:
                   type: number
                 episodeNumber:
                   type: number
+                seasons:
+                  description: For replaceSeason, several seasons or all of them, instead of seasonNumber.
+                  oneOf:
+                    - type: string
+                      enum: [all]
+                    - type: array
+                      minItems: 1
+                      maxItems: 100
+                      items:
+                        type: number
                 language:
                   type: string
                   pattern: '^[a-z]{2}$'

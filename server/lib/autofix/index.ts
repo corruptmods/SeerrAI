@@ -4,7 +4,7 @@ import type {
   BazarrSearchResult,
 } from '@server/api/bazarr';
 import { WHISPER_PROVIDER } from '@server/api/bazarr';
-import { IssueType } from '@server/constants/issue';
+import { IssueStatus, IssueType } from '@server/constants/issue';
 import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import AutoFixMark from '@server/entity/AutoFixMark';
@@ -23,11 +23,23 @@ import {
   pickReplacement,
 } from '@server/lib/autofix/releases';
 import {
+  EVERY_SEASON,
+  canAnswer,
+  namesOnlySome,
+  requestIn,
+  saysAll,
+  saysYes,
+  seasonNames,
+  seasonsIn,
+} from '@server/lib/autofix/scope';
+import type { SeasonPlan } from '@server/lib/autofix/season';
+import {
   approvedOf,
   carryOutSeason,
   planDetails,
   planHeadline,
   planSeason,
+  seasonsWithFiles,
 } from '@server/lib/autofix/season';
 import type { ReadReport } from '@server/lib/autofix/understand';
 import { REPLACES_FILES, askAboutReport } from '@server/lib/autofix/understand';
@@ -60,7 +72,8 @@ import { LessThan } from 'typeorm';
 /*
  * Auto-fix for reported problems: subtitles (or transcription), missing
  * episodes, broken files, mixed-up seasons, whole-season replacement.
- * Triggered from AI Search or an issue; on an issue each step is a comment.
+ * Triggered from AI Search, an issue, or a reply on one; on an issue each
+ * step is a comment.
  *
  * A file is removed only once a replacement release is found (for a season,
  * grabbed). Files that are right but numbered wrong are re-numbered in
@@ -112,6 +125,8 @@ export interface FixRequest {
   album?: MusicAlbum;
   seasonNumber?: number;
   episodeNumber?: number;
+  /** Replacing: several seasons, or every season that has files. */
+  seasons?: number[] | 'all';
   /** Two-letter subtitle language code. */
   language?: string;
   /** Subtitles present are wrong, not just missing. */
@@ -133,6 +148,8 @@ export interface FixRequest {
    * wrong is changed.
    */
   unconfirmed?: boolean;
+  /** Says how it is going, for work that takes minutes. */
+  progress?: (message: string) => Promise<void>;
 }
 
 export interface FixResult {
@@ -262,7 +279,7 @@ const BAD_WORDS =
 
 /**
  * A whole season called bad, or a season (no single episode) to replace or
- * redownload.
+ * redownload; or several seasons, or all of them.
  */
 const wholeSeason = (text: string) => {
   const named = seasonEpisodeIn(text);
@@ -274,6 +291,9 @@ const wholeSeason = (text: string) => {
       named.episode === undefined) ||
     (REPLACE_WORDS.test(text) &&
       /\bseason\b|\bs\d{1,2}\b/i.test(text) &&
+      named.episode === undefined) ||
+    ((EVERY_SEASON.test(text) || seasonsIn(text).length > 0) &&
+      (BAD_WORDS.test(text) || REPLACE_WORDS.test(text)) &&
       named.episode === undefined)
   );
 };
@@ -494,6 +514,14 @@ const MUSIC_ONLY_MISSING: Omit<FixResult, 'kind'> = {
   message:
     'For music, only missing tracks or albums can be searched for again here. For anything else, ask an admin.',
 };
+
+/** Which episode is broken, when none is named. A reply answers it. */
+const askEpisode = (season?: number): Omit<FixResult, 'kind'> => ({
+  ok: false,
+  message: `Which episode is broken? Reply with it (for example S${pad(season ?? 2)}E05) and it will be replaced, or reply “replace them all” for every episode${
+    season === undefined ? '' : ` of season ${season}`
+  }.`,
+});
 
 const ASK_SEASON: Omit<FixResult, 'kind'> = {
   ok: false,
@@ -757,8 +785,137 @@ interface IssueFixOptions {
    */
   actor?: User;
   /** AI Search's reading, used instead of re-reading the report. */
-  asked?: Pick<FixRequest, 'kind' | 'language' | 'replace' | 'all' | 'redo'>;
+  asked?: Pick<
+    FixRequest,
+    'kind' | 'seasons' | 'language' | 'replace' | 'all' | 'redo'
+  >;
 }
+
+/** A season's replacement, as an admin is asked to approve it. */
+const seasonChange = (
+  plan: SeasonPlan,
+  title: { kind: 'series'; serverId: number; arrId: number }
+) => ({
+  kind: 'replaceSeason' as const,
+  headline: planHeadline(plan),
+  title,
+  details: planDetails(plan),
+  params: { season: plan.seasonNumber, ...approvedOf(plan) },
+});
+
+/** Said while whole seasons wait for an admin's approval. */
+const WAITS = (req: FixRequest) =>
+  `${
+    isAdmin(req.user)
+      ? 'The AI model read this from the report, so it is waiting for your approval'
+      : 'Replacing a whole season needs an admin’s approval, so it is waiting for an admin'
+  }${
+    req.issueId ? ' (replying “yes” here approves it)' : ''
+  }. Once approved, the new files are downloaded first and the current ones removed after. Nothing changes until then.`;
+
+/** What this writes on an issue starts with this. */
+const AUTO = 'Automatic fix: ';
+/** A question of its own that a reply can answer. */
+const QUESTION = /\b(?:which|say which) (?:season|episode)\b/i;
+
+type ReplyReading = Pick<
+  FixRequest,
+  | 'kind'
+  | 'seasonNumber'
+  | 'episodeNumber'
+  | 'seasons'
+  | 'language'
+  | 'replace'
+  | 'all'
+  | 'redo'
+> & {
+  /** Their words name the season or seasons. */
+  namesSeason?: boolean;
+};
+
+/**
+ * What a reply on an issue asks for: a request ("replace them all", "please
+ * redownload season 2"), or the answer to a question this asked ("S02E05",
+ * "all of them"). What it leaves out comes from the issue. Undefined for
+ * anything else.
+ */
+const readReply = (
+  text: string,
+  issue: Issue,
+  before: IssueComment[]
+): ReplyReading | undefined => {
+  const tv = issue.media.mediaType === MediaType.TV;
+  const report = before[0]?.message ?? '';
+  const last = before.filter((c) => c.message.startsWith(AUTO)).pop();
+  const question =
+    last && QUESTION.test(last.message) ? last.message : undefined;
+  const said = tv ? seasonEpisodeIn(text) : {};
+  const several = tv ? seasonsIn(text) : [];
+  // "5", to "Which episode?" or "Which season?".
+  const bare = question
+    ? text.match(/^\s*(\d{1,3})\s*\.?\s*$/)?.[1]
+    : undefined;
+  if (tv && bare) {
+    if (/which season/i.test(question ?? '')) said.season = Number(bare);
+    else said.episode = Number(bare);
+  }
+  const every = saysAll(text) && said.episode === undefined;
+  const request = requestIn(text);
+  const answers =
+    !!question &&
+    canAnswer(text, every || several.length > 0) &&
+    (every ||
+      several.length > 0 ||
+      said.season !== undefined ||
+      said.episode !== undefined);
+  if (!request && !answers) return undefined;
+
+  const first = classify(report, issue.issueType);
+  const read = request?.replace
+    ? classify(text, issue.issueType)
+    : (classify(text) ?? first);
+  const kind =
+    read?.kind ??
+    (request?.replace || answers ? ('broken' as const) : undefined);
+  if (!kind) return undefined;
+
+  const namesSeason = several.length > 0 || said.season !== undefined;
+  // The season their report named, when this asked which one it was.
+  const seasonNumber = said.season ?? (issue.problemSeason || undefined);
+  const episodeNumber =
+    said.episode ??
+    (every || namesSeason
+      ? answers && !every && !several.length
+        ? seasonEpisodeIn(report).episode
+        : undefined
+      : issue.problemEpisode || undefined);
+  const where = { seasonNumber, episodeNumber, namesSeason };
+  if (kind === 'subtitles' || kind === 'transcribe') {
+    return {
+      ...read,
+      kind,
+      ...where,
+      ...(every && { all: true }),
+    };
+  }
+  if (!tv || (kind !== 'broken' && kind !== 'replaceSeason')) {
+    return { kind: tv || kind !== 'replaceSeason' ? kind : 'broken', ...where };
+  }
+  if (episodeNumber !== undefined) return { kind: 'broken', ...where };
+  if (namesOnlySome(text) && !every) return { kind: 'broken', ...where };
+  // "All" on an issue about one season is that season, unless every season
+  // is what they say.
+  const wholeSeries =
+    seasonNumber === undefined ||
+    (said.season === undefined && EVERY_SEASON.test(text));
+  return {
+    kind: 'replaceSeason',
+    ...where,
+    ...(several.length
+      ? { seasons: several }
+      : wholeSeries && { seasons: 'all' as const }),
+  };
+};
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -1525,7 +1682,7 @@ class AutoFix {
         message:
           req.seasonNumber !== undefined
             ? `Sonarr has every aired episode of season ${req.seasonNumber}, so nothing is missing. What is wrong with it: should I replace the whole season, check it for mixed-up episodes, or fix its subtitles?`
-            : 'Sonarr has every aired episode, so nothing is missing. What is wrong with it: a season to replace (say which), mixed-up episodes, or subtitles?',
+            : 'Sonarr has every aired episode, so nothing is missing. What is wrong with it: seasons to replace (say which, or all of them), mixed-up episodes, or subtitles?',
       };
     }
     const count = `${missing.length} missing episode${missing.length === 1 ? '' : 's'}`;
@@ -1577,6 +1734,7 @@ class AutoFix {
         reporter: req.user,
         issueId: req.issueId,
         seasonNumber: req.seasonNumber,
+        ...(Array.isArray(req.seasons) ? { seasons: req.seasons } : {}),
         ...(replace ? { replace: true } : {}),
       });
       return !!run;
@@ -1612,13 +1770,8 @@ class AutoFix {
     if (req.media.mediaType === MediaType.MOVIE) {
       return this.replaceMovie(req);
     }
-    if (req.episodeNumber === undefined || req.seasonNumber === undefined) {
-      return {
-        ok: false,
-        message:
-          'Say which episode is broken (for example S02E05) and it will be replaced.',
-      };
-    }
+    if (req.episodeNumber === undefined) return askEpisode(req.seasonNumber);
+    if (req.seasonNumber === undefined) return ASK_SEASON;
     const sonarr = sonarrFor(req.media);
     if (!sonarr) return NOT_ON_SERVER;
     const all = await sonarr.api.episodes(sonarr.id);
@@ -1769,13 +1922,14 @@ class AutoFix {
   /**
    * Replaces every file of a season (season.ts): immediately for admins
    * (repeatable the same day); others need admin approval, once a day per
-   * season. For a movie, replaces its one file.
+   * season. Several seasons are done one after another and answered
+   * together. For a movie, replaces its one file.
    */
   private async replaceSeason(req: FixRequest): Promise<Outcome> {
     if (req.media.mediaType === MediaType.MOVIE) {
       return this.replaceMovie(req);
     }
-    if (req.seasonNumber === undefined) {
+    if (req.seasonNumber === undefined && !req.seasons?.length) {
       return {
         ok: false,
         message:
@@ -1784,7 +1938,24 @@ class AutoFix {
     }
     const sonarr = sonarrFor(req.media);
     if (!sonarr) return NOT_ON_SERVER;
-    const season = req.seasonNumber;
+    if (req.seasons) {
+      const seasons =
+        req.seasons === 'all'
+          ? await seasonsWithFiles(sonarr.api, sonarr.id)
+          : req.seasons;
+      // Nothing to replace: what is monitored is searched for instead.
+      if (!seasons.length) {
+        return this.missing({ ...req, kind: 'missing', seasons: undefined });
+      }
+      return seasons.length === 1
+        ? this.replaceSeason({
+            ...req,
+            seasonNumber: seasons[0],
+            seasons: undefined,
+          })
+        : this.replaceSeasons(req, sonarr, seasons);
+    }
+    const season = req.seasonNumber as number;
     const admin = isAdmin(req.user);
     const release = admin
       ? () => undefined
@@ -1812,6 +1983,224 @@ class AutoFix {
       refund();
       throw e;
     }
+  }
+
+  /** Several seasons in one go: one allowance, one approval, one answer. */
+  private async replaceSeasons(
+    req: FixRequest,
+    sonarr: NonNullable<ReturnType<typeof sonarrFor>>,
+    seasons: number[]
+  ): Promise<Outcome> {
+    const claims = new Map<number, () => void>();
+    for (const season of seasons) {
+      const release = isAdmin(req.user)
+        ? () => undefined
+        : await this.claim(`replace:season:${req.media.id}:${season}`, DAY);
+      if (release) claims.set(season, release);
+    }
+    const giveBack = (of = [...claims.keys()]) =>
+      of.forEach((season) => claims.get(season)?.());
+    if (!claims.size) {
+      return {
+        ok: false,
+        message:
+          'These seasons were already asked to be replaced today. An admin can see where that stands, or ask again tomorrow.',
+      };
+    }
+    const refund = await this.take('replace', req.user, MAX_REPLACED_PER_DAY);
+    if (!refund) {
+      giveBack();
+      return { ok: false, message: TOO_MANY };
+    }
+    try {
+      const { outcome, without } = await this.seasonsWork(req, sonarr, [
+        ...claims.keys(),
+      ]);
+      if (outcome.ok) {
+        giveBack(without);
+      } else {
+        giveBack();
+        refund();
+      }
+      return outcome;
+    } catch (e) {
+      giveBack();
+      refund();
+      throw e;
+    }
+  }
+
+  /**
+   * Works through seasons one at a time, so Sonarr and the indexers are not
+   * asked for all of them at once. One that fails doesn't stop the others.
+   * `without` lists those nothing was done for.
+   */
+  private async seasonsWork(
+    req: FixRequest,
+    sonarr: NonNullable<ReturnType<typeof sonarrFor>>,
+    seasons: number[]
+  ): Promise<{ outcome: Outcome; without: number[] }> {
+    await req.progress?.(
+      `Looking for other releases of ${seasonNames(seasons)}, one season at a time. This can take a few minutes; what comes of it is written here.`
+    );
+    const ask = !isAdmin(req.user) || !!req.unconfirmed;
+    const title = {
+      kind: 'series' as const,
+      serverId: sonarr.serverId,
+      arrId: sonarr.id,
+    };
+    const plans: SeasonPlan[] = [];
+    const replaced: { season: number; brief: string }[] = [];
+    const episodeIds: number[] = [];
+    const nothing: number[] = [];
+    const notGrabbed: number[] = [];
+    const failed: number[] = [];
+    let name = 'the series';
+    for (const season of seasons) {
+      try {
+        const plan = await planSeason(sonarr.api, sonarr.id, season);
+        if ('nothing' in plan) {
+          nothing.push(season);
+          continue;
+        }
+        name = plan.name;
+        if (ask) {
+          plans.push(plan);
+          continue;
+        }
+        const done = await carryOutSeason(sonarr.api, plan);
+        if (done.ok) {
+          replaced.push({ season, brief: done.brief ?? done.message });
+          episodeIds.push(...done.episodeIds);
+        } else {
+          notGrabbed.push(season);
+        }
+      } catch (e) {
+        failed.push(season);
+        logger.warn('Could not replace a season', {
+          label: LABEL,
+          mediaId: req.media.id,
+          season,
+          errorMessage: message(e),
+        });
+      }
+    }
+    const without = [...nothing, ...notGrabbed, ...failed];
+    const looking = [...nothing, ...notGrabbed];
+    const handedOn =
+      looking.length > 0 &&
+      (await this.handOn(
+        {
+          ...req,
+          seasonNumber: looking.length === 1 ? looking[0] : undefined,
+          seasons: looking,
+        },
+        'series',
+        sonarr.serverId,
+        sonarr.id,
+        true
+      ));
+    const rest = [
+      nothing.length
+        ? `No other release was found for ${seasonNames(nothing)}, so nothing changes there.`
+        : '',
+      notGrabbed.length
+        ? `What was found for ${seasonNames(notGrabbed)} could not be grabbed, so nothing changes there.`
+        : '',
+      handedOn
+        ? `The admin agent looks further for ${seasonNames(looking)}${req.issueId ? ' and answers here' : ''}.`
+        : '',
+      failed.length
+        ? `${seasonNames(failed).replace(/^s/, 'S')} could not be looked at right now. Ask again later.`
+        : '',
+    ].filter(Boolean);
+
+    if (ask && plans.length) {
+      const run = await agent.awaitApproval({
+        title,
+        name,
+        changes: plans.map((plan) => seasonChange(plan, title)),
+        reporter: req.user,
+        issueId: req.issueId,
+        ask: `Asked to replace all of ${seasonNames(seasons)}`,
+      });
+      if (!run) {
+        return {
+          outcome: {
+            ok: false,
+            message: `Replacing whole seasons needs an admin’s approval, and the admin agent that asks for it is not set up. An admin can ask for ${seasonNames(seasons)} to be replaced themselves.`,
+          },
+          without,
+        };
+      }
+      return {
+        outcome: {
+          ok: true,
+          message: [
+            `Found other releases for ${seasonNames(plans.map((p) => p.seasonNumber))}. ${WAITS(req)}`,
+            ...rest,
+          ].join(' '),
+        },
+        without,
+      };
+    }
+    if (!replaced.length) {
+      return {
+        outcome: {
+          ok: false,
+          message: rest.join(' ') || 'There was nothing to replace.',
+        },
+        without,
+      };
+    }
+    if (req.issueId) {
+      await this.followSeasons(req, title, name, episodeIds, {
+        seasons: replaced.map((r) => r.season),
+      });
+    }
+    return {
+      outcome: {
+        ok: true,
+        message: [
+          `Replacing ${seasonNames(replaced.map((r) => r.season))} of ${name}:`,
+          replaced.map((r) => `- Season ${r.season}: ${r.brief}.`).join('\n'),
+          [
+            'The old files of what was grabbed are removed, so the new ones can import.',
+            ...rest,
+            ...(req.issueId
+              ? ['You will be told here when they are back.']
+              : []),
+          ].join(' '),
+        ].join('\n\n'),
+      },
+      without,
+    };
+  }
+
+  /** Has the reporter told when replaced seasons are back. Never throws. */
+  private async followSeasons(
+    req: FixRequest,
+    title: { kind: 'series'; serverId: number; arrId: number },
+    name: string,
+    episodeIds: number[],
+    { seasons }: { seasons: number[] }
+  ): Promise<void> {
+    await agent
+      .follow({
+        title,
+        name,
+        reporter: req.user,
+        issueId: req.issueId,
+        seasons,
+        episodeIds,
+      })
+      .catch((e) =>
+        logger.warn('Could not follow a replaced season', {
+          label: LABEL,
+          mediaId: req.media.id,
+          errorMessage: message(e),
+        })
+      );
   }
 
   private async seasonWork(
@@ -1856,18 +2245,12 @@ class AutoFix {
       serverId: sonarr.serverId,
       arrId: sonarr.id,
     };
-    if (!isAdmin(req.user)) {
+    if (!isAdmin(req.user) || req.unconfirmed) {
       // Queued for approval in the admin agent.
       const run = await agent.awaitApproval({
         title,
         name: plan.name,
-        change: {
-          kind: 'replaceSeason',
-          headline: planHeadline(plan),
-          title,
-          details: planDetails(plan),
-          params: { season, ...approvedOf(plan) },
-        },
+        changes: [seasonChange(plan, title)],
         reporter: req.user,
         issueId: req.issueId,
         seasonNumber: season,
@@ -1885,28 +2268,14 @@ class AutoFix {
           plan.pack
             ? `the season pack ${grabbedFrom(plan.pack)}`
             : `${plan.singles.length === 1 ? 'a release' : `${plan.singles.length} releases`} to replace season ${season} with`
-        }. Replacing a whole season needs an admin’s approval, so it is waiting for an admin; once one approves, it is downloaded first and the current files are removed after. Nothing changes until then.`,
+        }. ${WAITS(req)}`,
       };
     }
     const outcome = await carryOutSeason(sonarr.api, plan);
     if (outcome.ok && req.issueId) {
-      // Tell the reporter when the season is back.
-      await agent
-        .follow({
-          title,
-          name: plan.name,
-          reporter: req.user,
-          issueId: req.issueId,
-          seasonNumber: season,
-          episodeIds: outcome.episodeIds,
-        })
-        .catch((e) =>
-          logger.warn('Could not follow a replaced season', {
-            label: LABEL,
-            mediaId: req.media.id,
-            errorMessage: message(e),
-          })
-        );
+      await this.followSeasons(req, title, plan.name, outcome.episodeIds, {
+        seasons: [season],
+      });
     }
     return {
       ok: outcome.ok,
@@ -2186,6 +2555,59 @@ class AutoFix {
     await this.writes;
   }
 
+  /**
+   * Acts on a reply to an issue, and comments the outcome like the first
+   * time. Only when it asks for something ("replace them all", "S02E05 too")
+   * or answers what this asked; anything else is conversation and is left
+   * alone. An admin's yes approves what waits on them. `actor` wrote it:
+   * their switch, permissions and limits apply. Runs in the background;
+   * never throws.
+   */
+  public fromReply(
+    issueId: number,
+    commentId: number,
+    actor: User
+  ): Promise<FixResult | undefined> {
+    const work = this.fixReply(issueId, commentId, actor);
+    this.pending.add(work);
+    void work.finally(() => this.pending.delete(work));
+    return work;
+  }
+
+  /** Writes on an issue, as the owner. */
+  private async writeOn(issue: Issue, text: string): Promise<void> {
+    await getRepository(IssueComment).save(
+      new IssueComment({
+        issue,
+        user: (await owner()) ?? issue.createdBy,
+        message: `${AUTO}${text}`,
+      })
+    );
+  }
+
+  /** Issues being worked on, so a reply meanwhile doesn't start it twice. */
+  private working = new Set<number>();
+
+  /** Runs a fix for an issue and comments the outcome on it. */
+  private async runOn(
+    issue: Issue,
+    req: Omit<FixRequest, 'media' | 'issueId' | 'progress'>
+  ): Promise<FixResult> {
+    this.working.add(issue.id);
+    try {
+      const result = await this.run({
+        ...req,
+        media: issue.media,
+        issueId: issue.id,
+        progress: (text) => this.writeOn(issue, text),
+      });
+      if (!result.skipped) await this.writeOn(issue, result.message);
+      return result;
+    } finally {
+      this.working.delete(issue.id);
+    }
+  }
+
   private async fixIssue(
     issueId: number,
     options: IssueFixOptions
@@ -2202,49 +2624,55 @@ class AutoFix {
         .sort((a, b) => a.id - b.id)
         .map((c) => c.message)
         .join('\n');
+      const tv = issue.media.mediaType === MediaType.TV;
       let asked:
         | Pick<
             FixRequest,
-            'kind' | 'language' | 'replace' | 'all' | 'redo' | 'unconfirmed'
+            | 'kind'
+            | 'seasons'
+            | 'language'
+            | 'replace'
+            | 'all'
+            | 'redo'
+            | 'unconfirmed'
           >
         | undefined = options.asked ?? classify(text, issue.issueType);
       if (!asked) {
         // Rules unclear: ask the model. Nobody confirmed its reading, so
-        // broken files and whole seasons are left to an admin. A wrong
-        // episode of a series goes ahead: the season is checked first, and
-        // only what is found wrong is re-numbered or replaced.
-        const read = await askAboutReport(text, {
-          user: actor,
-          episode: issue.media.mediaType === MediaType.TV,
-        });
+        // broken files are left to an admin, and whole seasons wait for one.
+        // A wrong episode of a series goes ahead: the season is checked
+        // first, and only what is found wrong is re-numbered or replaced.
+        const read = await askAboutReport(text, { user: actor, episode: tv });
         if (!read) return undefined;
         const checked =
-          read.kind === 'wrongEpisode' &&
-          issue.media.mediaType === MediaType.TV;
-        if (REPLACES_FILES.includes(read.kind) && !checked) {
-          await getRepository(IssueComment).save(
-            new IssueComment({
-              issue,
-              user: (await owner()) ?? issue.createdBy,
-              message: `Automatic fix: this reads as ${KIND_SAID[read.kind]}. That replaces files, so it is left for an admin.`,
-            })
+          read.kind === 'wrongEpisode' || read.kind === 'replaceSeason';
+        if (REPLACES_FILES.includes(read.kind) && !(checked && tv)) {
+          await this.writeOn(
+            issue,
+            `this reads as ${KIND_SAID[read.kind]}. That replaces files, so it is left for an admin.`
           );
           return undefined;
         }
         asked = { ...allInTheirWords(read, text), unconfirmed: true };
       }
-      // Filed on All Seasons but the text names one: use it and set it on the
-      // issue.
+      // Filed on All Seasons or All Episodes but the text names one: use it
+      // and set it on the issue. An episode with no season is asked about.
       let seasonNumber = issue.problemSeason || undefined;
       let episodeNumber = issue.problemEpisode || undefined;
-      if (
-        issue.media.mediaType === MediaType.TV &&
-        seasonNumber === undefined
-      ) {
+      const several = tv && !options.asked ? seasonsIn(text) : [];
+      if (tv && !asked.seasons && !several.length && !episodeNumber) {
         const said = seasonEpisodeIn(text);
-        if (said.season) {
-          seasonNumber = said.season;
-          episodeNumber = said.episode || undefined;
+        const named =
+          asked.kind !== 'replaceSeason' && !options.asked && !asked.all
+            ? said.episode || undefined
+            : undefined;
+        if (seasonNumber === undefined) {
+          seasonNumber = said.season || undefined;
+          episodeNumber = seasonNumber ? said.episode || undefined : named;
+        } else if (said.season === undefined || said.season === seasonNumber) {
+          episodeNumber = named;
+        }
+        if (seasonNumber && (seasonNumber !== issue.problemSeason || named)) {
           await getRepository(Issue).update(issue.id, {
             problemSeason: seasonNumber,
             problemEpisode: episodeNumber ?? 0,
@@ -2260,26 +2688,113 @@ class AutoFix {
       ) {
         asked = { ...asked, all: undefined, redo: undefined };
       }
-      const result = await this.run({
+      // A bad picture or sound on a whole season, or all of them: every file
+      // of it is replaced, unless the words are about only some.
+      if (
+        tv &&
+        !options.asked &&
+        asked.kind === 'broken' &&
+        episodeNumber === undefined &&
+        (asksForEveryEpisode(text) ||
+          several.length > 0 ||
+          (issue.issueType !== IssueType.OTHER && !namesOnlySome(text)))
+      ) {
+        asked = { ...asked, kind: 'replaceSeason' };
+      }
+      if (
+        tv &&
+        asked.kind === 'replaceSeason' &&
+        !asked.seasons &&
+        (several.length || seasonNumber === undefined)
+      ) {
+        asked = { ...asked, seasons: several.length ? several : 'all' };
+      }
+      return await this.runOn(issue, {
         ...asked,
-        media: issue.media,
         seasonNumber,
         episodeNumber,
         user: actor,
-        issueId: issue.id,
       });
-      if (result.skipped) return result;
-      const author = (await owner()) ?? issue.createdBy;
-      await getRepository(IssueComment).save(
-        new IssueComment({
-          issue,
-          user: author,
-          message: `Automatic fix: ${result.message}`,
-        })
-      );
-      return result;
     } catch (e) {
       logger.error('Could not act on a reported issue', {
+        label: LABEL,
+        issueId,
+        errorMessage: message(e),
+      });
+      return undefined;
+    }
+  }
+
+  private async fixReply(
+    issueId: number,
+    commentId: number,
+    actor: User
+  ): Promise<FixResult | undefined> {
+    try {
+      if (!this.enabledFor(actor)) return undefined;
+      const issue = await getRepository(Issue).findOne({
+        where: { id: issueId },
+        relations: { media: true, createdBy: true, comments: true },
+      });
+      if (!issue || issue.status !== IssueStatus.OPEN) return undefined;
+      const comments = [...(issue.comments ?? [])].sort((a, b) => a.id - b.id);
+      const text = comments.find((c) => c.id === commentId)?.message;
+      if (!text) return undefined;
+      const before = comments.filter((c) => c.id < commentId);
+      const reading = readReply(text, issue, before);
+
+      // A replacement waits for approval already: an admin's yes, or their
+      // ask for the same, is that approval.
+      const replacing =
+        reading?.kind === 'replaceSeason' || reading?.kind === 'broken';
+      const waiting =
+        isAdmin(actor) && (reading ? replacing : saysYes(text))
+          ? await agent.waitingOn(issue.id)
+          : undefined;
+      if (waiting) {
+        const named = reading?.seasons ?? reading?.seasonNumber;
+        const otherwise =
+          reading?.episodeNumber !== undefined ||
+          (reading?.namesSeason && String(named) !== String(waiting.seasons));
+        if (!otherwise && !waiting.expired) {
+          try {
+            await agent.approve(waiting.runId, waiting.proposalId, actor);
+            await this.writeOn(
+              issue,
+              'approved. The new files are being grabbed now; what comes of it is written here.'
+            );
+          } catch (e) {
+            await this.writeOn(
+              issue,
+              `that could not be approved: ${message(e)}`
+            );
+          }
+          return undefined;
+        }
+        if (!reading) {
+          await this.writeOn(
+            issue,
+            'what was waiting is over a week old, so it can no longer be approved. Reply “replace them all” to have it looked for again.'
+          );
+          return undefined;
+        }
+        // Asked for otherwise now, or too old to approve: the new ask takes
+        // its place, never both.
+        await agent.decline(waiting.runId, waiting.proposalId, actor);
+      }
+      if (!reading) return undefined;
+      if (this.working.has(issue.id)) {
+        await this.writeOn(
+          issue,
+          'still working on this report. What comes of it is written here; reply again then if something is left.'
+        );
+        return undefined;
+      }
+      const { namesSeason: _names, ...asked } = reading;
+      void _names;
+      return await this.runOn(issue, { ...asked, user: actor });
+    } catch (e) {
+      logger.error('Could not act on a reply to an issue', {
         label: LABEL,
         issueId,
         errorMessage: message(e),

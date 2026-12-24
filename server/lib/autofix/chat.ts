@@ -23,6 +23,12 @@ import autofix, {
   classify,
   seasonEpisodeIn,
 } from '@server/lib/autofix';
+import {
+  EVERY_SEASON,
+  saysAll,
+  seasonNames,
+  seasonsIn,
+} from '@server/lib/autofix/scope';
 import { Permission } from '@server/lib/permissions';
 import type { MusicAlbumResult, MusicArtistResult } from '@server/models/Music';
 import { In, MoreThan } from 'typeorm';
@@ -46,6 +52,8 @@ interface ChatFix {
   music?: NamedMusic;
   seasonNumber?: number;
   episodeNumber?: number;
+  /** Replacing: several seasons, or every one. */
+  seasons?: number[] | 'all';
   language?: string;
   /** Subtitles or transcription for all of it, even where they exist. */
   all?: boolean;
@@ -70,6 +78,8 @@ export interface FixToConfirm {
   albumId?: number;
   seasonNumber?: number;
   episodeNumber?: number;
+  /** Replacing: several seasons, or every one. */
+  seasons?: number[] | 'all';
   language?: string;
   /** Subtitles or transcription for all of it, even where they exist. */
   all?: boolean;
@@ -288,6 +298,28 @@ const refuseToFile = async (
 };
 
 /**
+ * Several seasons to replace, or every one, in their words: "season 1, 2
+ * and 3", "all the seasons", or "all of them" when no season was named
+ * before. Undefined for one season, or when none is clear.
+ */
+const seasonsToReplace = (
+  message: string,
+  previous: string,
+  read?: number
+): number[] | 'all' | undefined => {
+  const several = seasonsIn(message);
+  if (several.length) return several;
+  if (EVERY_SEASON.test(message)) return 'all';
+  if (seasonEpisodeIn(message).season !== undefined) return undefined;
+  const earlier = seasonsIn(previous);
+  if (earlier.length) return earlier;
+  if (seasonEpisodeIn(previous).season !== undefined) return undefined;
+  return (read === undefined && saysAll(message)) || WHOLE_SERIES.test(message)
+    ? 'all'
+    : undefined;
+};
+
+/**
  * Merges the model's reading with the user's words: their season/episode
  * win, and "whole season is bad" forces replaceSeason. `earlier` supplies a
  * season named in a prior message ("Fix season 6", then "replace all of it").
@@ -297,14 +329,24 @@ export const readFix = (
   message: string,
   earlier?: string
 ): ChatFix => {
+  // Without the examples a reply gave, like “replace season 2”.
+  const previous = (earlier ?? '').replace(/“[^”]*”/g, '');
   const said = seasonEpisodeIn(message);
-  const before = earlier ? seasonEpisodeIn(earlier) : {};
+  const before = seasonEpisodeIn(previous);
+  const several = seasonsIn(message);
   const kind =
     fix.kind !== 'subtitles' &&
     fix.kind !== 'transcribe' &&
-    classify(message)?.kind === 'replaceSeason'
+    (classify(message)?.kind === 'replaceSeason' ||
+      (fix.kind === 'broken' &&
+        said.episode === undefined &&
+        (several.length > 0 || asksForEveryEpisode(message))))
       ? 'replaceSeason'
       : fix.kind;
+  const seasons =
+    kind === 'replaceSeason'
+      ? seasonsToReplace(message, previous, fix.seasonNumber)
+      : undefined;
   const seasonNumber = said.season ?? fix.seasonNumber ?? before.season;
   const episodeNumber =
     kind === 'replaceSeason'
@@ -331,7 +373,8 @@ export const readFix = (
     all: undefined,
     redo: undefined,
     kind,
-    seasonNumber: wholeSeries ? undefined : seasonNumber,
+    seasonNumber: wholeSeries || seasons ? undefined : seasonNumber,
+    seasons,
     episodeNumber: everyEpisode ? undefined : episodeNumber,
     ...(all && { all: true }),
     ...(redo && { redo: true }),
@@ -590,9 +633,13 @@ export const fixFromChat = async (
       ? 'broken'
       : fix.kind
   ) as FixToConfirm['kind'];
-  if (kind === 'replaceSeason' && fix.seasonNumber === undefined) {
+  if (
+    kind === 'replaceSeason' &&
+    fix.seasonNumber === undefined &&
+    !fix.seasons
+  ) {
     return {
-      reply: `Which season of ${label(result)} should be replaced? Say its number, for example “replace season 2”.`,
+      reply: `Which season of ${label(result)} should be replaced? Say its number, for example “replace season 2”, or “replace all the seasons”.`,
       results,
     };
   }
@@ -605,7 +652,11 @@ export const fixFromChat = async (
   return {
     reply:
       kind === 'replaceSeason'
-        ? `This replaces all of season ${fix.seasonNumber} of ${label(result)} with another release: the new one is downloaded first, and the current files are removed only once it is grabbed. ${
+        ? `This replaces ${
+            fix.seasons
+              ? `all the files of ${seasonNames(fix.seasons)} of ${label(result)} with other releases, one season after another: the new ones are`
+              : `all of season ${fix.seasonNumber} of ${label(result)} with another release: the new one is`
+          } downloaded first, and the current files are removed only once ${fix.seasons ? 'they are' : 'it is'} grabbed. ${
             admin
               ? 'Confirm to go ahead.'
               : 'An admin approves it first. Confirm to ask for it.'
@@ -622,6 +673,9 @@ export const fixFromChat = async (
         mediaType === MediaType.TV && kind !== 'replaceSeason'
           ? fix.episodeNumber
           : undefined,
+      ...(kind === 'replaceSeason' && fix.seasons
+        ? { seasons: fix.seasons }
+        : {}),
       message,
     },
   };
@@ -698,11 +752,19 @@ export const confirmFix = async (
       ],
     })
   );
-  void autofix.fromIssue(issue.id, { actor: user, asked: { kind: fix.kind } });
-  if (fix.kind === 'replaceSeason' && media.mediaType === MediaType.TV) {
+  const seasons =
+    fix.kind === 'replaceSeason' && media.mediaType === MediaType.TV
+      ? (fix.seasons ??
+        (fix.seasonNumber !== undefined ? [fix.seasonNumber] : 'all'))
+      : undefined;
+  void autofix.fromIssue(issue.id, {
+    actor: user,
+    asked: { kind: fix.kind, ...(fix.seasons && seasons && { seasons }) },
+  });
+  if (seasons) {
     return {
       reply: user.hasPermission(Permission.ADMIN)
-        ? `Reported it, and started replacing season ${fix.seasonNumber}: another release is being looked for, and the current files are removed only once it is grabbed. What happens is written on the issue, and you will be told.`
+        ? `Reported it, and started replacing ${seasonNames(seasons)}: another release is being looked for, and the current files are removed only once it is grabbed. What happens is written on the issue, and you will be told.`
         : `Reported it. Replacing a whole season needs an admin’s approval: another release is being looked for now, and an admin is asked to approve it. What happens is written on the issue, and you will be told.`,
       results: [],
       fix: { kind: fix.kind, ok: true, link: `/issues/${issue.id}` },

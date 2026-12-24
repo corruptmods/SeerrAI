@@ -135,7 +135,22 @@ export interface SeasonOutcome {
   message: string;
   /** Episodes with a new release coming and old files removed. */
   episodeIds: number[];
+  /** What was grabbed, in few words, for a list of several seasons. */
+  brief?: string;
 }
+
+/** The seasons of a series that have files, specials aside. */
+export const seasonsWithFiles = async (
+  api: FixSonarr,
+  seriesId: number
+): Promise<number[]> =>
+  [
+    ...new Set(
+      (await api.episodes(seriesId))
+        .filter((ep) => ep.seasonNumber > 0 && ep.hasFile && ep.episodeFileId)
+        .map((ep) => ep.seasonNumber)
+    ),
+  ].sort((a, b) => a - b);
 
 /**
  * Records each file's source release and its grab (marking the grab failed
@@ -593,5 +608,29 @@ const carryOut = async (
       }.`
     );
   }
-  return { ok: true, message: lines.join(' '), episodeIds: [...coming] };
+  const kept = [...failed, ...plan.left.map(episodeName)];
+  const stuck = removable.length - removed;
+  const brief = [
+    plan.pack
+      ? `the season pack ${grabbed[0]}`
+      : `${plural(grabbed.length, 'release')}, one per episode`,
+    ...(kept.length
+      ? [
+          kept.length > 6
+            ? `${kept.length} episodes keep their files, as nothing else could be had`
+            : `${kept.join(', ')} ${kept.length === 1 ? 'keeps its file' : 'keep their files'}, as nothing else could be had`,
+        ]
+      : []),
+    ...(stuck
+      ? [
+          `${plural(stuck, 'old file')} could not be removed, so an admin must remove ${stuck === 1 ? 'it' : 'them'} before the new ones import`,
+        ]
+      : []),
+  ].join('; ');
+  return {
+    ok: true,
+    message: lines.join(' '),
+    episodeIds: [...coming],
+    brief,
+  };
 };

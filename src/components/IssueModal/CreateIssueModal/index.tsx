@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
 import { issueOptions } from '@app/components/IssueModal/constants';
+import useFeature from '@app/hooks/useFeature';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -8,6 +9,7 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Label, Radio, RadioGroup } from '@headlessui/react';
 import { ArrowRightCircleIcon } from '@heroicons/react/24/solid';
+import { IssueType } from '@server/constants/issue';
 import { MediaStatus } from '@server/constants/media';
 import type Issue from '@server/entity/Issue';
 import type { MovieDetails } from '@server/models/Movie';
@@ -27,6 +29,10 @@ const messages = defineMessages('components.IssueModal.CreateIssueModal', {
   season: 'Season {seasonNumber}',
   episode: 'Episode {episodeNumber}',
   allseasons: 'All Seasons',
+  replacesAll:
+    'This replaces every episode{all, select, true { of every season} other {}}. If only some are bad, say which.',
+  replacesAllAsks:
+    'This asks an admin to replace every episode{all, select, true { of every season} other {}}. If only some are bad, say which.',
   allepisodes: 'All Episodes',
   problemseason: 'Affected Season',
   problemepisode: 'Affected Episode',
@@ -62,6 +68,7 @@ const CreateIssueModal = ({
   const settings = useSettings();
   const { hasPermission } = useUser();
   const { addToast } = useToasts();
+  const canFix = useFeature('autoFix');
   const { data, error } = useSWR<MovieDetails | TvDetails>(
     tmdbId ? `/api/v1/${mediaType}/${tmdbId}` : null
   );
@@ -244,6 +251,24 @@ const CreateIssueModal = ({
                 )}
               </>
             )}
+            {canFix &&
+              mediaType === 'tv' &&
+              !(
+                Number(values.problemSeason) > 0 &&
+                Number(values.problemEpisode) > 0
+              ) &&
+              [IssueType.VIDEO, IssueType.AUDIO].includes(
+                values.selectedIssue.issueType
+              ) && (
+                <p className="mt-3 text-sm text-gray-400">
+                  {intl.formatMessage(
+                    hasPermission(Permission.ADMIN)
+                      ? messages.replacesAll
+                      : messages.replacesAllAsks,
+                    { all: Number(values.problemSeason) === 0 }
+                  )}
+                </p>
+              )}
             <RadioGroup
               value={values.selectedIssue}
               onChange={(issue) => setFieldValue('selectedIssue', issue)}

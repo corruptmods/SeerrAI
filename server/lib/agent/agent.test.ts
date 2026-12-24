@@ -3,7 +3,7 @@ import SabnzbdAPI from '@server/api/downloadclients/sabnzbd';
 import type { ProwlarrRelease } from '@server/api/prowlarr';
 import ProwlarrAPI from '@server/api/prowlarr';
 import TheMovieDb from '@server/api/themoviedb';
-import { IssueType } from '@server/constants/issue';
+import { IssueStatus, IssueType } from '@server/constants/issue';
 import {
   MediaRequestStatus,
   MediaStatus,
@@ -69,6 +69,8 @@ import notificationManager from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
 import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
 import { BACKFILL_DEFAULTS, getSettings } from '@server/lib/settings';
+import { IssueCommentSubscriber } from '@server/subscriber/IssueCommentSubscriber';
+import { IssueSubscriber } from '@server/subscriber/IssueSubscriber';
 import { setupTestDb } from '@server/test/db';
 import axios from 'axios';
 import assert from 'node:assert/strict';
@@ -3207,13 +3209,15 @@ describe('changes the admin agent proposes', () => {
     const waiting = await agent.awaitApproval({
       title,
       name: 'Static Garden',
-      change: {
-        kind: 'replaceSeason',
-        headline: 'Replace season 1 of Static Garden',
-        title,
-        details: [],
-        params: { season: 1 },
-      },
+      changes: [
+        {
+          kind: 'replaceSeason',
+          headline: 'Replace season 1 of Static Garden',
+          title,
+          details: [],
+          params: { season: 1 },
+        },
+      ],
       reporter,
       ask: 'Season 1 is all wrong',
     });
@@ -3474,13 +3478,15 @@ describe('what the admin agent acts on without approval', () => {
       const waiting = await agent.awaitApproval({
         title,
         name: 'Lantern Song',
-        change: {
-          kind: 'replaceSeason',
-          headline: 'Replace season 1 of Lantern Song',
-          title,
-          details: [],
-          params: { season: 1 },
-        },
+        changes: [
+          {
+            kind: 'replaceSeason',
+            headline: 'Replace season 1 of Lantern Song',
+            title,
+            details: [],
+            params: { season: 1 },
+          },
+        ],
         reporter,
         ask: 'Season 1 is all wrong',
       });
@@ -4264,6 +4270,138 @@ describe('replacing a whole season through the admin agent', () => {
     assert.equal(finished.actions[0].change, 'replaceSeason');
   });
 
+  it('puts every season asked for to the admin in one go, and says which have nothing to offer', async () => {
+    const offered = FixSonarr.prototype.seasonReleases;
+    mock.method(
+      FixSonarr.prototype,
+      'seasonReleases',
+      async (series: number, season: number) =>
+        season === 1 ? offered(series, season) : []
+    );
+    const proposed: { headline: string }[] = [];
+    const state = {
+      run: { trigger: 'ask', steps: [], actions: [] },
+      releases: new Map(),
+      bind: () => undefined,
+      propose: (change: { headline: string }) => proposed.push(change),
+    } as unknown as AgentState;
+    const result = await runTool(state, 'replace_season', {
+      title: 'series:0:1283',
+      seasons: [2, 1, 1],
+      reason: 'The admin asked for all episodes to be fixed.',
+    });
+    assert.ok(!result.isError, result.text);
+    assert.equal(proposed.length, 1);
+    assert.match(proposed[0].headline, /^Replace season 1 of/);
+    assert.match(result.text, /Not proposed: .*season 2/i);
+  });
+
+  it('is told that “fix all episodes” means the files there when none is missing', async () => {
+    const sonarrEpisodes = (hasFile: (season: number) => boolean) =>
+      mock.method(BackfillSonarr.prototype, 'getSeriesEpisodes', async () =>
+        [0, 1, 2].map((season) => ({
+          id: 700 + season,
+          seriesId: SERIES_ID,
+          seasonNumber: season,
+          episodeNumber: 1,
+          title: `Part ${season}`,
+          airDateUtc: '2020-01-01T00:00:00Z',
+          hasFile: hasFile(season),
+          monitored: true,
+          episodeFileId: hasFile(season) ? 800 + season : 0,
+        }))
+      );
+    const status = async () =>
+      (
+        await runTool(
+          {
+            run: {
+              trigger: 'ask',
+              ask: 'Fix all wendle episodes',
+              steps: [],
+              actions: [],
+            },
+            releases: new Map(),
+            bind: () => undefined,
+          } as unknown as AgentState,
+          'title_status',
+          { title: 'series:0:1283' }
+        )
+      ).text;
+    // A missing special doesn't count.
+    sonarrEpisodes((season) => season > 0);
+    assert.match(
+      await status(),
+      /No aired episode is missing \(specials aside\).*replace_season with seasons \[1, 2\]/
+    );
+    sonarrEpisodes((season) => season === 1);
+    assert.doesNotMatch(await status(), /No aired episode is missing/);
+  });
+
+  it('is told the open reports of a title, in the words they were filed with', async () => {
+    for (const [subscriber, method] of [
+      [IssueSubscriber, 'sendIssueNotification'],
+      [IssueCommentSubscriber, 'sendIssueCommentNotification'],
+    ] as const) {
+      mock.method(
+        subscriber.prototype as unknown as Record<string, () => Promise<void>>,
+        method,
+        async () => undefined
+      );
+    }
+    // Loading the title would ask them how its downloads are doing.
+    getSettings().downloadClients = [];
+    const reporter = await admin();
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: 91283,
+        mediaType: MediaType.TV,
+        serviceId: 0,
+        externalServiceId: 1283,
+      })
+    );
+    await getRepository(Issue).save(
+      [IssueStatus.OPEN, IssueStatus.RESOLVED].map(
+        (status) =>
+          new Issue({
+            issueType: IssueType.AUDIO,
+            status,
+            problemSeason: 0,
+            problemEpisode: 0,
+            media,
+            createdBy: reporter,
+            comments: [
+              new IssueComment({
+                user: reporter,
+                message: `Out of sync\nthroughout (${status})`,
+              }),
+            ],
+          })
+      )
+    );
+    const result = await runTool(
+      {
+        run: {
+          trigger: 'ask',
+          ask: 'What is up with Wendle?',
+          steps: [],
+          actions: [],
+        },
+        releases: new Map(),
+        bind: () => undefined,
+      } as unknown as AgentState,
+      'title_status',
+      { title: 'series:0:1283' }
+    );
+    assert.ok(!result.isError, result.text);
+    assert.doesNotMatch(result.text, /No aired episode is missing/);
+    assert.match(
+      result.text,
+      /Open report \(audio, all seasons\): "Out of sync throughout \(1\)"/
+    );
+    assert.equal(result.text.match(/Open report/g)?.length, 1);
+  });
+
   it('still deletes files when deleting is what was asked', async () => {
     script = [
       () =>
@@ -4741,20 +4879,22 @@ describe('when a download the admin agent started fails', () => {
     const approval = await agent.awaitApproval({
       title,
       name: 'Wendle the Gentle Lantern',
-      change: {
-        kind: 'replaceSeason',
-        headline: 'Replace season 1 of Wendle the Gentle Lantern',
-        title,
-        details: [],
-        params: { season: 1 },
-      },
+      changes: [
+        {
+          kind: 'replaceSeason',
+          headline: 'Replace season 1 of Wendle the Gentle Lantern',
+          title,
+          details: [],
+          params: { season: 1 },
+        },
+      ],
       reporter: member,
       ask: 'Season 1 is all wrong',
     });
     const followed = await agent.follow({
       title,
       name: 'Wendle the Gentle Lantern',
-      seasonNumber: 1,
+      seasons: [1],
       episodeIds: [501],
     });
     assert.equal(approval?.purpose, 'approval');

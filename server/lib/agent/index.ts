@@ -55,6 +55,7 @@ import type {
   ToolResult,
 } from '@server/lib/ai/providers';
 import { converse, isOutage, listModels } from '@server/lib/ai/providers';
+import { seasonNames } from '@server/lib/autofix/scope';
 import type { AgentHandBack } from '@server/lib/backfill/engine';
 import backfill, {
   jobEpisodes,
@@ -136,7 +137,11 @@ const OUTAGE_LONGEST_MS = DAY;
  */
 const PROPOSAL_LONGEST_MS = 7 * DAY;
 /** How long a replaced season is followed for its new files to import. */
-const FOLLOW_LONGEST_MS = 2 * 24 * 60 * 60 * 1000;
+const FOLLOW_LONGEST_MS = 2 * DAY;
+/** The same for several seasons at once, which take longer to download. */
+const FOLLOW_SEASONS_LONGEST_MS = 7 * DAY;
+const several = (seasons?: number[]): seasons is number[] =>
+  (seasons?.length ?? 0) > 1;
 const UNFINISHED: AgentRun['status'][] = [
   'held',
   'queued',
@@ -215,6 +220,8 @@ const grabsSince = (runs: Pick<AgentRun, 'actions'>[], since: number) =>
 interface ReportMemory {
   issueId?: number;
   seasonNumber?: number;
+  /** Several seasons it was about, when more than one. */
+  seasons?: number[];
   /** Reported by an admin: their ask, not the agent acting on its own. */
   byAdmin?: boolean;
   /**
@@ -380,6 +387,9 @@ const triedOn = async (title: {
     })
   )?.agentAutoRunAt;
 
+const followFor = (report: ReportMemory): number =>
+  several(report.seasons) ? FOLLOW_SEASONS_LONGEST_MS : FOLLOW_LONGEST_MS;
+
 const reportOf = (run: AgentRun): ReportMemory =>
   ((run.memory ?? {}) as { report?: ReportMemory }).report ?? {};
 
@@ -493,6 +503,8 @@ class Agent {
     reporter: User;
     issueId?: number;
     seasonNumber?: number;
+    /** Several seasons it is about, when more than one. */
+    seasons?: number[];
     /** The files exist but are bad, and should be replaced. */
     replace?: boolean;
   }): Promise<AgentRun | null> {
@@ -530,13 +542,16 @@ class Agent {
         ask: `${report.replace ? 'Reported bad, to be replaced' : 'Reported missing'}${
           report.seasonNumber !== undefined
             ? ` (season ${report.seasonNumber})`
-            : ''
+            : several(report.seasons)
+              ? ` (${seasonNames(report.seasons)})`
+              : ''
         }`,
         requestedByName: report.reporter.displayName,
         memory: {
           report: {
             issueId: report.issueId,
             seasonNumber: report.seasonNumber,
+            ...(several(report.seasons) ? { seasons: report.seasons } : {}),
             byAdmin,
             ...(report.replace ? { replace: true } : {}),
           },
@@ -549,15 +564,15 @@ class Agent {
   }
 
   /**
-   * Proposes a change to admins on someone's behalf, without the model: a
-   * run awaiting approval, announced like any proposal. Approved, the change
-   * is made and the run ends; declined, nothing happens. Null when the agent
+   * Proposes changes to admins on someone's behalf, without the model: a
+   * run awaiting approval, announced like any proposal. Approved, they are
+   * made and the run ends; declined, nothing happens. Null when the agent
    * cannot work, so nobody could approve it.
    */
   public async awaitApproval(input: {
     title: TitleRef;
     name: string;
-    change: ProposedChange;
+    changes: ProposedChange[];
     reporter: User;
     issueId?: number;
     seasonNumber?: number;
@@ -568,8 +583,9 @@ class Agent {
     const proposal: Proposal = {
       id: randomUUID(),
       at: new Date().toISOString(),
-      changes: [input.change],
+      changes: input.changes,
     };
+    const headlines = input.changes.map((c) => c.headline).join('; ');
     const now = new Date();
     const run = await getRepository(AgentRun).save(
       new AgentRun({
@@ -580,7 +596,7 @@ class Agent {
         title: input.name,
         ask: input.ask.trim().slice(0, MAX_ASK),
         requestedByName: input.reporter.displayName,
-        question: `Waiting for approval: ${input.change.headline}.`,
+        question: `Waiting for approval: ${headlines}.`,
         memory: {
           proposal,
           direct: true,
@@ -595,7 +611,7 @@ class Agent {
           {
             at: now.toISOString(),
             kind: 'propose',
-            text: input.change.headline,
+            text: headlines,
           },
         ],
         actions: [],
@@ -607,8 +623,38 @@ class Agent {
     return run;
   }
 
+  /** The change proposed for an issue that an admin has yet to decide. */
+  public async waitingOn(issueId: number): Promise<
+    | {
+        runId: number;
+        proposalId: string;
+        /** The seasons it would replace. */
+        seasons: number[];
+        /** Too old to be approved. */
+        expired: boolean;
+      }
+    | undefined
+  > {
+    const runs = await getRepository(AgentRun).find({
+      where: { status: 'waiting', purpose: 'approval' },
+      order: { id: 'DESC' },
+    });
+    const run = runs.find((r) => reportOf(r).issueId === issueId);
+    const proposal = run && proposalOf(run);
+    if (!run || !proposal) return undefined;
+    return {
+      runId: run.id,
+      proposalId: proposal.id,
+      seasons: proposal.changes
+        .filter((c) => c.kind === 'replaceSeason')
+        .map((c) => Number(c.params.season)),
+      expired:
+        Date.now() - new Date(proposal.at).getTime() > PROPOSAL_LONGEST_MS,
+    };
+  }
+
   /**
-   * Follows a replaced season until its new files import, then says so on
+   * Follows replaced seasons until their new files import, then says so on
    * the reported issue. Checked with the held reports.
    */
   public async follow(input: {
@@ -616,7 +662,7 @@ class Agent {
     name: string;
     reporter?: User | null;
     issueId?: number;
-    seasonNumber: number;
+    seasons: number[];
     episodeIds: number[];
   }): Promise<AgentRun | null> {
     if (!input.episodeIds.length) return null;
@@ -627,12 +673,14 @@ class Agent {
         status: 'held',
         ...input.title,
         title: input.name,
-        ask: `Replaced season ${input.seasonNumber}: following it until the new files are in`,
+        ask: `Replaced ${seasonNames(input.seasons)}: following ${several(input.seasons) ? 'them' : 'it'} until the new files are in`,
         requestedByName: input.reporter?.displayName ?? null,
         memory: {
           report: {
             issueId: input.issueId,
-            seasonNumber: input.seasonNumber,
+            ...(several(input.seasons)
+              ? { seasons: input.seasons }
+              : { seasonNumber: input.seasons[0] }),
             byAdmin: !!input.reporter?.hasPermission(Permission.ADMIN),
             follow: { episodeIds: input.episodeIds },
           },
@@ -819,7 +867,8 @@ class Agent {
         }.`,
       };
     }
-    const longest = reportOf(run).follow ? FOLLOW_LONGEST_MS : HOLD_LONGEST_MS;
+    const report = reportOf(run);
+    const longest = report.follow ? followFor(report) : HOLD_LONGEST_MS;
     if (now - new Date(run.createdAt).getTime() >= longest) {
       return {
         failed: `Not looked into: it could not be checked on for ${
@@ -831,16 +880,22 @@ class Agent {
   }
 
   /**
-   * Whether a replaced season is back: every episode grabbed for has a file
-   * again. Given up after two days.
+   * Whether replaced seasons are back: every episode grabbed for has a file
+   * again. Given up after two days, or a week for several seasons.
    */
   private async followVerdict(
     run: AgentRun,
     follow: { episodeIds: number[] },
     now: number
   ): Promise<{ wait: true } | { notNeeded: string } | { failed: string }> {
-    const { seasonNumber } = reportOf(run);
-    const season = seasonNumber !== undefined ? `Season ${seasonNumber}` : 'It';
+    const report = reportOf(run);
+    const { seasonNumber } = report;
+    const many = several(report.seasons);
+    const season = several(report.seasons)
+      ? seasonNames(report.seasons).replace(/^s/, 'S')
+      : seasonNumber !== undefined
+        ? `Season ${seasonNumber}`
+        : 'It';
     const episodes = await backfill
       .sonarrFor(run.serverId ?? 0)
       .getSeriesEpisodes(run.arrId ?? 0);
@@ -850,20 +905,21 @@ class Agent {
     if (!waiting.length) {
       const count = follow.episodeIds.length;
       return {
-        notNeeded: `${season} of ${run.title ?? 'the series'} is back: ${
+        notNeeded: `${season} of ${run.title ?? 'the series'} ${many ? 'are' : 'is'} back: ${
           count === 1 ? 'its new file has' : `all ${count} new files have`
         } been imported.`,
       };
     }
-    if (now - new Date(run.createdAt).getTime() < FOLLOW_LONGEST_MS) {
+    if (now - new Date(run.createdAt).getTime() < followFor(report)) {
       return { wait: true };
     }
     const names = waiting
       .slice(0, 12)
       .map((ep) => episodeLabel(ep.seasonNumber, ep.episodeNumber))
       .join(', ');
+    const more = waiting.length > 12 ? ` and ${waiting.length - 12} more` : '';
     return {
-      failed: `${season} of ${run.title ?? 'the series'} is not all back after two days: ${names} still ${
+      failed: `${season} of ${run.title ?? 'the series'} ${many ? 'are' : 'is'} not all back after ${many ? 'a week' : 'two days'}: ${names}${more} still ${
         waiting.length === 1 ? 'has' : 'have'
       } no file. An admin can see what happened to the download in Sonarr.`,
     };
@@ -1358,6 +1414,13 @@ class Agent {
     state: AgentState
   ): Promise<string> {
     const lines: string[] = [];
+    // Replaced seasons by title, each title followed once.
+    const back = new Map<
+      string,
+      { title: TitleRef; seasons: number[]; episodeIds: number[] }
+    >();
+    const bulk =
+      decision.changes.filter((c) => c.kind === 'replaceSeason').length > 1;
     for (const change of decision.changes) {
       try {
         if (change.kind === 'archiveGrab') {
@@ -1393,23 +1456,22 @@ class Agent {
             title: state.run.title ?? change.headline,
             detail: `${change.headline} (approved by ${decision.by}): ${outcome.message}`,
           });
-          lines.push(`Done: ${outcome.message}`);
-          // The reporter hears when the season is back.
-          const report = reportOf(state.run);
-          if (report.issueId && change.title) {
-            await this.follow({
+          const season = Number(change.params.season);
+          lines.push(
+            bulk && outcome.brief
+              ? `Done: season ${season}: ${outcome.brief}.`
+              : `Done: ${outcome.message}`
+          );
+          if (change.title) {
+            const key = titleRef(change.title);
+            const entry = back.get(key) ?? {
               title: change.title,
-              name: state.run.title ?? '',
-              issueId: report.issueId,
-              seasonNumber: Number(change.params.season),
-              episodeIds: outcome.episodeIds,
-            }).catch((e) =>
-              logger.warn('Could not follow a replaced season', {
-                label: LABEL,
-                runId: state.run.id,
-                errorMessage: e instanceof Error ? e.message : String(e),
-              })
-            );
+              seasons: [],
+              episodeIds: [],
+            };
+            entry.seasons.push(season);
+            entry.episodeIds.push(...outcome.episodeIds);
+            back.set(key, entry);
           }
           continue;
         }
@@ -1433,6 +1495,21 @@ class Agent {
         });
         lines.push(`Not done: ${change.headline}. ${why}`);
       }
+    }
+    // The reporter hears when the seasons are back.
+    const { issueId } = reportOf(state.run);
+    for (const entry of issueId ? back.values() : []) {
+      await this.follow({
+        ...entry,
+        name: state.run.title ?? '',
+        issueId,
+      }).catch((e) =>
+        logger.warn('Could not follow a replaced season', {
+          label: LABEL,
+          runId: state.run.id,
+          errorMessage: e instanceof Error ? e.message : String(e),
+        })
+      );
     }
     return lines.join('\n');
   }
@@ -1634,14 +1711,16 @@ class Agent {
       arrId: run.arrId ?? 0,
     });
     if (run.trigger === 'report' && reportOf(run).replace) {
-      const { seasonNumber } = reportOf(run);
+      const { seasonNumber, seasons } = reportOf(run);
       const what =
         seasonNumber !== undefined
           ? `season ${seasonNumber} of ${run.title}`
-          : run.title;
+          : several(seasons)
+            ? `${seasonNames(seasons)} of ${run.title}`
+            : run.title;
       return `Someone reported that ${what} (${ref}) is bad and asked for it to be replaced. Sonarr's search found no other release it would take. Look further with search_releases and search_indexers. ${
-        seasonNumber !== undefined
-          ? 'For the whole season, use replace_season if Sonarr now offers something; a release found elsewhere is taken with grab and replace: true.'
+        seasonNumber !== undefined || several(seasons)
+          ? 'For a whole season, use replace_season if Sonarr now offers something; a release found elsewhere is taken with grab and replace: true.'
           : 'A release found is taken with grab and replace: true.'
       } Either way an admin approves it first, and the old files go only after the new ones are in. If nothing usable exists, say so and what you tried.`;
     }

@@ -1107,6 +1107,8 @@
   "components.IssueModal.CreateIssueModal.problemepisode": "Affected Episode",
   "components.IssueModal.CreateIssueModal.problemseason": "Affected Season",
   "components.IssueModal.CreateIssueModal.providedetail": "Describe the problem in detail.",
+  "components.IssueModal.CreateIssueModal.replacesAll": "This replaces every episode{all, select, true { of every season} other {}}. If only some are bad, say which.",
+  "components.IssueModal.CreateIssueModal.replacesAllAsks": "This asks an admin to replace every episode{all, select, true { of every season} other {}}. If only some are bad, say which.",
   "components.IssueModal.CreateIssueModal.reportissue": "Report an Issue",
   "components.IssueModal.CreateIssueModal.season": "Season {seasonNumber}",
   "components.IssueModal.CreateIssueModal.selectissue": "Select an Issue",

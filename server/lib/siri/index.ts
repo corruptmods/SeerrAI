@@ -14,6 +14,11 @@ import autofix, {
   seasonEpisodeIn,
 } from '@server/lib/autofix';
 import { reportedToday } from '@server/lib/autofix/chat';
+import {
+  EVERY_SEASON,
+  seasonNames,
+  seasonsIn,
+} from '@server/lib/autofix/scope';
 import { REPLACES_FILES } from '@server/lib/autofix/understand';
 import type { NowPlaying } from '@server/lib/nowPlaying';
 import nowPlaying from '@server/lib/nowPlaying';
@@ -71,10 +76,22 @@ interface Asked {
   mediaId: number;
   season?: number;
   episode?: number;
+  /** Replacing: several seasons, or every one. */
+  seasons?: number[] | 'all';
   problem: string;
   kind: FixKind;
   until: number;
 }
+
+/** What of a series a report is about. */
+interface Place {
+  season?: number;
+  episode?: number;
+  seasons?: number[] | 'all';
+}
+
+const seasonsOf = (where: Place): string =>
+  seasonNames(where.seasons ?? [where.season ?? 0]);
 
 const ISSUE_TYPE: Record<FixKind, IssueType> = {
   subtitles: IssueType.SUBTITLES,
@@ -264,7 +281,15 @@ class SiriReports {
       !!read?.all &&
       said.season === undefined &&
       WHOLE_SERIES.test(words);
-    const season = wholeSeries ? undefined : (said.season ?? at.season);
+    // Several seasons, or all of them, to replace.
+    const several = fixKind === 'replaceSeason' ? seasonsIn(words) : [];
+    const seasons = several.length
+      ? several
+      : fixKind === 'replaceSeason' && EVERY_SEASON.test(words)
+        ? ('all' as const)
+        : undefined;
+    const season =
+      wholeSeries || seasons ? undefined : (said.season ?? at.season);
     const wholeSeason =
       fixKind === 'replaceSeason' ||
       (!!read?.all &&
@@ -276,6 +301,7 @@ class SiriReports {
     const where = {
       title: at.title,
       season,
+      seasons,
       episode: wholeSeason ? undefined : episode,
     };
 
@@ -293,7 +319,7 @@ class SiriReports {
     }
 
     if (fixKind && REPLACES_FILES.includes(fixKind)) {
-      if (fixKind === 'replaceSeason' && season === undefined) {
+      if (fixKind === 'replaceSeason' && season === undefined && !seasons) {
         throw new SiriError(
           'Which season? Say its number, like “replace season 2”.',
           400
@@ -304,6 +330,7 @@ class SiriReports {
         mediaId: at.media.id,
         season: where.season,
         episode: where.episode,
+        seasons,
         problem: words,
         kind: fixKind,
         until: Date.now() + ANSWER_WITHIN_MS,
@@ -381,12 +408,16 @@ class SiriReports {
     }
     void autofix.fromIssue(issue.id, {
       actor: user,
-      asked: { kind: asked.kind },
+      asked: {
+        kind: asked.kind,
+        ...(asked.seasons && { seasons: asked.seasons }),
+      },
     });
     return {
       say: this.started(user, asked.kind, {
         title: '',
         season: asked.season,
+        seasons: asked.seasons,
         episode: asked.episode,
       }),
       issueId: issue.id,
@@ -417,13 +448,14 @@ class SiriReports {
   private question(
     user: User,
     kind: FixKind,
-    where: { title: string; season?: number; episode?: number }
+    where: Place & { title: string }
   ): string {
     const name = spokenName(where);
     if (kind === 'replaceSeason') {
+      const what = seasonsOf(where);
       return user.hasPermission(Permission.ADMIN)
-        ? `That replaces all of season ${where.season} of ${where.title}. Should I go ahead?`
-        : `That asks an admin to replace all of season ${where.season} of ${where.title}. Should I ask?`;
+        ? `That replaces all of ${what} of ${where.title}. Should I go ahead?`
+        : `That asks an admin to replace all of ${what} of ${where.title}. Should I ask?`;
     }
     if (kind === 'wrongEpisode' && where.season !== undefined) {
       return `That checks ${name} against where each file came from, re-numbers files that are only numbered wrong, and replaces any that are really wrong. Should I go ahead?`;
@@ -434,7 +466,7 @@ class SiriReports {
   private started(
     user: User,
     kind: FixKind | undefined,
-    where: { title: string; season?: number; episode?: number },
+    where: Place & { title: string },
     language?: string,
     all?: boolean,
     tv?: boolean
@@ -472,8 +504,8 @@ class SiriReports {
         return `Reported. I’m searching for what’s missing.${after}`;
       case 'replaceSeason':
         return user.hasPermission(Permission.ADMIN)
-          ? `Reported. Another release of season ${where.season} is being looked for, and the current files are removed only once it’s grabbed.${after}`
-          : `Reported. An admin is asked to approve replacing season ${where.season}.${after}`;
+          ? `Reported. Another release of ${seasonsOf(where)} is being looked for, and the current files are removed only once it’s grabbed.${after}`
+          : `Reported. An admin is asked to approve replacing ${seasonsOf(where)}.${after}`;
       case 'wrongEpisode':
         return `Reported. The season is being checked, and what’s wrong will be replaced.${after}`;
       case 'broken':

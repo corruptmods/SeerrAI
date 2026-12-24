@@ -1,6 +1,6 @@
 import { MediaType } from '@server/constants/media';
 import { MediaRequest } from '@server/entity/MediaRequest';
-import type { ChangeInput } from '@server/lib/agent/changes';
+import type { ChangeInput, ProposedChange } from '@server/lib/agent/changes';
 import {
   ChangeError,
   describeChange,
@@ -203,46 +203,68 @@ export const proposeChange: AgentTool = {
 export const replaceSeason: AgentTool = {
   name: 'replace_season',
   description:
-    "Replaces every file of one season of a series, when the admin (or the report) says the whole season is bad or wants it replaced or downloaded again. It searches Sonarr for the season and picks a release none of the current files came from: a season pack Sonarr accepts first, otherwise one release per episode, in English or the series' own language. It is put to the admin to approve; then the new release is grabbed first, and only after that are the old releases marked failed in Sonarr (never taken again) and the old files removed so the new ones import. Nothing is removed if nothing could be grabbed. Use this, never propose_change deleteFiles, whenever the goal is replacing a season.",
+    "Replaces every file of one season of a series, or of several or all of its seasons in one go (seasons), when the admin (or the report) says they are bad or wants them fixed, replaced or downloaded again. For each season it searches Sonarr and picks a release none of the current files came from: a season pack Sonarr accepts first, otherwise one release per episode, in English or the series' own language. It is put to the admin to approve; then the new release is grabbed first, and only after that are the old releases marked failed in Sonarr (never taken again) and the old files removed so the new ones import. Nothing is removed if nothing could be grabbed. Use this, never propose_change deleteFiles, whenever the goal is replacing a season.",
   parameters: {
     type: 'object',
     properties: {
       title: { type: 'string', description: 'A series reference.' },
-      season: { type: 'integer' },
+      seasons: {
+        type: 'array',
+        items: { type: 'integer' },
+        description:
+          'The seasons to replace, like [2] or [1, 2, 3]. For all of the series, every season with files on disk, all in one call.',
+      },
       reason: {
         type: 'string',
         description: "Why, in the admin's terms: shown to them with it.",
       },
     },
-    required: ['title', 'season', 'reason'],
+    required: ['title', 'seasons', 'reason'],
   },
   async run(state, input) {
     const args = z
       .object({
-        season: z.coerce.number().int().min(0),
+        seasons: z
+          .array(z.coerce.number().int().min(0))
+          .min(1)
+          .max(100)
+          .transform((seasons) => [...new Set(seasons)].sort((a, b) => a - b)),
         reason: z.string().trim().min(3).max(600),
       })
-      .parse(input);
+      // One season given alone, as conversations from before lists have it.
+      .parse({ ...input, seasons: input.seasons ?? [input.season] });
     const title = readTitleRef(input.title);
     if (!mayReplace(state.run)) {
       throw new ToolError(
         'Files are replaced only when an admin asks for it. Fill what is missing instead.'
       );
     }
-    const proposed = await describeSeasonReplace(
-      title,
-      args.season,
-      args.reason
-    ).catch((e: unknown) => {
-      throw e instanceof ChangeError
-        ? new ToolError(
-            `${e.message} Look further with search_releases and search_indexers; a release found there can replace the files with grab and replace: true.`
-          )
-        : e;
-    });
+    // One season at a time, to spare the indexers. One with nothing to
+    // offer doesn't hold back the rest.
+    const proposed: ProposedChange[] = [];
+    const without: string[] = [];
+    for (const season of args.seasons) {
+      try {
+        proposed.push(await describeSeasonReplace(title, season, args.reason));
+      } catch (e) {
+        if (!(e instanceof ChangeError)) {
+          if (args.seasons.length === 1) throw e;
+          without.push(`Season ${season} could not be searched right now.`);
+          continue;
+        }
+        without.push(e.message);
+      }
+    }
+    if (!proposed.length) {
+      throw new ToolError(
+        `${without.join(' ')} Look further with search_releases and search_indexers; a release found there can replace the files with grab and replace: true.`
+      );
+    }
     state.bind(title, await nameOf(title));
-    state.propose(proposed);
-    return `Proposed: ${proposed.headline}. The admin approves or declines it; stop here, and you hear what they decided next.`;
+    for (const change of proposed) state.propose(change);
+    return `Proposed: ${proposed.map((change) => change.headline).join('; ')}.${
+      without.length ? ` Not proposed: ${without.join(' ')}` : ''
+    } The admin approves or declines it; stop here, and you hear what they decided next.`;
   },
 };
 

@@ -28,13 +28,17 @@ When someone reports a problem, as an issue, in AI Search or [with Siri](./siri.
 - **A whole season that is bad** ("the whole of season 6 is messed up", "redownload season 2"): Sonarr searches for the season and takes a release none of the current files came from, a season pack your quality profile accepts first, otherwise one release per episode, in English or the series' own language, never from a blocked group. Only once it has been grabbed are the old releases marked failed in Sonarr (so they are never taken again) and the old files removed, so the new ones can import. If nothing else is found, nothing is removed and the admin agent looks further. Whoever reported it is told on the issue when the season is back.
   - **Admins** get it straight away, and can replace a season again the same day.
   - **Anyone else's** waits for an admin: it shows as **needs your approval** on the admin agent's page (Backfill → Agent), the issue says it's waiting, and the reporter hears what was decided. The same season can be asked for once a day.
+  - **Several seasons, or all of them** ("replace all the seasons", "seasons 1, 2 and 3 have no sound"): done one season after another, specials aside, with one answer on the issue saying what each season got, one approval for all of them, and one message when they're back. Seasons nothing else is found for keep their files.
+  - **A Video or Audio issue filed on a whole season, or on All Seasons,** replaces all of it the same way, unless its words are about only some episodes or name one. The report form says so before you submit.
   - A movie has one file, so "replace all of it" replaces that file, as for a broken one.
+
+**Replies count too.** Ask for more on an open issue ("replace them all", "please redownload season 2", "try again") or answer what the automatic fix asked ("S02E05", "all of them"), and it's done, as if you had reported it. Anything else you write is left as conversation. When a replacement is waiting for approval, an admin can reply "yes" on the issue to approve it; asking for something else instead declines what was waiting.
 
 The season and episode you name ("season 6", "S06E03", "episode 3 of season 6") are kept with the fix and on the issue it files, so it shows that season rather than All Seasons. An issue filed on All Seasons whose description names a season is moved to that season.
 
 When you ask to fix a season and nothing is missing from it, AI Search says what it checked and asks what's wrong: replace the whole season, check it for mixed-up episodes, or its subtitles. Answer in a few words ("replace all of it") and it carries on with the same season.
 
-What a report asks for is read from its words. When those don't say clearly and AI is set up, the AI model reads them (**Understand Reports**, which sends only the report's words). On an issue it then fixes subtitles, missing episodes and wrong episodes; anything else that would replace files is left for an admin, with a comment saying what it read.
+What a report asks for is read from its words. When those don't say clearly and AI is set up, the AI model reads them (**Understand Reports**, which sends only the report's words). On an issue it then fixes subtitles, missing episodes and wrong episodes, and has an admin approve replacing whole seasons (an admin's own report included); anything else that would replace files is left for an admin, with a comment saying what it read.
 
 People who aren't admins are limited to 30 fixes, and 10 file replacements, a day.
 

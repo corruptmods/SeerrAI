@@ -1,19 +1,22 @@
 import { musicBrainz } from '@server/api/musicbrainz';
 import type { ProwlarrRelease } from '@server/api/prowlarr';
 import TheMovieDb from '@server/api/themoviedb';
+import { IssueStatus, IssueType } from '@server/constants/issue';
 import {
   MediaStatus,
   MediaType,
   VIDEO_MEDIA_TYPES,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import type AgentRun from '@server/entity/AgentRun';
 import BackfillCandidate from '@server/entity/BackfillCandidate';
 import BackfillJob from '@server/entity/BackfillJob';
 import BackfillSeries from '@server/entity/BackfillSeries';
+import Issue from '@server/entity/Issue';
 import Media from '@server/entity/Media';
 import { wasHanded } from '@server/lib/agent/catch';
 import { sceneDiffers } from '@server/lib/agent/numbering';
-import { episodeLabel } from '@server/lib/agent/rules';
+import { asksToReplace, episodeLabel } from '@server/lib/agent/rules';
 import type {
   AgentState,
   AgentTool,
@@ -21,6 +24,7 @@ import type {
   TitleRef,
 } from '@server/lib/agent/tools/base';
 import {
+  adminReplies,
   mainServers,
   originalOf,
   readTitleRef,
@@ -338,6 +342,94 @@ const failedLately = (seriesId: number) =>
     take: 5,
   });
 
+const REPORT_TYPES: Record<number, string> = {
+  [IssueType.VIDEO]: 'video',
+  [IssueType.AUDIO]: 'audio',
+  [IssueType.SUBTITLES]: 'subtitles',
+  [IssueType.OTHER]: 'other',
+};
+/** Most open reports listed, newest first, and how much of each. */
+const MAX_REPORTS = 5;
+const MAX_REPORT_CHARS = 300;
+
+/**
+ * Asked to fix or replace a series that lacks nothing but specials, it is
+ * told that the files there are what is meant, so it doesn't go looking for
+ * something missing.
+ */
+const nothingMissing = (
+  run: AgentRun,
+  episodes: SonarrEpisode[],
+  missing: SonarrEpisode[]
+): string => {
+  const said = [
+    ...(run.trigger === 'ask' ? [run.ask ?? ''] : []),
+    ...adminReplies(run),
+  ];
+  const seasons = [
+    ...new Set(
+      episodes
+        .filter((ep) => ep.seasonNumber > 0 && ep.hasFile)
+        .map((ep) => ep.seasonNumber)
+    ),
+  ].sort((a, b) => a - b);
+  if (
+    !seasons.length ||
+    missing.some((ep) => ep.seasonNumber > 0) ||
+    !asksToReplace(said)
+  ) {
+    return '';
+  }
+  return `No aired episode is missing (specials aside), so what the admin wants fixed or replaced is the files that are there, not something to look for. For all of them: replace_season with seasons [${seasons.join(', ')}]; for subtitles, fix_subtitles.`;
+};
+
+/** The open problems people reported with a title, in their words. */
+const reportLines = async (title: TitleRef): Promise<string> => {
+  const mediaType = title.kind === 'movie' ? MediaType.MOVIE : MediaType.TV;
+  const issues = await getRepository(Issue).find({
+    where: [
+      {
+        status: IssueStatus.OPEN,
+        media: {
+          mediaType,
+          serviceId: title.serverId,
+          externalServiceId: title.arrId,
+        },
+      },
+      {
+        status: IssueStatus.OPEN,
+        media: {
+          mediaType,
+          serviceId4k: title.serverId,
+          externalServiceId4k: title.arrId,
+        },
+      },
+    ],
+    relations: { comments: true },
+    order: { id: 'DESC' },
+    take: MAX_REPORTS,
+  });
+  return issues
+    .map((issue) => {
+      const [first] = [...(issue.comments ?? [])].sort((a, b) => a.id - b.id);
+      const about =
+        title.kind === 'movie'
+          ? ''
+          : issue.problemSeason
+            ? `, ${
+                issue.problemEpisode
+                  ? episodeLabel(issue.problemSeason, issue.problemEpisode)
+                  : `season ${issue.problemSeason}, all episodes`
+              }`
+            : ', all seasons';
+      const words = (first?.message ?? '')
+        .replace(/\s+/g, ' ')
+        .slice(0, MAX_REPORT_CHARS);
+      return `Open report (${REPORT_TYPES[issue.issueType] ?? 'other'}${about}): "${words}"`;
+    })
+    .join('\n');
+};
+
 const backfillLine = async (title: TitleRef) => {
   const { row, jobs } = await backfillOf(title);
   if (!row) return 'Backfill: not following it yet.';
@@ -399,7 +491,7 @@ export const titleStatus: AgentTool = {
   name: 'title_status',
   readOnly: true,
   description:
-    "What a library title has and lacks: episodes on disk per season, every missing episode with its title and air date (or an album's tracks, on disk or missing), what is already downloading, and what Backfill is doing.",
+    "What a library title has and lacks: episodes on disk per season, every missing episode with its title and air date (or an album's tracks, on disk or missing), what is already downloading, what Backfill is doing, and the open problems people reported with it.",
   parameters: {
     type: 'object',
     properties: {
@@ -505,6 +597,7 @@ export const titleStatus: AgentTool = {
                   : `out ${underWait()}, left to Radarr for now: don't fetch it`
             }; ${movie.monitored ? 'monitored' : 'not monitored'}.`,
         queued ? `Downloading in Radarr: ${queued} item(s).` : '',
+        await reportLines(title),
         await backfillLine(title),
       ]
         .filter(Boolean)
@@ -658,6 +751,8 @@ export const titleStatus: AgentTool = {
               ', '
             )}${doubled.length > 20 ? ` and ${doubled.length - 20} more` : ''}.`
         : '',
+      await reportLines(title),
+      nothingMissing(state.run, episodes, missing),
       await backfillLine(title),
     ]
       .filter(Boolean)

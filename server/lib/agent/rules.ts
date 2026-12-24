@@ -238,6 +238,10 @@ const REPLACE_WORDS =
   /\b(replac\w*|re-?download\w*|download\w* (it |them |that |those )?again|re-?grab\w*|fix\w*|swap\w*)\b/i;
 const DELETE_WORDS = /\b(delet\w*|remov\w*|get rid of|trash|wipe)\b/i;
 
+/** Whether what admins said asks for files to be replaced or fixed. */
+export const asksToReplace = (said: string[]): boolean =>
+  said.some((text) => REPLACE_WORDS.test(text));
+
 /**
  * Files may be deleted outright only when the admin asked for deletion. A
  * request to replace or fix, with no word about deleting, goes through a
@@ -245,8 +249,7 @@ const DELETE_WORDS = /\b(delet\w*|remov\w*|get rid of|trash|wipe)\b/i;
  * and leaving nothing to play. Returns why not, or null.
  */
 export const deleteProblem = (said: string[]): string | null =>
-  said.some((text) => DELETE_WORDS.test(text)) ||
-  !said.some((text) => REPLACE_WORDS.test(text))
+  said.some((text) => DELETE_WORDS.test(text)) || !asksToReplace(said)
     ? null
     : 'The admin asked for a replacement, not for files to be deleted. Use replace_season for a whole season, or grab with replace: true for some episodes: the new release is downloaded first, and the old files go only after. Propose deleteFiles only when deleting is what was asked.';
 

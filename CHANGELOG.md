@@ -4,8 +4,14 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### Added
+
+- **Whole seasons fixed in one go.** Report a Video or Audio problem on a whole season or on All Seasons, or ask for "all the seasons" or "seasons 1, 2 and 3" in AI Search, with Siri or from the admin agent, and every one is replaced, one season after another. The old files go only once new ones are grabbed. Reports from anyone but an admin wait for one approval that covers them all.
+- **Replies on an issue are acted on:** "replace them all", "S02E05" or "try again" does it, and an admin can reply "yes" to approve what is waiting. Before, the automatic fix asked which episode was broken but didn't read the answer.
+
 ### Changed
 
+- **The admin agent** knows that "fix all the episodes" of a series that isn't missing any means replacing the files that are there, and reads the open issues on the title.
 - **Music pages open like the others.** The Music page shows its rows together and in place, nothing moves down or away once it shows, and going back to it shows it at once. A row with nothing in it, such as Your Music Requests for someone who hasn't asked for any, never shows, not even while it loads.
 - **Album and artist pages** open with the cover, name and status from the card you pressed, with tracks and albums read alongside, instead of a spinner on an empty page.
 - **Series and movie pages on a wide screen:** the buttons are now exactly as wide as the boxes under them, in two even rows, so everything on the right lines up. The ratings, Requested by and Catch new episodes line up with the rest too.

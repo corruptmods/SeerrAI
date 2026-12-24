@@ -76,11 +76,6 @@ const RequestedBy = ({ requests }: { requests?: MediaRequest[] }) => {
           const details = [
             ...(request.is4k ? [intl.formatMessage(messages.is4k)] : []),
             ...seasonsOf(request),
-            intl.formatDate(request.createdAt, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            }),
           ];
           return (
             <span
@@ -112,6 +107,15 @@ const RequestedBy = ({ requests }: { requests?: MediaRequest[] }) => {
                   )}
                 </span>
                 {details.map((detail) => ` · ${detail}`).join('')}
+                {' · '}
+                {/* Whole on the next line, not its year alone. */}
+                <span className="whitespace-nowrap">
+                  {intl.formatDate(request.createdAt, {
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                  })}
+                </span>
               </span>
             </span>
           );

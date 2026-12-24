@@ -8,6 +8,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - **Music pages open like the others.** The Music page shows its rows together and in place, nothing moves down or away once it shows, and going back to it shows it at once. A row with nothing in it, such as Your Music Requests for someone who hasn't asked for any, never shows, not even while it loads.
 - **Album and artist pages** open with the cover, name and status from the card you pressed, with tracks and albums read alongside, instead of a spinner on an empty page.
+- **Series and movie pages on a wide screen:** the buttons are now exactly as wide as the boxes under them, in two even rows, so everything on the right lines up. The ratings, Requested by and Catch new episodes line up with the rest too.
 - **Top songs, trending, top albums and top artists** are read and matched soon after Seerr AI starts, and kept up to date, so the first visit after a restart no longer finds those rows empty. New releases, covers and artists' pictures are ready beforehand too.
 
 ## 2026.12.23 (23 December 2026)

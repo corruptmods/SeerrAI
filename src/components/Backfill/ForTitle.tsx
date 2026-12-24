@@ -125,7 +125,7 @@ const BackfillForTitle = ({
           .join(' · ') || intl.formatMessage(messages.nothingMissing);
 
   return (
-    <section className="mb-6 overflow-hidden rounded-lg bg-gray-800 ring-1 ring-gray-700">
+    <section className="mb-6 overflow-hidden rounded-lg border border-subtle bg-page shadow-sm">
       <div className="flex items-center justify-between gap-3 border-b border-gray-700 px-4 py-3">
         <h3 className="flex items-center gap-2 font-semibold text-strong">
           <DocumentMagnifyingGlassIcon className="h-5 w-5 text-gray-400" />

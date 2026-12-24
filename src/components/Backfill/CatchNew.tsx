@@ -98,7 +98,7 @@ const CatchNewForShow = ({
   } as const;
 
   return (
-    <section className="mb-6 overflow-hidden rounded-lg bg-gray-800 ring-1 ring-gray-700">
+    <section className="mb-6 overflow-hidden rounded-lg border border-subtle bg-page shadow-sm">
       <div className="p-4">
         <label
           htmlFor="catch-new-mode"

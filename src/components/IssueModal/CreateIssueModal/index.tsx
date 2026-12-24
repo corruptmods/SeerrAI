@@ -271,6 +271,8 @@ const CreateIssueModal = ({
               )}
             <RadioGroup
               value={values.selectedIssue}
+              // Formik copies its initial values, so they aren't the same object.
+              by="issueType"
               onChange={(issue) => setFieldValue('selectedIssue', issue)}
               className="mt-4"
             >

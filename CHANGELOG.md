@@ -12,6 +12,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 ### Changed
 
 - **The admin agent** knows that "fix all the episodes" of a series that isn't missing any means replacing the files that are there, and reads the open issues on the title.
+- **The report form** shows which kind of problem is chosen from the start. It began on Video without showing it.
 - **Music pages open like the others.** The Music page shows its rows together and in place, nothing moves down or away once it shows, and going back to it shows it at once. A row with nothing in it, such as Your Music Requests for someone who hasn't asked for any, never shows, not even while it loads.
 - **Album and artist pages** open with the cover, name and status from the card you pressed, with tracks and albums read alongside, instead of a spinner on an empty page.
 - **Series and movie pages on a wide screen:** the buttons are now exactly as wide as the boxes under them, in two even rows, so everything on the right lines up. The ratings, Requested by and Catch new episodes line up with the rest too.

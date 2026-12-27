@@ -1089,6 +1089,12 @@ h1 .media-year {
   @apply relative mt-4 flex min-w-0 flex-wrap items-stretch justify-center gap-2 2xl:mt-0 2xl:w-80 2xl:flex-none;
 }
 
+/* A label with a short form, for where the button has half a row: on a phone,
+ * and beside Play in the side column. The long one is still read out. */
+.button-md > .label-short {
+  display: none;
+}
+
 /* One with nothing to show leaves no gap. */
 .title-action:empty {
   display: none;
@@ -1210,7 +1216,7 @@ h1 .media-year {
   .title-action:is(.title-action-play, .title-action-request)
     > .relative
     > .button-md:first-child
-    > span:not(.sr-only) {
+    > span:not(.sr-only, .label-short) {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1233,6 +1239,14 @@ h1 .media-year {
   .title-actions {
     width: 100%;
   }
+
+  .button-md > .label-short {
+    display: block;
+  }
+
+  .button-md > .label-long {
+    @apply sr-only;
+  }
 }
 
 @media (min-width: 96rem) {
@@ -1253,6 +1267,19 @@ h1 .media-year {
     > .button-md:first-child
     > svg {
     display: none;
+  }
+
+  .title-action-play:not(:empty)
+    + .title-action-request:not(:empty)
+    > .relative
+    > .button-md:first-child {
+    & > .label-short {
+      display: block;
+    }
+
+    & > .label-long {
+      @apply sr-only;
+    }
   }
 
   /* Play across both columns: its menu opens under its arrow. */

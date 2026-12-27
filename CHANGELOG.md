@@ -2,6 +2,12 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Changed
+
+- **Notify Me** and the request buttons beside Play on a series or movie page show one label on a wide screen. The short and the long one showed together, both cut off.
+
 ## 2026.12.27 (27 December 2026)
 
 ### Security

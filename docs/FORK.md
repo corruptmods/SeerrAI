@@ -573,8 +573,9 @@ image only holds what it built. Other platforms build it the same way
 
 The Node.js version is pinned by digest in the Dockerfiles;
 2.0.1 moved it to 22.23.4 for the October 2026 security release, and it is
-then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.15.0, Alpine
-3.25, for its December 2026 security fixes), with `engines` at `^26.15.0`,
+then Node.js 24 LTS (24.23.0), and is now Node.js 26 LTS (26.15.1, Alpine
+3.25: 26.15.0 for its December 2026 security fixes, 26.15.1 for a critical
+one in `JSON.parse`, CVE-2026-143945), with `engines` at `^26.15.1`,
 so CI runs on 26 too. Node.js 26 comes
 without corepack, so the Dockerfile installs pnpm with npm at the version
 `packageManager` names.

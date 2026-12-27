@@ -1,6 +1,6 @@
 import Header from '@app/components/Common/Header';
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageSearch from '@app/components/Common/PageSearch';
+import { SliderRowsSkeleton } from '@app/components/Common/PageSkeleton';
 import PageTitle from '@app/components/Common/PageTitle';
 import ArtistCard from '@app/components/Music/ArtistCard';
 import type { MusicPageHint } from '@app/components/Music/DiscoverMusic/emptyPage';
@@ -10,13 +10,14 @@ import MusicSearchResults from '@app/components/Music/MusicSearchResults';
 import MusicSlider from '@app/components/Music/MusicSlider';
 import SongCard from '@app/components/Music/SongCard';
 import {
-  MUSIC_ROWS,
-  PERSONAL_MUSIC_ROWS,
+  PAGE_MUSIC_ROWS,
   musicRowLink,
   musicRowUrl,
 } from '@app/components/Music/musicRows';
+import { PageRowsContext } from '@app/hooks/useEmptyRow';
 import useFeature from '@app/hooks/useFeature';
 import usePageReturn from '@app/hooks/usePageReturn';
+import useRowsTogether, { FIRST_ROWS } from '@app/hooks/useRowsTogether';
 import { Permission, useUser } from '@app/hooks/useUser';
 import useVerticalScroll from '@app/hooks/useVerticalScroll';
 import ErrorPage from '@app/pages/_error';
@@ -31,7 +32,7 @@ import type {
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
@@ -57,17 +58,19 @@ const readSearch = (): string => {
   }
 };
 
+const neverChanges = () => () => undefined;
+
 /**
  * The Music page's artist and album search, shown in place of the rows while
  * non-empty. Kept for the session, like the Movies and Series filter.
  */
 const useMusicSearch = (): [string, (value: string) => void] => {
-  const [search, setSearch] = useState('');
-  useEffect(() => {
-    setSearch(readSearch());
-  }, []);
+  // What was kept is there from the first draw, so the rows aren't drawn (and
+  // read) first. The server can't know it.
+  const kept = useSyncExternalStore(neverChanges, readSearch, () => '');
+  const [typed, setTyped] = useState<string>();
   const update = useCallback((value: string) => {
-    setSearch(value);
+    setTyped(value);
     try {
       if (value.trim()) {
         sessionStorage.setItem(SEARCH_KEY, value);
@@ -78,7 +81,7 @@ const useMusicSearch = (): [string, (value: string) => void] => {
       // Storage unavailable: the search just isn't kept.
     }
   }, []);
-  return [search, update];
+  return [typed ?? kept, update];
 };
 
 type Item = MusicAlbumResult | MusicArtistResult | MusicSongResult;
@@ -112,7 +115,7 @@ const MusicGrid = ({ url }: { url: string }) => {
 
   useVerticalScroll(() => setSize(size + 1), !reachedEnd && !loading);
 
-  if (error) {
+  if (error && !data) {
     return <ErrorPage statusCode={500} />;
   }
 
@@ -183,19 +186,17 @@ const NothingYet = ({ hints }: { hints: MusicPageHint[] }) => {
   );
 };
 
-/** Personal rows first, then shared ones. */
-const PAGE_ROWS = [...PERSONAL_MUSIC_ROWS, ...MUSIC_ROWS];
+interface MusicRowsProps {
+  /** Notes sent with the page, on a direct visit. */
+  notes?: string[];
+}
 
-/** Every music row, or one in full (/discover/music?show=new-releases). */
-const DiscoverMusic = () => {
+/** Every row that has something, in the places they had last time. */
+const MusicRows = ({ notes }: MusicRowsProps) => {
   const intl = useIntl();
-  const router = useRouter();
-  const musicOn = useFeature('music');
   const { hasPermission } = useUser();
   const admin = hasPermission(Permission.ADMIN);
-  const row = PAGE_ROWS.find((r) => r.show === router.query.show);
-  const [search, setSearch] = useMusicSearch();
-  const searching = !!search.trim();
+  const { together, allRows, rowsFor } = useRowsTogether('music', notes, true);
 
   // Each row's count, to tell when all are empty.
   const [rowCounts, setRowCounts] = useState<Record<string, number>>({});
@@ -206,7 +207,7 @@ const DiscoverMusic = () => {
       ),
     []
   );
-  const rowStates = PAGE_ROWS.map((r) => ({
+  const rowStates = PAGE_MUSIC_ROWS.map((r) => ({
     loaded: r.show in rowCounts,
     count: rowCounts[r.show] ?? 0,
   }));
@@ -218,11 +219,44 @@ const DiscoverMusic = () => {
   );
   const nothing = emptyMusicPage(rowStates, admin, sources?.listenBrainz);
 
+  return (
+    <div className="relative">
+      {!together && <SliderRowsSkeleton />}
+      <div
+        // Laid out but not seen, so they know which of them are near.
+        className={together ? undefined : 'invisible absolute inset-x-0 top-0'}
+        inert={!together}
+      >
+        {(allRows ? PAGE_MUSIC_ROWS : PAGE_MUSIC_ROWS.slice(0, FIRST_ROWS)).map(
+          (r, index) => (
+            <PageRowsContext.Provider key={r.show} value={rowsFor(index)}>
+              <MusicSlider
+                sliderKey={`music-page-${r.show}`}
+                title={intl.formatMessage(r.title)}
+                url={musicRowUrl(r)}
+                linkUrl={musicRowLink(r)}
+                onLoaded={(count) => rowLoaded(r.show, count)}
+              />
+            </PageRowsContext.Provider>
+          )
+        )}
+      </div>
+      {nothing && <NothingYet hints={nothing.hints} />}
+    </div>
+  );
+};
+
+/** Every music row, or one in full (/discover/music?show=new-releases). */
+const DiscoverMusic = ({ notes }: MusicRowsProps) => {
+  const intl = useIntl();
+  const router = useRouter();
+  const musicOn = useFeature('music');
+  const row = PAGE_MUSIC_ROWS.find((r) => r.show === router.query.show);
+  const [search, setSearch] = useMusicSearch();
+  const searching = !!search.trim();
+
   if (!musicOn) {
     return <ErrorPage statusCode={404} />;
-  }
-  if (!router.isReady) {
-    return <LoadingSpinner />;
   }
 
   const title = row
@@ -252,19 +286,7 @@ const DiscoverMusic = () => {
       ) : row ? (
         <MusicGrid url={musicRowUrl(row)} />
       ) : (
-        <>
-          {PAGE_ROWS.map((r) => (
-            <MusicSlider
-              key={r.show}
-              sliderKey={`music-page-${r.show}`}
-              title={intl.formatMessage(r.title)}
-              url={musicRowUrl(r)}
-              linkUrl={musicRowLink(r)}
-              onLoaded={(count) => rowLoaded(r.show, count)}
-            />
-          ))}
-          {nothing && <NothingYet hints={nothing.hints} />}
-        </>
+        <MusicRows notes={notes} />
       )}
     </>
   );

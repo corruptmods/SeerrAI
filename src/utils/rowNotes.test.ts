@@ -31,10 +31,12 @@ describe('what is noted of the home page rows', () => {
     assert.equal(rowNoteCookie('seerr_rows=2.a!', '2.a', false), undefined);
   });
 
-  it('knows a first visit, for each person', () => {
-    assert.equal(beenHere(rowNotesFrom('seerr_rows=2.a'), 2), true);
-    assert.equal(beenHere(rowNotesFrom('seerr_rows=22.a'), 2), false);
-    assert.equal(beenHere(rowNotesFrom(undefined), 2), false);
+  it('knows a first visit to each page, for each person', () => {
+    const notes = rowNotesFrom('seerr_rows=2.home!~2.music-page-trending!');
+    assert.equal(beenHere(notes, 2, 'home'), true);
+    assert.equal(beenHere(notes, 2, 'music'), false);
+    assert.equal(beenHere(notes, 22, 'home'), false);
+    assert.equal(beenHere(rowNotesFrom(undefined), 2, 'home'), false);
   });
 
   it('ignores anything that is not a row', () => {

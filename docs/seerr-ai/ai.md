@@ -23,10 +23,10 @@ The cheapest models, at the lowest effort, can give weak suggestions in AI Searc
 
 ### What it costs
 
-Once a key is saved, a panel shows the balance you entered (as of when you saved it) less what has been spent since. Neither provider lets a program read your balance, so spending comes from:
+Once a key is saved, **Usage**, near the top of Settings → AI, shows the balance left, what was spent this month and since you entered the balance, and the tokens used, with a line for each model. The balance left is the one you enter under **Balance and prices**, at the bottom of the page, less what has been spent since. Neither provider lets a program read your balance, so spending comes from:
 
 - the provider's own report, if you save an optional admin key. It counts everything the account spends, not only Seerr AI. An OpenAI admin key can only be made by the organization's owner. Anthropic's report includes today's spending, usually within about four hours; where Anthropic's newer cost report isn't available to the account, its older one is used, which counts up to the last midnight (UTC);
-- otherwise, an estimate from the tokens Seerr AI used, at prices you copy from the provider's pricing page.
+- otherwise, an estimate from the tokens Seerr AI used, at prices you copy from the provider's pricing page into **Prices**. A model without a price isn't counted, and Usage says which.
 
 When the provider says the account is out of credit, the panel and the person asking are told; the warning clears on the next good answer.
 
@@ -44,7 +44,7 @@ Each can be turned off in **Settings → Features** (for everyone) or in your ow
 | **Catch Me Up** (`aiRecap`) | Series pages, in the **⋯** menu | Everyone | A spoiler-free recap up to where you are (from your watch history on any connected server, or an episode you pick), built from TMDB's episode synopses; only those up to there are sent. |
 | **Review Deletions** (`aiDeletionReview`) | The Deleting Soon row | Request managers | Flags what Maintainerr is about to delete that might be a mistake: someone part-way through, often rewatched, recently requested, on a list. How much it was watched (counts, never names) is read only while Who Watched (`whoWatched`) is on. |
 | **Suggest Issue Fixes** (`aiIssueTriage`) | An issue's page | Issue managers | Suggests a fix from the report and its comments. |
-| **Understand Reports** (`aiReports`) | Issues, and [Siri](./siri.md) | Everyone | Works out what a problem report asks for when the usual rules can't tell. Sends only the report's words. Fixes that replace files are asked about first (Siri) or left for an admin (issues). |
+| **Understand Reports** (`aiReports`) | Issues, and [Siri](./siri.md) | Everyone | Works out what a problem report asks for when the usual rules can't tell. Sends only the report's words. Fixes that replace files are asked about first (Siri) or wait for an admin (issues). |
 | **Explain Logs** (`aiLogs`) | Settings → Logs | Admins | Explains a log entry. Keys, tokens and emails are removed first. |
 | **Backfill Second Opinion** (`aiBackfill`) | Backfill, when an admin searches one title; songs taken from albums | Admins | Places files whose names don't say which episode they are. Its placements are marked and left out of approval unless you include them. Also, for a song nothing else finds, names up to three of the artist's releases likely to hold it; the song is still only taken from a file named as it. |
 | **Admin Agent** (`aiAgent`) | Backfill → Agent | Admins | See [Backfill and the admin agent](./backfill-and-agent.md#the-admin-agent). |

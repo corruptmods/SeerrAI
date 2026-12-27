@@ -37,15 +37,36 @@ interface Asked {
   artists: { id: string; name: string }[];
 }
 
+/** Reads under way: a person's three rows ask at the same time. */
+const reading = new Map<number, Promise<Asked>>();
+
 /** A user's non-declined music requests, newest first. */
-const askedBy = async (userId: number): Promise<Asked> => {
+const askedBy = (userId: number): Promise<Asked> => {
+  let asked = reading.get(userId);
+  if (!asked) {
+    asked = readAsked(userId).finally(() => reading.delete(userId));
+    reading.set(userId, asked);
+  }
+  return asked;
+};
+
+const readAsked = async (userId: number): Promise<Asked> => {
   const requests = await getRepository(MediaRequest).find({
+    select: {
+      id: true,
+      createdAt: true,
+      media: { id: true, foreignId: true, foreignTitle: true },
+      albums: { id: true, albumMbid: true, title: true, status: true },
+      songs: { id: true, albumMbid: true, albumTitle: true, status: true },
+    },
     where: {
       type: MediaType.MUSIC,
       requestedBy: { id: userId },
       status: Not(MediaRequestStatus.DECLINED),
     },
-    relations: { media: true },
+    // Not the season requests and people every request comes with.
+    loadEagerRelations: false,
+    relations: { media: true, albums: true, songs: true },
     order: { createdAt: 'DESC', id: 'DESC' },
     take: REQUESTS_READ,
   });
@@ -110,9 +131,11 @@ export const moreFromYourArtists = async (
   const mb = musicBrainz();
   const found: MusicAlbumResult[] = [];
   const seen = new Set<string>();
-  for (const artist of artists.slice(0, ARTISTS_FOR_MORE)) {
-    const groups = await mb.keptArtistReleaseGroups(artist.id);
-    if (!groups.length) {
+  const from = artists.slice(0, ARTISTS_FOR_MORE);
+  const kept = await mb.keptReleaseGroupsOf(from.map((artist) => artist.id));
+  for (const artist of from) {
+    const groups = kept.get(artist.id);
+    if (!groups?.length) {
       mb.getArtistReleaseGroups(artist.id, {}, 'background').catch((e) =>
         logger.debug('Could not list an artist’s albums for their row', {
           label: 'Music',

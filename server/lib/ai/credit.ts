@@ -167,7 +167,12 @@ const ANTHROPIC_ANALYTICS_BETA = 'analytics-usage-cost-2026-08-24';
 const ANALYTICS_FIRST_DAY = Date.UTC(2026, 0, 1);
 const ANALYTICS_LOOKBACK_DAYS = 365;
 
-const openAiSpend = async (adminKey: string, since: Date) => {
+const openAiSpend = async (adminKey: string, since: Date, until: Date) => {
+  // A page token is only good with the very parameters it was given for.
+  const span = {
+    start_time: Math.floor(since.getTime() / 1000),
+    end_time: Math.ceil(until.getTime() / 1000),
+  };
   let total = 0;
   let page: string | undefined;
   for (let i = 0; i < MAX_PAGES; i++) {
@@ -176,8 +181,7 @@ const openAiSpend = async (adminKey: string, since: Date) => {
       {
         headers: { authorization: `Bearer ${adminKey}` },
         params: {
-          start_time: Math.floor(since.getTime() / 1000),
-          end_time: Math.ceil(Date.now() / 1000),
+          ...span,
           bucket_width: '1d',
           limit: PAGE_DAYS,
           ...(page ? { page } : {}),
@@ -423,7 +427,7 @@ export const providerSpend = async (
     const spent =
       provider === 'anthropic'
         ? await anthropicSpend(adminKey, from, until)
-        : await openAiSpend(adminKey, from);
+        : await openAiSpend(adminKey, from, until);
     reports.set(key, { until: Date.now() + REPORT_TTL_MS, spent });
     return spent;
   } catch (e) {
@@ -453,6 +457,11 @@ export interface CreditReport {
   balance: number | null;
   balanceAt: string | null;
   source: 'provider' | 'estimate';
+  /**
+   * The provider's report is still to be read: the amounts here are Seerr's
+   * own estimate, and only the counts and dates are final.
+   */
+  pending?: boolean;
   /** Why the provider's report was not used, when an admin key is saved. */
   providerProblem?: string;
   /** The first day of this month, YYYY-MM-DD. */
@@ -506,7 +515,14 @@ const ownSpend = async (sinceDay: string) => {
   };
 };
 
-export const creditReport = async (now = new Date()): Promise<CreditReport> => {
+/**
+ * With `ownOnly`, nothing is asked of the provider, whose report can take
+ * seconds; `pending` says whether there is one to wait for.
+ */
+export const creditReport = async (
+  now = new Date(),
+  { ownOnly = false } = {}
+): Promise<CreditReport> => {
   const settings = getSettings();
   const ai = settings.ai;
   const credit = settings.aiCredit;
@@ -525,9 +541,14 @@ export const creditReport = async (now = new Date()): Promise<CreditReport> => {
   const month = await ownSpend(monthStart);
   const sinceBalance = balanceAt ? await ownSpend(today(balanceAt)) : null;
 
-  // This month's models plus configured unused ones, so a price can be
-  // entered before it is needed.
-  const configured = [ai.model, ...Object.values(ai.featureModels ?? {})]
+  // This month's models, plus configured unused ones, so a price can be
+  // entered before it is needed, and those used since the balance was
+  // entered: theirs is needed too.
+  const configured = [
+    ai.model,
+    ...Object.values(ai.featureModels ?? {}),
+    ...(sinceBalance?.models.map((m) => m.model) ?? []),
+  ]
     .map((m) => m?.trim())
     .filter((m): m is string => !!m);
   const models = [...month.models];
@@ -554,7 +575,8 @@ export const creditReport = async (now = new Date()): Promise<CreditReport> => {
     ...new Set([...month.unpriced, ...(sinceBalance?.unpriced ?? [])]),
   ];
 
-  if (provider && credit.adminKey) {
+  const pending = ownOnly && !!provider && !!credit.adminKey;
+  if (provider && credit.adminKey && !ownOnly) {
     try {
       const [thisMonth, since] = await Promise.all([
         // Early in the local month, east of UTC, the UTC month hasn't begun:
@@ -582,6 +604,7 @@ export const creditReport = async (now = new Date()): Promise<CreditReport> => {
     balance: credit.balance,
     balanceAt: credit.balanceAt,
     source,
+    ...(pending ? { pending } : {}),
     ...(providerProblem ? { providerProblem } : {}),
     monthStart,
     spentThisMonth,

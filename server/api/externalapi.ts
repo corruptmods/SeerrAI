@@ -97,6 +97,11 @@ class ExternalAPI {
       cache?: CacheStore;
       transform?: (data: T) => T;
       keep?: (data: T) => boolean;
+      /**
+       * Seconds before it expires from which it is read again in the
+       * background, so nobody waits for an answer that is asked for often.
+       */
+      renewWithin?: number;
     }
   ): Promise<T> {
     const cache = options?.cache ?? this.cache;
@@ -105,7 +110,15 @@ class ExternalAPI {
       headers: config?.headers,
     });
     const cachedItem = cache?.get<T>(cacheKey);
-    if (cachedItem) {
+    const expiresAt = cachedItem && cache?.getTtl(cacheKey);
+    if (
+      cachedItem &&
+      !(
+        options?.renewWithin &&
+        expiresAt &&
+        expiresAt - Date.now() < options.renewWithin * 1000
+      )
+    ) {
       return cachedItem;
     }
 
@@ -121,6 +134,21 @@ class ExternalAPI {
 
       return data;
     };
+    if (cachedItem) {
+      if (!refreshing.has(cacheKey)) {
+        refreshing.add(cacheKey);
+        load()
+          .catch((e) =>
+            logger.debug('Could not renew a cached answer', {
+              label: 'External API',
+              endpoint,
+              errorMessage: e instanceof Error ? e.message : String(e),
+            })
+          )
+          .finally(() => refreshing.delete(cacheKey));
+      }
+      return cachedItem;
+    }
     if (!cache || ttl === 0) {
       return load();
     }

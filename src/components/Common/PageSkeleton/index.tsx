@@ -73,9 +73,15 @@ export const MediaPageSkeleton = ({ known }: { known?: KnownTitle }) => (
         </div>
       )}
       <div className="title-actions">
-        <Bar className="h-10 w-10" />
-        <Bar className="h-10 w-32" />
-        <Bar className="h-10 w-28" />
+        <div className="title-action title-action-play">
+          <Bar className="h-[2.375rem] w-36" />
+        </div>
+        <div className="title-action title-action-list">
+          <Bar className="h-[2.375rem] w-32" />
+        </div>
+        <div className="title-action title-action-more">
+          <Bar className="h-[2.375rem] w-10" />
+        </div>
       </div>
     </div>
     <div className="media-overview">

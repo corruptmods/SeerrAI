@@ -1,6 +1,6 @@
 import CachedImage from '@app/components/Common/CachedImage';
+import useMissingPicture from '@app/hooks/useMissingPicture';
 import { MusicalNoteIcon, UserIcon } from '@heroicons/react/24/outline';
-import { useEffect, useState } from 'react';
 
 interface MusicImageProps {
   /** A cover, an artist picture, or none. */
@@ -26,13 +26,9 @@ const MusicImage = ({
   className,
   onMissing,
 }: MusicImageProps) => {
-  const [failed, setFailed] = useState(false);
+  const [missing, noteMissing] = useMissingPicture(src);
 
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-
-  if (!src || failed) {
+  if (!src || missing) {
     if (fallback === 'none') {
       return null;
     }
@@ -54,7 +50,7 @@ const MusicImage = ({
       className={className}
       style={{ objectFit: 'cover' }}
       onError={() => {
-        setFailed(true);
+        noteMissing();
         onMissing?.();
       }}
       // Otherwise loads as its card nears the screen (see CachedImage).

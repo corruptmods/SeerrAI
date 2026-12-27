@@ -40,6 +40,8 @@ const useCardTitle = (url: string, near: boolean, sent?: CardTitle) => {
     fallbackData: sent,
     // A copy kept from the title's page may be older than what was sent.
     revalidateOnMount: !sent || cache.get(url)?.data !== undefined,
+    // Its list brings it again; only what is near the screen asks as well.
+    revalidateOnFocus: near,
   });
   const title = data ?? sent ?? drawn.get(url);
 

@@ -57,6 +57,46 @@ describe('answers kept from earlier pages', () => {
     assert.deepEqual(asked, [ROW, ROW_2]);
   });
 
+  it('keeps what a page came with from the server, and reads it on return', async () => {
+    const MOVIE = '/api/v1/movie/7';
+    const SIMILAR = '/api/v1/movie/7/similar?page=1';
+    // Loaded with its details, which are put in place without being read.
+    cache.set(MOVIE, { data: 'sent' });
+    await show('/movie/7', SIMILAR);
+    answers.dropOld();
+    now += FRESH_MS * 2;
+    answers.dropOld();
+    assert.equal(cache.get(MOVIE)?.data, 'sent');
+
+    asked = [];
+    await answers.open('/movie/7');
+    assert.deepEqual(asked, [MOVIE, SIMILAR]);
+
+    // Not for ever.
+    const OTHER = '/api/v1/movie/8';
+    cache.set(OTHER, { data: 'sent' });
+    answers.dropOld();
+    now += KEEP_MS + 1;
+    answers.dropOld();
+    assert.equal(cache.has(OTHER), false);
+  });
+
+  it('reads again what was asked for before a change, even if it came after', async () => {
+    let answer = () => {};
+    slow = new Promise((resolve) => (answer = resolve));
+    const reading = show('/', ROW);
+    now += 100;
+    answers.changed();
+    now += 100;
+    answer();
+    await reading;
+    slow = undefined;
+    asked = [];
+    version = 2;
+    await answers.open('/');
+    assert.deepEqual(asked, [ROW]);
+  });
+
   it('keeps showing what it had when the server is slow', async () => {
     await show('/', ROW);
     now += FRESH_MS + 1;
@@ -102,6 +142,18 @@ describe('answers kept from earlier pages', () => {
     const opened = answers.open('/movie/7', 10_000).then(() => 'open');
     const later = new Promise((done) => setTimeout(done, 50, 'waiting'));
     assert.equal(await Promise.race([opened, later]), 'open');
+  });
+
+  it('reads an album with its tracks, and an artist with their albums', async () => {
+    const id = '7e41c0d8-5b29-3f6c-b8a4-91d6e2f07a35';
+    await answers.open(`/music/album/${id}`);
+    await answers.open(`/music/artist/${id}`);
+    assert.deepEqual(asked, [
+      `/api/v1/music/album/${id}`,
+      `/api/v1/music/album/${id}/tracks`,
+      `/api/v1/music/artist/${id}`,
+      `/api/v1/music/artist/${id}/albums?page=1`,
+    ]);
   });
 
   it('reads a title ahead of its first visit, and nothing just read', async () => {

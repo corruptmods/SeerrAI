@@ -189,6 +189,12 @@ const fixBody = z.object({
   albumId: z.number().int().positive().optional(),
   seasonNumber: z.number().int().min(0).max(500).optional(),
   episodeNumber: z.number().int().min(0).max(5000).optional(),
+  seasons: z
+    .union([
+      z.literal('all'),
+      z.array(z.number().int().min(0).max(500)).min(1).max(100),
+    ])
+    .optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}$/)

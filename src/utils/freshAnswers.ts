@@ -49,15 +49,30 @@ const pageOf = (path: string) => path.split('#')[0];
 const pageAddress = (first: string, page: number) =>
   first.replace(/([?&])page=1(?=&|$)/, `$1page=${page}`);
 
-/** The details a title's page opens with, known before it was ever opened. */
+/** What a title's page opens with, known before it was ever opened. */
 const titleAddress = (path: string): string[] => {
   const [, type, id] = /^\/(movie|tv)\/(\d+)$/.exec(path) ?? [];
-  return id ? [`/api/v1/${type}/${id}`] : [];
+  if (id) {
+    return [`/api/v1/${type}/${id}`];
+  }
+  const [, kind, mbid] =
+    /^\/music\/(album|artist)\/([\da-f-]+)$/.exec(path) ?? [];
+  if (!mbid) {
+    return [];
+  }
+  const details = `/api/v1/music/${kind}/${mbid}`;
+  return [
+    details,
+    kind === 'album' ? `${details}/tracks` : `${details}/albums?page=1`,
+  ];
 };
 
 export class FreshAnswers {
   private store?: Store;
+  /** When each was last asked for: a change since may not be in it. */
   private readAt = new Map<string, number>();
+  /** When what nobody asked for was first seen among what is kept. */
+  private seenAt = new Map<string, number>();
   /** How long each took to answer, last time. */
   private took = new Map<string, number>();
   /** What each page read, in order. */
@@ -88,6 +103,7 @@ export class FreshAnswers {
   forget(): void {
     this.changed();
     this.readAt.clear();
+    this.seenAt.clear();
     this.pages.clear();
     for (const key of [...(this.store?.cache.keys() ?? [])]) {
       if (CHANGES.test(this.addressOf(key))) {
@@ -115,7 +131,11 @@ export class FreshAnswers {
     const page = pageOf(path);
     const noted = this.pages.get(page);
     const title = titleAddress(page);
-    const urls = noted ? [...noted].slice(0, MOST_READS) : title;
+    // A title's page loaded from the server never asked for its details.
+    const urls = [...new Set([...title, ...(noted ?? [])])].slice(
+      0,
+      MOST_READS
+    );
     // A title's page waits for its details; the rest has its place kept. What
     // couldn't be read last time isn't waited for either, nor what took too
     // long to be in by then: the page would open as late, and still without it.
@@ -159,17 +179,28 @@ export class FreshAnswers {
     ]);
   }
 
-  /** Lets go of what was read too long ago to be shown again. */
+  /**
+   * Lets go of what was read too long ago to be shown again. What came with a
+   * page from the server was never read here: its time runs from when it is
+   * first seen.
+   */
   dropOld(): void {
+    const kept = new Set<string>();
     for (const key of [...(this.store?.cache.keys() ?? [])]) {
       const url = this.addressOf(key);
-      if (
-        CHANGES.test(url) &&
-        !ALWAYS_SHOWN.test(url) &&
-        this.now() - (this.readAt.get(url) ?? 0) > KEEP_MS
-      ) {
-        this.store?.cache.delete(key);
+      if (!CHANGES.test(url) || ALWAYS_SHOWN.test(url)) {
+        continue;
       }
+      const at = this.readAt.get(url) ?? this.seenAt.get(url) ?? this.now();
+      if (this.now() - at > KEEP_MS) {
+        this.store?.cache.delete(key);
+      } else {
+        kept.add(url);
+        if (!this.readAt.has(url)) this.seenAt.set(url, at);
+      }
+    }
+    for (const url of this.seenAt.keys()) {
+      if (!kept.has(url) || this.readAt.has(url)) this.seenAt.delete(url);
     }
     for (const [url, at] of this.readAt) {
       if (this.now() - at > KEEP_MS) {
@@ -186,7 +217,7 @@ export class FreshAnswers {
   private async readNow(url: string): Promise<unknown> {
     const asked = this.now();
     const data = await this.read(url);
-    this.readAt.set(url, this.now());
+    this.readAt.set(url, asked);
     this.took.set(url, this.now() - asked);
     return data;
   }

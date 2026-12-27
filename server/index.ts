@@ -15,6 +15,7 @@ import { splitEmbyData } from '@server/lib/embySplit';
 import { keepHomeTitlesReady } from '@server/lib/homeTitles';
 import { isConnected, rememberJellyfinAdmins } from '@server/lib/mediaServers';
 import { musicReady } from '@server/lib/music/access';
+import { keepMusicReady } from '@server/lib/music/ready';
 import { applyNetworkSettings } from '@server/lib/networkSettings';
 import notificationManager from '@server/lib/notifications';
 import DiscordAgent from '@server/lib/notifications/agents/discord';
@@ -251,6 +252,7 @@ app
 
     // The home page's own rows open with their posters.
     keepHomeTitlesReady();
+    keepMusicReady();
 
     const userRepository = getRepository(User);
     const totalUsers = await userRepository.count();

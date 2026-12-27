@@ -27,16 +27,16 @@ import {
   musicRowUrl,
 } from '@app/components/Music/musicRows';
 import { useDeletingRow } from '@app/hooks/useDeletingSoon';
-import { HomeRowsContext } from '@app/hooks/useEmptyRow';
+import { PageRowsContext } from '@app/hooks/useEmptyRow';
 import { useFeatureCheck } from '@app/hooks/useFeature';
 import useLazyModule from '@app/hooks/useLazyModule';
 import usePageReturn from '@app/hooks/usePageReturn';
+import useRowsTogether, { FIRST_ROWS } from '@app/hooks/useRowsTogether';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { firstRowUrls, posterRow } from '@app/utils/homeRows';
-import { beenHere, rowNoteCookie, rowNotesFrom } from '@app/utils/rowNotes';
 import { ArrowPathIcon, PencilIcon } from '@heroicons/react/24/solid';
 import { DiscoverSliderType, MUSIC_SLIDERS } from '@server/constants/discover';
 import { MAX_DISCOVER_NETWORKS } from '@server/constants/discoverNetworks';
@@ -45,14 +45,7 @@ import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import { localDay } from '@server/lib/seasons';
 import axios from 'axios';
 import Head from 'next/head';
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -118,13 +111,8 @@ const mergeRefreshedSliders = (
   return [...added, ...kept];
 };
 
-/** Rows a direct visit starts with: some are hidden when empty. */
-const FIRST_SLIDERS = 6;
-
 /** How long the rows wait to know whether Deleting Soon is one of them. */
 const DELETING_WAIT_MS = 600;
-/** How long a first visit waits to know which rows have something. */
-const FIRST_VISIT_WAIT_MS = 1000;
 
 /** What saving would store: the rows, their order and which are shown. */
 const layoutOf = (sliders: Partial<DiscoverSlider>[]) =>
@@ -153,10 +141,6 @@ const Discover = ({ firstRows }: DiscoverProps) => {
   // The server's day until the page has started, so both draw the same.
   const [started, setStarted] = useState(false);
   useEffect(() => setStarted(true), []);
-  // A direct visit starts with the rows on screen; the rest follow once those
-  // are up, in the background, as every row drawn delays the first posters.
-  const [allRows, setAllRows] = useState(!firstRows);
-  useEffect(() => startTransition(() => setAllRows(true)), []);
   const today = firstRows && !started ? firstRows.today : localDay(new Date());
   const featureIsOn = useFeatureCheck();
   const { user, hasPermission, revalidate: revalidateUser } = useUser();
@@ -318,58 +302,18 @@ const Discover = ({ firstRows }: DiscoverProps) => {
       (slider) => slider.type === DiscoverSliderType.DELETING_SOON
     )
   );
-  const [notes] = useState(
-    () => firstRows?.notes ?? rowNotesFrom(globalThis.document?.cookie)
-  );
-  // Nothing is known of the rows on a first visit: they are shown together,
-  // once it is clear which have something.
-  const [together, setTogether] = useState(() =>
-    beenHere(notes, user?.id ?? 0)
-  );
-  const unknownRows = useRef(new Set<string>());
-  const waiting = useCallback((row: string, isWaiting: boolean) => {
-    if (isWaiting) {
-      unknownRows.current.add(row);
-      return;
-    }
-    unknownRows.current.delete(row);
-    if (!unknownRows.current.size) {
-      setTogether(true);
-    }
-  }, []);
   const [waited, setWaited] = useState(!!firstRows);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), DELETING_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
-  const visitNote = user && `${user.id}.home`;
-  useEffect(() => {
-    // Even if none of the rows leaves a note of its own.
-    const cookie =
-      together && visitNote && rowNoteCookie(document.cookie, visitNote, false);
-    if (cookie) {
-      document.cookie = cookie;
-    }
-  }, [together, visitNote]);
   const rowsKnown =
     (!!discoverData || !!discoverError) && (deletingKnown || waited);
-  useEffect(() => {
-    if (!rowsKnown || together) {
-      return;
-    }
-    // The rows have started by now: none of them may need waiting for.
-    if (!unknownRows.current.size) {
-      setTogether(true);
-      return;
-    }
-    const timer = setTimeout(() => setTogether(true), FIRST_VISIT_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [rowsKnown, together]);
-  const onScreenRows = useMemo(
-    () => ({ notes, shown: together, waiting }),
-    [notes, together, waiting]
+  const { together, allRows, rowsFor } = useRowsTogether(
+    'home',
+    firstRows?.notes,
+    rowsKnown
   );
-  const laterRows = useMemo(() => ({ notes, shown: true }), [notes]);
   if (!rowsKnown) {
     return <SliderRowsSkeleton />;
   }
@@ -556,7 +500,7 @@ const Discover = ({ firstRows }: DiscoverProps) => {
         className={together ? undefined : 'invisible absolute inset-x-0 top-0'}
         inert={!together}
       >
-        {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_SLIDERS))?.map(
+        {(allRows ? shownSliders : shownSliders?.slice(0, FIRST_ROWS))?.map(
           (slider, index) => {
             let sliderComponent: React.ReactNode;
 
@@ -643,13 +587,11 @@ const Discover = ({ firstRows }: DiscoverProps) => {
 
             return (
               <div key={`discover-slider-${slider.id}`}>
-                <HomeRowsContext.Provider
-                  value={index < FIRST_SLIDERS ? onScreenRows : laterRows}
-                >
+                <PageRowsContext.Provider value={rowsFor(index)}>
                   <RowBoundary name={`${slider.type}-${slider.id}`}>
                     {sliderComponent}
                   </RowBoundary>
-                </HomeRowsContext.Provider>
+                </PageRowsContext.Provider>
               </div>
             );
           }

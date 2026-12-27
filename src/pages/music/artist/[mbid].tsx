@@ -1,19 +1,29 @@
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import ArtistDetails from '@app/components/Music/ArtistDetails';
+import { segment, serverAnswers } from '@app/utils/titlePageProps';
 import type { NextPage } from 'next';
 import { useRouter } from 'next/router';
+import { SWRConfig } from 'swr';
 
-const ArtistPage: NextPage = () => {
-  const router = useRouter();
-  if (!router.isReady) {
-    return <LoadingSpinner />;
-  }
+interface ArtistPageProps {
+  /** What was known at once, by address; the page reads the rest itself. */
+  answers?: Record<string, unknown>;
+}
+
+const ArtistPage: NextPage<ArtistPageProps> = ({ answers }) => {
+  const mbid = String(useRouter().query.mbid);
   return (
-    <ArtistDetails
-      key={String(router.query.mbid)}
-      artistId={String(router.query.mbid)}
-    />
+    <SWRConfig value={{ fallback: answers ?? {} }}>
+      <ArtistDetails key={mbid} artistId={mbid} />
+    </SWRConfig>
   );
+};
+
+ArtistPage.getInitialProps = async (ctx) => {
+  if (!ctx.req) {
+    return {};
+  }
+  const url = `/api/v1/music/artist/${segment(ctx.query.mbid)}`;
+  return { answers: await serverAnswers(ctx, [url], `${url}/albums?page=1`) };
 };
 
 export default ArtistPage;

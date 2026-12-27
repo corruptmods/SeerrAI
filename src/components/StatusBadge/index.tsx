@@ -299,9 +299,10 @@ const StatusBadge = ({
         // Truncates text but keeps the spinner. On the in-progress grey, text
         // uses the page colour: a fill's ink (e.g. dark on orange) won't read on grey.
         className={`${
-          inProgress &&
-          'relative bg-gray-700/80! px-0! text-strong! hover:bg-gray-700!'
-        }${asButton ? '' : 'min-w-0'} max-w-full overflow-hidden`}
+          inProgress
+            ? 'relative bg-gray-700/80! px-0! text-strong! hover:bg-gray-700!'
+            : ''
+        } ${asButton ? '' : 'min-w-0'} max-w-full overflow-hidden`}
       >
         {inProgress && badgeDownloadProgress}
         <div

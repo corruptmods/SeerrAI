@@ -11,6 +11,10 @@ import {
 import CreditPanel from '@app/components/Settings/SettingsAi/CreditPanel';
 import type { ModelInfo } from '@app/components/Settings/SettingsAi/ModelPicker';
 import ModelPicker from '@app/components/Settings/SettingsAi/ModelPicker';
+import UsagePanel, {
+  CREDIT_URL,
+  OWN_CREDIT_URL,
+} from '@app/components/Settings/SettingsAi/UsagePanel';
 import { aiErrorMessage } from '@app/hooks/useAi';
 import useMediaQuery from '@app/hooks/useMediaQuery';
 import useToasts from '@app/hooks/useToasts';
@@ -136,6 +140,8 @@ const SettingsAi = () => {
   const { addToast } = useToasts();
   const { mutate: globalMutate } = useSWRConfig();
   const { data, mutate } = useSWR<AiSettingsForm>('/api/v1/settings/ai');
+  // Read alongside, so the page opens with its Usage in place.
+  const { data: credit, error: creditError } = useSWR(OWN_CREDIT_URL);
   const [form, setForm] = useState<AiSettingsForm>();
   // The list is for one provider and address; hidden for any other.
   const [models, setModels] = useState<{ for: string; list: ModelInfo[] }>({
@@ -224,7 +230,7 @@ const SettingsAi = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listFor, listable, models.for, listModels]);
 
-  if (!form) {
+  if (!form || (form.hasApiKey && !credit && !creditError)) {
     return <LoadingSpinner />;
   }
 
@@ -267,6 +273,11 @@ const SettingsAi = () => {
     dailyLimit: form.dailyLimit,
   });
 
+  const refreshCredit = () => {
+    void globalMutate(OWN_CREDIT_URL);
+    void globalMutate(CREDIT_URL);
+  };
+
   const run = async (kind: 'save' | 'test') => {
     setBusy(kind);
     setProblem(undefined);
@@ -276,6 +287,8 @@ const SettingsAi = () => {
           '/api/v1/settings/ai/test',
           payload()
         );
+        // An answer clears the out-of-credit mark.
+        refreshCredit();
         addToast(
           intl.formatMessage(messages.testOk, { model: response.data.model }),
           { appearance: 'success', autoDismiss: true }
@@ -291,7 +304,7 @@ const SettingsAi = () => {
         setReplacing(false);
         await globalMutate('/api/v1/settings/public');
         // Another provider starts its credit afresh.
-        await globalMutate('/api/v1/settings/ai/credit');
+        refreshCredit();
         addToast(intl.formatMessage(messages.saved), {
           appearance: 'success',
           autoDismiss: true,
@@ -373,6 +386,7 @@ const SettingsAi = () => {
             </div>
           </div>
         </SettingsGroup>
+        {data?.hasApiKey && (credit || creditError) && <UsagePanel />}
         <SettingsGroup title={intl.formatMessage(messages.modelGroup)}>
           <div className="form-row">
             <label htmlFor="aiProvider" className="text-label">

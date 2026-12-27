@@ -1,4 +1,5 @@
 import { SettingsState } from '@app/components/Common/SettingsCards';
+import { SERVICE_STATES_KEY } from '@app/components/Settings/ServiceKind';
 import defineMessages from '@app/utils/defineMessages';
 import axios from 'axios';
 import { useIntl } from 'react-intl';
@@ -19,11 +20,12 @@ interface ServiceHealth {
 
 /**
  * Whether each connected service answers, by its health check id. `asked` is
- * what they are now (ids and addresses): they are asked again when it changes.
+ * what they are now (ids and addresses): they are asked again when it changes,
+ * and when a service's dialog closes.
  */
 export const useServiceStates = (asked: string[]) => {
   const { data, error } = useSWR<ServiceHealth[]>(
-    asked.length ? ['/api/v1/settings/health/services', asked.join('|')] : null,
+    asked.length ? [SERVICE_STATES_KEY, asked.join('|')] : null,
     ([url]: [string, string]) =>
       axios.get<ServiceHealth[]>(url).then((res) => res.data),
     { keepPreviousData: true, revalidateOnFocus: false }

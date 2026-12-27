@@ -240,7 +240,10 @@ describe('sending an approved request', () => {
       'sendNotification',
       async (_request: MediaRequest, _media: Media, type: Notification) => {
         told.push(type);
-        heldWhenTold.push(isBeingSent(request.id));
+        // Not the notice of its approval, sent on its own as it was saved.
+        if (type === Notification.MEDIA_FAILED) {
+          heldWhenTold.push(isBeingSent(request.id));
+        }
         return true;
       }
     );

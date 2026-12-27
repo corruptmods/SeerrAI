@@ -192,11 +192,11 @@ const FutureSeasonsButton = ({
           <span>{intl.formatMessage(messages.paused)}</span>
         ) : (
           <>
-            {/* Half a phone's width: the tick or calendar says which. */}
-            <span className="sm:hidden" aria-hidden>
+            {/* Where it has half a row: the tick or calendar says which. */}
+            <span className="sm:max-2xl:hidden" aria-hidden>
               {intl.formatMessage(messages.short)}
             </span>
-            <span className="max-sm:sr-only">
+            <span className="max-sm:sr-only 2xl:sr-only">
               {intl.formatMessage(followed ? messages.getting : messages.get)}
             </span>
           </>

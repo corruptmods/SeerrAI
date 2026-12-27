@@ -1080,11 +1080,13 @@ h1 .media-year {
 
 /*
  * A film's or series' buttons: the four that matter and the dots for the
- * rest. One row beside or under the title; on a phone two rows on one grid,
- * so the gap between the buttons runs straight down through both.
+ * rest. One row under the title. On a phone, and beside the title on a wide
+ * screen, two rows on one grid, so the gap between the buttons runs straight
+ * down through both. Beside the title they are as wide as the column of boxes
+ * under them (.media-overview-right).
  */
 .title-actions {
-  @apply relative mt-4 flex min-w-0 flex-wrap items-stretch justify-center gap-2 2xl:mt-0 2xl:justify-end;
+  @apply relative mt-4 flex min-w-0 flex-wrap items-stretch justify-center gap-2 2xl:mt-0 2xl:w-80 2xl:flex-none;
 }
 
 /* One with nothing to show leaves no gap. */
@@ -1106,11 +1108,10 @@ h1 .media-year {
   display: none;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px), (min-width: 96rem) {
   .title-actions {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
-    width: 100%;
   }
 
   .title-action {
@@ -1228,6 +1229,68 @@ h1 .media-year {
   }
 }
 
+@media (max-width: 639px) {
+  .title-actions {
+    width: 100%;
+  }
+}
+
+@media (min-width: 96rem) {
+  /* Never two lines high. */
+  .title-action:not(.title-action-more) .button-md > span:not(.sr-only) {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Play and Request side by side: the words get the icons' room. */
+  .title-action-play:not(:empty)
+    + .title-action-request:not(:empty)
+    > .relative
+    > .button-md:first-child
+    > svg,
+  .title-action-play:has(+ .title-action-request:not(:empty))
+    > .relative
+    > .button-md:first-child
+    > svg {
+    display: none;
+  }
+
+  /* Play across both columns: its menu opens under its arrow. */
+  .title-actions:has(> .title-action-request:empty)
+    > .title-action-play
+    [role='menu'] {
+    right: 0;
+    left: auto;
+  }
+
+  /* A film to keep: between the list and the dots, not a row of its own. */
+  .title-actions:not(:has(> .title-action-follow:not(:empty))):has(
+      > .title-action-keep:not(:empty)
+    ) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+
+    & > .title-action-keep {
+      grid-area: 2 / 2;
+    }
+
+    & > .title-action-more {
+      grid-column: 3;
+
+      & .title-action-more-label {
+        display: none;
+      }
+    }
+
+    &:has(> .title-action-more:empty) > .title-action-list {
+      grid-column: 1;
+    }
+
+    &:has(> .title-action-more:empty) > .title-action-keep {
+      grid-column: 2 / -1;
+    }
+  }
+}
+
 /* Narrow phones: the words get the icons' room. */
 @media (min-width: 360px) and (max-width: 385px) {
   .title-action:is(.title-action-play, .title-action-request)
@@ -1304,12 +1367,17 @@ a.crew-name,
   @apply flex justify-between border-b border-subtle px-4 py-2 last:border-b-0;
 }
 
+/* The label on one line, unless it is a long one. */
+.media-fact > span:first-child:not(:only-child) {
+  @apply max-w-1/2 flex-none;
+}
+
 .media-fact-value {
   @apply ml-2 text-right text-sm font-normal text-muted;
 }
 
 .media-ratings {
-  @apply flex items-center justify-center border-b border-subtle px-4 py-2 font-medium last:border-b-0;
+  @apply flex items-center justify-center border-b border-subtle px-4 py-2 font-medium last:border-b-0 lg:justify-between;
 
   & > :not([hidden]) ~ :not([hidden]) {
     margin-right: 0;

@@ -209,7 +209,8 @@ const Spotlight = () => {
   // it. A touch doesn't count: it has no end that says they are done.
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [requesting, setRequesting] = useState(false);
+  // The title asked for, whatever the list does meanwhile.
+  const [requesting, setRequesting] = useState<Title>();
   const { ref, inView } = useInView();
   const count = titles.length;
   const indexOf = (at: number) => (count ? ((at % count) + count) % count : 0);
@@ -239,13 +240,13 @@ const Spotlight = () => {
     <>
       {/* Outside the section: touches in the window aren't swipes on it. */}
       <RequestModal
-        tmdbId={title.id}
-        type={title.mediaType}
-        show={requesting}
-        onCancel={() => setRequesting(false)}
+        tmdbId={(requesting ?? title).id}
+        type={(requesting ?? title).mediaType}
+        show={!!requesting}
+        onCancel={() => setRequesting(undefined)}
         onComplete={() => {
-          setRequesting(false);
-          titleRequested(title.id, title.mediaType);
+          setRequesting(undefined);
+          if (requesting) titleRequested(requesting.id, requesting.mediaType);
         }}
       />
       <section
@@ -275,7 +276,7 @@ const Spotlight = () => {
               // Of two titles, the other comes in from either side.
               side={count === 2 ? 'var(--toward)' : next ? '1' : '-1'}
               priority={index === current && position === 0}
-              onRequest={() => setRequesting(true)}
+              onRequest={() => setRequesting(item)}
             />
           ) : null;
         })}

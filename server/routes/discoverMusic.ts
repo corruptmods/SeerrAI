@@ -1,12 +1,11 @@
 import { albumCoverUrl } from '@server/api/coverartarchive';
-import ListenBrainzAPI from '@server/api/listenbrainz';
-import { isMbid } from '@server/api/musicbrainz';
 import { MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import MusicAlbum from '@server/entity/MusicAlbum';
 import type { ChartSong } from '@server/lib/music/charts';
 import { chartArtists, charts, trending } from '@server/lib/music/charts';
 import { albumStatuses, artistStatuses } from '@server/lib/music/library';
+import { newReleases } from '@server/lib/music/newReleases';
 import { pageOf } from '@server/lib/music/page';
 import {
   artistsLikeYours,
@@ -24,7 +23,7 @@ import type {
   MusicPage,
   MusicSongResult,
 } from '@server/models/Music';
-import { mapFreshRelease, mapSongResult } from '@server/models/Music';
+import { mapSongResult } from '@server/models/Music';
 import type { NextFunction } from 'express';
 import { Router } from 'express';
 import { In, IsNull, Not } from 'typeorm';
@@ -64,35 +63,21 @@ const listenBrainzFailed = (next: NextFunction, e: unknown) => {
   return next({ status: 502, message: 'ListenBrainz did not answer.' });
 };
 
-/** Dedupe by id: ListenBrainz can list an item more than once. */
-const once = <T extends { id: string }>(items: T[]): T[] => {
-  const seen = new Set<string>();
-  return items.filter((item) => !seen.has(item.id) && !!seen.add(item.id));
-};
-
 discoverMusicRoutes.get('/new-releases', async (req, res, next) => {
   const page = pageOf(req.query.page);
   if (!getSettings().music.listenBrainz) {
     return res.status(200).json(empty(page));
   }
   try {
-    const found = await new ListenBrainzAPI().getFreshReleases({ days: 14 });
-    const releases = (found.payload?.releases ?? [])
-      .filter((release) => isMbid(release.release_group_mbid))
-      .sort((a, b) =>
-        (b.release_date ?? '').localeCompare(a.release_date ?? '')
-      );
-    const statuses = await albumStatuses(
-      releases.map((r) => r.release_group_mbid)
-    );
-    return res
-      .status(200)
-      .json(
-        paged(
-          once(releases.map((r) => mapFreshRelease(r, statuses))),
-          page
-        ) satisfies MusicPage<MusicAlbumResult>
-      );
+    const shown = paged(await newReleases(), page);
+    const statuses = await albumStatuses(shown.results.map(({ id }) => id));
+    return res.status(200).json({
+      ...shown,
+      results: shown.results.map((album) => ({
+        ...album,
+        status: statuses.get(album.id),
+      })),
+    } satisfies MusicPage<MusicAlbumResult>);
   } catch (e) {
     return listenBrainzFailed(next, e);
   }

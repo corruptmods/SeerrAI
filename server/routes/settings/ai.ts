@@ -272,10 +272,18 @@ const creditBody = z.object({
     .optional(),
 });
 
-/** The AI account's spend and remaining credit. */
-aiSettingsRoutes.get('/credit', async (_req, res, next) => {
+/**
+ * The AI account's spend and remaining credit. With `own=true`, Seerr's own
+ * counts at once, without waiting for the provider's report.
+ */
+aiSettingsRoutes.get('/credit', async (req, res, next) => {
   try {
-    return res.status(200).json(await creditReport());
+    // The API's checks may have made a boolean of it.
+    return res.status(200).json(
+      await creditReport(new Date(), {
+        ownOnly: String(req.query.own) === 'true',
+      })
+    );
   } catch (e) {
     return next({
       status: 500,

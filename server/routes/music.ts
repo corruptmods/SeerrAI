@@ -251,11 +251,13 @@ musicRoutes.get<{ mbid: string }>('/artist/:mbid', async (req, res, next) => {
   const { mbid } = req.params;
   try {
     const mb = musicBrainz();
-    const artist = await mb.getArtist(mbid);
-    // Biography is optional: the page still loads without it (mirror lacks it,
-    // queue busy).
-    const biography = await mb.getWikipediaExtract(mbid).catch(() => null);
-    const media = await artistMedia(mbid);
+    const [artist, biography, media] = await Promise.all([
+      mb.getArtist(mbid),
+      // Optional: the page still loads without it (mirror lacks it, queue
+      // busy).
+      mb.getWikipediaExtract(mbid).catch(() => null),
+      artistMedia(mbid),
+    ]);
     return res.status(200).json(
       mapArtistDetails(artist, {
         biography,

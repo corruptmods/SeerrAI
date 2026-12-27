@@ -26,7 +26,7 @@ import { isAuthenticated } from '@server/middleware/auth';
 import { perUserRateLimit } from '@server/middleware/perUserRateLimit';
 import type { NextFunction, Request } from 'express';
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { In, IsNull, MoreThan, Or } from 'typeorm';
 
 /*

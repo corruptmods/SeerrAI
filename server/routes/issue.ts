@@ -288,6 +288,9 @@ issueRoutes.post<{ issueId: string }, Issue, { message: string }>(
       issue.comments = [...issue.comments, comment];
       issue.updatedAt = new Date();
       await issueRepository.save(issue);
+      // Acted on in the background when it asks for something or answers
+      // the automatic fix; the outcome is posted as a comment.
+      void autofix.fromReply(issue.id, comment.id, req.user);
 
       return res.status(200).json(issue);
     } catch (e) {

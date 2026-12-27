@@ -1012,6 +1012,9 @@ components:
         balanceAt:
           type: string
           nullable: true
+        pending:
+          type: boolean
+          description: The provider's report is still to be read, so the amounts are Seerr's own estimate.
         source:
           type: string
           enum: [provider, estimate]
@@ -9686,6 +9689,12 @@ paths:
       description: What the AI account has spent and has left. Neither provider reports the balance itself, so it is the balance last entered less what has been spent since, from the provider's report when an admin key is saved and otherwise estimated from Seerr's own requests. The admin key is never returned.
       tags:
         - settings
+      parameters:
+        - in: query
+          name: own
+          description: Seerr's own counts at once, without waiting for the provider's report. `pending` then says whether there is one to read.
+          schema:
+            type: boolean
       responses:
         '200':
           description: Credit report
@@ -12447,6 +12456,16 @@ paths:
                   type: number
                 episodeNumber:
                   type: number
+                seasons:
+                  description: For replaceSeason, several seasons or all of them, instead of seasonNumber.
+                  oneOf:
+                    - type: string
+                      enum: [all]
+                    - type: array
+                      minItems: 1
+                      maxItems: 100
+                      items:
+                        type: number
                 language:
                   type: string
                   pattern: '^[a-z]{2}$'

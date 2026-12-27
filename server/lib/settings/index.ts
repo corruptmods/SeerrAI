@@ -1,5 +1,9 @@
 import type { PersonalApiKeyAccess } from '@server/constants/apiKeys';
-import type { AiEffort, AiFeature } from '@server/constants/features';
+import type {
+  AiEffort,
+  AiFeature,
+  ThinkingRoom,
+} from '@server/constants/features';
 import { DEFAULT_IMAGE_CACHE_MAX_MB } from '@server/constants/images';
 import type { OidcClaimRule } from '@server/constants/oidc';
 import { oidcApplicationUrl, requiredClaimsFrom } from '@server/constants/oidc';
@@ -946,6 +950,8 @@ export interface AiSettings {
   effort?: AiEffort;
   /** Per-feature effort overrides. */
   featureEfforts?: Partial<Record<AiFeature, AiEffort>>;
+  /** Tokens for thinking, for every feature; null or absent is automatic. */
+  thinkingRoom?: ThinkingRoom | null;
   /** Daily AI uses per user; 0 unlimited. Admins are exempt. */
   dailyLimit: number;
 }
@@ -1596,6 +1602,7 @@ class Settings {
         featureModels: {},
         effort: 'lowest',
         featureEfforts: {},
+        thinkingRoom: null,
         dailyLimit: 20,
       },
       aiCredit: {

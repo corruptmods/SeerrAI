@@ -1,5 +1,9 @@
 import type { AiEffort, AiFeature } from '@server/constants/features';
-import { AI_EFFORTS, AI_FEATURES } from '@server/constants/features';
+import {
+  AI_EFFORTS,
+  AI_FEATURES,
+  THINKING_ROOMS,
+} from '@server/constants/features';
 import { clearAiCache } from '@server/lib/ai';
 import {
   clearOutOfCredit,
@@ -63,6 +67,11 @@ const body = z.object({
           ) as Partial<Record<AiFeature, AiEffort>>)
         : undefined
     ),
+  /** Null is automatic; left out by an older page, the saved one is kept. */
+  thinkingRoom: z
+    .literal([...THINKING_ROOMS])
+    .nullable()
+    .optional(),
   dailyLimit: z.number().int().min(0).max(10_000),
 });
 
@@ -71,6 +80,7 @@ const visible = (ai: AiSettings) => ({
   ...ai,
   effort: ai.effort ?? 'lowest',
   featureEfforts: ai.featureEfforts ?? {},
+  thinkingRoom: ai.thinkingRoom ?? null,
   apiKey: '',
   hasApiKey: !!ai.apiKey,
 });
@@ -96,6 +106,10 @@ const candidate = (input: z.infer<typeof body>): AiSettings => {
     // Left out by an older page: keep what is saved.
     effort: input.effort ?? saved.effort ?? 'lowest',
     featureEfforts: input.featureEfforts ?? saved.featureEfforts ?? {},
+    thinkingRoom:
+      input.thinkingRoom === undefined
+        ? (saved.thinkingRoom ?? null)
+        : input.thinkingRoom,
     dailyLimit: input.dailyLimit,
   };
 };

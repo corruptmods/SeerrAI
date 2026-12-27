@@ -50,6 +50,10 @@ const THINKING_ROOM: Record<AiEffort, number> = {
   high: 16384,
 };
 
+/** The room chosen in Settings, else what the effort calls for. */
+const roomOf = (ai: AiSettings, effort: AiEffort): number =>
+  ai.thinkingRoom ?? THINKING_ROOM[effort];
+
 /** Image types both APIs accept. */
 export const IMAGE_TYPES = [
   'image/jpeg',
@@ -115,7 +119,7 @@ class RanOutError extends AiProviderError {
     public readonly usage: { inputTokens: number; outputTokens: number }
   ) {
     super(
-      `${provider} used up its answer length thinking before it replied. Try again, or choose a model that thinks less.`
+      `${provider} used up its answer length thinking before it replied. Try again, or have an admin give it more Thinking Room in Settings → AI or choose a model that thinks less.`
     );
   }
 }
@@ -195,8 +199,8 @@ const MORE_ROOM = [8192, 32768];
 const roomNeeded = new Map<string, number>();
 
 /**
- * Sends a request again with more room when thinking used it all up, and adds
- * what that cost to the answer's tokens.
+ * Sends a request again with more room when thinking used it all up, unless
+ * the room was chosen, and adds what that cost to the answer's tokens.
  */
 const withRoom = async <
   Request extends { model: string; maxTokens: number; effort?: AiEffort },
@@ -206,6 +210,8 @@ const withRoom = async <
   req: Request,
   send: (req: Request) => Promise<Answer>
 ): Promise<Answer> => {
+  // A chosen room is a limit on what thinking may cost.
+  if (ai.thinkingRoom) return send(req);
   const key = memoKey(
     ai.provider,
     ai.baseUrl,
@@ -466,8 +472,8 @@ const openAiPlan = (
  * Claude's room for thinking: by effort when one is sent; the least when
  * the model takes no effort.
  */
-const claudeRoom = (effort: AiEffort, level: string | null) =>
-  THINKING_ROOM[level ? effort : 'lowest'];
+const claudeRoom = (ai: AiSettings, effort: AiEffort, level: string | null) =>
+  roomOf(ai, level ? effort : 'lowest');
 
 const completeAnthropic = async (
   ai: AiSettings,
@@ -483,7 +489,7 @@ const completeAnthropic = async (
       `${ANTHROPIC_URL}/messages`,
       {
         model: req.model,
-        max_tokens: req.maxTokens + claudeRoom(effort, level),
+        max_tokens: req.maxTokens + claudeRoom(ai, effort, level),
         system: req.system,
         messages: [
           {
@@ -625,13 +631,14 @@ const responsesUsage = (data: ResponsesReply) => ({
 
 /** A Responses request's cap, with room to think, and its effort. */
 const responsesLimits = (
+  ai: AiSettings,
   model: string,
   maxTokens: number,
   effortSetting: AiEffort,
   effort: string | null
 ) => ({
   max_output_tokens: isReasoningModel(model)
-    ? maxTokens + THINKING_ROOM[effortSetting]
+    ? maxTokens + roomOf(ai, effortSetting)
     : maxTokens,
   ...(effort ? { reasoning: { effort } } : {}),
 });
@@ -661,7 +668,7 @@ const completeResponses = async (
         model: req.model,
         instructions: req.system,
         input: [{ role: 'user', content }],
-        ...responsesLimits(req.model, req.maxTokens, effortSetting, effort),
+        ...responsesLimits(ai, req.model, req.maxTokens, effortSetting, effort),
         ...(json ? { text: { format: { type: 'json_object' } } } : {}),
         store: false,
       },
@@ -709,7 +716,7 @@ const completeOpenAi = async (
   }
   const name = 'The AI server';
   const effortSetting = req.effort ?? 'lowest';
-  const room = THINKING_ROOM[effortSetting];
+  const room = roomOf(ai, effortSetting);
 
   // An image goes as a data URL beside the text, which OpenAI's imitators
   // (Ollama, LM Studio, vLLM) all accept.
@@ -920,7 +927,7 @@ const converseAnthropic = async (
       `${ANTHROPIC_URL}/messages`,
       {
         model: req.model,
-        max_tokens: req.maxTokens + claudeRoom(effort, level),
+        max_tokens: req.maxTokens + claudeRoom(ai, effort, level),
         system: req.system,
         messages: anthropicMessages(req.messages),
         tools: req.tools.map((tool) => ({
@@ -1114,7 +1121,7 @@ const converseResponses = async (
         instructions: req.system,
         input,
         ...(tools.length ? { tools } : {}),
-        ...responsesLimits(req.model, req.maxTokens, effortSetting, effort),
+        ...responsesLimits(ai, req.model, req.maxTokens, effortSetting, effort),
         store: false,
         // Its thinking, sealed, to send back with the next turn: with
         // nothing stored, that is how it keeps thinking across tool calls.
@@ -1174,7 +1181,7 @@ const converseOpenAi = async (
   }));
   const messages = openAiMessages(req.system, req.messages);
   const effortSetting = req.effort ?? 'lowest';
-  const room = THINKING_ROOM[effortSetting];
+  const room = roomOf(ai, effortSetting);
 
   const send = async (effort: string | null) =>
     (

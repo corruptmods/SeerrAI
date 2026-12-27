@@ -1010,6 +1010,24 @@ describe('a conversation with tools', () => {
     );
   });
 
+  it('keeps to the room chosen in Settings', async () => {
+    const sent = capture([ranOut]);
+    await assert.rejects(
+      converse(settings({ provider: 'openai', thinkingRoom: 32768 }), {
+        model: 'gpt-6-luna',
+        system: 'sys',
+        messages: [{ role: 'user', text: 'hi' }],
+        tools,
+        maxTokens: 100,
+      }),
+      /more Thinking Room in Settings/
+    );
+    assert.deepEqual(
+      sent.map((s) => s.body.max_output_tokens),
+      [100 + 32768]
+    );
+  });
+
   it('gives the reason it ran out when more room is refused', async () => {
     capture([
       ranOut,

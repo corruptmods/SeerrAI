@@ -960,6 +960,11 @@ components:
           additionalProperties:
             type: string
             enum: [none, lowest, low, medium, high]
+        thinkingRoom:
+          type: integer
+          nullable: true
+          description: Tokens a model may spend thinking before each answer; null is automatic.
+          enum: [2048, 8192, 16384, 32768, 65536, null]
         dailyLimit:
           type: number
     AiSettings:
@@ -992,6 +997,11 @@ components:
           additionalProperties:
             type: string
             enum: [none, lowest, low, medium, high]
+        thinkingRoom:
+          type: integer
+          nullable: true
+          description: Tokens a model may spend thinking before each answer; null is automatic.
+          enum: [2048, 8192, 16384, 32768, 65536, null]
         dailyLimit:
           type: number
     AiCreditReport:

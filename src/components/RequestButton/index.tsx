@@ -55,7 +55,7 @@ const messages = defineMessages('components.RequestButton', {
 interface ButtonOption {
   id: string;
   text: string;
-  /** For a phone, where the button has half the row and a long one wraps. */
+  /** Where the button has half a row, too little for a long one. */
   short?: string;
   action: () => void;
   svg?: React.ReactNode;
@@ -549,10 +549,10 @@ const RequestButton = ({
             {buttonOne.svg}
             {buttonOne.short ? (
               <>
-                <span className="sm:hidden" aria-hidden>
+                <span className="label-short" aria-hidden>
                   {buttonOne.short}
                 </span>
-                <span className="max-sm:sr-only">{buttonOne.text}</span>
+                <span className="label-long">{buttonOne.text}</span>
               </>
             ) : (
               <span>{buttonOne.text}</span>

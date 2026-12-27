@@ -7,6 +7,7 @@ import {
   isReasoningModel,
   listModels,
   resetProviderMemoryForTests,
+  spentOn,
 } from '@server/lib/ai/providers';
 import type { AiSettings } from '@server/lib/settings';
 import axios, { AxiosError, AxiosHeaders } from 'axios';
@@ -329,11 +330,17 @@ describe('OpenAI', () => {
       incomplete_details: { reason: 'max_output_tokens' },
       output,
     });
+    const thinking = () =>
+      incomplete([{ type: 'reasoning', id: 'rs_1', summary: [] }]);
     capture([
-      incomplete([{ type: 'reasoning', id: 'rs_1', summary: [] }]),
+      thinking(),
+      thinking(),
+      thinking(),
       incomplete([
         { type: 'message', content: [{ type: 'output_text', text: 'Part' }] },
       ]),
+      reply('', 'length'),
+      reply('', 'length'),
       reply('', 'length'),
     ]);
     await assert.rejects(
@@ -968,14 +975,73 @@ describe('a conversation with tools', () => {
     ]);
   });
 
-  it('says when OpenAI ran out of room before calling or saying anything', async () => {
+  const ranOut = {
+    status: 'incomplete',
+    incomplete_details: { reason: 'max_output_tokens' },
+    output: [{ type: 'reasoning', id: 'rs_1', summary: [] }],
+    usage: { input_tokens: 1000, output_tokens: 2148 },
+  };
+  const said = {
+    status: 'completed',
+    output: [
+      { type: 'message', content: [{ type: 'output_text', text: 'Done.' }] },
+    ],
+    usage: { input_tokens: 1000, output_tokens: 3000 },
+  };
+  const ask = () =>
+    converse(settings({ provider: 'openai' }), {
+      model: 'gpt-6-luna',
+      system: 'sys',
+      messages: [{ role: 'user', text: 'hi' }],
+      tools,
+      maxTokens: 100,
+    });
+
+  it('asks again with more room when thinking used it up, and remembers', async () => {
+    const sent = capture([ranOut, said, said]);
+    const turn = await ask();
+    assert.equal(turn.text, 'Done.');
+    // What the first go cost is counted.
+    assert.deepEqual([turn.inputTokens, turn.outputTokens], [2000, 5148]);
+    await ask();
+    assert.deepEqual(
+      sent.map((s) => s.body.max_output_tokens),
+      [100 + 2048, 100 + 2048 + 8192, 100 + 2048 + 8192]
+    );
+  });
+
+  it('keeps to the room chosen in Settings', async () => {
+    const sent = capture([ranOut]);
+    await assert.rejects(
+      converse(settings({ provider: 'openai', thinkingRoom: 32768 }), {
+        model: 'gpt-6-luna',
+        system: 'sys',
+        messages: [{ role: 'user', text: 'hi' }],
+        tools,
+        maxTokens: 100,
+      }),
+      /more Thinking Room in Settings/
+    );
+    assert.deepEqual(
+      sent.map((s) => s.body.max_output_tokens),
+      [100 + 32768]
+    );
+  });
+
+  it('gives the reason it ran out when more room is refused', async () => {
     capture([
-      {
-        status: 'incomplete',
-        incomplete_details: { reason: 'max_output_tokens' },
-        output: [{ type: 'reasoning', id: 'rs_1', summary: [] }],
-      },
+      ranOut,
+      httpError(400, { error: { message: 'max_output_tokens is too large' } }),
     ]);
+    await assert.rejects(ask(), (e: Error) => {
+      assert.match(e.message, /OpenAI used up its answer length/);
+      assert.deepEqual(spentOn(e), { inputTokens: 1000, outputTokens: 2148 });
+      return true;
+    });
+  });
+
+  it('says when OpenAI ran out of room before calling or saying anything', async () => {
+    capture([ranOut, ranOut, ranOut]);
     await assert.rejects(
       converse(settings({ provider: 'openai' }), {
         model: 'gpt-6-luna',

@@ -128,3 +128,11 @@ export const shownEffort = (
     .pop();
   return below ?? offered[0];
 };
+
+/**
+ * Tokens a model may spend thinking before it answers, to choose from.
+ * Without a choice it gets what its effort calls for, and more when it runs
+ * out.
+ */
+export const THINKING_ROOMS = [2048, 8192, 16384, 32768, 65536] as const;
+export type ThinkingRoom = (typeof THINKING_ROOMS)[number];

@@ -2,6 +2,20 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## 2026.12.27.1 (27 December 2026)
+
+### Added
+
+- **Thinking Room** (Settings → AI): how much a model may think before each answer. Automatic, the default, gives more when it runs out; a set amount limits the cost.
+- **The admin agent takes Usenet posts of two to four episodes** packed in archives (S01E27-E28), when all of them are missing. Many children's shows are only posted in pairs, and it had to turn those down.
+
+### Changed
+
+- **A thinking model that runs out of room** is asked again with more, up to twice, and gets that room from then on, instead of stopping with "used up its answer length thinking". The admin agent did so on long jobs. What the thinking cost is now counted under Usage too.
+- **Told to skip the specials,** the admin agent no longer goes back to look for them at the end.
+- **Settings → Services** checks each service once when it opens, instead of again for every kind of service.
+- **Notify Me** and the request buttons beside Play on a series or movie page show one label on a wide screen. The short and the long one showed together, both cut off.
+
 ## 2026.12.27 (27 December 2026)
 
 ### Security

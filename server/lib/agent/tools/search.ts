@@ -25,6 +25,7 @@ import type {
 } from '@server/lib/agent/tools/base';
 import {
   ToolError,
+  adminReplies,
   boundTitle,
   normalize,
   readTitleRef,
@@ -577,7 +578,7 @@ export const releaseFiles: AgentTool = {
   name: 'release_files',
   readOnly: true,
   description:
-    "Opens a release and lists its files with their index, path and size, without downloading it. A magnet can take up to a minute. A Usenet post packed in archives or with scrambled file names can't be listed; one named as a single episode or the movie can be grabbed whole.",
+    "Opens a release and lists its files with their index, path and size, without downloading it. A magnet can take up to a minute. A Usenet post packed in archives or with scrambled file names can't be listed; one named as a single episode, a few in a row (S01E27-E28) or the movie can be grabbed whole.",
   parameters: {
     type: 'object',
     properties: { release: { type: 'string', description: 'Like r3.' } },
@@ -591,7 +592,7 @@ export const releaseFiles: AgentTool = {
         known.packed === 'archives'
           ? 'packed in archives: its files are only known once it is downloaded and unpacked'
           : 'with scrambled file names (only its PAR2 repair files are named, which is common and fine): the Usenet client restores the real names once it is downloaded';
-      return `${known.ref} "${known.title}" (${sizeOf(known.size)}) is a Usenet post ${what}. If its name is exactly one missing episode (or the movie), grab it whole: grab with whole: true and one file entry with index 0 and the season and episode its name gives. A season pack like this cannot be used.`;
+      return `${known.ref} "${known.title}" (${sizeOf(known.size)}) is a Usenet post ${what}. If its name is exactly one missing episode (or the movie), grab it whole: grab with whole: true and one file entry with index 0 and the season and episode its name gives. The same when its name is two to four episodes in a row that are all missing (S01E27-E28): give every one in episodes. A season pack like this cannot be used.`;
     }
     const sorted = [...files].sort((a, b) => a.index - b.index);
     // Mark non-audio files for an album, non-video for a series or movie,
@@ -756,10 +757,28 @@ const searchNames = (
   );
 };
 
+const NO_SPECIALS =
+  /\b(?:skip|skipping|ignore|forget|leave|without|except|excluding|not|no|never|besides|other than|apart from|do\s?n['’]?t|stop)\b[^.!?\n]{0,40}\bspecials?\b|\bspecials?\b[^.!?\n]{0,20}\b(?:can wait|do\s?n['’]?t matter|are\s?n['’]?t (?:needed|wanted|important)|not (?:needed|wanted|important)|later)\b|\b(?:only|just) (?:the )?(?:regular|normal|main) (?:episodes?|seasons?|ones)\b/i;
+
+/** Whether the admin said to leave the specials out, by what they said last. */
+export const leavesSpecials = (said: string[]): boolean => {
+  const about = said
+    // "Don't forget the specials" wants them.
+    .map((text) =>
+      text.replace(
+        /\b(?:do\s?n['’]?t|do not|never) (?:forget|skip|ignore|leave out)\b/gi,
+        ''
+      )
+    )
+    .filter((text) => /\bspecials?\b/i.test(text) || NO_SPECIALS.test(text));
+  return about.length > 0 && NO_SPECIALS.test(about[about.length - 1]);
+};
+
 /**
  * Missing episodes of the run's title that it never looked for: no search
  * named them (by number, title or season), nothing was started for them,
- * and nothing is downloading them. Empty for a movie.
+ * and nothing is downloading them. Not specials the admin said to leave
+ * out. Empty for a movie.
  */
 export const notLookedFor = async (
   run: AgentRun,
@@ -798,9 +817,11 @@ export const notLookedFor = async (
     episodesSearched.has(`${ep.seasonNumber}:${ep.episodeNumber}`) ||
     words.some((w) => searchNames(w, ep, anime));
   const now = Date.now();
+  const noSpecials = leavesSpecials([run.ask ?? '', ...adminReplies(run)]);
   return episodes
     .filter(
       (ep) =>
+        !(noSpecials && ep.seasonNumber === 0) &&
         !ep.hasFile &&
         ep.monitored &&
         (!ep.airDateUtc || new Date(ep.airDateUtc).getTime() <= now) &&

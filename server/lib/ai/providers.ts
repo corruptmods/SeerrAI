@@ -50,6 +50,10 @@ const THINKING_ROOM: Record<AiEffort, number> = {
   high: 16384,
 };
 
+/** The room chosen in Settings, else what the effort calls for. */
+const roomOf = (ai: AiSettings, effort: AiEffort): number =>
+  ai.thinkingRoom ?? THINKING_ROOM[effort];
+
 /** Image types both APIs accept. */
 export const IMAGE_TYPES = [
   'image/jpeg',
@@ -106,6 +110,25 @@ export class AiProviderError extends Error {
     super(message);
   }
 }
+
+/** The answer's whole length went on thinking: nothing was said. */
+class RanOutError extends AiProviderError {
+  constructor(
+    provider: string,
+    /** Billed all the same. */
+    public readonly usage: { inputTokens: number; outputTokens: number }
+  ) {
+    super(
+      `${provider} used up its answer length thinking before it replied. Try again, or have an admin give it more Thinking Room in Settings → AI or choose a model that thinks less.`
+    );
+  }
+}
+
+/** The tokens a failed request still cost, if any. */
+export const spentOn = (
+  e: unknown
+): { inputTokens: number; outputTokens: number } | undefined =>
+  e instanceof RanOutError ? e.usage : undefined;
 
 const openAiBase = (ai: AiSettings) =>
   (ai.baseUrl.trim() || OPENAI_URL).replace(/\/+$/, '');
@@ -164,6 +187,63 @@ const memoKey = (...parts: string[]) => parts.join('|');
 export const resetProviderMemoryForTests = () => {
   openAiEffort.clear();
   claudeEffort.clear();
+  roomNeeded.clear();
+};
+
+/**
+ * More room, after an answer's whole length went on thinking. Not given from
+ * the start: providers count what is asked for toward their rate limits.
+ */
+const MORE_ROOM = [8192, 32768];
+/** What a model needed before, so it isn't found out (and billed) each time. */
+const roomNeeded = new Map<string, number>();
+
+/**
+ * Sends a request again with more room when thinking used it all up, unless
+ * the room was chosen, and adds what that cost to the answer's tokens.
+ */
+const withRoom = async <
+  Request extends { model: string; maxTokens: number; effort?: AiEffort },
+  Answer extends { inputTokens: number; outputTokens: number },
+>(
+  ai: AiSettings,
+  req: Request,
+  send: (req: Request) => Promise<Answer>
+): Promise<Answer> => {
+  // A chosen room is a limit on what thinking may cost.
+  if (ai.thinkingRoom) return send(req);
+  const key = memoKey(
+    ai.provider,
+    ai.baseUrl,
+    req.model,
+    req.effort ?? 'lowest'
+  );
+  const known = roomNeeded.get(key) ?? 0;
+  const spent = { inputTokens: 0, outputTokens: 0 };
+  let ranOut: RanOutError | undefined;
+  for (const room of [known, ...MORE_ROOM.filter((more) => more > known)]) {
+    try {
+      const answer = await send({ ...req, maxTokens: req.maxTokens + room });
+      if (ranOut) roomNeeded.set(key, room);
+      return {
+        ...answer,
+        inputTokens: answer.inputTokens + spent.inputTokens,
+        outputTokens: answer.outputTokens + spent.outputTokens,
+      };
+    } catch (e) {
+      if (!(e instanceof RanOutError)) {
+        // More than the model may be asked for: what came before says why.
+        const credit = e instanceof AiProviderError && e.outOfCredit;
+        if (ranOut && !isOutage(e) && !credit) break;
+        throw e;
+      }
+      spent.inputTokens += e.usage.inputTokens;
+      spent.outputTokens += e.usage.outputTokens;
+      ranOut = e;
+    }
+  }
+  if (ranOut) Object.assign(ranOut.usage, spent);
+  throw ranOut;
 };
 
 /** The provider's own words about a failed request, if it gave any. */
@@ -321,9 +401,6 @@ const openAiHeaders = (ai: AiSettings) => ({
   ...(ai.apiKey ? { authorization: `Bearer ${ai.apiKey}` } : {}),
 });
 
-const RAN_OUT =
-  'used up its answer length thinking before it replied. Try again, or choose a model that thinks less.';
-
 /** Claude's safety checks stopped the answer: never shown as an empty one. */
 const DECLINED = 'Claude declined to answer this. Try asking another way.';
 
@@ -395,8 +472,8 @@ const openAiPlan = (
  * Claude's room for thinking: by effort when one is sent; the least when
  * the model takes no effort.
  */
-const claudeRoom = (effort: AiEffort, level: string | null) =>
-  THINKING_ROOM[level ? effort : 'lowest'];
+const claudeRoom = (ai: AiSettings, effort: AiEffort, level: string | null) =>
+  roomOf(ai, level ? effort : 'lowest');
 
 const completeAnthropic = async (
   ai: AiSettings,
@@ -412,7 +489,7 @@ const completeAnthropic = async (
       `${ANTHROPIC_URL}/messages`,
       {
         model: req.model,
-        max_tokens: req.maxTokens + claudeRoom(effort, level),
+        max_tokens: req.maxTokens + claudeRoom(ai, effort, level),
         system: req.system,
         messages: [
           {
@@ -454,7 +531,10 @@ const completeAnthropic = async (
     throw new AiProviderError(DECLINED);
   }
   if (!text && data.stop_reason === 'max_tokens') {
-    throw new AiProviderError(`Claude ${RAN_OUT}`);
+    throw new RanOutError('Claude', {
+      inputTokens: data.usage?.input_tokens ?? 0,
+      outputTokens: data.usage?.output_tokens ?? 0,
+    });
   }
   return {
     text,
@@ -551,13 +631,14 @@ const responsesUsage = (data: ResponsesReply) => ({
 
 /** A Responses request's cap, with room to think, and its effort. */
 const responsesLimits = (
+  ai: AiSettings,
   model: string,
   maxTokens: number,
   effortSetting: AiEffort,
   effort: string | null
 ) => ({
   max_output_tokens: isReasoningModel(model)
-    ? maxTokens + THINKING_ROOM[effortSetting]
+    ? maxTokens + roomOf(ai, effortSetting)
     : maxTokens,
   ...(effort ? { reasoning: { effort } } : {}),
 });
@@ -587,7 +668,7 @@ const completeResponses = async (
         model: req.model,
         instructions: req.system,
         input: [{ role: 'user', content }],
-        ...responsesLimits(req.model, req.maxTokens, effortSetting, effort),
+        ...responsesLimits(ai, req.model, req.maxTokens, effortSetting, effort),
         ...(json ? { text: { format: { type: 'json_object' } } } : {}),
         store: false,
       },
@@ -607,7 +688,7 @@ const completeResponses = async (
 
   const text = responsesText(data);
   if (!text && responsesCutOff(data)) {
-    throw new AiProviderError(`OpenAI ${RAN_OUT}`);
+    throw new RanOutError('OpenAI', responsesUsage(data));
   }
   return { text, ...responsesUsage(data) };
 };
@@ -635,7 +716,7 @@ const completeOpenAi = async (
   }
   const name = 'The AI server';
   const effortSetting = req.effort ?? 'lowest';
-  const room = THINKING_ROOM[effortSetting];
+  const room = roomOf(ai, effortSetting);
 
   // An image goes as a data URL beside the text, which OpenAI's imitators
   // (Ollama, LM Studio, vLLM) all accept.
@@ -683,7 +764,10 @@ const completeOpenAi = async (
   const choice = data.choices?.[0];
   const text = (choice?.message?.content ?? '').trim();
   if (!text && choice?.finish_reason === 'length') {
-    throw new AiProviderError(`${name} ${RAN_OUT}`);
+    throw new RanOutError(name, {
+      inputTokens: data.usage?.prompt_tokens ?? 0,
+      outputTokens: data.usage?.completion_tokens ?? 0,
+    });
   }
   return {
     text,
@@ -696,9 +780,11 @@ export const complete = (
   ai: AiSettings,
   req: CompletionRequest
 ): Promise<Completion> =>
-  ai.provider === 'anthropic'
-    ? completeAnthropic(ai, req)
-    : completeOpenAi(ai, req);
+  withRoom(ai, req, (sized) =>
+    ai.provider === 'anthropic'
+      ? completeAnthropic(ai, sized)
+      : completeOpenAi(ai, sized)
+  );
 
 /**
  * Filters out OpenAI models this cannot use: speech, images, embeddings,
@@ -841,7 +927,7 @@ const converseAnthropic = async (
       `${ANTHROPIC_URL}/messages`,
       {
         model: req.model,
-        max_tokens: req.maxTokens + claudeRoom(effort, level),
+        max_tokens: req.maxTokens + claudeRoom(ai, effort, level),
         system: req.system,
         messages: anthropicMessages(req.messages),
         tools: req.tools.map((tool) => ({
@@ -878,7 +964,10 @@ const converseAnthropic = async (
     throw new AiProviderError(DECLINED);
   }
   if (!text && !calls.length && data.stop_reason === 'max_tokens') {
-    throw new AiProviderError(`Claude ${RAN_OUT}`);
+    throw new RanOutError('Claude', {
+      inputTokens: data.usage?.input_tokens ?? 0,
+      outputTokens: data.usage?.output_tokens ?? 0,
+    });
   }
   return {
     text,
@@ -1032,7 +1121,7 @@ const converseResponses = async (
         instructions: req.system,
         input,
         ...(tools.length ? { tools } : {}),
-        ...responsesLimits(req.model, req.maxTokens, effortSetting, effort),
+        ...responsesLimits(ai, req.model, req.maxTokens, effortSetting, effort),
         store: false,
         // Its thinking, sealed, to send back with the next turn: with
         // nothing stored, that is how it keeps thinking across tool calls.
@@ -1060,7 +1149,7 @@ const converseResponses = async (
     (item) => item.type === 'function_call' && item.call_id && item.name
   );
   if (!text && !calls.length && responsesCutOff(data)) {
-    throw new AiProviderError(`OpenAI ${RAN_OUT}`);
+    throw new RanOutError('OpenAI', responsesUsage(data));
   }
   return {
     text,
@@ -1092,7 +1181,7 @@ const converseOpenAi = async (
   }));
   const messages = openAiMessages(req.system, req.messages);
   const effortSetting = req.effort ?? 'lowest';
-  const room = THINKING_ROOM[effortSetting];
+  const room = roomOf(ai, effortSetting);
 
   const send = async (effort: string | null) =>
     (
@@ -1138,7 +1227,10 @@ const converseOpenAi = async (
   const text = (message.content ?? '').trim();
   const toolCalls = message.tool_calls ?? [];
   if (!text && !toolCalls.length && choice?.finish_reason === 'length') {
-    throw new AiProviderError(`${name} ${RAN_OUT}`);
+    throw new RanOutError(name, {
+      inputTokens: data.usage?.prompt_tokens ?? 0,
+      outputTokens: data.usage?.completion_tokens ?? 0,
+    });
   }
   return {
     text,
@@ -1170,6 +1262,8 @@ export const converse = (
   ai: AiSettings,
   req: ConverseRequest
 ): Promise<ConverseTurn> =>
-  ai.provider === 'anthropic'
-    ? converseAnthropic(ai, req)
-    : converseOpenAi(ai, req);
+  withRoom(ai, req, (sized) =>
+    ai.provider === 'anthropic'
+      ? converseAnthropic(ai, sized)
+      : converseOpenAi(ai, sized)
+  );

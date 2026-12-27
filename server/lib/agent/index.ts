@@ -54,7 +54,12 @@ import type {
   ConverseTurn,
   ToolResult,
 } from '@server/lib/ai/providers';
-import { converse, isOutage, listModels } from '@server/lib/ai/providers';
+import {
+  converse,
+  isOutage,
+  listModels,
+  spentOn,
+} from '@server/lib/ai/providers';
 import { seasonNames } from '@server/lib/autofix/scope';
 import type { AgentHandBack } from '@server/lib/backfill/engine';
 import backfill, {
@@ -2036,7 +2041,11 @@ class Agent {
               role: 'user',
               text: `Not yet: ${left.length} missing episode${left.length === 1 ? ' was' : 's were'} never searched for: ${listed}${
                 left.length > 40 ? ` and ${left.length - 40} more` : ''
-              }. Search for each, one episode a search, by its number and by its title (releases may number them differently; a special by the show's name and its title), and open any season pack with release_files. Then say where things stand.`,
+              }. Search for each, one episode a search, by its number and by its title (releases may number them differently${
+                left.some((ep) => ep.seasonNumber === 0)
+                  ? "; a special by the show's name and its title"
+                  : ''
+              }), and open any season pack with release_files. Leave out any the admin told you to skip. Then say where things stand.`,
             });
             continue;
           }
@@ -2228,6 +2237,12 @@ class Agent {
         run.status = 'done';
       }
     } catch (e) {
+      const spent = spentOn(e);
+      if (spent) {
+        run.inputTokens += spent.inputTokens;
+        run.outputTokens += spent.outputTokens;
+        await countAnswer(modelFor('aiAgent'), { text: '', ...spent });
+      }
       noteFailure(e);
       run.status = 'failed';
       run.error = (e instanceof Error ? e.message : String(e)).slice(0, 500);

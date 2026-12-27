@@ -27,9 +27,14 @@ import {
   CheckCircleIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
-import type { AiEffort, AiFeature } from '@server/constants/features';
+import type {
+  AiEffort,
+  AiFeature,
+  ThinkingRoom,
+} from '@server/constants/features';
 import {
   AI_FEATURES,
+  THINKING_ROOMS,
   effortsFor,
   shownEffort,
 } from '@server/constants/features';
@@ -88,6 +93,11 @@ const messages = defineMessages('components.Settings.SettingsAi', {
   effortLow: 'Low',
   effortMedium: 'Medium',
   effortHigh: 'High',
+  thinkingRoom: 'Thinking Room',
+  thinkingRoomTip:
+    'How much the model may think before each answer. Automatic starts small and gives more when it runs out; a set amount is never passed, which limits the cost.',
+  thinkingRoomAuto: 'Automatic',
+  thinkingRoomTokens: 'Up to {tokens} tokens',
   sameAsDefault: 'Same as default',
   featureEffort: 'Effort for {feature}',
   dailyLimit: 'Daily Limit per Person',
@@ -122,6 +132,7 @@ interface AiSettingsForm {
   featureModels: Partial<Record<AiFeature, string>>;
   effort?: AiEffort;
   featureEfforts?: Partial<Record<AiFeature, AiEffort>>;
+  thinkingRoom?: ThinkingRoom | null;
   dailyLimit: number;
 }
 
@@ -270,6 +281,7 @@ const SettingsAi = () => {
     featureModels: form.featureModels,
     effort: form.effort ?? 'lowest',
     featureEfforts: form.featureEfforts ?? {},
+    thinkingRoom: form.thinkingRoom ?? null,
     dailyLimit: form.dailyLimit,
   });
 
@@ -601,6 +613,46 @@ const SettingsAi = () => {
                     {defaultEfforts.map((effort) => (
                       <option key={effort} value={effort}>
                         {intl.formatMessage(messages[EFFORT_NAMES[effort]])}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+          {defaultEfforts.length > 0 && (
+            <div className="form-row">
+              <label htmlFor="aiThinkingRoom" className="text-label">
+                {intl.formatMessage(messages.thinkingRoom)}
+                <span className="label-tip">
+                  {intl.formatMessage(messages.thinkingRoomTip)}
+                </span>
+              </label>
+              <div className="form-input-area">
+                <div className="form-input-field">
+                  <select
+                    id="aiThinkingRoom"
+                    value={form.thinkingRoom ?? ''}
+                    onChange={(e) =>
+                      set(
+                        'thinkingRoom',
+                        e.target.value
+                          ? (Number(e.target.value) as ThinkingRoom)
+                          : null
+                      )
+                    }
+                  >
+                    <option value="">
+                      {intl.formatMessage(messages.thinkingRoomAuto)}
+                    </option>
+                    {THINKING_ROOMS.map((room) => (
+                      <option key={room} value={room}>
+                        {intl.formatMessage(messages.thinkingRoomTokens, {
+                          // 2048 is 2,000 to anyone choosing.
+                          tokens: intl.formatNumber(
+                            Math.round(room / 1024) * 1000
+                          ),
+                        })}
                       </option>
                     ))}
                   </select>

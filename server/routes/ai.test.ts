@@ -382,6 +382,24 @@ describe('AI settings', () => {
     assert.deepEqual(getSettings().ai.featureEfforts, { aiAgent: 'high' });
   });
 
+  it('saves a thinking room, automatic until chosen, kept when a form leaves it out', async () => {
+    actingAs = admin;
+    const post = (over: Record<string, unknown>) =>
+      call<{ thinkingRoom: number | null }>('POST', '/api/v1/settings/ai', {
+        ...form,
+        ...over,
+      });
+    assert.equal((await post({})).body.thinkingRoom, null);
+    assert.equal(
+      (await post({ thinkingRoom: 32768 })).body.thinkingRoom,
+      32768
+    );
+    assert.equal((await post({})).body.thinkingRoom, 32768);
+    assert.equal((await post({ thinkingRoom: 12 })).status, 400);
+    assert.equal(getSettings().ai.thinkingRoom, 32768);
+    assert.equal((await post({ thinkingRoom: null })).body.thinkingRoom, null);
+  });
+
   it('refuses an effort it does not know', async () => {
     actingAs = admin;
     for (const bad of [

@@ -621,7 +621,9 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  // A search started in the background would go on without its stubs.
+  await backfill.idle();
   mock.restoreAll();
 });
 

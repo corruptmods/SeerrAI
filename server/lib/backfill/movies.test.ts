@@ -502,8 +502,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   mock.timers.reset();
+  // A search started in the background would go on without its stubs.
+  await backfill.idle();
   mock.restoreAll();
 });
 

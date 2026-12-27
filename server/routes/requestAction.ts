@@ -16,7 +16,7 @@ import { getSettings } from '@server/lib/settings';
 import { addressGroupOf } from '@server/lib/signInLimiter';
 import logger from '@server/logger';
 import type { RequestHandler } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 
 /** The path CSRF protection leaves to the token (middleware/csrf). */
 export const REQUEST_ACTION_PATH = '/api/v1/request/action';

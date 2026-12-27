@@ -5,6 +5,7 @@ import SensitiveInput from '@app/components/Common/SensitiveInput';
 import {
   SettingsGroup,
   SettingsMore,
+  SettingsRow,
 } from '@app/components/Common/SettingsCards';
 import { aiErrorMessage } from '@app/hooks/useAi';
 import useToasts from '@app/hooks/useToasts';
@@ -26,6 +27,7 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   credit: 'Credit',
   description:
     'Providers don’t share your balance, so this is the balance you entered minus what has been spent since.',
+  unreadable: 'The spending could not be read.',
   outOfCredit:
     'The account ran out of credit on {date}. AI features fail until it’s topped up.',
   addCredit: 'Add credit',
@@ -103,9 +105,12 @@ const decimal = (value: string) =>
 const CreditPanel = () => {
   const intl = useIntl();
   const { addToast } = useToasts();
-  const { data: report, mutate } = useSWR<CreditReport>(
-    '/api/v1/settings/ai/credit'
-  );
+  const {
+    data: report,
+    error,
+    isValidating,
+    mutate,
+  } = useSWR<CreditReport>('/api/v1/settings/ai/credit');
   const [balance, setBalance] = useState<string>();
   const [adminKey, setAdminKey] = useState('');
   const [replacing, setReplacing] = useState(false);
@@ -119,6 +124,26 @@ const CreditPanel = () => {
       setPrices(toFields(report.prices));
     }
   }, [report, prices]);
+
+  if (error && !report) {
+    return (
+      <div className="mt-7">
+        <SettingsGroup title={intl.formatMessage(messages.credit)}>
+          <SettingsRow title={intl.formatMessage(messages.unreadable)}>
+            <Button
+              buttonSize="sm"
+              disabled={isValidating}
+              onClick={() => mutate()}
+            >
+              {intl.formatMessage(
+                isValidating ? globalMessages.retrying : globalMessages.retry
+              )}
+            </Button>
+          </SettingsRow>
+        </SettingsGroup>
+      </div>
+    );
+  }
 
   if (!report?.billedBy || !prices) {
     return null;

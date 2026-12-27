@@ -2944,6 +2944,7 @@
   "components.Settings.SettingsAi.CreditPanel.spentThisMonth": "Spent this month",
   "components.Settings.SettingsAi.CreditPanel.undo": "Undo",
   "components.Settings.SettingsAi.CreditPanel.unpriced": "Not counted, because there is no price for: {models}.",
+  "components.Settings.SettingsAi.CreditPanel.unreadable": "The spending could not be read.",
   "components.Settings.SettingsAi.CreditPanel.usage": "{requests, plural, one {# request} other {# requests}} this month · {input} in, {output} out",
   "components.Settings.SettingsAi.ModelPicker.another": "Another model",
   "components.Settings.SettingsAi.ModelPicker.loading": "Loading models",

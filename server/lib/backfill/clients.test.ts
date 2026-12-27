@@ -678,7 +678,10 @@ beforeEach(() => {
   }));
 });
 
-afterEach(() => mock.restoreAll());
+afterEach(async () => {
+  await backfill.idle();
+  mock.restoreAll();
+});
 
 const seed = async (
   protocol: 'torrent' | 'usenet',

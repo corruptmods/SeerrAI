@@ -2203,13 +2203,24 @@ class Backfill {
   /** Starts a search without waiting; the page polls its status. */
   public startSearch(id: number, user?: User, options?: SearchOptions): void {
     if (this.searching.has(id)) return;
-    this.search(id, user, options).catch((e) =>
-      logger.error('Backfill search failed', {
-        label: LABEL,
-        seriesId: id,
-        errorMessage: message(e),
+    const search: Promise<void> = this.search(id, user, options)
+      .catch((e) => {
+        logger.error('Backfill search failed', {
+          label: LABEL,
+          seriesId: id,
+          errorMessage: message(e),
+        });
       })
-    );
+      .finally(() => this.background.delete(search));
+    this.background.add(search);
+  }
+
+  /** Searches started and not waited for. */
+  private background = new Set<Promise<void>>();
+
+  /** Resolves once no search runs in the background, for tests. */
+  public async idle(): Promise<void> {
+    while (this.background.size) await Promise.all(this.background);
   }
 
   /**

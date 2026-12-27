@@ -10,6 +10,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Changed
 
+- **A thinking model that runs out of room** is asked again with more, up to twice, and gets that room from then on, instead of stopping with "used up its answer length thinking". The admin agent did so on long jobs. What the thinking cost is now counted under Usage too.
 - **Told to skip the specials,** the admin agent no longer goes back to look for them at the end.
 - **Notify Me** and the request buttons beside Play on a series or movie page show one label on a wide screen. The short and the long one showed together, both cut off.
 

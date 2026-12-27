@@ -7,7 +7,7 @@ import { forgetRecentActivity } from '@server/lib/ai/context';
 import { noteAnswer, noteFailure } from '@server/lib/ai/credit';
 import { today } from '@server/lib/ai/day';
 import type { CompletionImage } from '@server/lib/ai/providers';
-import { AiProviderError, complete } from '@server/lib/ai/providers';
+import { AiProviderError, complete, spentOn } from '@server/lib/ai/providers';
 import { featureEnabled } from '@server/lib/features';
 import { Permission } from '@server/lib/permissions';
 import { aiReady, getSettings } from '@server/lib/settings';
@@ -233,6 +233,8 @@ const ask = async (
     if (!(e instanceof AiProviderError && e.code === 'timeout')) {
       await refund();
     }
+    const spent = spentOn(e);
+    if (spent) noteAnswer(model, { text: '', ...spent });
     noteFailure(e);
     throw e;
   }

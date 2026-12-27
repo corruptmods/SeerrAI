@@ -54,7 +54,12 @@ import type {
   ConverseTurn,
   ToolResult,
 } from '@server/lib/ai/providers';
-import { converse, isOutage, listModels } from '@server/lib/ai/providers';
+import {
+  converse,
+  isOutage,
+  listModels,
+  spentOn,
+} from '@server/lib/ai/providers';
 import { seasonNames } from '@server/lib/autofix/scope';
 import type { AgentHandBack } from '@server/lib/backfill/engine';
 import backfill, {
@@ -2232,6 +2237,12 @@ class Agent {
         run.status = 'done';
       }
     } catch (e) {
+      const spent = spentOn(e);
+      if (spent) {
+        run.inputTokens += spent.inputTokens;
+        run.outputTokens += spent.outputTokens;
+        await countAnswer(modelFor('aiAgent'), { text: '', ...spent });
+      }
       noteFailure(e);
       run.status = 'failed';
       run.error = (e instanceof Error ? e.message : String(e)).slice(0, 500);

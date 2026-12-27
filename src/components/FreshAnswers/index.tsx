@@ -15,8 +15,11 @@ const FreshAnswers = () => {
       cache: cache as Map<string, { data?: unknown }>,
       put: (key, data) => mutate(key, data, { revalidate: false }),
     });
-    // The next page is loaded and about to show.
-    const beforeShown = () => pageAnswers.dropOld();
+    // The next page is loaded and about to show. Shallow, it is this one
+    // still, which would lose what it shows.
+    const beforeShown = (_url: string, { shallow }: { shallow: boolean }) => {
+      if (!shallow) pageAnswers.dropOld();
+    };
     events.on('beforeHistoryChange', beforeShown);
     return () => events.off('beforeHistoryChange', beforeShown);
   }, [events, cache, mutate]);

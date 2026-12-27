@@ -25,7 +25,11 @@ import {
 import {
   EVERY_SEASON,
   canAnswer,
+  complaintIn,
+  leavesOut,
   namesOnlySome,
+  namesSpecials,
+  plainRequest,
   requestIn,
   saysAll,
   saysYes,
@@ -161,6 +165,9 @@ export interface FixResult {
   /** Not applicable (title not on the server); stay silent. */
   skipped?: boolean;
 }
+
+/** `searched`: nothing came of it, but the indexers were asked. */
+type Outcome = Omit<FixResult, 'kind'> & { searched?: boolean };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -776,8 +783,6 @@ const planMoves = (
   return { ready, left };
 };
 
-type Outcome = Omit<FixResult, 'kind'>;
-
 interface IssueFixOptions {
   /**
    * Who acts: the person who filed it in Seerr, never someone it was filed
@@ -815,8 +820,13 @@ const WAITS = (req: FixRequest) =>
 
 /** What this writes on an issue starts with this. */
 const AUTO = 'Automatic fix: ';
+const AGENT = 'Admin agent: ';
 /** A question of its own that a reply can answer. */
-const QUESTION = /\b(?:which|say which) (?:season|episode)\b/i;
+const QUESTION = /\b(?:which|say which) (?:seasons?|episodes?)\b/i;
+
+/** Asked when the words don't say plainly what to replace. */
+const ASK_WHICH =
+  'which seasons or episodes should be replaced? Reply with just that, for example “replace season 2”, “replace seasons 1 and 3”, “S02E05” or “replace them all”.';
 
 type ReplyReading = Pick<
   FixRequest,
@@ -831,24 +841,46 @@ type ReplyReading = Pick<
 > & {
   /** Their words name the season or seasons. */
   namesSeason?: boolean;
+  /** Their words are "every season". */
+  everySeason?: boolean;
+};
+
+/** The seasons a report is about, when its words name them. */
+const seasonsReported = (words: string): number[] => {
+  const several = seasonsIn(words);
+  const one = seasonEpisodeIn(words).season;
+  const named = several.length ? several : one !== undefined ? [one] : [];
+  return namesSpecials(words)
+    ? [...new Set([0, ...named])].sort((a, b) => a - b)
+    : named;
 };
 
 /**
  * What a reply on an issue asks for: a request ("replace them all", "please
  * redownload season 2"), or the answer to a question this asked ("S02E05",
  * "all of them"). What it leaves out comes from the issue. Undefined for
- * anything else.
+ * anything else, 'unclear' for a request that doesn't say plainly what to
+ * replace.
+ *
+ * Files are only replaced for a plain request, and on someone else's issue
+ * only for one that says "replace": "please try again" is then said to them.
  */
 const readReply = (
   text: string,
   issue: Issue,
-  before: IssueComment[]
-): ReplyReading | undefined => {
+  {
+    report,
+    question,
+    own,
+  }: {
+    report: string;
+    /** The last thing written automatically, if it was a question. */
+    question?: string;
+    /** The one replying reported it. */
+    own: boolean;
+  }
+): ReplyReading | 'unclear' | undefined => {
   const tv = issue.media.mediaType === MediaType.TV;
-  const report = before[0]?.message ?? '';
-  const last = before.filter((c) => c.message.startsWith(AUTO)).pop();
-  const question =
-    last && QUESTION.test(last.message) ? last.message : undefined;
   const said = tv ? seasonEpisodeIn(text) : {};
   const several = tv ? seasonsIn(text) : [];
   // "5", to "Which episode?" or "Which season?".
@@ -859,25 +891,40 @@ const readReply = (
     if (/which season/i.test(question ?? '')) said.season = Number(bare);
     else said.episode = Number(bare);
   }
+  const specials = tv && said.episode === undefined && namesSpecials(text);
+  if (specials) said.season ??= 0;
   const every = saysAll(text) && said.episode === undefined;
   const request = requestIn(text);
+  const plain = plainRequest(text);
   const answers =
     !!question &&
-    canAnswer(text, every || several.length > 0) &&
+    !leavesOut(text) &&
+    canAnswer(text, said.episode === undefined) &&
     (every ||
       several.length > 0 ||
       said.season !== undefined ||
       said.episode !== undefined);
-  if (!request && !answers) return undefined;
+  if (!request && !plain && !answers) return undefined;
 
   const first = classify(report, issue.issueType);
-  const read = request?.replace
+  const replace = !!(plain ?? request)?.replace;
+  const read = replace
     ? classify(text, issue.issueType)
     : (classify(text) ?? first);
   const kind =
-    read?.kind ??
-    (request?.replace || answers ? ('broken' as const) : undefined);
+    read?.kind ?? (replace || answers ? ('broken' as const) : undefined);
   if (!kind) return undefined;
+  if (REPLACES_FILES.includes(kind) && !answers) {
+    const names =
+      every ||
+      several.length > 0 ||
+      said.season !== undefined ||
+      !!said.episode;
+    if (!plain || leavesOut(text)) {
+      return tv && request?.replace && names ? 'unclear' : undefined;
+    }
+    if (!plain.replace && !own) return undefined;
+  }
 
   const namesSeason = several.length > 0 || said.season !== undefined;
   // The season their report named, when this asked which one it was.
@@ -903,17 +950,23 @@ const readReply = (
   }
   if (episodeNumber !== undefined) return { kind: 'broken', ...where };
   if (namesOnlySome(text) && !every) return { kind: 'broken', ...where };
-  // "All" on an issue about one season is that season, unless every season
-  // is what they say.
-  const wholeSeries =
-    seasonNumber === undefined ||
-    (said.season === undefined && EVERY_SEASON.test(text));
+  if (several.length) {
+    return { kind: 'replaceSeason', ...where, seasons: several };
+  }
+  // Every season only when they say so, or when nothing says which: "all" on
+  // an issue about some seasons is those.
+  const everySeason = said.season === undefined && EVERY_SEASON.test(text);
+  if (seasonNumber !== undefined && !everySeason) {
+    return { kind: 'replaceSeason', ...where };
+  }
+  const complaint = complaintIn(report).words;
+  const reported = seasonsReported(complaint);
+  if (!everySeason && leavesOut(report)) return 'unclear';
   return {
     kind: 'replaceSeason',
     ...where,
-    ...(several.length
-      ? { seasons: several }
-      : wholeSeries && { seasons: 'all' as const }),
+    everySeason,
+    seasons: everySeason || !reported.length ? 'all' : reported,
   };
 };
 
@@ -1087,7 +1140,9 @@ class AutoFix {
             : 'That could not be fixed right now. An admin can see why in the logs.',
       };
     });
-    if (!result.ok) refund();
+    // Asked again and again with nothing found, a search still counts.
+    const { searched, ...answer } = result;
+    if (!result.ok && !searched) refund();
     logger.info('Automatic fix', {
       label: LABEL,
       kind: req.kind,
@@ -1095,7 +1150,7 @@ class AutoFix {
       ok: result.ok,
       userId: req.user.id,
     });
-    return { kind: req.kind, ...result };
+    return { kind: req.kind, ...answer };
   }
 
   private dispatch(req: FixRequest): Promise<Outcome> {
@@ -1974,7 +2029,7 @@ class AutoFix {
     try {
       const outcome = await this.seasonWork(req, sonarr, season);
       if (!outcome.ok) {
-        release();
+        if (!outcome.searched) release();
         refund();
       }
       return outcome;
@@ -2016,12 +2071,8 @@ class AutoFix {
       const { outcome, without } = await this.seasonsWork(req, sonarr, [
         ...claims.keys(),
       ]);
-      if (outcome.ok) {
-        giveBack(without);
-      } else {
-        giveBack();
-        refund();
-      }
+      giveBack(without);
+      if (!outcome.ok) refund();
       return outcome;
     } catch (e) {
       giveBack();
@@ -2033,7 +2084,7 @@ class AutoFix {
   /**
    * Works through seasons one at a time, so Sonarr and the indexers are not
    * asked for all of them at once. One that fails doesn't stop the others.
-   * `without` lists those nothing was done for.
+   * `without` lists those that can be asked for again the same day.
    */
   private async seasonsWork(
     req: FixRequest,
@@ -2085,7 +2136,7 @@ class AutoFix {
         });
       }
     }
-    const without = [...nothing, ...notGrabbed, ...failed];
+    const without = [...notGrabbed, ...failed];
     const looking = [...nothing, ...notGrabbed];
     const handedOn =
       looking.length > 0 &&
@@ -2130,7 +2181,7 @@ class AutoFix {
             ok: false,
             message: `Replacing whole seasons needs an admin’s approval, and the admin agent that asks for it is not set up. An admin can ask for ${seasonNames(seasons)} to be replaced themselves.`,
           },
-          without,
+          without: seasons,
         };
       }
       return {
@@ -2149,6 +2200,7 @@ class AutoFix {
         outcome: {
           ok: false,
           message: rest.join(' ') || 'There was nothing to replace.',
+          searched: nothing.length > 0,
         },
         without,
       };
@@ -2238,6 +2290,7 @@ class AutoFix {
               : ' The admin agent looks further.'
             : ''
         }`,
+        searched: true,
       };
     }
     const title = {
@@ -2659,20 +2712,23 @@ class AutoFix {
       // and set it on the issue. An episode with no season is asked about.
       let seasonNumber = issue.problemSeason || undefined;
       let episodeNumber = issue.problemEpisode || undefined;
-      const several = tv && !options.asked ? seasonsIn(text) : [];
+      // Only what they complain of, not a season they call fine.
+      const { words, mixed } = complaintIn(text);
+      const named = tv && !options.asked ? seasonsReported(words) : [];
+      const several = named.length > 1 || named[0] === 0 ? named : [];
       if (tv && !asked.seasons && !several.length && !episodeNumber) {
-        const said = seasonEpisodeIn(text);
-        const named =
+        const said = seasonEpisodeIn(words);
+        const episode =
           asked.kind !== 'replaceSeason' && !options.asked && !asked.all
             ? said.episode || undefined
             : undefined;
         if (seasonNumber === undefined) {
           seasonNumber = said.season || undefined;
-          episodeNumber = seasonNumber ? said.episode || undefined : named;
+          episodeNumber = seasonNumber ? said.episode || undefined : episode;
         } else if (said.season === undefined || said.season === seasonNumber) {
-          episodeNumber = named;
+          episodeNumber = episode;
         }
-        if (seasonNumber && (seasonNumber !== issue.problemSeason || named)) {
+        if (seasonNumber && (seasonNumber !== issue.problemSeason || episode)) {
           await getRepository(Issue).update(issue.id, {
             problemSeason: seasonNumber,
             problemEpisode: episodeNumber ?? 0,
@@ -2697,9 +2753,29 @@ class AutoFix {
         episodeNumber === undefined &&
         (asksForEveryEpisode(text) ||
           several.length > 0 ||
-          (issue.issueType !== IssueType.OTHER && !namesOnlySome(text)))
+          (issue.issueType !== IssueType.OTHER && !namesOnlySome(words)))
       ) {
         asked = { ...asked, kind: 'replaceSeason' };
+      }
+      if (tv && !options.asked && asked.kind === 'replaceSeason') {
+        // "All except season 2", "the first one works, the others don't":
+        // asked about, as which to replace isn't plain.
+        if (
+          leavesOut(text) ||
+          (mixed && !named.length && !issue.problemSeason)
+        ) {
+          await this.writeOn(issue, ASK_WHICH);
+          return undefined;
+        }
+        // Some of it called fine, or other seasons named than it was filed
+        // on: what it covers is a guess, so an admin sees it first.
+        if (
+          mixed ||
+          (issue.problemSeason > 0 &&
+            named.some((season) => season !== issue.problemSeason))
+        ) {
+          asked = { ...asked, unconfirmed: true };
+        }
       }
       if (
         tv &&
@@ -2741,20 +2817,46 @@ class AutoFix {
       const text = comments.find((c) => c.id === commentId)?.message;
       if (!text) return undefined;
       const before = comments.filter((c) => c.id < commentId);
-      const reading = readReply(text, issue, before);
+      // Written by the owner's account: anyone can type the words.
+      const by = (await owner())?.id ?? issue.createdBy?.id;
+      const automatic = (c: IssueComment) =>
+        c.user?.id === by &&
+        (c.message.startsWith(AUTO) || c.message.startsWith(AGENT));
+      const last = before.filter(automatic).pop();
+      const reading = readReply(text, issue, {
+        report: before[0]?.message ?? '',
+        question:
+          last && last.message.startsWith(AUTO) && QUESTION.test(last.message)
+            ? last.message
+            : undefined,
+        own: actor.id === issue.createdBy?.id,
+      });
+      if (reading === 'unclear') {
+        await this.writeOn(issue, ASK_WHICH);
+        return undefined;
+      }
+      // A yes after someone else wrote is as likely to be meant for them.
+      const yes =
+        saysYes(text) &&
+        !!last &&
+        !before.some((c) => c.id > last.id && c.user?.id !== actor.id);
 
       // A replacement waits for approval already: an admin's yes, or their
       // ask for the same, is that approval.
       const replacing =
         reading?.kind === 'replaceSeason' || reading?.kind === 'broken';
       const waiting =
-        isAdmin(actor) && (reading ? replacing : saysYes(text))
+        isAdmin(actor) && (reading ? replacing : yes)
           ? await agent.waitingOn(issue.id)
           : undefined;
       if (waiting) {
         const named = reading?.seasons ?? reading?.seasonNumber;
         const otherwise =
-          reading?.episodeNumber !== undefined ||
+          reading?.kind === 'broken' ||
+          // Every season, where it was reported about fewer.
+          (reading?.everySeason &&
+            (issue.problemSeason > 0 ||
+              seasonsReported(before[0]?.message ?? '').length > 0)) ||
           (reading?.namesSeason && String(named) !== String(waiting.seasons));
         if (!otherwise && !waiting.expired) {
           try {
@@ -2790,8 +2892,8 @@ class AutoFix {
         );
         return undefined;
       }
-      const { namesSeason: _names, ...asked } = reading;
-      void _names;
+      const { namesSeason: _names, everySeason: _every, ...asked } = reading;
+      void [_names, _every];
       return await this.runOn(issue, { ...asked, user: actor });
     } catch (e) {
       logger.error('Could not act on a reply to an issue', {

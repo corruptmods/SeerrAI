@@ -80,7 +80,7 @@ Anyone who can manage requests sees **Cancel download** under each download: in 
 - **Remove**: the same, but no search. You can search again later from the **Manage** panel.
 - **Keep**: leaves it alone.
 
-A download Backfill started ends its job instead, as **End** does on the Backfill page. A download that's importing or imported can't be cancelled.
+A download Backfill started ends its job instead, as **Cancel download** does on the Backfill page. **Remove and find another** then has Backfill look for another release; for anyone but an admin, only as far as Settings → Backfill lets it replace failed downloads. A download that's importing or imported can't be cancelled.
 
 ## Who asked, and why it was declined
 

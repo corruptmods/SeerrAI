@@ -24,6 +24,7 @@ import type {
   TitleRef,
 } from '@server/lib/agent/tools/base';
 import {
+  adminPresent,
   adminReplies,
   mainServers,
   originalOf,
@@ -384,11 +385,21 @@ const nothingMissing = (
 };
 
 /** The open problems people reported with a title, in their words. */
-const reportLines = async (title: TitleRef): Promise<string> => {
+const reportLines = async (title: TitleRef, run: AgentRun): Promise<string> => {
+  // With no admin in the conversation its answer goes to whoever reported
+  // the problem, who may not see what others reported.
+  const only = adminPresent(run)
+    ? {}
+    : {
+        id:
+          (run.memory as { report?: { issueId?: number } } | null)?.report
+            ?.issueId ?? -1,
+      };
   const mediaType = title.kind === 'movie' ? MediaType.MOVIE : MediaType.TV;
   const issues = await getRepository(Issue).find({
     where: [
       {
+        ...only,
         status: IssueStatus.OPEN,
         media: {
           mediaType,
@@ -397,6 +408,7 @@ const reportLines = async (title: TitleRef): Promise<string> => {
         },
       },
       {
+        ...only,
         status: IssueStatus.OPEN,
         media: {
           mediaType,
@@ -597,7 +609,7 @@ export const titleStatus: AgentTool = {
                   : `out ${underWait()}, left to Radarr for now: don't fetch it`
             }; ${movie.monitored ? 'monitored' : 'not monitored'}.`,
         queued ? `Downloading in Radarr: ${queued} item(s).` : '',
-        await reportLines(title),
+        await reportLines(title, state.run),
         await backfillLine(title),
       ]
         .filter(Boolean)
@@ -751,7 +763,7 @@ export const titleStatus: AgentTool = {
               ', '
             )}${doubled.length > 20 ? ` and ${doubled.length - 20} more` : ''}.`
         : '',
-      await reportLines(title),
+      await reportLines(title, state.run),
       nothingMissing(state.run, episodes, missing),
       await backfillLine(title),
     ]

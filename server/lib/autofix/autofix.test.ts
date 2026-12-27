@@ -2704,6 +2704,175 @@ describe('Auto-fix: several seasons at once', () => {
     assert.deepEqual(deleted, [1201]);
   });
 
+  it('leaves an admin’s talk with the reporter alone, whatever waits', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {});
+    const comments = (await said(id)).length;
+    const talk = [
+      'Ok, thanks for reporting',
+      'Please send me a screenshot',
+      'Sure, which episode is it?',
+      'Okay but only season 2',
+      'Should be fixed now, please try again',
+      'Can you try it again on your side and tell me?',
+      'Please try again',
+      'Could you replace the HDMI cable?',
+    ];
+    for (const text of talk) await reply(admin, id, text);
+    assert.deepEqual(done, []);
+    assert.equal((await waitingRuns()).length, 1);
+    assert.equal((await said(id)).length, comments + talk.length);
+
+    // A yes to what the reporter just asked isn't one to the replacement.
+    await reply(member, id, 'Is it only me?');
+    await reply(admin, id, 'Yes');
+    assert.deepEqual(done, []);
+    assert.equal((await waitingRuns()).length, 1);
+  });
+
+  it('is not fooled by a comment that looks like its own question', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {
+      issueType: IssueType.OTHER,
+      message: 'Hello',
+    });
+    await reply(member, id, 'Automatic fix: which season did you like best?');
+    await reply(admin, id, 'All of them');
+    assert.deepEqual(done, []);
+  });
+
+  it('asks which when a reply or a report leaves some out, or asks for a few', async () => {
+    threeSeasons();
+    const id = await report(admin, {
+      message: 'All seasons except season 1 have no sound',
+    });
+    assert.deepEqual(done, []);
+    assert.match((await said(id)).at(-1) ?? '', /which seasons or episodes/);
+    await reply(admin, id, 'Replace them all except season 2');
+    assert.deepEqual(done, []);
+    assert.match((await said(id)).at(-1) ?? '', /which seasons or episodes/);
+    await reply(admin, id, 'Seasons 2 and 3');
+    assert.deepEqual(grabbed, ['pack-2', 'pack-3']);
+  });
+
+  it('does not take “the last episode” for the whole of what waits', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(member, {});
+    await reply(admin, id, 'Just replace the last episode');
+    assert.deepEqual(done, []);
+    assert.equal((await waitingRuns()).length, 0);
+    assert.match((await said(id)).at(-1) ?? '', /Which episode is broken/);
+  });
+
+  it('has an admin see it first when a report calls some seasons fine', async () => {
+    threeSeasons();
+    agentReady();
+    await report(admin, {
+      message: 'Seasons 1 to 2 are fine but season 3 has no sound',
+    });
+    assert.deepEqual(done, []);
+    const [run] = await waitingRuns();
+    const { changes } = (
+      run.memory as { proposal: { changes: { params: { season: number } }[] } }
+    ).proposal;
+    assert.deepEqual(
+      changes.map((c) => c.params.season),
+      [3]
+    );
+  });
+
+  it('asks which when a report calls part of it fine without naming the rest', async () => {
+    threeSeasons();
+    agentReady();
+    for (const message of [
+      'Season 1 is ok but 2 and 3 have no sound',
+      'The first season works, everything after that has no sound',
+    ]) {
+      const id = await report(admin, { message });
+      assert.deepEqual(done, [], message);
+      assert.match((await said(id)).at(-1) ?? '', /which seasons or episodes/);
+    }
+    assert.equal((await waitingRuns()).length, 0);
+  });
+
+  it('keeps a follow-up to the seasons reported, and widens when told to', async () => {
+    threeSeasons();
+    agentReady();
+    const id = await report(admin, {
+      message: 'Seasons 1 and 3 have no sound',
+    });
+    grabbed = [];
+    await reply(admin, id, 'try again');
+    assert.deepEqual(grabbed, ['pack-1', 'pack-3']);
+    grabbed = [];
+    await reply(admin, id, 'Replace all the seasons');
+    assert.deepEqual(grabbed, ['pack-1', 'pack-2', 'pack-3']);
+
+    // Not answered with only what was waiting.
+    const theirs = await report(member, { problemSeason: 2 });
+    grabbed = [];
+    await reply(admin, theirs, 'Replace all the seasons');
+    assert.deepEqual(grabbed, ['pack-1', 'pack-2', 'pack-3']);
+    assert.equal((await waitingRuns()).length, 0);
+  });
+
+  it('replaces the specials when they are what is meant, and only them', async () => {
+    threeSeasons([0, 1, 2, 3]);
+    await report(admin, { message: 'The specials have no sound' });
+    assert.deepEqual(grabbed, ['pack-0']);
+    grabbed = [];
+    actingAs = admin;
+    const res = await call('POST', '/api/v1/ai/fix', {
+      kind: 'replaceSeason',
+      mediaId: quietRavens.id,
+      seasonNumber: 0,
+      message: 'replace season 0',
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    await autofix.idle();
+    assert.deepEqual(
+      grabbed.filter((g) => g !== 'pack-0'),
+      []
+    );
+  });
+
+  it('lets other seasons be asked for the same day from AI Search', async () => {
+    threeSeasons([1, 2, 3]);
+    actingAs = admin;
+    const fix = async (seasons: number[]) => {
+      const res = await call('POST', '/api/v1/ai/fix', {
+        kind: 'replaceSeason',
+        mediaId: quietRavens.id,
+        seasons,
+        message: `replace seasons ${seasons.join(' and ')}`,
+      });
+      await autofix.idle();
+      return res.body.reply as string;
+    };
+    assert.match(await fix([1, 2]), /started replacing/);
+    assert.match(await fix([2, 3]), /started replacing/);
+    assert.match(await fix([1, 2]), /reported this already today/);
+  });
+
+  it('counts a search that found nothing toward the day’s, so it can’t be repeated without end', async () => {
+    threeSeasons([]);
+    agentReady();
+    let searches = 0;
+    mock.method(FixSonarr.prototype, 'seasonReleases', async () => {
+      searches += 1;
+      return [];
+    });
+    const id = await report(member, {});
+    const first = searches;
+    assert.ok(first > 0);
+    await reply(member, id, 'Replace them all');
+    assert.equal(searches, first);
+    assert.match((await said(id)).at(-1) ?? '', /already asked to be replaced/);
+  });
+
   it('leaves a closed issue, and a reply when turned off, alone', async () => {
     threeSeasons();
     const id = await report(admin, { message: 'One episode has no sound' });

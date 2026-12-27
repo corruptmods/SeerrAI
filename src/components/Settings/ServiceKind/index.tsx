@@ -5,6 +5,9 @@ import defineMessages from '@app/utils/defineMessages';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
+import { useSWRConfig } from 'swr';
+
+export const SERVICE_STATES_KEY = '/api/v1/settings/health/services';
 
 const messages = defineMessages('components.Settings', {
   default: 'Default',
@@ -92,10 +95,17 @@ export const useServiceDialogs = <T,>({
   removeText,
 }: ServiceDialogsOptions<T>) => {
   const intl = useIntl();
+  const { mutate } = useSWRConfig();
   // Undefined while closed; null to add one.
   const [editing, setEditing] = useState<T | null>();
   const [removing, setRemoving] = useState<T>();
   const [busy, setBusy] = useState(false);
+
+  const closeEditor = () => {
+    setEditing(undefined);
+    // Whether it answers may have changed with it: its key, for one.
+    void mutate((key) => Array.isArray(key) && key[0] === SERVICE_STATES_KEY);
+  };
 
   const confirmRemove = async () => {
     if (removing === undefined) return;
@@ -114,7 +124,7 @@ export const useServiceDialogs = <T,>({
     askRemove: (item: T) => setRemoving(item),
     dialogs: (
       <>
-        {editing !== undefined && editor(editing, () => setEditing(undefined))}
+        {editing !== undefined && editor(editing, closeEditor)}
         <Fade show={removing !== undefined}>
           <Modal
             okText={intl.formatMessage(globalMessages.delete)}

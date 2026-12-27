@@ -25,6 +25,7 @@ import autofix, {
 } from '@server/lib/autofix';
 import {
   EVERY_SEASON,
+  leavesOut,
   saysAll,
   seasonNames,
   seasonsIn,
@@ -251,30 +252,48 @@ const findOnServer = async (
 
 /**
  * The user's open report of the same title/season/episode from the last day, if
- * any.
+ * any. Several seasons are filed on All Seasons with their numbers in the
+ * words, so those are compared by what the words name.
  */
-export const reportedToday = (
+export const reportedToday = async (
   user: User,
   media: Media,
   seasonNumber?: number,
-  episodeNumber?: number
-): Promise<Issue | null> =>
-  getRepository(Issue).findOne({
+  episodeNumber?: number,
+  seasons?: number[] | 'all'
+): Promise<Issue | undefined> => {
+  const several = seasons === 'all' || (seasons?.length ?? 0) > 1;
+  const open = await getRepository(Issue).find({
     where: {
       media: { id: media.id },
       createdBy: { id: user.id },
       status: IssueStatus.OPEN,
-      problemSeason: seasonNumber ?? 0,
-      problemEpisode: episodeNumber ?? 0,
+      problemSeason: several ? 0 : (seasonNumber ?? 0),
+      problemEpisode: several ? 0 : (episodeNumber ?? 0),
       createdAt: MoreThan(new Date(Date.now() - DAY)),
     },
+    relations: { comments: true },
+    order: { id: 'ASC' },
   });
+  if (!several) return open[0];
+  return open.find((issue) => {
+    if (issue.issueType === IssueType.SUBTITLES) return false;
+    const [first] = [...(issue.comments ?? [])].sort((a, b) => a.id - b.id);
+    const named = seasonsIn(first?.message ?? '');
+    return String(named.length ? named : 'all') === String(seasons);
+  });
+};
 
 /** Checks before offering a file-replacing fix, repeated on confirm. */
 const refuseToFile = async (
   user: User,
   media: Media,
-  fix: { kind: FixKind; seasonNumber?: number; episodeNumber?: number },
+  fix: {
+    kind: FixKind;
+    seasonNumber?: number;
+    episodeNumber?: number;
+    seasons?: number[] | 'all';
+  },
   results: ChatResults
 ): Promise<ChatFixAnswer | undefined> => {
   if (!mayReport(user)) {
@@ -285,7 +304,8 @@ const refuseToFile = async (
     user,
     media,
     fix.seasonNumber,
-    fix.episodeNumber
+    fix.episodeNumber,
+    fix.seasons
   );
   if (open) {
     return {
@@ -344,10 +364,14 @@ export const readFix = (
       ? 'replaceSeason'
       : fix.kind;
   const seasons =
-    kind === 'replaceSeason'
+    kind === 'replaceSeason' && !leavesOut(message)
       ? seasonsToReplace(message, previous, fix.seasonNumber)
       : undefined;
-  const seasonNumber = said.season ?? fix.seasonNumber ?? before.season;
+  // "All but season 2" names the one to leave: which to replace is asked.
+  const seasonNumber =
+    kind === 'replaceSeason' && leavesOut(message)
+      ? undefined
+      : (said.season ?? fix.seasonNumber ?? before.season);
   const episodeNumber =
     kind === 'replaceSeason'
       ? undefined
@@ -759,7 +783,7 @@ export const confirmFix = async (
       : undefined;
   void autofix.fromIssue(issue.id, {
     actor: user,
-    asked: { kind: fix.kind, ...(fix.seasons && seasons && { seasons }) },
+    asked: { kind: fix.kind, ...(seasons && { seasons }) },
   });
   if (seasons) {
     return {

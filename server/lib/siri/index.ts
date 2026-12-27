@@ -16,6 +16,7 @@ import autofix, {
 import { reportedToday } from '@server/lib/autofix/chat';
 import {
   EVERY_SEASON,
+  leavesOut,
   seasonNames,
   seasonsIn,
 } from '@server/lib/autofix/scope';
@@ -309,7 +310,8 @@ class SiriReports {
       user,
       at.media,
       where.season,
-      where.episode
+      where.episode,
+      where.seasons
     );
     if (open) {
       return {
@@ -319,7 +321,10 @@ class SiriReports {
     }
 
     if (fixKind && REPLACES_FILES.includes(fixKind)) {
-      if (fixKind === 'replaceSeason' && season === undefined && !seasons) {
+      if (
+        fixKind === 'replaceSeason' &&
+        ((season === undefined && !seasons) || leavesOut(words))
+      ) {
         throw new SiriError(
           'Which season? Say its number, like “replace season 2”.',
           400
@@ -387,7 +392,13 @@ class SiriReports {
     if (!media) {
       throw new SiriError('That title isn’t on the server any more.', 404);
     }
-    const open = await reportedToday(user, media, asked.season, asked.episode);
+    const open = await reportedToday(
+      user,
+      media,
+      asked.season,
+      asked.episode,
+      asked.seasons
+    );
     if (open) {
       return {
         say: 'You reported that already today. What happens is written on the issue.',
@@ -410,7 +421,10 @@ class SiriReports {
       actor: user,
       asked: {
         kind: asked.kind,
-        ...(asked.seasons && { seasons: asked.seasons }),
+        ...(asked.kind === 'replaceSeason' &&
+          (asked.seasons || asked.season !== undefined) && {
+            seasons: asked.seasons ?? [asked.season ?? 0],
+          }),
       },
     });
     return {

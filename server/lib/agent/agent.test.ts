@@ -4400,6 +4400,31 @@ describe('replacing a whole season through the admin agent', () => {
       /Open report \(audio, all seasons\): "Out of sync throughout \(1\)"/
     );
     assert.equal(result.text.match(/Open report/g)?.length, 1);
+
+    // A run no admin is in answers a reporter: only their own report.
+    const [open] = await getRepository(Issue).find({
+      where: { status: IssueStatus.OPEN, media: { id: media.id } },
+    });
+    for (const [issueId, count] of [
+      [open.id, 1],
+      [open.id + 100, 0],
+    ]) {
+      const { text } = await runTool(
+        {
+          run: {
+            trigger: 'report',
+            steps: [],
+            actions: [],
+            memory: { report: { issueId } },
+          },
+          releases: new Map(),
+          bind: () => undefined,
+        } as unknown as AgentState,
+        'title_status',
+        { title: 'series:0:1283' }
+      );
+      assert.equal(text.match(/Open report/g)?.length ?? 0, count);
+    }
   });
 
   it('still deletes files when deleting is what was asked', async () => {

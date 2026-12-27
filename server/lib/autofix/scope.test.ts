@@ -1,7 +1,12 @@
 import {
   EVERY_SEASON,
   canAnswer,
+  complaintIn,
+  leavesOut,
   namesOnlySome,
+  namesSpecials,
+  onlyNames,
+  plainRequest,
   requestIn,
   saysAll,
   saysYes,
@@ -26,6 +31,9 @@ describe('Auto-fix: how much a report covers', () => {
       ['season 2, 3 episodes have no sound', []],
       ['season 2 and it has no sound', []],
       ['all of it', []],
+      ['season 2, 5.1 audio is missing', []],
+      ['Season 3, 10 minutes in it freezes', []],
+      ['season 1 and 2, 24 fps', [1, 2]],
     ] as const) {
       assert.deepEqual(seasonsIn(text), seasons, text);
     }
@@ -102,6 +110,92 @@ describe('Auto-fix: how much a report covers', () => {
     }
   });
 
+  it('replaces files only for a request that says nothing else', () => {
+    for (const text of [
+      'Replace them all',
+      'please replace them all',
+      'Can you redownload season 2?',
+      'Yes, replace them all',
+      'The sound was off. Replace it please',
+      'they all need to be replaced',
+      'Season 2 needs replacing',
+      'I want all of it replaced',
+      'ok replace everything',
+      'let’s replace the lot',
+      'Just replace season 2',
+      'replace seasons 1, 2 and 3 with another version',
+      'Replace S02E05',
+    ]) {
+      assert.equal(plainRequest(text)?.replace, true, text);
+    }
+    for (const text of ['try again', 'Please try it again', 'fix them all']) {
+      assert.equal(plainRequest(text)?.replace, false, text);
+    }
+    for (const text of [
+      'Can you try it again?',
+      'Can you try playing it again now?',
+      'Can you try it again on your side and tell me?',
+      'Please restart Plex and try again',
+      'Should be fixed now, please try again',
+      'Please try playing it again on another device',
+      'Could you search for it again in the app?',
+      'Please fix your TV’s audio settings first',
+      'Could you replace the HDMI cable?',
+      'I replaced them all',
+      'I need to fix it',
+      'It was replaced already',
+      'Would you like it replaced?',
+      'would you like them all replaced',
+      'Replace it?',
+      'Is it fixed now?',
+      'please try',
+      'Replace them all except season 2',
+      'don’t replace them',
+      'thanks!',
+    ]) {
+      assert.equal(plainRequest(text), undefined, text);
+    }
+    assert.ok(onlyNames('all of them'));
+    assert.ok(!onlyNames('all of it was fine last week'));
+  });
+
+  it('knows what a report leaves out, or calls fine', () => {
+    for (const text of [
+      'Replace them all except season 2',
+      'everything but the first season',
+      'all of it, not season 2',
+      'every season apart from the last',
+    ]) {
+      assert.ok(leavesOut(text), text);
+    }
+    for (const text of [
+      'all of it but mostly the sound',
+      'Everything works except the audio',
+      'No sound except some crackling',
+    ]) {
+      assert.ok(!leavesOut(text), text);
+    }
+
+    const of = (text: string) => {
+      const { words, mixed } = complaintIn(text);
+      return [seasonsIn(words), mixed];
+    };
+    const report = 'Seasons 1 to 2 are fine but season 3 has no sound';
+    assert.deepEqual(of(report), [[], true]);
+    assert.match(complaintIn(report).words, /season 3/);
+    assert.deepEqual(of('Seasons 1 and 3 have no sound. Video is fine.'), [
+      [1, 3],
+      false,
+    ]);
+    assert.deepEqual(of('Seasons 1, 2 and 3 are not working'), [
+      [1, 2, 3],
+      false,
+    ]);
+    assert.ok(namesSpecials('The specials have no sound'));
+    assert.ok(!namesSpecials('every season and the specials'));
+    assert.ok(!namesSpecials('the special effects look off'));
+  });
+
   it('takes a short answer, and not that it is all right now', () => {
     assert.ok(saysAll('all of them'));
     assert.ok(saysAll('Every one'));
@@ -116,10 +210,27 @@ describe('Auto-fix: how much a report covers', () => {
     ]) {
       assert.ok(!canAnswer(text, true), text);
     }
-    for (const text of ['yes', 'Yes, replace them all', 'go ahead', 'OK!']) {
+    assert.ok(!canAnswer('all of them?', true));
+    assert.ok(!canAnswer('I watched all of them', true));
+    assert.ok(!canAnswer('not S02E05', false));
+    for (const text of ['yes', 'Yes please', 'go ahead', 'Approved, thanks!']) {
       assert.ok(saysYes(text), text);
     }
-    for (const text of ['yesterday it broke', 'yes but don’t', 'no']) {
+    for (const text of [
+      'yesterday it broke',
+      'yes but don’t',
+      'no',
+      'Ok, thanks',
+      'Ok, thanks for reporting',
+      'Please send me a screenshot',
+      'Please wait',
+      'Please hold off',
+      'Sure, which episode is it?',
+      'Sure, looking into it',
+      'Okay but only season 2',
+      'Yes I saw that too',
+      'Go to Settings and pick another audio track',
+    ]) {
       assert.ok(!saysYes(text), text);
     }
   });
@@ -143,6 +254,10 @@ describe('Auto-fix: how much a report covers', () => {
       saysYes(text);
       canAnswer(text, true);
       EVERY_SEASON.test(text);
+      plainRequest(text);
+      leavesOut(text);
+      complaintIn(text);
+      namesSpecials(text);
       assert.ok(performance.now() - at < 1000, text.slice(0, 20));
     }
   });

@@ -6,6 +6,11 @@ const KEPT_MS = 10 * 60_000;
 /** Pictures that turned out not to exist. */
 const missing = new Set<string>();
 
+if (typeof window !== 'undefined') {
+  // Those that failed as the connection went may well exist.
+  window.addEventListener('online', () => missing.clear());
+}
+
 /**
  * Whether a picture turned out not to exist, and how to say so. Remembered
  * for a while, so a page opened again draws its stand-in at once instead of
@@ -19,7 +24,7 @@ const useMissingPicture = (
     if (!src) {
       return;
     }
-    if (!missing.has(src)) {
+    if (navigator.onLine && !missing.has(src)) {
       missing.add(src);
       setTimeout(() => missing.delete(src), KEPT_MS);
     }

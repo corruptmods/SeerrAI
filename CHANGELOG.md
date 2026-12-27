@@ -12,11 +12,14 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 ### Added
 
 - **Whole seasons fixed in one go.** Report a Video or Audio problem on a whole season or on All Seasons, or ask for "all the seasons" or "seasons 1, 2 and 3" in AI Search, with Siri or from the admin agent, and every one is replaced, one season after another. The old files go only once new ones are grabbed. Reports from anyone but an admin wait for one approval that covers them all.
-- **Replies on an issue are acted on:** "replace them all", "S02E05" or "try again" does it, and an admin can reply "yes" to approve what is waiting. Before, the automatic fix asked which episode was broken but didn't read the answer.
+- **Replies on an issue are acted on:** "replace them all", "S02E05" or "try again" does it, and an admin can reply "yes" to approve what is waiting. Files are only replaced for a reply that says that and nothing else, so talking with whoever reported it changes nothing; "all except season 2" is asked about, and a report that calls some seasons fine waits for an admin. Before, the automatic fix asked which episode was broken but didn't read the answer.
 
 ### Changed
 
 - **The admin agent** knows that "fix all the episodes" of a series that isn't missing any means replacing the files that are there, and reads the open issues on the title.
+- **Going back to a page you opened from a link** shows it at once, and a movie or series page no longer goes blank after closing Manage when it had been open for half an hour. The home page's Request window keeps to the title you pressed while the list behind it changes. Covers that failed to load while the connection was gone show again once it is back.
+- **Settings → Services** checks a service again after you change it, so a corrected API key shows as connected straight away.
+- **Remove and find another** on a Backfill download always removes the old one, and for anyone but an admin follows Settings → Backfill on replacing failed downloads.
 - **The report form** shows which kind of problem is chosen from the start. It began on Video without showing it.
 - **Settings → AI** shows **Usage** near the top: the balance left, what was spent, the tokens used and a line for each model. They were at the bottom, with the tokens folded away under Prices. When the spending can't be read it says so, with Retry; before, the section disappeared. A model last used before this month, but since you entered your balance, is listed under Prices too: "Some models have no price" could show with none to fill in.
 - **OpenAI's spending report** (with an admin key) is read whole again. More than a month of it failed with "The page token is invalid", and the estimate was shown instead.

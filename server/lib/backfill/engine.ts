@@ -152,6 +152,7 @@ import downloadTracker from '@server/lib/downloadtracker';
 import { musicReady } from '@server/lib/music/access';
 import { namesAlbum } from '@server/lib/music/albumRelease';
 import { owner } from '@server/lib/owner';
+import { Permission } from '@server/lib/permissions';
 import type {
   BackfillSearchWith,
   DownloadClientSettings,
@@ -4543,15 +4544,22 @@ class Backfill {
    * files aren't all in; the release is then marked dead and another
    * offered. Otherwise the download is kept: if finished (or unknown), for
    * an admin to import by hand; if unfinished, stopped in the client, with
-   * the pack offered again. `asked`: an admin wants another in its place.
+   * the pack offered again. `cancelled`: someone
+   * wants another in its place, so it goes whatever its state; `asked`: an
+   * admin does, which Settings don't limit.
    */
   private async fail(
     job: BackfillJob,
     reason: string,
     {
       releaseAtFault = true,
+      cancelled = false,
       asked = false,
-    }: { releaseAtFault?: boolean; asked?: boolean } = {}
+    }: {
+      releaseAtFault?: boolean;
+      cancelled?: boolean;
+      asked?: boolean;
+    } = {}
   ): Promise<void> {
     job.status = 'failed';
     job.error = reason;
@@ -4559,7 +4567,7 @@ class Backfill {
     job.finishedAt = new Date();
     this.note(job, 'error', reason);
     await getRepository(BackfillJob).save(job);
-    const complete = await this.downloaded(job);
+    const complete = cancelled ? false : await this.downloaded(job);
     if (complete !== false) {
       this.note(
         job,
@@ -5030,7 +5038,10 @@ class Backfill {
         await this.fail(
           job,
           `Cancelled by ${user?.displayName ?? 'an admin'}, to find another release.`,
-          { asked: true }
+          {
+            cancelled: true,
+            asked: !user || user.hasPermission(Permission.ADMIN),
+          }
         );
         return getRepository(BackfillJob).findOneOrFail({ where: { id } });
       }

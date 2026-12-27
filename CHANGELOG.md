@@ -4,8 +4,13 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### Added
+
+- **The admin agent takes Usenet posts of two to four episodes** packed in archives (S01E27-E28), when all of them are missing. Many children's shows are only posted in pairs, and it had to turn those down.
+
 ### Changed
 
+- **Told to skip the specials,** the admin agent no longer goes back to look for them at the end.
 - **Notify Me** and the request buttons beside Play on a series or movie page show one label on a wide screen. The short and the long one showed together, both cut off.
 
 ## 2026.12.27 (27 December 2026)

@@ -5150,6 +5150,143 @@ describe('the admin agent and episode numbering', () => {
     );
   });
 
+  for (const [holding, videos, imports] of [
+    [
+      'one video, imported as both',
+      ['abc123.mkv'],
+      [{ path: 'abc123.mkv', episodeIds: [501, 502] }],
+    ],
+    [
+      'a video for each, imported as its own',
+      ['Wendle.S01E02.mkv', 'Wendle.S01E01.mkv'],
+      [
+        { path: 'Wendle.S01E02.mkv', episodeIds: [502] },
+        { path: 'Wendle.S01E01.mkv', episodeIds: [501] },
+      ],
+    ],
+    ['two videos nothing tells apart, left alone', ['a1.mkv', 'b2.mkv'], []],
+  ] as const) {
+    it(`takes a packed post of two missing episodes whole: ${holding}`, async () => {
+      useUsenet();
+      const pair = post('Wendle.the.Gentle.Lantern.S01E01E02.DVDRip.x264-GRP');
+      // S01E03 is on disk already.
+      const over = post('Wendle.the.Gentle.Lantern.S01E02E03.DVDRip.x264-GRP');
+      mock.method(ProwlarrAPI.prototype, 'search', async () => [pair, over]);
+      mock.method(BackfillSonarr.prototype, 'parse', async (title: string) => {
+        const numbers = (/S01E(\d\d)E(\d\d)/.exec(title) ?? [])
+          .slice(1)
+          .map(Number);
+        return {
+          ...parse(title),
+          parsedEpisodeInfo: {
+            ...parse(title).parsedEpisodeInfo,
+            seasonNumber: 1,
+            episodeNumbers: numbers,
+          },
+          episodes: EPISODES.filter((ep) => numbers.includes(ep.episodeNumber)),
+        } as SonarrParseResult;
+      });
+      const grab = (release: string, file: Record<string, unknown>) =>
+        toolUse('grab', {
+          title: 'series:0:1283',
+          release,
+          files: [{ index: 0, season: 1, ...file }],
+          reason: 'its name is both episodes',
+          whole: true,
+        });
+      script = [
+        () =>
+          toolUse('search_indexers', {
+            query: 'Wendle the Gentle Lantern S01E01',
+            kind: 'series',
+          }),
+        () => toolUse('release_files', { release: 'r1' }),
+        (body) => {
+          assert.match(
+            lastResult(body).content,
+            /two to four episodes in a row that are all missing/
+          );
+          return grab('r1', { episode: 1 });
+        },
+        (body) => {
+          const refused = lastResult(body);
+          assert.equal(refused.is_error, true);
+          assert.match(refused.content, /as 2 episodes \(S01E01, S01E02\)/);
+          return grab('r2', { episodes: [2, 3] });
+        },
+        (body) => {
+          const refused = lastResult(body);
+          assert.equal(refused.is_error, true);
+          assert.match(refused.content, /Nothing was started\. .*S01E03/);
+          return grab('r1', { episodes: [1, 2] });
+        },
+        (body) => {
+          const started = lastResult(body);
+          assert.equal(started.is_error, undefined, started.content);
+          assert.match(
+            started.content,
+            /^Started Backfill job #\d+: 1 files, 350 MB, for S01E01-E02/
+          );
+          return say('Downloading both.');
+        },
+      ];
+      const run = await agent.ask('Get Wendle', await admin(), ABOUT);
+      const done = await waitForRun(run.id);
+      assert.equal(done.status, 'done', done.error ?? '');
+
+      mock.method(SabnzbdAPI.prototype, 'getJob', async () => ({
+        place: 'history',
+        status: 'Completed',
+        percentage: 100,
+        size: 350 * MB,
+        sizeLeft: 0,
+        storage: '/complete/pair',
+      }));
+      mock.method(
+        BackfillSonarr.prototype,
+        'getRemotePathMappings',
+        async () => []
+      );
+      mock.method(
+        BackfillSonarr.prototype,
+        'getFolderFiles',
+        async (folder: string) =>
+          videos.map((name) => ({
+            path: `${folder}/${name}`,
+            name,
+            size: 170 * MB,
+          }))
+      );
+      const imported: { path: string; episodeIds: number[] }[] = [];
+      mock.method(
+        BackfillSonarr.prototype,
+        'manualImport',
+        async (files: { path: string; episodeIds: number[] }[]) => {
+          imported.push(
+            ...files.map(({ path, episodeIds }) => ({
+              path: path.split('/').pop() ?? '',
+              episodeIds,
+            }))
+          );
+          return 91;
+        }
+      );
+      await backfill.tick();
+      assert.deepEqual(imported, imports);
+      const job = await getRepository(BackfillJob).findOneOrFail({
+        where: { id: done.actions[0].jobId },
+      });
+      assert.deepEqual(
+        job.files.flatMap((f) => f.episodeIds).sort(),
+        [501, 502]
+      );
+      assert.equal(
+        new Set(job.files.map((f) => f.index)).size,
+        job.files.length
+      );
+    });
+  }
+
   it('never takes a post whose title is another episode, whatever Sonarr reads', async () => {
     useUsenet();
     // Named and read as S01E02, but it is "Hush Hush Puppy".
@@ -5287,6 +5424,55 @@ describe('the admin agent and episode numbering', () => {
     const run = await agent.ask('Get Wendle S01E02', await admin(), ABOUT);
     const done = await waitForRun(run.id);
     assert.equal(done.status, 'done', done.error ?? '');
+  });
+
+  it('does not go back to specials it was told to skip', async () => {
+    const { leavesSpecials } = await import('@server/lib/agent/tools/search');
+    for (const said of [
+      'skip the specials and find the others',
+      'Ada: skip the specials and find the others',
+      'everything except specials',
+      'I don’t want the specials',
+      'only the regular episodes',
+      'specials can wait',
+    ]) {
+      assert.ok(leavesSpecials(['Get all that is missing', said]), said);
+    }
+    for (const said of [
+      'get the specials too',
+      'don’t forget the specials',
+      'find the missing episodes',
+    ]) {
+      assert.ok(!leavesSpecials([said]), said);
+    }
+    // What was said last counts.
+    assert.ok(!leavesSpecials(['skip the specials', 'now get the specials']));
+
+    mock.method(ProwlarrAPI.prototype, 'search', async () => []);
+    mock.method(BackfillSonarr.prototype, 'getSeriesEpisodes', async () => [
+      ...EPISODES,
+      { ...EPISODES[1], id: 590, seasonNumber: 0, title: 'Lantern Holiday' },
+    ]);
+    const looked = async (ask: string) => {
+      script = [
+        () =>
+          toolUse('search_indexers', {
+            query: 'Wendle season 1',
+            kind: 'series',
+          }),
+        () => say('Nothing.'),
+        () => say('Nothing for the special.'),
+      ];
+      const run = await agent.ask(ask, await admin(), ABOUT);
+      const done = await waitForRun(run.id);
+      assert.equal(done.status, 'done', done.error ?? '');
+      return done.steps.some((s) => /never looked for/.test(s.text));
+    };
+    assert.equal(await looked('Get whatever is missing.'), true);
+    assert.equal(
+      await looked('Get whatever is missing, skip the specials.'),
+      false
+    );
   });
 
   it('is told of missing episodes it never searched for, once, when asked for everything', async () => {

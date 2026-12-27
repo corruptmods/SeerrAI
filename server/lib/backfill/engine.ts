@@ -86,7 +86,12 @@ import {
 } from '@server/lib/backfill/matcher';
 import type { MovieContext } from '@server/lib/backfill/movies';
 import { judgeMoviePack } from '@server/lib/backfill/movies';
-import { baseName, isExtra, isVideo } from '@server/lib/backfill/naming';
+import {
+  baseName,
+  isExtra,
+  isVideo,
+  readNumbers,
+} from '@server/lib/backfill/naming';
 import backfillNotices from '@server/lib/backfill/notices';
 import { packingOf, readNzb } from '@server/lib/backfill/nzb';
 import {
@@ -367,6 +372,48 @@ const jobWhat = (row: BackfillSeries, job: BackfillJob): string => {
   return labels.length > 4
     ? `${labels.slice(0, 4).join(', ')} and ${labels.length - 4} more`
     : labels.join(', ');
+};
+
+/**
+ * A post of several episodes that turned out to hold a video for each: which
+ * is which by the numbers in their names. Undefined unless every one is told.
+ */
+const oneEach = (
+  file: BackfillJobFile,
+  videos: { path: string; size: number }[],
+  episodes: Map<number, SonarrEpisode>
+): { file: BackfillJobFile; path: string }[] | undefined => {
+  if (videos.length !== file.episodeIds.length) return undefined;
+  const parts = videos.map((video, i) => {
+    const said = readNumbers(baseName(video.path.replace(/\\/g, '/')));
+    const id = file.episodeIds.find((id) => {
+      const ep = episodes.get(id);
+      return (
+        !!ep &&
+        said.through === undefined &&
+        ep.seasonNumber === said.season &&
+        ep.episodeNumber === said.episode
+      );
+    });
+    return id === undefined
+      ? undefined
+      : {
+          path: video.path,
+          file: {
+            ...file,
+            // The post is one entry in the plan: the rest come after it.
+            index: file.index + i,
+            size: video.size,
+            episodeIds: [id],
+            episode: episodes.get(id)?.episodeNumber,
+          },
+        };
+  });
+  const told = parts.filter((part) => part !== undefined);
+  return new Set(told.flatMap((part) => part.file.episodeIds)).size ===
+    videos.length
+    ? told
+    : undefined;
 };
 
 /** Below this, a video in a whole-grabbed release is a sample. */
@@ -4237,6 +4284,18 @@ class Backfill {
         arr instanceof BackfillLidarr
           ? await arr.getFolderFiles(there, row.artistArrId ?? undefined)
           : await arr.getFolderFiles(there);
+      // Which episode each is, for a post of several with a video for each.
+      const episodeNumbers =
+        arr instanceof BackfillSonarr &&
+        job.files.some((file) => file.whole && file.episodeIds.length > 1)
+          ? new Map(
+              (await arr.getSeriesEpisodes(row.arrId)).map((ep) => [ep.id, ep])
+            )
+          : new Map<number, SonarrEpisode>();
+      const split = new Map<
+        BackfillJobFile,
+        { file: BackfillJobFile; path: string }[]
+      >();
       for (const file of job.files) {
         if (file.whole) {
           // Grabbed whole (archives or scrambled names): take its one
@@ -4250,7 +4309,12 @@ class Backfill {
           );
           if (videos.length === 1) paths.set(file.index, videos[0].path);
           else if (videos.length > 1) {
-            file.note = `${videos.length} videos in it; which is the one cannot be told`;
+            const each = oneEach(file, videos, episodeNumbers);
+            if (each) {
+              split.set(file, each);
+            } else {
+              file.note = `${videos.length} videos in it; which is the one cannot be told`;
+            }
           }
           continue;
         }
@@ -4259,6 +4323,14 @@ class Backfill {
         const want = nameOf(file.path);
         const match = seen.find((s) => nameOf(s.path) === want);
         if (match) paths.set(file.index, match.path);
+      }
+      if (split.size) {
+        job.files = job.files.flatMap(
+          (file) => split.get(file)?.map((part) => part.file) ?? [file]
+        );
+        for (const { file, path } of [...split.values()].flat()) {
+          paths.set(file.index, path);
+        }
       }
     }
 

@@ -2036,7 +2036,11 @@ class Agent {
               role: 'user',
               text: `Not yet: ${left.length} missing episode${left.length === 1 ? ' was' : 's were'} never searched for: ${listed}${
                 left.length > 40 ? ` and ${left.length - 40} more` : ''
-              }. Search for each, one episode a search, by its number and by its title (releases may number them differently; a special by the show's name and its title), and open any season pack with release_files. Then say where things stand.`,
+              }. Search for each, one episode a search, by its number and by its title (releases may number them differently${
+                left.some((ep) => ep.seasonNumber === 0)
+                  ? "; a special by the show's name and its title"
+                  : ''
+              }), and open any season pack with release_files. Leave out any the admin told you to skip. Then say where things stand.`,
             });
             continue;
           }

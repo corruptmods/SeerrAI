@@ -60,7 +60,7 @@ With music set up, Backfill follows albums too: those someone requested that Lid
 
 ### Usenet posts it can't open
 
-A Usenet post packed in RAR archives, or with scrambled file names (only its PAR2 repair files named), can't be listed before it is downloaded. Backfill marks it as one it couldn't check. The admin agent can take such a post whole when its name is exactly the movie or one missing episode; once the Usenet client has it, its one video is imported.
+A Usenet post packed in RAR archives, or with scrambled file names (only its PAR2 repair files named), can't be listed before it is downloaded. Backfill marks it as one it couldn't check. The admin agent can take such a post whole when its name is exactly the movie, one missing episode, or two to four in a row that are all missing (many children's shows are posted two episodes to a file). Once the Usenet client has it, its one video is imported as all of them, or, when there is a video for each, each as its own.
 
 ### When an indexer limits you
 

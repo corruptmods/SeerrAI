@@ -217,8 +217,9 @@ export interface PlanEntry {
   releaseId?: number;
   /**
    * The whole release: a Usenet post in archives or with scrambled names,
-   * named as this one episode (or movie). Its files are unknown until
-   * downloaded; its one video is imported.
+   * named as this one episode, a few in a row, or this movie. Its files are
+   * unknown until downloaded; its one video is imported, or one for each
+   * episode.
    */
   whole?: true;
   /**

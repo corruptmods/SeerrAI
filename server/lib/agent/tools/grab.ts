@@ -6,16 +6,17 @@ import { wasHanded } from '@server/lib/agent/catch';
 import type { ProposedChange } from '@server/lib/agent/changes';
 import { episodeByTitle } from '@server/lib/agent/numbering';
 import {
-  MIN_VIDEO_BYTES,
-  UNKNOWN_QUALITY,
   checkMapping,
   episodeLabel,
   fileNumbers,
   languageProblem,
+  mappedEpisodes,
+  MIN_VIDEO_BYTES,
   namesEpisode,
   numberedAs,
   rangeLabel,
   sizeOf,
+  UNKNOWN_QUALITY,
 } from '@server/lib/agent/rules';
 import type {
   AgentState,
@@ -24,12 +25,12 @@ import type {
   TitleRef,
 } from '@server/lib/agent/tools/base';
 import {
-  Refused,
-  ToolError,
   adminPresent,
   mayReplace,
   originalOf,
   readTitleRef,
+  Refused,
+  ToolError,
 } from '@server/lib/agent/tools/base';
 import { filesOf, releaseOf } from '@server/lib/agent/tools/search';
 import { musicOn, sameRelease } from '@server/lib/agent/tools/titles';
@@ -234,6 +235,9 @@ const wantedMovie = (
 const notMonitored = (movie: RadarrMovieDetail) =>
   `${movie.title} is not monitored in Radarr, so it is not wanted.`;
 
+/** The most episodes a post taken whole may hold. */
+const MOST_TOGETHER = 4;
+
 /** A download checked against every rule, not yet started. */
 interface PreparedGrab {
   title: TitleRef;
@@ -253,8 +257,9 @@ interface PreparedGrab {
 /**
  * A Usenet post in archives or with scrambled names, taken whole. Its
  * contents are only known once downloaded, so its name is the proof:
- * Sonarr (or Radarr) must read it as exactly this one missing episode (or
- * this movie) in a wanted language, and its one video is imported as that.
+ * Sonarr (or Radarr) must read it as exactly this one missing episode, or a
+ * few in a row that are all missing (or this movie), in a wanted language,
+ * and its video is imported as that.
  * On a scene-numbered series, a name in library numbering also counts if
  * it carries the episode's title.
  */
@@ -272,7 +277,7 @@ const prepareWhole = async (
   const settings = getSettings().backfill;
   if (args.files.length !== 1) {
     throw new ToolError(
-      'A release taken whole is for one episode (or the movie): give one file entry, index 0.'
+      'A release taken whole is one file entry, index 0: with its episode, or all of its episodes in episodes when it holds two or more.'
     );
   }
   const wanted = args.files[0];
@@ -344,15 +349,28 @@ const prepareWhole = async (
         `Sonarr does not read "${known.title}" as ${series.title}, so it cannot be taken unopened. Choose a release that can be opened.`
       );
     }
-    if (info?.fullSeason || info?.isMultiSeason || read.length !== 1) {
+    const wantedNumbers = mappedEpisodes(wanted);
+    // Shows in short episodes are often posted two or three to a file.
+    const together =
+      read.length > 1 &&
+      read.length <= MOST_TOGETHER &&
+      wantedNumbers.length === read.length;
+    if (
+      info?.fullSeason ||
+      info?.isMultiSeason ||
+      (read.length !== 1 && !together)
+    ) {
       throw new ToolError(
         `Sonarr reads "${known.title}" as ${
           info?.fullSeason || info?.isMultiSeason
             ? 'a season pack'
             : read.length
-              ? `${read.length} episodes`
+              ? `${read.length} episodes (${read
+                  .slice(0, MOST_TOGETHER)
+                  .map((ep) => episodeLabel(ep.seasonNumber, ep.episodeNumber))
+                  .join(', ')})`
               : 'no episode it knows'
-        }. Only a release that is exactly one episode can be taken unopened; for more, choose a release that can be opened.`
+        }. Only a release that is exactly one episode, or up to ${MOST_TOGETHER} in a row that you give all of in episodes, can be taken unopened; for more, choose a release that can be opened.`
       );
     }
     // Sonarr's reading, unless Sonarr reads it by scene numbering and the
@@ -361,39 +379,51 @@ const prepareWhole = async (
     const mapped = read[0];
     const wantedEp = seriesCtx.episodes.find(
       (ep) =>
-        ep.seasonNumber === wanted.season && ep.episodeNumber === wanted.episode
+        ep.seasonNumber === wanted.season &&
+        ep.episodeNumber === wantedNumbers[0]
     );
     const byTitle = episodeByTitle(known.title, seriesCtx.episodes);
-    const sameAsWanted =
-      wanted.season === mapped.seasonNumber &&
-      wanted.episode === mapped.episodeNumber;
+    const isRead = (ep: { id: number }) => read.some((r) => r.id === ep.id);
+    const sameAsWanted = together
+      ? read.every(
+          (ep) =>
+            ep.seasonNumber === wanted.season &&
+            wantedNumbers.includes(ep.episodeNumber)
+        )
+      : wanted.season === mapped.seasonNumber &&
+        wantedNumbers[0] === mapped.episodeNumber;
     const namedAsWanted =
+      !together &&
       !!wantedEp &&
       info?.seasonNumber === wanted.season &&
       info?.episodeNumbers?.length === 1 &&
-      info.episodeNumbers[0] === wanted.episode &&
+      info.episodeNumbers[0] === wantedNumbers[0] &&
       byTitle?.id === wantedEp.id;
+    const readAs = rangeLabel(
+      mapped.seasonNumber,
+      read.map((ep) => ep.episodeNumber).sort((a, b) => a - b)
+    );
     if (!sameAsWanted && !namedAsWanted) {
       throw new ToolError(
-        `Sonarr reads "${known.title}" as ${episodeLabel(
-          mapped.seasonNumber,
-          mapped.episodeNumber
-        )}, not ${episodeLabel(wanted.season ?? 0, wanted.episode ?? 0)}${
+        `Sonarr reads "${known.title}" as ${readAs}, not ${rangeLabel(
+          wanted.season ?? 0,
+          wantedNumbers
+        )}${
           byTitle
             ? `, and its title is ${episodeLabel(byTitle.seasonNumber, byTitle.episodeNumber)} "${byTitle.title ?? ''}"`
             : ''
         }. Nothing was started.`
       );
     }
-    if (sameAsWanted && byTitle && byTitle.id !== mapped.id) {
+    if (sameAsWanted && byTitle && !isRead(byTitle)) {
       throw new ToolError(
-        `Sonarr reads "${known.title}" as ${episodeLabel(
-          mapped.seasonNumber,
-          mapped.episodeNumber
-        )}, but its title is ${episodeLabel(byTitle.seasonNumber, byTitle.episodeNumber)} "${byTitle.title ?? ''}". Nothing was started.`
+        `Sonarr reads "${known.title}" as ${readAs}, but its title is ${episodeLabel(byTitle.seasonNumber, byTitle.episodeNumber)} "${byTitle.title ?? ''}". Nothing was started.`
       );
     }
     const episode = sameAsWanted ? mapped : wantedEp!;
+    const taken = together
+      ? [...read].sort((a, b) => a.episodeNumber - b.episodeNumber)
+      : [episode];
     const queued = new Set(
       await seriesCtx.sonarr
         .getSeriesQueueEpisodes(series.id)
@@ -406,7 +436,7 @@ const prepareWhole = async (
         {
           index: 0,
           season: episode.seasonNumber,
-          episode: episode.episodeNumber,
+          episodes: taken.map((ep) => ep.episodeNumber),
         },
       ],
       [{ index: 0, path: `${known.title}.mkv`, size: known.size }],
@@ -430,25 +460,33 @@ const prepareWhole = async (
       info?.quality ?? UNKNOWN_QUALITY,
       parsed.customFormatScore ?? 0
     );
-    const full = seriesCtx.episodes.find((e) => e.id === episode.id);
-    if (full && tooNew(state, title, [full])) {
+    const full = seriesCtx.episodes.filter((e) =>
+      taken.some((ep) => ep.id === e.id)
+    );
+    if (full.length && tooNew(state, title, full)) {
       throw new Refused(
         `That episode ${airedUnder().toLowerCase()}: Sonarr gets new episodes first.`
       );
     }
     Object.assign(entry, {
-      episodeIds: [episode.id],
+      episodeIds: taken.map((ep) => ep.id),
       season: episode.seasonNumber,
-      episode: episode.episodeNumber,
+      episode: taken[0].episodeNumber,
       quality: info?.quality ?? UNKNOWN_QUALITY,
       languages: parsed.languages ?? [],
       releaseGroup: info?.releaseGroup,
       score: parsed.customFormatScore ?? 0,
-      ...(full?.hasFile ? { action: 'upgrade' as const, replaces: 1 } : {}),
+      ...(full.some((ep) => ep.hasFile)
+        ? {
+            action: 'upgrade' as const,
+            replaces: full.filter((ep) => ep.hasFile).length,
+          }
+        : {}),
     });
-    target = `${episodeLabel(episode.seasonNumber, episode.episodeNumber)} ${
-      full?.title ?? ''
-    }`.trim();
+    target = `${rangeLabel(
+      episode.seasonNumber,
+      taken.map((ep) => ep.episodeNumber)
+    )} ${full.map((ep) => ep.title ?? '').join(' + ')}`.trim();
   }
   if (known.size > settings.agent.maxSizeGb * 1024 ** 3) {
     throw new ToolError(
@@ -1154,7 +1192,7 @@ export const grab: AgentTool = {
       whole: {
         type: 'boolean',
         description:
-          'For a Usenet post packed in archives or with scrambled names (release_files says so) whose name is exactly one missing episode or the movie: takes it whole. Give one file entry, index 0, with the season and episode.',
+          'For a Usenet post packed in archives or with scrambled names (release_files says so) whose name is exactly one missing episode, two to four missing ones in a row (S01E27-E28), or the movie: takes it whole. Give one file entry, index 0, with the season and episode, or every episode it holds in episodes.',
       },
       over_size: {
         type: 'boolean',

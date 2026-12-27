@@ -123,9 +123,10 @@ const SettingsServices = () => {
   const checked = servers.flatMap((server) =>
     server.healthId ? [`${server.healthId}@${server.details[0]}`] : []
   );
-  const stateOf = useServiceStates(checked);
-
   const loading = kinds.some((kind) => kind.state === 'loading');
+  // Once all are known, not again as each kind's list comes in.
+  const stateOf = useServiceStates(loading ? [] : checked);
+
   const failed = kinds.filter((kind) => kind.state === 'failed');
   const missing = kinds.filter(
     (kind) => kind.state === 'ready' && !kind.servers.length

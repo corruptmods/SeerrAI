@@ -2774,6 +2774,39 @@ describe('credit', () => {
       config: { headers: new AxiosHeaders() },
     });
 
+  it('lists a model last used before this month, so its price can be entered', async () => {
+    const credit = getSettings().aiCredit;
+    const now = new Date();
+    const before = new Date(now.getFullYear(), now.getMonth() - 1, 15);
+    credit.balance = 10;
+    credit.balanceAt = new Date(
+      now.getFullYear(),
+      now.getMonth() - 1,
+      10
+    ).toISOString();
+    await getRepository(AiSpend).insert({
+      day: today(before),
+      model: 'model-of-last-month',
+      requests: 3,
+      inputTokens: 1_000_000,
+      outputTokens: 0,
+    });
+    actingAs = admin;
+    let body = await report();
+    assert.deepEqual(body.unpriced, ['model-of-last-month']);
+    const listed = body.models.find((m) => m.model === 'model-of-last-month');
+    assert.deepEqual(listed && [listed.requests, listed.inputTokens], [0, 0]);
+
+    body = (
+      await call<Report>('POST', '/api/v1/settings/ai/credit', {
+        prices: { 'model-of-last-month': { input: 2, output: 4 } },
+      })
+    ).body;
+    assert.deepEqual(body.unpriced, []);
+    assert.equal(body.spentThisMonth, 0);
+    assert.equal(body.remaining, 8);
+  });
+
   it("estimates spending from Seerr's own answers at the prices entered", async () => {
     answers = ['{"r":"ok","titles":[]}', '{"r":"ok","titles":[]}'];
     await call('POST', '/api/v1/ai/chat', { message: 'one' });
@@ -2919,6 +2952,60 @@ describe('credit', () => {
         (await call('GET', '/api/v1/settings/ai')).body,
       ]);
       assert.ok(!raw.includes('sk-admin-good'));
+    } finally {
+      get.mock.restore();
+    }
+  });
+
+  it('asks for every page of OpenAI’s report with the same dates, as it insists', async () => {
+    actingAs = admin;
+    setUp({ provider: 'openai', model: 'gpt-test', apiKey: 'openai-key' });
+    const credit = getSettings().aiCredit;
+    credit.adminKey = 'sk-admin-good';
+    credit.balance = 20;
+    credit.balanceAt = new Date(Date.now() - 45 * 864e5).toISOString();
+    forgetSpendReports();
+    const get = mock.method(
+      axios,
+      'get',
+      async (
+        _url: string,
+        { params }: { params: Record<string, string | number> }
+      ) => {
+        const { page, ...rest } = params;
+        const token = JSON.stringify(rest);
+        if (page && page !== token) {
+          throw creditError(400, {
+            message:
+              'The page token is invalid, have you modified the query parameters?',
+          });
+        }
+        // Long enough for the clock to move on by a second.
+        if (!page) await new Promise((resolve) => setTimeout(resolve, 1100));
+        return {
+          data: {
+            data: [{ results: [{ amount: { value: 1.5 } }] }],
+            has_more: !page,
+            next_page: page ? null : token,
+          },
+        };
+      }
+    );
+    try {
+      // Its own counts come at once, without asking OpenAI.
+      const own = await call<Report & { pending?: boolean }>(
+        'GET',
+        '/api/v1/settings/ai/credit?own=true'
+      );
+      assert.equal(own.body.pending, true);
+      assert.equal(own.body.source, 'estimate');
+      assert.equal(get.mock.callCount(), 0);
+
+      const body = await report();
+      assert.equal(body.providerProblem, undefined);
+      assert.equal(body.source, 'provider');
+      assert.equal(body.spentSinceBalance, 3);
+      assert.equal(body.remaining, 17);
     } finally {
       get.mock.restore();
     }

@@ -5,8 +5,13 @@ import SensitiveInput from '@app/components/Common/SensitiveInput';
 import {
   SettingsGroup,
   SettingsMore,
-  SettingsRow,
 } from '@app/components/Common/SettingsCards';
+import {
+  CREDIT_URL,
+  OWN_CREDIT_URL,
+  PROVIDER_LINKS,
+  useCreditFormat,
+} from '@app/components/Settings/SettingsAi/UsagePanel';
 import { aiErrorMessage } from '@app/hooks/useAi';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -21,27 +26,11 @@ import type { CreditReport } from '@server/lib/ai/credit';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
-import useSWR from 'swr';
+import useSWR, { useSWRConfig } from 'swr';
 
 const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
-  credit: 'Credit',
-  description:
-    'Providers don’t share your balance, so this is the balance you entered minus what has been spent since.',
-  unreadable: 'The spending could not be read.',
-  outOfCredit:
-    'The account ran out of credit on {date}. AI features fail until it’s topped up.',
-  addCredit: 'Add credit',
-  spentThisMonth: 'Spent this month',
-  spentSince: 'Spent since {date}',
-  left: 'Left',
-  leftUnknown: 'Enter your balance below',
-  fromProvider:
-    'From {provider}’s spending report. Covers everything the account spent, in whole days (UTC).',
-  estimated:
-    'Estimated from Seerr AI’s own requests at the prices below. Other use of this account isn’t counted.',
-  unpriced: 'Not counted, because there is no price for: {models}.',
-  providerProblem:
-    "{provider}'s spending report could not be read, so this is Seerr AI's own estimate: {reason}",
+  title: 'Balance and prices',
+  description: 'Providers don’t share your balance, so enter it here.',
   balance: 'Balance Now',
   balanceTip:
     'In US dollars, from the billing page. Spending after you save is taken off.',
@@ -68,25 +57,9 @@ const messages = defineMessages('components.Settings.SettingsAi.CreditPanel', {
   pricing: 'Pricing page',
   input: 'Input',
   output: 'Output',
-  usage:
-    '{requests, plural, one {# request} other {# requests}} this month · {input} in, {output} out',
   saved: 'Credit settings saved.',
   failed: 'The credit settings could not be saved.',
 });
-
-const LINKS = {
-  openai: {
-    name: 'OpenAI',
-    billing:
-      'https://platform.openai.com/settings/organization/billing/overview',
-    pricing: 'https://openai.com/api/pricing/',
-  },
-  anthropic: {
-    name: 'Anthropic',
-    billing: 'https://platform.claude.com/settings/billing',
-    pricing: 'https://platform.claude.com/docs/en/about-claude/pricing',
-  },
-} as const;
 
 type PriceFields = Record<string, { input: string; output: string }>;
 
@@ -105,12 +78,9 @@ const decimal = (value: string) =>
 const CreditPanel = () => {
   const intl = useIntl();
   const { addToast } = useToasts();
-  const {
-    data: report,
-    error,
-    isValidating,
-    mutate,
-  } = useSWR<CreditReport>('/api/v1/settings/ai/credit');
+  const { data: report, mutate } = useSWR<CreditReport>(CREDIT_URL);
+  const { mutate: globalMutate } = useSWRConfig();
+  const { money, day } = useCreditFormat();
   const [balance, setBalance] = useState<string>();
   const [adminKey, setAdminKey] = useState('');
   const [replacing, setReplacing] = useState(false);
@@ -125,41 +95,10 @@ const CreditPanel = () => {
     }
   }, [report, prices]);
 
-  if (error && !report) {
-    return (
-      <div className="mt-7">
-        <SettingsGroup title={intl.formatMessage(messages.credit)}>
-          <SettingsRow title={intl.formatMessage(messages.unreadable)}>
-            <Button
-              buttonSize="sm"
-              disabled={isValidating}
-              onClick={() => mutate()}
-            >
-              {intl.formatMessage(
-                isValidating ? globalMessages.retrying : globalMessages.retry
-              )}
-            </Button>
-          </SettingsRow>
-        </SettingsGroup>
-      </div>
-    );
-  }
-
   if (!report?.billedBy || !prices) {
     return null;
   }
-  const links = LINKS[report.billedBy];
-
-  const money = (value: number) =>
-    intl.formatNumber(value, {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      // Cheap models spend fractions of a cent.
-      maximumFractionDigits: Math.abs(value) < 1 ? 4 : 2,
-    });
-  const day = (iso: string) =>
-    intl.formatDate(iso, { year: 'numeric', month: 'short', day: 'numeric' });
+  const links = PROVIDER_LINKS[report.billedBy];
 
   const save = async () => {
     setBusy(true);
@@ -168,23 +107,21 @@ const CreditPanel = () => {
       const priced = Object.entries(prices).filter(
         ([, p]) => p.input.trim() !== '' && p.output.trim() !== ''
       );
-      const response = await axios.post<CreditReport>(
-        '/api/v1/settings/ai/credit',
-        {
-          ...(adminKey.trim() ? { adminKey: adminKey.trim() } : {}),
-          ...(removeAdminKey ? { removeAdminKey: true } : {}),
-          ...(balance !== undefined
-            ? { balance: balance.trim() === '' ? null : Number(balance) }
-            : {}),
-          prices: Object.fromEntries(
-            priced.map(([model, p]) => [
-              model,
-              { input: Number(p.input), output: Number(p.output) },
-            ])
-          ),
-        }
-      );
+      const response = await axios.post<CreditReport>(CREDIT_URL, {
+        ...(adminKey.trim() ? { adminKey: adminKey.trim() } : {}),
+        ...(removeAdminKey ? { removeAdminKey: true } : {}),
+        ...(balance !== undefined
+          ? { balance: balance.trim() === '' ? null : Number(balance) }
+          : {}),
+        prices: Object.fromEntries(
+          priced.map(([model, p]) => [
+            model,
+            { input: Number(p.input), output: Number(p.output) },
+          ])
+        ),
+      });
       await mutate(response.data, { revalidate: false });
+      void globalMutate(OWN_CREDIT_URL);
       setPrices(toFields(response.data.prices));
       setBalance(undefined);
       setAdminKey('');
@@ -201,31 +138,6 @@ const CreditPanel = () => {
     }
   };
 
-  const tiles = [
-    {
-      label: intl.formatMessage(messages.spentThisMonth),
-      value: money(report.spentThisMonth),
-    },
-    ...(report.balanceAt && report.spentSinceBalance !== null
-      ? [
-          {
-            label: intl.formatMessage(messages.spentSince, {
-              date: day(report.balanceAt),
-            }),
-            value: money(report.spentSinceBalance),
-          },
-        ]
-      : []),
-    {
-      label: intl.formatMessage(messages.left),
-      value:
-        report.remaining !== null
-          ? money(report.remaining)
-          : intl.formatMessage(messages.leftUnknown),
-      muted: report.remaining === null,
-    },
-  ];
-
   return (
     <form
       className="mt-7"
@@ -234,72 +146,12 @@ const CreditPanel = () => {
         save();
       }}
     >
-      {report.outOfCreditAt && (
-        <Alert
-          type="error"
-          title={intl.formatMessage(messages.outOfCredit, {
-            date: day(report.outOfCreditAt),
-          })}
-        >
-          <a
-            href={links.billing}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-strong underline"
-          >
-            {intl.formatMessage(messages.addCredit)}
-            <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-          </a>
-        </Alert>
-      )}
-      {report.providerProblem && (
-        <Alert
-          type="warning"
-          title={intl.formatMessage(messages.providerProblem, {
-            provider: links.name,
-            reason: report.providerProblem,
-          })}
-        />
-      )}
       {problem && <Alert title={problem} type="error" />}
 
       <SettingsGroup
-        title={intl.formatMessage(messages.credit)}
+        title={intl.formatMessage(messages.title)}
         description={intl.formatMessage(messages.description)}
       >
-        <div className="px-4 py-3.5 sm:px-[1.125rem]">
-          <dl className="flex flex-wrap gap-x-10 gap-y-3">
-            {tiles.map((tile) => (
-              <div key={tile.label}>
-                <dt className="text-[0.8125rem] text-muted">{tile.label}</dt>
-                <dd
-                  className={`mt-0.5 ${
-                    tile.muted
-                      ? 'text-muted'
-                      : 'text-xl font-semibold text-strong'
-                  }`}
-                >
-                  {tile.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-2.5 text-[0.8125rem] text-muted">
-            {report.source === 'provider'
-              ? intl.formatMessage(messages.fromProvider, {
-                  provider: links.name,
-                })
-              : intl.formatMessage(messages.estimated)}
-            {report.unpriced.length > 0 && (
-              <>
-                {' '}
-                {intl.formatMessage(messages.unpriced, {
-                  models: report.unpriced.join(', '),
-                })}
-              </>
-            )}
-          </p>
-        </div>
         <div className="form-row">
           <label htmlFor="aiBalance" className="text-label">
             {intl.formatMessage(messages.balance)}
@@ -468,16 +320,6 @@ const CreditPanel = () => {
                 <div key={m.model} className="form-row">
                   <div className="text-label">
                     <span className="break-all">{m.model}</span>
-                    <span className="label-tip">
-                      {m.cost !== null &&
-                        m.requests > 0 &&
-                        `${money(m.cost)} · `}
-                      {intl.formatMessage(messages.usage, {
-                        requests: m.requests,
-                        input: intl.formatNumber(m.inputTokens),
-                        output: intl.formatNumber(m.outputTokens),
-                      })}
-                    </span>
                   </div>
                   <div className="form-input-area grid grid-cols-2 gap-3">
                     {(['input', 'output'] as const).map((key) => (

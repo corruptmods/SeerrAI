@@ -4,6 +4,11 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### Security
+
+- **Update soon.** Seerr AI now runs on Node.js 26.15.1, which fixes a critical flaw (CVE-2026-143945): anyone who can reach a server on 26.15.0 or earlier could crash it, or possibly run code on it, without signing in.
+- Next.js 16.5.3, with the security fixes of 16.5.2.
+
 ### Added
 
 - **Whole seasons fixed in one go.** Report a Video or Audio problem on a whole season or on All Seasons, or ask for "all the seasons" or "seasons 1, 2 and 3" in AI Search, with Siri or from the admin agent, and every one is replaced, one season after another. The old files go only once new ones are grabbed. Reports from anyone but an admin wait for one approval that covers them all.

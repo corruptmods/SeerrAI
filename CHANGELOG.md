@@ -2,11 +2,11 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
-## Coming next
+## 2026.12.27 (27 December 2026)
 
 ### Security
 
-- **Update soon.** Seerr AI now runs on Node.js 26.15.1, which fixes a critical flaw (CVE-2026-143945): anyone who can reach a server on 26.15.0 or earlier could crash it, or possibly run code on it, without signing in.
+- **Update soon.** Seerr AI now runs on Node.js 26.15.1, which fixes a critical flaw (CVE-2026-143945): anyone who can reach a server on Node.js 26, up to 26.15.0, could crash it, or possibly run code on it, without signing in.
 - Next.js 16.5.3, with the security fixes of 16.5.2.
 
 ### Added

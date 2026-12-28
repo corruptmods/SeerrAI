@@ -1,14 +1,8 @@
 import Button from '@app/components/Common/Button';
+import RowMenu from '@app/components/Common/RowMenu';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  Transition,
-} from '@headlessui/react';
 import { EllipsisVerticalIcon } from '@heroicons/react/24/solid';
 import { Field, Form, Formik } from 'formik';
 import { useState } from 'react';
@@ -48,75 +42,34 @@ const IssueDescription = ({
           {intl.formatMessage(messages.description)}
         </div>
         {(hasPermission(Permission.MANAGE_ISSUES) || belongsToUser) && (
-          <Menu as="div" className="relative inline-block text-left">
-            {({ open }) => (
-              <>
-                <div>
-                  <MenuButton className="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-100 focus:outline-hidden">
-                    <span className="sr-only">
-                      {intl.formatMessage(messages.options)}
-                    </span>
-                    <EllipsisVerticalIcon
-                      className="h-5 w-5"
-                      aria-hidden="true"
-                    />
-                  </MenuButton>
-                </div>
-
-                <Transition
-                  show={open}
-                  as="div"
-                  enter="transition ease-out duration-100"
-                  enterFrom="opacity-0 scale-95"
-                  enterTo="opacity-100 scale-100"
-                  leave="transition ease-in duration-75"
-                  leaveFrom="opacity-100 scale-100"
-                  leaveTo="opacity-0 scale-95"
-                >
-                  <MenuItems
-                    static
-                    className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-gray-700 shadow-lg ring-1 ring-black/5 focus:outline-hidden"
-                  >
-                    <div className="py-1">
-                      {belongsToUser && (
-                        <MenuItem>
-                          {({ active }) => (
-                            <button
-                              onClick={() => setIsEditing(true)}
-                              className={`block w-full px-4 py-2 text-left text-sm ${
-                                active
-                                  ? 'bg-gray-600 text-strong'
-                                  : 'text-gray-100'
-                              }`}
-                            >
-                              {intl.formatMessage(messages.edit)}
-                            </button>
-                          )}
-                        </MenuItem>
-                      )}
-                      {(hasPermission(Permission.MANAGE_ISSUES) ||
-                        !commentCount) && (
-                        <MenuItem>
-                          {({ active }) => (
-                            <button
-                              onClick={() => onDelete()}
-                              className={`block w-full px-4 py-2 text-left text-sm ${
-                                active
-                                  ? 'bg-gray-600 text-strong'
-                                  : 'text-gray-100'
-                              }`}
-                            >
-                              {intl.formatMessage(messages.deleteissue)}
-                            </button>
-                          )}
-                        </MenuItem>
-                      )}
-                    </div>
-                  </MenuItems>
-                </Transition>
-              </>
-            )}
-          </Menu>
+          <RowMenu
+            label={intl.formatMessage(messages.options)}
+            button={
+              <EllipsisVerticalIcon className="h-5 w-5" aria-hidden="true" />
+            }
+            buttonClassName="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+            items={[
+              ...(belongsToUser
+                ? [
+                    {
+                      key: 'edit',
+                      label: intl.formatMessage(messages.edit),
+                      onClick: () => setIsEditing(true),
+                    },
+                  ]
+                : []),
+              ...(hasPermission(Permission.MANAGE_ISSUES) || !commentCount
+                ? [
+                    {
+                      key: 'delete',
+                      label: intl.formatMessage(messages.deleteissue),
+                      danger: true,
+                      onClick: () => onDelete(),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         )}
       </div>
       {isEditing ? (

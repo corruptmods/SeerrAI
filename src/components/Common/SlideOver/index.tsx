@@ -1,5 +1,6 @@
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import { useLockBodyScroll } from '@app/hooks/useLockBodyScroll';
+import useSheetDrag from '@app/hooks/useSheetDrag';
 import globalMessages from '@app/i18n/globalMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
@@ -28,6 +29,8 @@ const SlideOver = ({
   const intl = useIntl();
   const [isMounted, setIsMounted] = useState(false);
   const slideoverRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useSheetDrag(sheetRef, onClose);
   useLockBodyScroll(show);
 
   useEffect(() => {
@@ -54,20 +57,10 @@ const SlideOver = ({
   }
 
   return ReactDOM.createPortal(
-    <Transition
-      as={Fragment}
-      show={show}
-      appear
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-500 sm:duration-700"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <Transition as={Fragment} show={show} appear>
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
-        className={`fixed inset-0 z-50 overflow-hidden bg-overlay/70`}
+        className="sheet-overlay fixed inset-0 z-50 overflow-hidden"
         onClick={() => onClose()}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -79,25 +72,25 @@ const SlideOver = ({
           <section className="absolute inset-y-0 right-0 flex max-w-full">
             <TransitionChild
               as="div"
-              enter="transition-transform ease-in-out duration-500 sm:duration-700"
-              enterFrom="translate-x-full"
-              enterTo="translate-x-0"
-              leave="transition-transform ease-in-out duration-500 sm:duration-700"
-              leaveFrom="translate-x-0"
-              leaveTo="translate-x-full"
+              ref={sheetRef}
+              className="sheet sheet-side flex"
             >
               {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
               <div
-                className="slideover relative h-full w-screen max-w-md p-2 outline-none sm:p-3"
+                className="slideover relative w-screen outline-none sm:max-w-md sm:px-3"
                 ref={slideoverRef}
                 tabIndex={-1}
                 onClick={(e) => e.stopPropagation()}
               >
                 <div
-                  className="flex h-full flex-col rounded-lg bg-surface/panel shadow-xl ring-1 ring-subtle backdrop-blur-sm"
+                  className="flex h-full flex-col rounded-t-3xl bg-surface/panel pb-[env(safe-area-inset-bottom)] shadow-xl ring-1 ring-subtle backdrop-blur-sm sm:rounded-2xl sm:pb-0"
                   data-seerr="slide-over"
                 >
-                  <header className="space-y-1 border-b border-subtle px-4 py-4">
+                  <div className="sheet-grab" aria-hidden="true" {...drag} />
+                  <header
+                    className="sheet-heading space-y-1 border-b border-subtle px-4 pt-1 pb-4 sm:pt-4"
+                    {...drag}
+                  >
                     <div className="space-x-3 flex items-center justify-between">
                       <h2 className="text-overseerr text-2xl leading-7 font-bold">
                         {title}

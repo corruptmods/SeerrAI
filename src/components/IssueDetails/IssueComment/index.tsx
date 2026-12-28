@@ -1,17 +1,12 @@
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Modal from '@app/components/Common/Modal';
+import RowMenu from '@app/components/Common/RowMenu';
 import useRequestAction from '@app/hooks/useRequestAction';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  Transition,
-} from '@headlessui/react';
+import { Transition } from '@headlessui/react';
 import { EllipsisVerticalIcon } from '@heroicons/react/24/solid';
 import type { default as IssueCommentType } from '@server/entity/IssueComment';
 import axios from 'axios';
@@ -102,75 +97,35 @@ const IssueComment = ({
       <div className="relative flex-1">
         <div className="w-full rounded-md shadow-sm ring-1 ring-gray-500">
           {(isActiveUser || hasPermission(Permission.MANAGE_ISSUES)) && (
-            <Menu
-              as="div"
-              className="absolute top-2 right-1 z-40 inline-block text-left"
-            >
-              {({ open }) => (
-                <>
-                  <div>
-                    <MenuButton className="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-100 focus:outline-hidden">
-                      <span className="sr-only">
-                        {intl.formatMessage(messages.options)}
-                      </span>
-                      <EllipsisVerticalIcon
-                        className="h-5 w-5"
-                        aria-hidden="true"
-                      />
-                    </MenuButton>
-                  </div>
-
-                  <Transition
-                    as={Fragment}
-                    show={open}
-                    enter="transition ease-out duration-100"
-                    enterFrom="opacity-0 scale-95"
-                    enterTo="opacity-100 scale-100"
-                    leave="transition ease-in duration-75"
-                    leaveFrom="opacity-100 scale-100"
-                    leaveTo="opacity-0 scale-95"
-                  >
-                    <MenuItems
-                      static
-                      className="absolute right-0 mt-2 w-56 origin-top-right rounded-md bg-gray-700 shadow-lg ring-1 ring-black/5 focus:outline-hidden"
-                    >
-                      <div className="py-1">
-                        {isActiveUser && (
-                          <MenuItem>
-                            {({ active }) => (
-                              <button
-                                onClick={() => setIsEditing(true)}
-                                className={`block w-full px-4 py-2 text-left text-sm ${
-                                  active
-                                    ? 'bg-gray-600 text-strong'
-                                    : 'text-gray-100'
-                                }`}
-                              >
-                                {intl.formatMessage(messages.edit)}
-                              </button>
-                            )}
-                          </MenuItem>
-                        )}
-                        <MenuItem>
-                          {({ active }) => (
-                            <button
-                              onClick={() => setShowDeleteModal(true)}
-                              className={`block w-full px-4 py-2 text-left text-sm ${
-                                active
-                                  ? 'bg-gray-600 text-strong'
-                                  : 'text-gray-100'
-                              }`}
-                            >
-                              {intl.formatMessage(messages.delete)}
-                            </button>
-                          )}
-                        </MenuItem>
-                      </div>
-                    </MenuItems>
-                  </Transition>
-                </>
-              )}
-            </Menu>
+            <div className="absolute top-2 right-1 z-40">
+              <RowMenu
+                label={intl.formatMessage(messages.options)}
+                button={
+                  <EllipsisVerticalIcon
+                    className="h-5 w-5"
+                    aria-hidden="true"
+                  />
+                }
+                buttonClassName="flex items-center rounded-full text-gray-400 hover:text-gray-200 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500"
+                items={[
+                  ...(isActiveUser
+                    ? [
+                        {
+                          key: 'edit',
+                          label: intl.formatMessage(messages.edit),
+                          onClick: () => setIsEditing(true),
+                        },
+                      ]
+                    : []),
+                  {
+                    key: 'delete',
+                    label: intl.formatMessage(messages.delete),
+                    danger: true,
+                    onClick: () => setShowDeleteModal(true),
+                  },
+                ]}
+              />
+            </div>
           )}
           <div
             className={`absolute top-3 z-10 h-3 w-3 rotate-45 bg-gray-800 shadow-sm ring-1 ring-gray-500 ${

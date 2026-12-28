@@ -63,6 +63,8 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
   // The menu opens toward the side of the screen with room: a button in the
   // left half of a phone's two-column row would push it off the left edge.
   const [openRight, setOpenRight] = useState(false);
+  const [opened, setOpened] = useState(false);
+  if (isOpen && !opened) setOpened(true);
 
   useClickOutside(containerRef, () => {
     if (!compact) {
@@ -293,7 +295,8 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
         </Button>
       )}
 
-      {isOpen &&
+      {/* Kept while it goes away, once it has been open. */}
+      {opened &&
         (compact ? (
           /*
             A 256px dropdown would be clipped by a ~150px card and is awkward
@@ -307,7 +310,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
             leave="transition-opacity duration-300"
             leaveFrom="opacity-100"
             leaveTo="opacity-0"
-            show
+            show={isOpen}
           >
             <Modal
               backgroundClickable
@@ -320,13 +323,16 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
             </Modal>
           </Transition>
         ) : (
-          <div
-            className={`media-action-menu absolute z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg ${
-              openRight ? 'left-0' : 'right-0'
+          <Transition
+            as="div"
+            appear
+            show={isOpen}
+            className={`media-action-menu pop-menu pop-menu-glass absolute z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-subtle p-2.5 shadow-xl ${
+              openRight ? 'left-0 origin-top-left!' : 'right-0'
             }`}
           >
             {body}
-          </div>
+          </Transition>
         ))}
     </div>
   );

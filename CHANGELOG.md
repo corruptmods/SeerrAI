@@ -2,6 +2,13 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
+## Coming next
+
+### Changed
+
+- **Windows and menus move better.** On a phone, windows slide up from the bottom and can be dragged back down to close, instead of appearing in the middle or from the side. Menus grow out of the button you press, frosted, with the page dimmed behind on a phone. On a computer, windows open and close more quickly and smoothly. A device set to reduce motion shows them without moving, and **Reduce see-through panels** keeps menus solid.
+- A choice's description in a menu is no longer cut off.
+
 ## 2026.12.27.1 (27 December 2026)
 
 ### Added

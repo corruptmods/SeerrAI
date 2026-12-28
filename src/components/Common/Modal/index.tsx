@@ -5,6 +5,7 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import useClickOutside from '@app/hooks/useClickOutside';
 import useDialogFocus from '@app/hooks/useDialogFocus';
 import { useLockBodyScroll } from '@app/hooks/useLockBodyScroll';
+import useSheetDrag from '@app/hooks/useSheetDrag';
 import globalMessages from '@app/i18n/globalMessages';
 import { Transition, TransitionChild } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
@@ -102,19 +103,19 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
       },
       ready: !loading,
     });
+    // Dragged down on a phone: again as a click outside.
+    const draggable = !!onCancel && backgroundClickable;
+    const drag = useSheetDrag(
+      modalRef,
+      draggable ? () => onCancel() : undefined
+    );
     const titleId = useId();
     const subTitleId = useId();
 
     return ReactDOM.createPortal(
       <TransitionChild
         as="div"
-        className="fixed top-0 right-0 bottom-0 left-0 z-50 flex h-full w-full items-center justify-center bg-overlay/70"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
+        className="sheet-overlay fixed top-0 right-0 bottom-0 left-0 z-50 flex h-full w-full items-end justify-center overflow-hidden sm:items-center"
         ref={parentRef}
       >
         <Transition
@@ -128,12 +129,12 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
           leaveTo="opacity-0"
           show={loading}
         >
-          <div style={{ position: 'absolute' }}>
+          <div className="absolute inset-0 flex items-center justify-center">
             <LoadingSpinner />
           </div>
         </Transition>
         <Transition
-          className={`relative hide-scrollbar inline-block w-full overflow-auto bg-surface px-4 pt-4 pb-4 text-left align-bottom shadow-xl ring-1 ring-subtle transition-all focus:outline-hidden sm:my-8 sm:max-w-3xl sm:rounded-lg sm:align-middle ${dialogClass}`}
+          className={`sheet sheet-middle relative hide-scrollbar inline-block w-full overflow-auto rounded-t-3xl bg-surface px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-left align-bottom shadow-xl ring-1 ring-subtle focus:outline-hidden sm:my-8 sm:max-w-3xl sm:rounded-2xl sm:pt-4 sm:pb-4 sm:align-middle ${draggable ? '' : 'pt-4'} ${dialogClass ?? ''}`}
           role="dialog"
           data-seerr="modal"
           aria-modal="true"
@@ -141,19 +142,20 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
           aria-describedby={title && subTitle ? subTitleId : undefined}
           tabIndex={-1}
           style={{
-            maxHeight: 'calc(100% - env(safe-area-inset-top) * 2)',
+            maxHeight: 'calc(100% - env(safe-area-inset-top) * 2 - 1.5rem)',
           }}
           appear
           as="div"
-          enter="transition duration-300"
-          enterFrom="opacity-0 scale-75"
-          enterTo="opacity-100 scale-100"
-          leave="transition-opacity duration-300"
-          leaveFrom="opacity-100"
-          leaveTo="opacity-0"
           show={!loading}
           ref={modalRef}
         >
+          {draggable && (
+            <div
+              className="sheet-grab sticky top-0 z-20 -mx-4"
+              aria-hidden="true"
+              {...drag}
+            />
+          )}
           {/*
             Sticky in a zero-height strip at the top of the scrolling panel,
             so the X stays in reach.
@@ -192,7 +194,10 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
               />
             </div>
           )}
-          <div className="relative -mx-4 overflow-x-hidden px-4 pt-0.5 sm:flex sm:items-center">
+          <div
+            className={`relative -mx-4 overflow-x-hidden px-4 pt-0.5 sm:flex sm:items-center ${draggable ? 'sheet-heading' : ''}`}
+            {...drag}
+          >
             <div
               className={`mt-3 min-w-0 text-center text-strong sm:mt-0 sm:text-left ${
                 showCloseButton ? 'px-8 sm:pr-10 sm:pl-0' : ''

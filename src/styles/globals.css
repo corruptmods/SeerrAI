@@ -600,9 +600,148 @@ input:where([type='checkbox']):indeterminate {
   );
 }
 
-.slideover {
-  padding-top: calc(0.75rem + env(safe-area-inset-top)) !important;
-  padding-bottom: calc(0.75rem + env(safe-area-inset-top)) !important;
+/*
+ * How windows and menus move. A menu grows out of the button that opened it.
+ * A window comes up from the bottom of a phone, as a sheet that a finger drags
+ * back down (useSheetDrag), and otherwise in its place: a dialog in the
+ * middle, a panel from the side. Headless UI sets data-closed at both ends of
+ * a transition and data-leave while going away.
+ */
+:root {
+  --settle: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.pop-menu {
+  transform-origin: top right;
+  transition:
+    transform 320ms var(--settle),
+    opacity 160ms ease-out,
+    filter 160ms ease-out;
+}
+
+.pop-menu[data-closed] {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.4);
+}
+
+.pop-menu[data-leave] {
+  transition-duration: 160ms;
+}
+
+/* Frosted: what is behind shows through, too blurred to read. */
+.pop-menu-glass {
+  background-color: rgb(var(--surface) / var(--panel-opacity));
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+.sheet {
+  transition:
+    transform 440ms var(--settle),
+    opacity 200ms ease-out;
+}
+
+.sheet-grab {
+  display: none;
+}
+
+/* Behind a window: its colour comes and goes, not the window's own. */
+.sheet-overlay {
+  background-color: rgb(var(--overlay) / 0.7);
+  transition: background-color 300ms ease;
+}
+
+.sheet-overlay[data-closed] {
+  background-color: rgb(var(--overlay) / 0);
+}
+
+/* The page behind an open menu, on a phone. */
+.menu-dim {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .sheet[data-closed],
+  .sheet-overlay[data-leave] .sheet {
+    transform: translateY(100%);
+  }
+
+  .sheet-overlay[data-leave] .sheet,
+  .sheet[data-leave] {
+    transition-duration: 300ms;
+  }
+
+  /* The heading drags it too, instead of scrolling. */
+  .sheet-grab,
+  .sheet-heading {
+    touch-action: none;
+  }
+
+  .sheet-grab {
+    display: grid;
+    place-items: center;
+    height: 1.5rem;
+    flex: none;
+  }
+
+  .sheet-grab::before {
+    content: '';
+    width: 2.25rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background-color: rgb(var(--text-muted) / 0.45);
+  }
+
+  .slideover {
+    margin-top: calc(2.75rem + env(safe-area-inset-top));
+  }
+
+  .menu-dim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    pointer-events: none;
+    background-color: rgb(var(--overlay) / 0.5);
+    transition: opacity 200ms ease;
+  }
+
+  .menu-dim[data-closed] {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .slideover {
+    padding-top: calc(0.75rem + env(safe-area-inset-top));
+    padding-bottom: calc(0.75rem + env(safe-area-inset-top));
+  }
+
+  .sheet-side[data-closed] {
+    transform: translateX(100%);
+  }
+
+  .sheet-middle {
+    transition-duration: 280ms, 200ms;
+  }
+
+  .sheet-middle[data-closed],
+  .sheet-overlay[data-leave] .sheet-middle {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-menu,
+  .sheet {
+    transition-duration: 1ms;
+  }
+
+  .pop-menu[data-closed] {
+    filter: none;
+    transform: none;
+  }
 }
 
 .sidebar-close-button {
@@ -1232,6 +1371,8 @@ h1 .media-year {
     right: auto;
     left: 0;
     margin-right: 0;
+    /* Its arrow, near the end of the button. */
+    transform-origin: 65% 0;
   }
 }
 

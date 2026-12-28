@@ -30,7 +30,7 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { pictureLoading } from '@app/utils/nearScreen';
-import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
+import { downloadsOf } from '@app/utils/refreshIntervalHelper';
 import {
   ArrowPathIcon,
   CheckIcon,
@@ -102,14 +102,7 @@ const RequestItemError = ({
 
   const { playLink, playLink4k } = usePlayLinks(requestData?.media);
 
-  const requestDownloadStatus = getRequestDownloadStatus(
-    requestData?.media?.[
-      requestData?.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ],
-    requestData?.type === 'tv'
-      ? (requestData?.seasons ?? []).map((season) => season.seasonNumber)
-      : []
-  );
+  const requestDownloadStatus = downloadsOf(requestData);
 
   return (
     <div className="flex min-h-64 w-full flex-col justify-center rounded-xl bg-gray-800 py-4 text-gray-400 shadow-md ring-1 ring-red-500 xl:h-28 xl:min-h-0 xl:flex-row">
@@ -427,12 +420,7 @@ const RequestItem = ({
     );
   }
 
-  const requestDownloadStatus = getRequestDownloadStatus(
-    requestData.media[requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'],
-    requestData.type === 'tv'
-      ? requestData.seasons.map((season) => season.seasonNumber)
-      : []
-  );
+  const requestDownloadStatus = downloadsOf(requestData);
 
   return (
     <>

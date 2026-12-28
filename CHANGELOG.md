@@ -14,6 +14,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
 - The buttons of a window with three choices fit on a phone.
+- A request that is done shows **Available**, not **Downloading**, while Sonarr or Radarr fetches a better or second copy of something already there. The title's page still shows the download.
 
 ## 2026.12.27.1 (27 December 2026)
 

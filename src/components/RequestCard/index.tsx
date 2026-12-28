@@ -24,7 +24,7 @@ import defineMessages from '@app/utils/defineMessages';
 import { summarizeDownloads } from '@app/utils/downloadSummary';
 import { RECENTLY_ADDED_URL } from '@app/utils/homeRows';
 import { pictureLoading } from '@app/utils/nearScreen';
-import { getRequestDownloadStatus } from '@app/utils/refreshIntervalHelper';
+import { downloadsOf } from '@app/utils/refreshIntervalHelper';
 import { refreshRequests } from '@app/utils/refreshRequests';
 import { withProperties } from '@app/utils/typeHelpers';
 import {
@@ -90,14 +90,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
   const { playLink, playLink4k } = usePlayLinks(requestData?.media);
 
-  const requestDownloadStatus = getRequestDownloadStatus(
-    requestData?.media?.[
-      requestData?.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ],
-    requestData?.type === 'tv'
-      ? (requestData?.seasons ?? []).map((season) => season.seasonNumber)
-      : []
-  );
+  const requestDownloadStatus = downloadsOf(requestData);
 
   const { run } = useRequestAction();
   const deleteRequest = () =>
@@ -333,12 +326,7 @@ const RequestCard = ({ request, onTitleData, sent }: RequestCardProps) => {
     return <RequestCardError requestData={requestData} />;
   }
 
-  const requestDownloadStatus = getRequestDownloadStatus(
-    requestData.media[requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'],
-    requestData.type === 'tv'
-      ? requestData.seasons.map((season) => season.seasonNumber)
-      : []
-  );
+  const requestDownloadStatus = downloadsOf(requestData);
   const downloadPercent = summarizeDownloads(requestDownloadStatus)?.percent;
 
   return (

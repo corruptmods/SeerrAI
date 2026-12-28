@@ -4913,6 +4913,7 @@
   "components.TvDetails.SeasonRow.seasonnumber": "Season {seasonNumber}",
   "components.TvDetails.SeasonRow.status4k": "4K {status}",
   "components.TvDetails.SeasonRow.toCome": "{count} to come",
+  "components.TvDetails.SeasonRow.waitingFor": "Waiting for {server}",
   "components.TvDetails.TvCast.fullseriescast": "Full Series Cast",
   "components.TvDetails.TvCrew.fullseriescrew": "Full Series Crew",
   "components.TvDetails.anime": "Anime",

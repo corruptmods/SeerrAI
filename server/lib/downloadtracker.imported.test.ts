@@ -1,5 +1,6 @@
 import { MediaType } from '@server/constants/media';
 import downloadTracker, {
+  EPISODE_WAIT_MS,
   IMPORTED_HOLD_MS,
   IMPORTED_SCAN_DELAY_MS,
   IMPORTED_SCAN_TRIES,
@@ -292,6 +293,40 @@ describe('a download imported between two reads of the queue', () => {
     downloadTracker.forgetImported('series', 0, 1286);
     // Read again: history is read from slightly before the last look.
     await downloadTracker.updateDownloads();
+    assert.deepEqual(downloadTracker.getSeriesProgress(0, 1286), []);
+  });
+
+  it('waits a while for the episode itself, not just its series', async () => {
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 7_000_000 });
+    await downloadTracker.updateDownloads();
+    history = [imported(10, 'one')];
+    mock.timers.tick(30_000);
+    await downloadTracker.updateDownloads();
+    const { episode } = downloadTracker.getSeriesProgress(0, 1286)[0];
+    const lists = (numbers: number[]) => (season: number, number: number) =>
+      season === episode?.seasonNumber && numbers.includes(number);
+
+    // The server lists the series, but not this episode yet.
+    downloadTracker.forgetImported('series', 0, 1286, Date.now(), lists([]));
+    assert.equal(downloadTracker.getSeriesProgress(0, 1286).length, 1);
+    downloadTracker.forgetImported(
+      'series',
+      0,
+      1286,
+      Date.now(),
+      lists([episode!.episodeNumber])
+    );
+    assert.deepEqual(downloadTracker.getSeriesProgress(0, 1286), []);
+  });
+
+  it('stops waiting for an episode the server numbers otherwise', async () => {
+    mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 8_000_000 });
+    await downloadTracker.updateDownloads();
+    history = [imported(10, 'one')];
+    mock.timers.tick(30_000);
+    await downloadTracker.updateDownloads();
+    mock.timers.tick(EPISODE_WAIT_MS);
+    downloadTracker.forgetImported('series', 0, 1286, Date.now(), () => false);
     assert.deepEqual(downloadTracker.getSeriesProgress(0, 1286), []);
   });
 

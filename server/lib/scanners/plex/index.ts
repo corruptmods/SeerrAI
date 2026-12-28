@@ -549,6 +549,7 @@ class PlexScanner
           episodes: totalStandard,
           episodes4k: total4k,
           totalEpisodes: season.episode_count,
+          listed: new Set(episodes.map((episode) => Number(episode.index))),
         });
       } else {
         processableSeasons.push({
@@ -556,6 +557,7 @@ class PlexScanner
           episodes: 0,
           episodes4k: 0,
           totalEpisodes: season.episode_count,
+          listed: new Set(),
         });
       }
     }

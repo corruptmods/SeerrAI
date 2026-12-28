@@ -14,6 +14,8 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
 - The buttons of a window with three choices fit on a phone.
+- After the last episode of a season is imported, a series no longer reads **Partially Available** while your media server is still listing it: it shows **Adding to Plex** (or Jellyfin or Emby), and Seerr AI looks again each minute until the episode itself is there, not just the series.
+- A season whose files are all in but not all listed yet says **Waiting for Plex** instead of **All here**, so it no longer disagrees with the top of the page.
 - A request that is done shows **Available**, not **Downloading**, while Sonarr or Radarr fetches a better or second copy of something already there. The title's page still shows the download.
 
 ## 2026.12.27.1 (27 December 2026)

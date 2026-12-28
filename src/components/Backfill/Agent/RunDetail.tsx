@@ -551,14 +551,10 @@ const RunDetail = () => {
             <RunMeta run={{ ...data, steps: data.steps.length }} />
           </div>
         </div>
-        <div className="flex flex-none gap-2">
+        <div className="button-grid flex-none sm:flex-nowrap!">
           {data.titlePage && (
             <Link href={data.titlePage} passHref legacyBehavior>
-              <Button
-                as="a"
-                buttonType="default"
-                className="flex-1 sm:flex-none"
-              >
+              <Button as="a" buttonType="default" className="w-full sm:w-auto">
                 {intl.formatMessage(runMessages.openPage)}
               </Button>
             </Link>
@@ -569,11 +565,7 @@ const RunDetail = () => {
               passHref
               legacyBehavior
             >
-              <Button
-                as="a"
-                buttonType="default"
-                className="flex-1 sm:flex-none"
-              >
+              <Button as="a" buttonType="default" className="w-full sm:w-auto">
                 {intl.formatMessage(runMessages.openTitle)}
               </Button>
             </Link>
@@ -583,7 +575,7 @@ const RunDetail = () => {
               buttonType="danger"
               onClick={() => void stop()}
               disabled={stopping}
-              className="flex-1 sm:flex-none"
+              className="w-full sm:w-auto"
             >
               <StopCircleIcon />
               <span>
@@ -597,7 +589,7 @@ const RunDetail = () => {
             <ConfirmButton
               onClick={remove}
               confirmText={intl.formatMessage(runMessages.confirmDelete)}
-              className="flex-1 sm:flex-none"
+              className="w-full sm:w-auto"
             >
               <TrashIcon />
               <span>{intl.formatMessage(runMessages.delete)}</span>

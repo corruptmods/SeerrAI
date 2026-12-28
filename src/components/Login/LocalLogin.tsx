@@ -99,7 +99,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                   })}
                 </h2>
 
-                <div className="mt-1 mb-4">
+                <div className="mb-4">
                   <div className="form-input-field">
                     <Field
                       id="email"

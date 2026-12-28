@@ -124,21 +124,23 @@ const UserNotificationsDiscord = () => {
       }) => {
         return (
           <Form className="section">
-            {data?.discordBotApprovals ? (
-              <Alert
-                type="info"
-                title={intl.formatMessage(messages.discordBotApprover)}
-              />
-            ) : (
-              !(data?.discordEnabledTypes ?? 0) && (
+            <div className="mt-5 empty:hidden">
+              {data?.discordBotApprovals ? (
                 <Alert
-                  type="warning"
-                  title={intl.formatMessage(
-                    messages.discordNotificationsNotEnabled
-                  )}
+                  type="info"
+                  title={intl.formatMessage(messages.discordBotApprover)}
                 />
-              )
-            )}
+              ) : (
+                !(data?.discordEnabledTypes ?? 0) && (
+                  <Alert
+                    type="warning"
+                    title={intl.formatMessage(
+                      messages.discordNotificationsNotEnabled
+                    )}
+                  />
+                )
+              )}
+            </div>
             <div className="form-row">
               {/* Labels the ID list below. */}
               <label id="discordIdsLabel" className="text-label">
@@ -212,17 +214,19 @@ const UserNotificationsDiscord = () => {
                       )}
                     </div>
                   ))}
-                  <Button
-                    buttonType="default"
-                    buttonSize="sm"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      setFieldValue('discordIds', [...values.discordIds, '']);
-                    }}
-                  >
-                    <PlusIcon />
-                    <span>{intl.formatMessage(messages.discordIdAdd)}</span>
-                  </Button>
+                  <div className="flex sm:justify-end">
+                    <Button
+                      buttonType="default"
+                      buttonSize="sm"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        setFieldValue('discordIds', [...values.discordIds, '']);
+                      }}
+                    >
+                      <PlusIcon />
+                      <span>{intl.formatMessage(messages.discordIdAdd)}</span>
+                    </Button>
+                  </div>
                 </div>
                 {errors.discordIds &&
                   touched.discordIds &&

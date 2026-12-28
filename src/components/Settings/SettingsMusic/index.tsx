@@ -55,9 +55,9 @@ export const messages = defineMessages('components.Settings.SettingsMusic', {
     'People can import Spotify and Apple Music playlists, and linked playlists are checked daily for new songs. Turning this off stops both for everyone, but songs already imported are still requested. To stop one person, use their settings.',
   playlistOverLimit: 'Big Playlist Imports',
   playlistOverLimitTip:
-    'What to do when a playlist has more songs than the person can request.',
-  playlistWait: 'Request the rest as their limit frees up',
-  playlistApprove: 'Send imports over a size to an admin to approve',
+    'When a playlist has more songs than the person can request. The rest can follow as their limit frees up.',
+  playlistWait: 'Request the rest later',
+  playlistApprove: 'Ask an admin',
   playlistApproveOver: 'Imports of more than this many songs need approval',
   playlistApproveOverTip:
     'They wait for an admin as one batch, and don’t count against the person’s limit.',

@@ -1611,6 +1611,20 @@ img.avatar-sm {
   @apply mt-6 mb-10 text-strong;
 }
 
+/*
+ * Buttons that belong together: two to a row on a phone, the odd last one
+ * across, so they line up; side by side from a tablet up.
+ */
+.button-grid {
+  @apply grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-start;
+}
+
+@media (max-width: 639px) {
+  .button-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 .form-row {
   @apply mt-6 max-w-6xl sm:mt-5 sm:grid sm:grid-cols-3 sm:items-start sm:gap-4;
 }

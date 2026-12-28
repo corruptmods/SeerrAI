@@ -62,7 +62,7 @@ import {
   ArrowRightCircleIcon,
   FilmIcon,
   PlayIcon,
-} from '@heroicons/react/24/solid';
+} from '@heroicons/react/24/outline';
 import type { RatingResponse } from '@server/api/ratings';
 import {
   MediaRequestStatus,

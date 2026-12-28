@@ -223,7 +223,7 @@ const UserSiriSettings = () => {
         ))}
 
       {data && isOwn && (
-        <div className="space-y-8 max-w-3xl">
+        <div className="space-y-8">
           <section>
             <h4 className="settings-group-title">
               {intl.formatMessage(messages.step1)}

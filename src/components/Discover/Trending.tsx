@@ -59,7 +59,7 @@ const Trending = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.trending)} />
-      <div className="mt-1 mb-5 flex flex-col justify-between lg:flex-row lg:items-end">
+      <div className="mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
         <Header>{intl.formatMessage(messages.trending)}</Header>
         <div className="mt-2 flex grow flex-col sm:flex-row lg:grow-0">
           <div className="mb-2 flex grow sm:mr-2 sm:mb-0 lg:grow-0">
@@ -89,7 +89,7 @@ const Trending = () => {
               </option>
             </select>
           </div>
-          <div className="mb-2 flex grow sm:mr-2 sm:mb-0 lg:grow-0">
+          <div className="mb-2 flex grow sm:mb-0 lg:grow-0">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-surface px-3 text-sm text-gray-100">
               <FunnelIcon className="h-6 w-6" />
             </span>

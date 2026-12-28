@@ -49,7 +49,7 @@ const DiscoverMovieKeyword = () => {
   return (
     <>
       <PageTitle title={title} />
-      <div className="mt-1 mb-5">
+      <div className="mb-4">
         <Header>{title}</Header>
       </div>
       <ListView

@@ -94,7 +94,7 @@ const IssueComment = ({
           height={40}
         />
       </Link>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <div className="w-full rounded-md shadow-sm ring-1 ring-gray-500">
           {(isActiveUser || hasPermission(Permission.MANAGE_ISSUES)) && (
             <div className="absolute top-2 right-1 z-40">
@@ -183,7 +183,7 @@ const IssueComment = ({
                 }}
               </Formik>
             ) : (
-              <div className="prose w-full max-w-full">
+              <div className="prose w-full max-w-full wrap-anywhere">
                 <ReactMarkdown
                   skipHtml
                   allowedElements={['p', 'em', 'strong', 'ul', 'ol', 'li']}

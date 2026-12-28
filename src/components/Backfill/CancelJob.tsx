@@ -6,7 +6,7 @@ import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useSWRConfig } from 'swr';
 
@@ -72,8 +72,11 @@ const CancelJob = ({
     }
   };
 
+  // One box with the window it opens, so a row of buttons counts it once.
+  const Around = small ? Fragment : 'div';
+
   return (
-    <>
+    <Around>
       {small ? (
         <button
           type="button"
@@ -83,7 +86,11 @@ const CancelJob = ({
           {intl.formatMessage(messages.cancel)}
         </button>
       ) : (
-        <Button buttonType="danger" onClick={() => setAsking(true)}>
+        <Button
+          buttonType="danger"
+          className="w-full sm:w-auto"
+          onClick={() => setAsking(true)}
+        >
           <XMarkIcon />
           <span>{intl.formatMessage(messages.cancel)}</span>
         </Button>
@@ -113,7 +120,7 @@ const CancelJob = ({
           {intl.formatMessage(series ? messages.body : messages.bodyOther)}
         </Modal>
       </Transition>
-    </>
+    </Around>
   );
 };
 

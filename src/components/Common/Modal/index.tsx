@@ -237,12 +237,11 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
             </div>
           )}
           {(onCancel || onOk || onSecondary || onTertiary) && (
-            <div className="relative mt-5 flex flex-row-reverse justify-center sm:mt-4 sm:justify-start">
+            <div className="relative mt-5 flex flex-row-reverse flex-wrap justify-center gap-3 sm:mt-4 sm:justify-start">
               {typeof onOk === 'function' && (
                 <Button
                   buttonType={okButtonType}
                   onClick={onOk}
-                  className="ml-3"
                   disabled={okDisabled}
                   data-testid="modal-ok-button"
                   {...okButtonProps}
@@ -254,7 +253,6 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                 <Button
                   buttonType={secondaryButtonType}
                   onClick={onSecondary}
-                  className="ml-3"
                   disabled={secondaryDisabled}
                   data-testid="modal-secondary-button"
                   {...secondaryButtonProps}
@@ -266,7 +264,6 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                 <Button
                   buttonType={tertiaryButtonType}
                   onClick={onTertiary}
-                  className="ml-3"
                   disabled={tertiaryDisabled}
                   {...tertiaryButtonProps}
                 >
@@ -277,7 +274,6 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                 <Button
                   buttonType={cancelButtonType}
                   onClick={onCancel}
-                  className="ml-3 sm:ml-0"
                   data-testid="modal-cancel-button"
                   {...cancelButtonProps}
                 >

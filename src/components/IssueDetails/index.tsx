@@ -299,7 +299,7 @@ const IssueDetails = () => {
         </div>
       </div>
       <div className="relative z-10 mt-6 flex text-gray-300">
-        <div className="flex-1 lg:pr-4">
+        <div className="min-w-0 flex-1 lg:pr-4">
           <IssueDescription
             description={firstComment.message}
             belongsToUser={belongsToUser}

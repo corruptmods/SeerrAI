@@ -52,7 +52,7 @@ const Suggested = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.suggested)} />
-      <div className="mt-1 mb-5 flex flex-col justify-between lg:flex-row lg:items-end">
+      <div className="mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
         <Header subtext={intl.formatMessage(messages.subtitle)}>
           {intl.formatMessage(messages.suggested)}
         </Header>

@@ -446,7 +446,7 @@ const ListDetail = () => {
           </div>
         )}
         {data.isOwner && (
-          <div className="flex flex-wrap gap-2">
+          <div className="button-grid w-full sm:w-auto">
             <Button buttonSize="sm" onClick={startRename}>
               <PencilIcon />
               <span>{intl.formatMessage(messages.rename)}</span>
@@ -508,7 +508,7 @@ const ListDetail = () => {
 
       {!isPlaylist && data.items.length > 1 && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
+          <div className="button-grid w-full sm:w-auto">
             {(
               [
                 ['movie', messages.movieroulette],
@@ -527,7 +527,7 @@ const ListDetail = () => {
               </Button>
             ))}
           </div>
-          <div className="flex">
+          <div className="flex w-full sm:w-auto">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-surface px-3 text-gray-100">
               <BarsArrowDownIcon className="h-5 w-5" />
             </span>

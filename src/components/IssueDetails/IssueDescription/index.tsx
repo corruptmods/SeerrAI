@@ -107,7 +107,7 @@ const IssueDescription = ({
           }}
         </Formik>
       ) : (
-        <div className="prose mt-4">
+        <div className="prose mt-4 wrap-anywhere">
           <ReactMarkdown
             allowedElements={['p', 'em', 'strong', 'ul', 'ol', 'li']}
             skipHtml

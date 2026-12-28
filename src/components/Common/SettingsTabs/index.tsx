@@ -4,7 +4,7 @@ import type { Permission } from '@server/lib/permissions';
 import { hasPermission } from '@server/lib/permissions';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Common.SettingsTabs', {
@@ -27,7 +27,6 @@ type SettingsLinkProps = {
   currentPath: string;
   route: string;
   regex: RegExp;
-  hidden?: boolean;
   isMobile?: boolean;
   children: React.ReactNode;
 };
@@ -38,13 +37,8 @@ const SettingsLink = ({
   currentPath,
   route,
   regex,
-  hidden = false,
   isMobile = false,
 }: SettingsLinkProps) => {
-  if (hidden) {
-    return null;
-  }
-
   if (isMobile) {
     return <option value={route}>{children}</option>;
   }
@@ -130,9 +124,10 @@ const SettingsTabs = ({
   // dropdown label needs its own id.
   const selectId = useId();
 
+  // The page open always has its tab, even one that is hidden otherwise.
   const visibleRoutes = settingsRoutes.filter(
     (route) =>
-      !route.hidden &&
+      (!route.hidden || route.regex.test(router.pathname)) &&
       (!route.requiredPermission ||
         hasPermission(
           route.requiredPermission,
@@ -142,6 +137,22 @@ const SettingsTabs = ({
   );
 
   usePrefetchRoutes(visibleRoutes.map((route) => route.route));
+
+  // Where the tabs are wider than the screen, the open one is brought into
+  // view.
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = tabs.current;
+    const open = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !open || bar.scrollWidth <= bar.clientWidth) {
+      return;
+    }
+    const from = open.getBoundingClientRect().left;
+    bar.scrollLeft +=
+      from -
+      bar.getBoundingClientRect().left -
+      (bar.clientWidth - open.offsetWidth) / 2;
+  }, [router.pathname]);
 
   return (
     <>
@@ -165,7 +176,6 @@ const SettingsTabs = ({
               currentPath={router.pathname}
               route={route.route}
               regex={route.regex}
-              hidden={route.hidden ?? false}
               isMobile
               key={`mobile-settings-link-${index}`}
             >
@@ -180,13 +190,12 @@ const SettingsTabs = ({
             className="-mx-2 -my-1 flex flex-wrap"
             aria-label={intl.formatMessage(messages.tabs)}
           >
-            {settingsRoutes.map((route, index) => (
+            {visibleRoutes.map((route, index) => (
               <SettingsLink
                 tabType={tabType}
                 currentPath={router.pathname}
                 route={route.route}
                 regex={route.regex}
-                hidden={route.hidden ?? false}
                 key={`button-settings-link-${index}`}
               >
                 {route.content ?? route.text}
@@ -195,7 +204,10 @@ const SettingsTabs = ({
           </nav>
         </div>
       ) : (
-        <div className="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block">
+        <div
+          ref={tabs}
+          className="hide-scrollbar hidden overflow-x-scroll border-b border-gray-600 sm:block"
+        >
           <nav className="flex" data-testid="settings-nav-desktop">
             {visibleRoutes.map((route, index) => (
               <SettingsLink

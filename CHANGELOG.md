@@ -8,6 +8,12 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 - **Windows and menus move better.** On a phone, windows slide up from the bottom and can be dragged back down to close, instead of appearing in the middle or from the side. Menus grow out of the button you press, frosted, with the page dimmed behind on a phone. On a computer, windows open and close more quickly and smoothly. A device set to reduce motion shows them without moving, and **Reduce see-through panels** keeps menus solid.
 - A choice's description in a menu is no longer cut off.
+- **Every page lines up** on phones, tablets and computers: titles keep the same distance from what is under them, buttons that belong together sit two to a row on a phone, and nothing is cut off at the edge. On a tablet, a profile's settings scroll to the tab that is open.
+
+### Fixed
+
+- An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
+- The buttons of a window with three choices fit on a phone.
 
 ## 2026.12.27.1 (27 December 2026)
 

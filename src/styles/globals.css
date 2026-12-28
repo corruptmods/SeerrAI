@@ -938,7 +938,7 @@ a.slider-title {
 }
 
 a.slider-title svg {
-  @apply ml-2 h-6 w-6;
+  @apply ml-2 h-6 w-6 flex-none;
 }
 
 /* Poster mosaic on list cards: up to three tiles, each turning over its

@@ -13,6 +13,10 @@ Press **Customize this page** at the bottom of Discover.
 
 Save keeps it all; leaving drops it.
 
+### A row for a person
+
+Under **Add a row**, choose **By Creator, Director or Writer**, search for one or more people and name the row as you like. It lists series they created and films they directed or wrote, series first, the newest first. Little-known titles are left out, except new and coming ones. As with any row of your own, switch it on in the list above to show it.
+
 ## Your menu
 
 Point at an item in the sidebar and press its **⋯** button:
@@ -132,6 +136,11 @@ On a list with two or more titles: **Movie Roulette**, **Show Roulette** or **Su
 - **The side panel** starts with what is looked up most; **Show more details** has the rest, such as the original title and the countries.
 - **Trailers play in the page:** **Watch Trailer** opens the trailer in a player over the page (YouTube's privacy-enhanced player, which stores nothing until it plays). Esc or a click outside closes it and stops it; **Open on YouTube** is there too, and opening the button in a new tab still goes to YouTube. With a self-hosted YouTube set in Settings → General, the trailer opens there as before.
 - **Also Known As:** the other names a movie or series goes by on TMDB, with each one's country flags; the first three, then **Show More**. Under **Show more details**.
+
+### More from its makers, and its universe
+
+- **More from …** lists what else a series' creators, or a film's directors, made. Without any (or when more than three directed it), it goes by who wrote it. Its arrow opens the full list, where you can request several at once.
+- **… Universe** lists the other films and series of the same franchise, the best known first, whoever made them. It comes from [Wikidata](https://www.wikidata.org), which is sent only the title's TMDB number; answers are kept for three days. A title in no universe there has no such row, and neither does any for ten minutes after Wikidata can't be reached.
 
 ## Release calendar
 

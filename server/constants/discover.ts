@@ -40,6 +40,8 @@ export enum DiscoverSliderType {
   MUSIC_RECENT_REQUESTS,
   /** The large trending title at the top; each person can switch it off. */
   SPOTLIGHT,
+  /** What one or more people created, directed or wrote, by TMDB ids. */
+  TMDB_PERSON,
 }
 
 /** Music rows, shown only once music is ready. */

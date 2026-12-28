@@ -16490,6 +16490,56 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Keyword'
+  /search/person:
+    get:
+      summary: Search for people
+      description: Returns a list of TMDB people matching the search query.
+      tags:
+        - search
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+            example: 'Mara Quill'
+        - in: query
+          name: page
+          schema:
+            type: number
+            example: 1
+            default: 1
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: number
+                    example: 1
+                  total_pages:
+                    type: number
+                    example: 1
+                  total_results:
+                    type: number
+                    example: 1
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: number
+                          example: 1
+                        name:
+                          type: string
+                          example: Mara Quill
+                        known_for_department:
+                          type: string
+                          example: Directing
   /search/company:
     get:
       summary: Search for companies
@@ -17891,6 +17941,133 @@ paths:
                     description: Titles still being looked up; ask again shortly.
                     items:
                       type: string
+  /discover/people:
+    get:
+      summary: What one or more people made
+      description: Series they created and films they directed or wrote, by TMDB's credits, newest first. Little-known titles are left out unless new or yet to come.
+      tags:
+        - search
+      parameters:
+        - in: query
+          name: ids
+          required: true
+          description: TMDB person ids, up to ten, separated by commas.
+          schema:
+            type: string
+            example: '1,2'
+        - in: query
+          name: page
+          schema:
+            type: number
+            example: 1
+            default: 1
+        - in: query
+          name: first
+          description: The kind to list before the other.
+          schema:
+            type: string
+            enum:
+              - movie
+              - tv
+        - in: query
+          name: except
+          description: A title to leave out, as its kind and TMDB id.
+          schema:
+            type: string
+            example: tv-1001
+        - in: query
+          name: language
+          schema:
+            type: string
+            example: en
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  page:
+                    type: number
+                    example: 1
+                  totalPages:
+                    type: number
+                    example: 1
+                  totalResults:
+                    type: number
+                    example: 12
+                  results:
+                    type: array
+                    items:
+                      anyOf:
+                        - $ref: '#/components/schemas/MovieResult'
+                        - $ref: '#/components/schemas/TvResult'
+        '400':
+          description: No person was given
+  /discover/universe:
+    get:
+      summary: Other titles of the same universe
+      description: The films and series that share a universe (a media franchise, on Wikidata) with a title, and its name. Its own kind comes first, the best known first. Empty, with a null name, when it is in none.
+      tags:
+        - search
+      parameters:
+        - in: query
+          name: type
+          required: true
+          schema:
+            type: string
+            enum:
+              - movie
+              - tv
+        - in: query
+          name: id
+          required: true
+          description: The title's TMDB id.
+          schema:
+            type: number
+            example: 1001
+        - in: query
+          name: whole
+          description: Whether to list the title itself too.
+          schema:
+            type: boolean
+            default: false
+        - in: query
+          name: page
+          schema:
+            type: number
+            example: 1
+            default: 1
+      responses:
+        '200':
+          description: Results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    nullable: true
+                    example: Harbour Lights
+                  page:
+                    type: number
+                    example: 1
+                  totalPages:
+                    type: number
+                    example: 1
+                  totalResults:
+                    type: number
+                    example: 12
+                  results:
+                    type: array
+                    items:
+                      anyOf:
+                        - $ref: '#/components/schemas/MovieResult'
+                        - $ref: '#/components/schemas/TvResult'
+        '400':
+          description: No title was given
   /discover/suggested:
     get:
       summary: Titles suggested from what the current user has watched

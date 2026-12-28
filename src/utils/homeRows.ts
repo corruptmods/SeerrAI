@@ -50,6 +50,10 @@ export interface PosterRow {
   hideWhenEmpty?: boolean;
 }
 
+/** Whose titles to list, for /discover/people; the API rejects a bare comma. */
+export const peopleQuery = (ids: (string | number)[]): string =>
+  `ids=${encodeURIComponent(ids.join(','))}`;
+
 /** One page of a poster row; also what the home page preloads. */
 export const rowPageUrl = (
   { url, extraParams }: { url: string; extraParams?: string },
@@ -165,6 +169,12 @@ export const posterRow = (
       return own(
         `/api/v1/discover/tv/network/${data}`,
         `/discover/tv/network/${data}`
+      );
+    case DiscoverSliderType.TMDB_PERSON:
+      return own(
+        '/api/v1/discover/people',
+        '/discover/people',
+        `${peopleQuery(data.split(','))}&first=tv`
       );
     case DiscoverSliderType.TMDB_SEARCH:
       return own(

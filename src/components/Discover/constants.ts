@@ -93,6 +93,7 @@ export const sliderTitles = defineMessages('components.Discover', {
   tmdbtvgenre: 'TMDB Series Genre',
   tmdbnetwork: 'TMDB Network',
   tmdbstudio: 'TMDB Studio',
+  tmdbperson: 'By Creator, Director or Writer',
   tmdbsearch: 'TMDB Search',
   tmdbmoviestreamingservices: 'TMDB Movie Streaming Services',
   tmdbtvstreamingservices: 'TMDB TV Streaming Services',

@@ -54,6 +54,10 @@ describe('home page rows', () => {
       '/api/v1/discover/tv/network/213?page=1',
       '/discover/tv/network/213',
     ]);
+    assert.deepEqual(asks(DiscoverSliderType.TMDB_PERSON, '7,8'), [
+      '/api/v1/discover/people?page=1&ids=7%2C8&first=tv',
+      '/discover/people?ids=7%2C8&first=tv',
+    ]);
     assert.deepEqual(asks(DiscoverSliderType.TMDB_SEARCH, 'lantern song'), [
       '/api/v1/search?page=1&query=lantern%20song',
       '/search?query=lantern%20song',

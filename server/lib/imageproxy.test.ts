@@ -2,6 +2,7 @@ import ImageProxy, {
   ImageNotFoundError,
   loggedPath,
   maxAgeOf,
+  pictureTypeOf,
   redirectGuard,
 } from '@server/lib/imageproxy';
 import logger from '@server/logger';
@@ -295,6 +296,26 @@ describe('what the image cache keeps, and how it serves it', () => {
     }));
     const image = await proxy.getImage(path('long'));
     assert.equal(image.meta.curRevalidate, 31536000);
+  });
+
+  it('knows a picture its host sent without a type, but not a page', async () => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
+    const { proxy } = proxyAnswering((requested) => ({
+      data: requested.includes('untyped') ? jpeg : Buffer.from('<html></html>'),
+    }));
+    const image = await proxy.getImage(path('untyped'));
+    assert.equal(image.meta.contentType, 'image/jpeg');
+    assert.deepEqual(image.imageBuffer, jpeg);
+    await assert.rejects(() => proxy.getImage(path('page')));
+
+    assert.equal(
+      pictureTypeOf(Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')),
+      'image/png'
+    );
+    assert.equal(
+      pictureTypeOf(Buffer.from('RIFF\0\0\0\0WEBP', 'latin1')),
+      'image/webp'
+    );
   });
 
   it('serves each image with its real media type', async () => {

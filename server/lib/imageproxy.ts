@@ -202,6 +202,19 @@ export const maxAgeOf = (cacheControl: unknown): number | null => {
   return match ? Number(match[1]) : null;
 };
 
+/**
+ * The type of a picture by its first bytes, for a host that didn't say:
+ * TMDB sends the odd poster, in one size only, without a type. Undefined for
+ * anything else, such as an error page.
+ */
+export const pictureTypeOf = (bytes: Buffer): string | undefined => {
+  const text = (from: number, to: number) => bytes.toString('latin1', from, to);
+  if (text(0, 3) === '\xff\xd8\xff') return 'image/jpeg';
+  if (text(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
+  if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'image/webp';
+  return undefined;
+};
+
 /** Media type for a stored extension: jpg is image/jpeg, svg image/svg+xml. */
 const contentTypeOf = (extension: string | null) =>
   (extension && mime.getType(extension)) || 'application/octet-stream';
@@ -855,7 +868,9 @@ class ImageProxy {
 
       const buffer = Buffer.from(response.data, 'binary');
 
-      const contentType = String(response.headers['content-type'] || '');
+      const contentType = String(
+        response.headers['content-type'] || pictureTypeOf(buffer) || ''
+      );
 
       // Only cache images: otherwise a 200 error page would be served as a
       // poster.

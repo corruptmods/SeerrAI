@@ -20,7 +20,7 @@ overrides:
   '@types/react': '19.3.3'
   '@types/react-dom': '19.3.0'
   'handlebars': '>=4.7.10'
-  'tar': '>=8.1.5 <9'
+  'tar': '>=8.1.6 <9'
   'nodemailer': '10.6.3'
   'ip-address': '>=10.7.4'
   'qs': '>=6.16.1 <7'
@@ -56,4 +56,3 @@ auditConfig:
 minimumReleaseAgeExclude:
   - '@formatjs/intl-getcanonicallocales@4.0.0'
   - '@formatjs/intl-locale@5.5.3'
-  - tar@8.1.5

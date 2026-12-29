@@ -186,7 +186,7 @@ overrides:
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
   handlebars: '>=4.7.10'
-  tar: '>=8.1.5 <9'
+  tar: '>=8.1.6 <9'
   nodemailer: 10.6.3
   ip-address: '>=10.7.4'
   qs: '>=6.16.1 <7'
@@ -6356,8 +6356,8 @@ packages:
     resolution: {integrity: sha512-d3v8XoKcB6f2Ez2phHYI8ywkzkSoApnmrgnEkd9JWSZAaWpUI9xWYJFpe1Qorw+iUCnPGAXSZzCQXxmsMib8IA==}
     engines: {node: '>=6'}
 
-  tar@8.1.5:
-    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
     engines: {node: '>=22'}
 
   text-hex@1.0.0:
@@ -12193,7 +12193,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.8.6
-      tar: 8.1.5
+      tar: 8.1.12
       tinyglobby: 0.2.17
       undici: 6.29.2
       which: 7.0.0
@@ -13391,7 +13391,7 @@ snapshots:
 
   tapable@2.3.5: {}
 
-  tar@8.1.5: {}
+  tar@8.1.12: {}
 
   text-hex@1.0.0: {}
 

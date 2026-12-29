@@ -1,12 +1,12 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import CopyButton from '@app/components/Settings/CopyButton';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/solid';
 import type { OidcProblem, OidcProblemCode } from '@server/constants/oidc';
 import {
@@ -303,17 +303,7 @@ const OidcProviderModal = ({
       : '';
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Formik<FormValues>
         initialValues={{
           name: provider?.name ?? '',
@@ -725,7 +715,7 @@ const OidcProviderModal = ({
           );
         }}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

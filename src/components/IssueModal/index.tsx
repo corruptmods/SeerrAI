@@ -1,7 +1,7 @@
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useLazyModule from '@app/hooks/useLazyModule';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.IssueModal', {
@@ -37,16 +37,7 @@ const IssueModal = ({ show, mediaType, onCancel, tmdbId }: IssueModalProps) => {
   const CreateIssueModal = form?.default;
 
   return (
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show={show}
-    >
+    <ModalTransition show={show}>
       {CreateIssueModal && (
         <CreateIssueModal
           mediaType={mediaType}
@@ -54,7 +45,7 @@ const IssueModal = ({ show, mediaType, onCancel, tmdbId }: IssueModalProps) => {
           tmdbId={tmdbId}
         />
       )}
-    </Transition>
+    </ModalTransition>
   );
 };
 

@@ -1,8 +1,7 @@
+import { SHEET } from '@app/utils/sheetGlide';
 import type { PointerEvent, RefObject } from 'react';
 import { useRef } from 'react';
 
-/** As `.sheet` in globals.css: windows are sheets on a phone only. */
-const SHEET = '(max-width: 639px)';
 /** Dragged this far down, or flicked, it closes; less, and it goes back. */
 const FAR = 120;
 const FLICK = 0.5;
@@ -66,6 +65,8 @@ const useSheetDrag = (
       const element = sheet.current;
       if (from.current?.id !== e.pointerId || !element) return;
       element.style.transition = 'none';
+      // Caught on its way up: the finger has it now.
+      element.style.animation = 'none';
       element.style.transform = `translateY(${Math.max(
         0,
         e.clientY - from.current.y

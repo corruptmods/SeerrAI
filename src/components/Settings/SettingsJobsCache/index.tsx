@@ -2,6 +2,7 @@ import Spinner from '@app/assets/spinner.svg';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import RowMenu from '@app/components/Common/RowMenu';
 import {
@@ -22,7 +23,6 @@ import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { formatBytes } from '@app/utils/numberHelpers';
-import { Transition } from '@headlessui/react';
 import { PencilIcon } from '@heroicons/react/24/outline';
 import type {
   CacheItem,
@@ -688,16 +688,7 @@ const SettingsJobs = () => {
           intl.formatMessage(globalMessages.settings),
         ]}
       />
-      <Transition
-        as={Fragment}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={jobModalState.isOpen}
-      >
+      <ModalTransition show={jobModalState.isOpen}>
         <Modal
           title={intl.formatMessage(messages.editJobSchedule)}
           okText={
@@ -834,7 +825,7 @@ const SettingsJobs = () => {
             </form>
           </div>
         </Modal>
-      </Transition>
+      </ModalTransition>
 
       <div className="mb-6">
         <h3 className="heading">{intl.formatMessage(messages.jobsandcache)}</h3>

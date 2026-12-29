@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PosterBackground from '@app/components/Common/PosterBackground';
 import { RESOLVE_BATCH_SIZE, SEARCH_BATCH_SIZE } from '@app/constants/lists';
 import useFeature from '@app/hooks/useFeature';
@@ -7,7 +8,6 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { detailOf } from '@app/utils/detailOf';
-import { Transition } from '@headlessui/react';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { useState } from 'react';
@@ -321,16 +321,7 @@ const ImportListModal = ({
   };
 
   return (
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show
-    >
+    <ModalTransition show>
       <Modal
         backgroundClickable={false}
         loading={isBusy && !results && progress.total === 0}
@@ -525,7 +516,7 @@ const ImportListModal = ({
           </>
         )}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

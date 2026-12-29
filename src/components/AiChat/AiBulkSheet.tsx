@@ -1,10 +1,10 @@
 import { resultLabel } from '@app/components/AiChat/AiTitleCard';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PosterBackground from '@app/components/Common/PosterBackground';
 import { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
 import { Permission, useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { MediaStatus } from '@server/constants/media';
 import type { MovieResult, TvResult } from '@server/models/Search';
 import axios from 'axios';
@@ -320,17 +320,7 @@ const AiBulkSheet = ({
   };
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Modal
         title={intl.formatMessage(
           mode === 'list' ? messages.listTitle : messages.requestTitle
@@ -524,7 +514,7 @@ const AiBulkSheet = ({
           </ul>
         </div>
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

@@ -30,7 +30,7 @@ import type { OverrideRulesResult } from '@server/lib/overrideRules';
 import { hasPermission } from '@server/lib/permissions';
 import axios from 'axios';
 import isEqual from 'lodash/isEqual';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import Select from 'react-select';
 import useSWR from 'swr';
@@ -168,22 +168,35 @@ const AdvancedRequester = ({
   // Read for the person the request is for, with their saved profiles.
   const profileUserId = selectedUserId ?? requestUser?.id ?? currentUser?.id;
 
-  const { data: serverData, isValidating } =
-    useSWR<ServiceCommonServerWithDetails>(
-      selectedServer !== null
-        ? `/api/v1/service/${
-            type === 'movie' ? 'radarr' : 'sonarr'
-          }/${selectedServer}${
-            profileUserId !== undefined ? `?requestUser=${profileUserId}` : ''
-          }`
-        : null,
-      {
-        refreshInterval: 0,
-        refreshWhenHidden: false,
-        revalidateOnFocus: false,
-      }
-    );
+  const { data: serverData } = useSWR<ServiceCommonServerWithDetails>(
+    selectedServer !== null
+      ? `/api/v1/service/${
+          type === 'movie' ? 'radarr' : 'sonarr'
+        }/${selectedServer}${
+          profileUserId !== undefined ? `?requestUser=${profileUserId}` : ''
+        }`
+      : null,
+    {
+      refreshInterval: 0,
+      refreshWhenHidden: false,
+      revalidateOnFocus: false,
+    }
+  );
   const managesRequests = currentHasPermission(Permission.MANAGE_REQUESTS);
+  // The server's defaults, for whoever the request is for. The window opens
+  // with what was read before and reads it again: only a change in these
+  // starts the choices over, not, say, the free space.
+  const defaults = serverData
+    ? JSON.stringify([
+        profileUserId,
+        serverData.server,
+        serverData.savedProfileId,
+        serverData.savedAnimeProfileId,
+        serverData.profiles.map((profile) => profile.id),
+        serverData.rootFolders.map((folder) => folder.path),
+        serverData.languageProfiles?.map((language) => language.id),
+      ])
+    : undefined;
 
   /**
    * The profile for anime or not: the request user's saved one where the
@@ -247,7 +260,8 @@ const AdvancedRequester = ({
     [userData?.results]
   );
 
-  useEffect(() => {
+  // Before the window is first drawn, so what was read ahead is in it then.
+  useLayoutEffect(() => {
     if (filteredUserData && !requestUser) {
       const nextSelectedUser =
         filteredUserData.find((u) => u.id === currentUser?.id) ?? null;
@@ -260,7 +274,7 @@ const AdvancedRequester = ({
     }
   }, [filteredUserData]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let defaultServer = data?.find(
       (server) => server.isDefault && is4k === server.is4k
     );
@@ -278,7 +292,7 @@ const AdvancedRequester = ({
     }
   }, [data]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (serverData) {
       const defaultProfile = serverData.profiles.find(
         (profile) => profile.id === kindProfile(serverData, anime)
@@ -337,7 +351,7 @@ const AdvancedRequester = ({
         setSelectedTags(defaultTags);
       }
     }
-  }, [serverData]);
+  }, [defaults]);
 
   useEffect(() => {
     if (defaultOverrides && defaultOverrides.server != null) {
@@ -416,7 +430,7 @@ const AdvancedRequester = ({
   // A profile mapped to a folder takes it along. An edited request's own
   // folder stays until its profile changes.
   const profileSeen = useRef<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!serverData || selectedProfile === -1) {
       return;
     }
@@ -429,7 +443,7 @@ const AdvancedRequester = ({
     if (mapped) {
       setSelectedFolder(mapped);
     }
-  }, [selectedProfile, serverData]);
+  }, [selectedProfile, defaults]);
 
   useEffect(() => {
     const selectedUserChanged =
@@ -547,7 +561,7 @@ const AdvancedRequester = ({
     tmdbId,
     type,
     is4k,
-    serverData?.server.id,
+    defaults,
     selectedServer,
     selectedUserId,
     requestUser?.id,
@@ -620,9 +634,7 @@ const AdvancedRequester = ({
                 </select>
               </div>
             )}
-            {(isValidating ||
-              !serverData ||
-              serverData.profiles.length > 1) && (
+            {(!serverData || serverData.profiles.length > 1) && (
               <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                 <label htmlFor="profile">
                   {intl.formatMessage(messages.qualityprofile)}
@@ -634,15 +646,14 @@ const AdvancedRequester = ({
                   onChange={(e) => setSelectedProfile(Number(e.target.value))}
                   onBlur={(e) => setSelectedProfile(Number(e.target.value))}
                   className="border-gray-700 bg-gray-800"
-                  disabled={isValidating || !serverData}
+                  disabled={!serverData}
                 >
-                  {(isValidating || !serverData) && (
+                  {!serverData && (
                     <option value="">
                       {intl.formatMessage(globalMessages.loading)}
                     </option>
                   )}
-                  {!isValidating &&
-                    serverData &&
+                  {serverData &&
                     serverData.profiles
                       .toSorted((a, b) =>
                         a.name.localeCompare(b.name, intl.locale, {
@@ -671,9 +682,7 @@ const AdvancedRequester = ({
                 </select>
               </div>
             )}
-            {(isValidating ||
-              !serverData ||
-              serverData.rootFolders.length > 1) && (
+            {(!serverData || serverData.rootFolders.length > 1) && (
               <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                 <label htmlFor="folder">
                   {intl.formatMessage(messages.rootfolder)}
@@ -685,18 +694,17 @@ const AdvancedRequester = ({
                   onChange={(e) => setSelectedFolder(e.target.value)}
                   onBlur={(e) => setSelectedFolder(e.target.value)}
                   className="border-gray-700 bg-gray-800"
-                  disabled={isValidating || !serverData || !!lockedFolder}
+                  disabled={!serverData || !!lockedFolder}
                   aria-describedby={
                     lockedFolder ? 'folder-from-profile' : undefined
                   }
                 >
-                  {(isValidating || !serverData) && (
+                  {!serverData && (
                     <option value="">
                       {intl.formatMessage(globalMessages.loading)}
                     </option>
                   )}
-                  {!isValidating &&
-                    serverData &&
+                  {serverData &&
                     serverData.rootFolders.map((folder) => (
                       <option
                         key={`folder-list${folder.id}`}
@@ -736,9 +744,7 @@ const AdvancedRequester = ({
               </div>
             )}
             {type === 'tv' &&
-              (isValidating ||
-                !serverData ||
-                (serverData.languageProfiles ?? []).length > 1) && (
+              (serverData?.languageProfiles ?? []).length > 1 && (
                 <div className="mb-3 w-full shrink-0 grow last:pr-0 md:w-1/4 md:pr-4">
                   <label htmlFor="language">
                     {intl.formatMessage(messages.languageprofile)}
@@ -754,15 +760,14 @@ const AdvancedRequester = ({
                       setSelectedLanguage(parseInt(e.target.value))
                     }
                     className="border-gray-700 bg-gray-800"
-                    disabled={isValidating || !serverData}
+                    disabled={!serverData}
                   >
-                    {(isValidating || !serverData) && (
+                    {!serverData && (
                       <option value="">
                         {intl.formatMessage(globalMessages.loading)}
                       </option>
                     )}
-                    {!isValidating &&
-                      serverData &&
+                    {serverData &&
                       serverData.languageProfiles?.map((language) => (
                         <option
                           key={`folder-list${language.id}`}
@@ -788,52 +793,51 @@ const AdvancedRequester = ({
               )}
           </div>
         )}
-        {selectedServer !== null &&
-          (isValidating || !serverData || !!serverData?.tags?.length) && (
-            <div className="mb-2">
-              <label htmlFor="tags">{intl.formatMessage(messages.tags)}</label>
-              <Select<OptionType, true>
-                name="tags"
-                options={(serverData?.tags ?? []).map((tag) => ({
-                  label: tag.label,
-                  value: tag.id,
-                }))}
-                isMulti
-                isDisabled={isValidating || !serverData}
-                placeholder={
-                  isValidating || !serverData
-                    ? intl.formatMessage(globalMessages.loading)
-                    : intl.formatMessage(messages.selecttags)
-                }
-                className="react-select-container react-select-container-dark"
-                classNamePrefix="react-select"
-                value={
-                  selectedTags
-                    .map((tagId) => {
-                      const foundTag = serverData?.tags.find(
-                        (tag) => tag.id === tagId
-                      );
+        {/* Few servers have language profiles, or tags to choose: those show
+            only once known, as a box that goes again makes the window jump. */}
+        {selectedServer !== null && !!serverData?.tags?.length && (
+          <div className="mb-2">
+            <label htmlFor="tags">{intl.formatMessage(messages.tags)}</label>
+            <Select<OptionType, true>
+              name="tags"
+              options={(serverData?.tags ?? []).map((tag) => ({
+                label: tag.label,
+                value: tag.id,
+              }))}
+              isMulti
+              isDisabled={!serverData}
+              placeholder={
+                !serverData
+                  ? intl.formatMessage(globalMessages.loading)
+                  : intl.formatMessage(messages.selecttags)
+              }
+              className="react-select-container react-select-container-dark"
+              classNamePrefix="react-select"
+              value={
+                selectedTags
+                  .map((tagId) => {
+                    const foundTag = serverData?.tags.find(
+                      (tag) => tag.id === tagId
+                    );
 
-                      if (!foundTag) {
-                        return undefined;
-                      }
+                    if (!foundTag) {
+                      return undefined;
+                    }
 
-                      return {
-                        value: foundTag.id,
-                        label: foundTag.label,
-                      };
-                    })
-                    .filter((option) => option !== undefined) as OptionType[]
-                }
-                onChange={(value) => {
-                  setSelectedTags(value.map((option) => option.value));
-                }}
-                noOptionsMessage={() =>
-                  intl.formatMessage(messages.notagoptions)
-                }
-              />
-            </div>
-          )}
+                    return {
+                      value: foundTag.id,
+                      label: foundTag.label,
+                    };
+                  })
+                  .filter((option) => option !== undefined) as OptionType[]
+              }
+              onChange={(value) => {
+                setSelectedTags(value.map((option) => option.value));
+              }}
+              noOptionsMessage={() => intl.formatMessage(messages.notagoptions)}
+            />
+          </div>
+        )}
         {isIgnoreQuotaVisible && (
           <div className="mb-2">
             <label htmlFor="ignoreQuota">

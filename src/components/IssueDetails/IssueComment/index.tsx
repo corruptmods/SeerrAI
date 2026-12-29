@@ -1,18 +1,18 @@
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import RowMenu from '@app/components/Common/RowMenu';
 import useRequestAction from '@app/hooks/useRequestAction';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { EllipsisVerticalIcon } from '@heroicons/react/24/solid';
 import type { default as IssueCommentType } from '@server/entity/IssueComment';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import ReactMarkdown from 'react-markdown';
 import * as Yup from 'yup';
@@ -64,16 +64,7 @@ const IssueComment = ({
         isReversed ? 'flex-row' : 'flex-row-reverse space-x-reverse'
       } mt-4 space-x-4`}
     >
-      <Transition
-        as={Fragment}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={showDeleteModal}
-      >
+      <ModalTransition show={showDeleteModal}>
         <Modal
           title={intl.formatMessage(messages.delete)}
           onCancel={() => setShowDeleteModal(false)}
@@ -83,7 +74,7 @@ const IssueComment = ({
         >
           {intl.formatMessage(messages.areyousuredelete)}
         </Modal>
-      </Transition>
+      </ModalTransition>
       <Link href={isActiveUser ? '/profile' : `/users/${comment.user.id}`}>
         <CachedImage
           type="avatar"

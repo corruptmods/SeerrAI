@@ -2,6 +2,7 @@ import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import {
   SettingsLinkRow,
   SettingsMore,
@@ -13,7 +14,6 @@ import useLazyModule from '@app/hooks/useLazyModule';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { KeyIcon } from '@heroicons/react/24/outline';
 import {
   ArrowPathIcon,
@@ -23,7 +23,7 @@ import {
 } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import Link from 'next/link';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 
@@ -124,16 +124,7 @@ const SingleSignOn = () => {
           }}
         />
       )}
-      <Transition
-        as={Fragment}
-        show={!!deleting}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={!!deleting}>
         <Modal
           okText={intl.formatMessage(globalMessages.delete)}
           okButtonType="danger"
@@ -145,7 +136,7 @@ const SingleSignOn = () => {
             name: deleting?.name,
           })}
         </Modal>
-      </Transition>
+      </ModalTransition>
       <SettingsMore
         title={intl.formatMessage(messages.title)}
         description={[

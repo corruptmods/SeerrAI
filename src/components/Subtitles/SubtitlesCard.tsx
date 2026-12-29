@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import {
   SearchDialog,
   TranscribeDialog,
@@ -34,7 +35,6 @@ import {
   isTranscribed,
   whereAre,
 } from '@app/utils/subtitles';
-import { Transition } from '@headlessui/react';
 import {
   ChatBubbleBottomCenterTextIcon,
   CheckIcon,
@@ -870,16 +870,7 @@ const SubtitlesCard = ({ kind, tmdbId, title }: SubtitlesCardProps) => {
           }}
         />
       )}
-      <Transition
-        as="div"
-        show={!!toDelete}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={!!toDelete}>
         <Modal
           title={intl.formatMessage(messages.deleteTitle)}
           onCancel={() => setToDelete(null)}
@@ -893,7 +884,7 @@ const SubtitlesCard = ({ kind, tmdbId, title }: SubtitlesCardProps) => {
             mediaServerName,
           })}
         </Modal>
-      </Transition>
+      </ModalTransition>
     </section>
   );
 };

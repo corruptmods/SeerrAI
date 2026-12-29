@@ -1,6 +1,6 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.TrailerModal', {
@@ -33,16 +33,7 @@ const TrailerModal = ({
   const title = name || intl.formatMessage(messages.trailer);
 
   return (
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show={show && !!videoKey}
-    >
+    <ModalTransition show={show && !!videoKey}>
       <Modal
         title={title}
         onCancel={onClose}
@@ -71,7 +62,7 @@ const TrailerModal = ({
           />
         </div>
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

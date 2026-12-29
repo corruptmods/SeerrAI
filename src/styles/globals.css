@@ -635,10 +635,77 @@ input:where([type='checkbox']):indeterminate {
   backdrop-filter: blur(24px) saturate(1.4);
 }
 
+/*
+ * Windows come and go by animations, which need nothing of the page while
+ * they run; usePresence keeps a window until its leaving one is over.
+ */
 .sheet {
-  transition:
-    transform 440ms var(--settle),
-    opacity 200ms ease-out;
+  animation: var(--sheet-in) 440ms var(--settle);
+  /* Back up, when dragged down and let go. */
+  transition: transform 440ms var(--settle);
+}
+
+/* From where it is, such as dragged half down. It sets off gently: from full
+ * speed, it seemed to skip. */
+.sheet[data-leave],
+.sheet-overlay[data-leave] .sheet {
+  animation: var(--sheet-out) 300ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-from-side {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-to-side {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-settle {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+}
+
+@keyframes sheet-fade {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+}
+
+@keyframes sheet-overlay-in {
+  from {
+    background-color: rgb(var(--overlay) / 0);
+  }
+}
+
+@keyframes sheet-overlay-out {
+  to {
+    background-color: rgb(var(--overlay) / 0);
+  }
+}
+
+@keyframes sheet-wait {
+  from {
+    opacity: 0;
+  }
 }
 
 .sheet-grab {
@@ -648,11 +715,18 @@ input:where([type='checkbox']):indeterminate {
 /* Behind a window: its colour comes and goes, not the window's own. */
 .sheet-overlay {
   background-color: rgb(var(--overlay) / 0.7);
-  transition: background-color 300ms ease;
+  animation: sheet-overlay-in 300ms ease;
 }
 
-.sheet-overlay[data-closed] {
-  background-color: rgb(var(--overlay) / 0);
+/* The page behind can be used again at once. */
+.sheet-overlay[data-leave] {
+  animation: sheet-overlay-out 300ms ease forwards;
+  pointer-events: none;
+}
+
+/* Only for a window that takes a moment. */
+.sheet-wait {
+  animation: sheet-wait 200ms ease 150ms backwards;
 }
 
 /* The page behind an open menu, on a phone. */
@@ -661,14 +735,14 @@ input:where([type='checkbox']):indeterminate {
 }
 
 @media (max-width: 639px) {
-  .sheet[data-closed],
-  .sheet-overlay[data-leave] .sheet {
-    transform: translateY(100%);
+  .sheet {
+    --sheet-in: sheet-up;
+    --sheet-out: sheet-down;
   }
 
-  .sheet-overlay[data-leave] .sheet,
-  .sheet[data-leave] {
-    transition-duration: 300ms;
+  /* Its own colour goes on under it, for while it glides to a new height. */
+  .sheet-middle {
+    --tw-shadow: 0 16rem 0 rgb(var(--surface)) !important;
   }
 
   /* The heading drags it too, instead of scrolling. */
@@ -717,18 +791,15 @@ input:where([type='checkbox']):indeterminate {
     padding-bottom: calc(0.75rem + env(safe-area-inset-top));
   }
 
-  .sheet-side[data-closed] {
-    transform: translateX(100%);
+  .sheet-side {
+    --sheet-in: sheet-from-side;
+    --sheet-out: sheet-to-side;
   }
 
   .sheet-middle {
-    transition-duration: 280ms, 200ms;
-  }
-
-  .sheet-middle[data-closed],
-  .sheet-overlay[data-leave] .sheet-middle {
-    opacity: 0;
-    transform: translateY(0.5rem) scale(0.95);
+    --sheet-in: sheet-settle;
+    --sheet-out: sheet-fade;
+    animation-duration: 280ms;
   }
 }
 
@@ -736,6 +807,13 @@ input:where([type='checkbox']):indeterminate {
   .pop-menu,
   .sheet {
     transition-duration: 1ms;
+  }
+
+  .sheet,
+  .sheet-overlay,
+  .sheet[data-leave],
+  .sheet-overlay[data-leave] .sheet {
+    animation-duration: 1ms !important;
   }
 
   .pop-menu[data-closed] {
@@ -1066,6 +1144,15 @@ a.slider-title svg {
  */
 .media-status {
   @apply mb-2 flex flex-wrap items-center justify-center gap-2 2xl:justify-start;
+}
+
+/* Under the poster, a pill's height even without one: once a title was
+ * requested, its pill moved the title and the buttons down. (Beside the
+ * poster the title stands at the bottom, so nothing moves there.) */
+@media (width < 96rem) {
+  .media-status {
+    min-height: 1.375rem;
+  }
 }
 
 /*

@@ -2,8 +2,8 @@ import { appName, formatBytes } from '@app/components/Backfill/shared';
 import type { CandidateView, TitleKind } from '@app/components/Backfill/types';
 import Alert from '@app/components/Common/Alert';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -179,16 +179,7 @@ const ApproveModal = ({
   );
 
   return (
-    <Transition
-      as="div"
-      show={show}
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show={show}>
       <Modal
         title={intl.formatMessage(
           override ? messages.titleAnyway : messages.title,
@@ -314,7 +305,7 @@ const ApproveModal = ({
           )}
         </div>
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

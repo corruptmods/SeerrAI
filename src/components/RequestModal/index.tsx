@@ -1,9 +1,10 @@
+import ModalTransition from '@app/components/Common/ModalTransition';
 import type { RequestPreselect } from '@app/components/RequestModal/TvRequestModal';
 import useLazyModule, { preloadModule } from '@app/hooks/useLazyModule';
 import useOpenedOnce from '@app/hooks/useOpenedOnce';
+import useRequestOptions from '@app/hooks/useRequestOptions';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import type { MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
@@ -62,6 +63,7 @@ const RequestModal = (props: RequestModalProps) => {
   const loader: () => Promise<unknown> = loaders[type];
 
   useEffect(() => preloadModule(loader), [loader]);
+  useRequestOptions(type, is4k);
 
   const dialog = useLazyModule(loader, show, () => {
     addToast(intl.formatMessage(messages.couldNotOpen), {
@@ -77,17 +79,7 @@ const RequestModal = (props: RequestModalProps) => {
   }
 
   return (
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show={show}
-      appear
-    >
+    <ModalTransition show={show}>
       {!!dialog &&
         (props.type === 'music' ? (
           <MusicDialog
@@ -130,7 +122,7 @@ const RequestModal = (props: RequestModalProps) => {
             is4k={is4k}
           />
         ))}
-    </Transition>
+    </ModalTransition>
   );
 };
 

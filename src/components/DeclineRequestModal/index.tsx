@@ -1,9 +1,9 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { oneAfterAnother } from '@app/utils/requestActions';
-import { Transition } from '@headlessui/react';
 import { DECLINE_REASON_MAX_LENGTH } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
@@ -92,16 +92,7 @@ const DeclineRequestModal = ({
   };
 
   return (
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show={show}
-    >
+    <ModalTransition show={show}>
       <Modal
         title={intl.formatMessage(messages.title, {
           requestCount: requests.length,
@@ -137,7 +128,7 @@ const DeclineRequestModal = ({
           })}
         </p>
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

@@ -1,11 +1,11 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useSettings from '@app/hooks/useSettings';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { SERVER_NAMES } from '@app/utils/mediaServerAccounts';
-import { Transition } from '@headlessui/react';
 import { QrCodeIcon } from '@heroicons/react/24/outline';
 import { ApiErrorCode } from '@server/constants/error';
 import type { MediaServerKind } from '@server/constants/server';
@@ -75,17 +75,7 @@ const LinkJellyfinModal = ({
   const mediaServerName = SERVER_NAMES[kind];
 
   return (
-    <Transition
-      as="div"
-      appear
-      show={show}
-      enter="transition ease-in-out duration-300 transform opacity-0"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition ease-in-out duration-300 transform opacity-100"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show={show}>
       <Formik
         initialValues={{
           username: '',
@@ -216,7 +206,7 @@ const LinkJellyfinModal = ({
           );
         }}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

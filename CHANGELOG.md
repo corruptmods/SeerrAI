@@ -18,6 +18,10 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- **Nothing on the page moves while a window opens or closes.** The Request button dropped over the one below it until the window had gone, and the title and its buttons shifted when a request's status appeared. This covers every window.
+- **The request window opens at its full height,** with the quality profile and folder in place instead of "Loading". A window that does change size glides to it, and closing sets off gently.
+- A window no longer vanishes in a single frame when it closes on a busy or slower phone.
+- What you pick in the request window is no longer put back when its choices are read again.
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
 - The buttons of a window with three choices fit on a phone.
 - After the last episode of a season is imported, a series no longer reads **Partially Available** while your media server is still listing it: it shows **Adding to Plex** (or Jellyfin or Emby), and Seerr AI looks again each minute until the episode itself is there, not just the series.

@@ -3,13 +3,13 @@ import Button from '@app/components/Common/Button';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import {
   CheckIcon,
   ClipboardDocumentIcon,
@@ -30,7 +30,7 @@ import {
 } from '@server/constants/apiKeys';
 import axios, { isAxiosError } from 'axios';
 import { useRouter } from 'next/router';
-import { Fragment, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useClipboard from 'react-use-clipboard';
 import useSWR from 'swr';
@@ -352,17 +352,7 @@ const UserApiKeySettings = () => {
         </ul>
       )}
 
-      <Transition
-        as={Fragment}
-        show={making}
-        afterLeave={() => setCreated(undefined)}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={making} afterLeave={() => setCreated(undefined)}>
         <Modal
           title={intl.formatMessage(
             created ? messages.newTitle : messages.make
@@ -450,7 +440,7 @@ const UserApiKeySettings = () => {
             </form>
           )}
         </Modal>
-      </Transition>
+      </ModalTransition>
     </>
   );
 };

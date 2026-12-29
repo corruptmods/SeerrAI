@@ -1,6 +1,7 @@
 import PlexListPicker from '@app/components/AddToList/PlexListPicker';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import { messages as requestMessages } from '@app/hooks/useBulkRequest';
 import useClickOutside from '@app/hooks/useClickOutside';
 import { MARKERS_KEY } from '@app/hooks/useMediaMarkers';
@@ -302,16 +303,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
             A 256px dropdown would be clipped by a ~150px card and is awkward
             on phones, so a portalled modal is used.
           */
-          <Transition
-            as="div"
-            enter="transition-opacity duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-300"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-            show={isOpen}
-          >
+          <ModalTransition show={isOpen}>
             <Modal
               backgroundClickable
               okText={intl.formatMessage(messages.done)}
@@ -321,7 +313,7 @@ const AddToList = ({ tmdbId, mediaType, compact }: AddToListProps) => {
             >
               {body}
             </Modal>
-          </Transition>
+          </ModalTransition>
         ) : (
           <Transition
             as="div"

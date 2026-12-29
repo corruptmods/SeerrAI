@@ -4,6 +4,7 @@ import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import IssueComment from '@app/components/IssueDetails/IssueComment';
 import IssueDescription from '@app/components/IssueDetails/IssueDescription';
@@ -15,7 +16,6 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import {
   ChatBubbleOvalLeftEllipsisIcon,
   CheckCircleIcon,
@@ -183,16 +183,7 @@ const IssueDetails = () => {
       }}
     >
       <PageTitle title={[intl.formatMessage(messages.issuepagetitle), title]} />
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={showDeleteModal}
-      >
+      <ModalTransition show={showDeleteModal}>
         <Modal
           title={intl.formatMessage(messages.deleteissue)}
           onCancel={() => setShowDeleteModal(false)}
@@ -202,7 +193,7 @@ const IssueDetails = () => {
         >
           {intl.formatMessage(messages.deleteissueconfirm)}
         </Modal>
-      </Transition>
+      </ModalTransition>
       {data.backdropPath && (
         <div className="media-page-bg-image">
           <CachedImage

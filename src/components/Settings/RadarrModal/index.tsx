@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import ProfileFolders from '@app/components/Settings/ProfileFolders';
 import type { RadarrTestResponse } from '@app/components/Settings/SettingsServices';
@@ -7,7 +8,6 @@ import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
-import { Transition } from '@headlessui/react';
 import type { RadarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
@@ -220,17 +220,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
   }, [radarr, testConnection]);
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Formik
         initialValues={{
           name: radarr?.name,
@@ -941,7 +931,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
           );
         }}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

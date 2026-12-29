@@ -1,12 +1,12 @@
 import type { JobStatus } from '@app/components/Backfill/types';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useSWRConfig } from 'swr';
 
@@ -72,11 +72,8 @@ const CancelJob = ({
     }
   };
 
-  // One box with the window it opens, so a row of buttons counts it once.
-  const Around = small ? Fragment : 'div';
-
   return (
-    <Around>
+    <>
       {small ? (
         <button
           type="button"
@@ -95,16 +92,7 @@ const CancelJob = ({
           <span>{intl.formatMessage(messages.cancel)}</span>
         </Button>
       )}
-      <Transition
-        as="div"
-        show={asking}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={asking}>
         <Modal
           title={intl.formatMessage(messages.title)}
           onCancel={() => setAsking(false)}
@@ -119,8 +107,8 @@ const CancelJob = ({
         >
           {intl.formatMessage(series ? messages.body : messages.bodyOther)}
         </Modal>
-      </Transition>
-    </Around>
+      </ModalTransition>
+    </>
   );
 };
 

@@ -16,6 +16,8 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - A choice's description in a menu is no longer cut off.
 - **Every page lines up** on phones, tablets and computers: titles keep the same distance from what is under them, buttons that belong together sit two to a row on a phone, and nothing is cut off at the edge. On a tablet, a profile's settings scroll to the tab that is open.
 
+- **Lighter and faster.** After a restart the first page opens sooner, as checking each API request no longer goes through the whole API description. Posters already here aren't read again for every page. Cards still loading off the screen no longer keep animating, for smoother scrolling. The check for missed notifications, every two minutes, reads the database a few times instead of for each series request.
+
 ### Fixed
 
 - **Nothing on the page moves while a window opens or closes.** The Request button dropped over the one below it until the window had gone, and the title and its buttons shifted when a request's status appeared. This covers every window.

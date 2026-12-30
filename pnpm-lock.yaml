@@ -211,6 +211,7 @@ patchedDependencies:
   deepmerge@2.2.1: 5153615ac8fda9d4117f1261b4d5c92f3bc97775926a3176aac459260ea27913
   deepmerge@4.3.1: 8b24c5687756903b90a540d8715e2f5ca0dced2aa5f92f4a1a7d36c6a2237b10
   domutils@4.1.2: abf7e2fcb33223477f407e80216b5c971c65ca0cb1abf7d50026808ce555ad5f
+  express-openapi-validator@5.6.2: f12f2dbb03017225e5e5dc8ef939f69f9db8f0aba2131b91b156a118c6e3f7cd
   node-schedule@2.1.2: b79b7b9ef526334d89a4c231406da09ddfbc9945027d060aa221fa7f4ef2df8a
   typeorm@1.1.4: 598f949a80a3b9000d758579f352ea8f6ac5a3dadf0e372880700152267ef517
 
@@ -298,7 +299,7 @@ importers:
         version: 5.3.0(supports-color@5.5.0)
       express-openapi-validator:
         specifier: 5.6.2
-        version: 5.6.2(@types/json-schema@7.0.15)(express@5.3.0(supports-color@5.5.0))
+        version: 5.6.2(patch_hash=f12f2dbb03017225e5e5dc8ef939f69f9db8f0aba2131b91b156a118c6e3f7cd)(@types/json-schema@7.0.15)(express@5.3.0(supports-color@5.5.0))
       express-rate-limit:
         specifier: 8.7.6
         version: 8.7.6(express@5.3.0(supports-color@5.5.0))(supports-color@5.5.0)
@@ -10718,7 +10719,7 @@ snapshots:
 
   exponential-backoff@3.1.3: {}
 
-  express-openapi-validator@5.6.2(@types/json-schema@7.0.15)(express@5.3.0(supports-color@5.5.0)):
+  express-openapi-validator@5.6.2(patch_hash=f12f2dbb03017225e5e5dc8ef939f69f9db8f0aba2131b91b156a118c6e3f7cd)(@types/json-schema@7.0.15)(express@5.3.0(supports-color@5.5.0)):
     dependencies:
       '@apidevtools/json-schema-ref-parser': 14.2.1(@types/json-schema@7.0.15)
       '@types/multer': 2.2.0

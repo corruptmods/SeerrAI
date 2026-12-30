@@ -1,0 +1,74 @@
+diff --git a/dist/middlewares/openapi.metadata.js b/dist/middlewares/openapi.metadata.js
+index b7a1d8b..678fe43 100644
+--- a/dist/middlewares/openapi.metadata.js
++++ b/dist/middlewares/openapi.metadata.js
+@@ -6,6 +6,8 @@ const path_to_regexp_1 = require("path-to-regexp");
+ const types_1 = require("../framework/types");
+ const schema_preprocessor_1 = require("./parsers/schema.preprocessor");
+ function applyOpenApiMetadata(openApiContext, responseApiDoc) {
++    // Each route's matcher, made once instead of for every request.
++    const matchers = new Map();
+     return (req, res, next) => {
+         // note base path is empty when path is fully qualified i.e. req.path.startsWith('')
+         const path = req.path.startsWith(req.baseUrl)
+@@ -70,7 +72,12 @@ function applyOpenApiMetadata(openApiContext, responseApiDoc) {
+                 sensitive,
+                 strict,
+             };
+-            const regexpObj = (0, path_to_regexp_1.pathToRegexp)(expressRoute, pathOpts);
++            const matcherKey = `${strict}-${sensitive}-${expressRoute}`;
++            let regexpObj = matchers.get(matcherKey);
++            if (!regexpObj) {
++                regexpObj = (0, path_to_regexp_1.pathToRegexp)(expressRoute, pathOpts);
++                matchers.set(matcherKey, regexpObj);
++            }
+             const matchedRoute = regexpObj.regexp.exec(path);
+             if (matchedRoute) {
+                 const paramKeys = regexpObj.keys.map((k) => k.name);
+diff --git a/dist/middlewares/openapi.request.validator.js b/dist/middlewares/openapi.request.validator.js
+index 502e8da..f4b95d6 100644
+--- a/dist/middlewares/openapi.request.validator.js
++++ b/dist/middlewares/openapi.request.validator.js
+@@ -210,6 +210,24 @@ class RequestValidator {
+     }
+ }
+ exports.RequestValidator = RequestValidator;
++// The document's paths go into a route's schema only when something points into
++// them: walking every path for each route's first request is slow.
++const pathsByDoc = new WeakMap();
++function pathsFor(apiDoc) {
++    let paths = pathsByDoc.get(apiDoc);
++    if (!paths) {
++        let used = true;
++        try {
++            used = JSON.stringify(apiDoc).includes('"#/paths/');
++        }
++        catch (_a) {
++            // Can't tell: keep them.
++        }
++        paths = used ? { paths: apiDoc.paths } : {};
++        pathsByDoc.set(apiDoc, paths);
++    }
++    return paths;
++}
+ class Validator {
+     constructor(apiDoc, parametersSchema, bodySchema, ajv, ajvCacheKey) {
+         this.apiDoc = apiDoc;
+@@ -222,7 +240,7 @@ class Validator {
+     _schemaGeneral(parameters) {
+         // $schema: "http://json-schema.org/draft-04/schema#",
+         return {
+-            paths: this.apiDoc.paths,
++            ...pathsFor(this.apiDoc),
+             components: this.apiDoc.components,
+             required: ['query', 'headers', 'params'],
+             properties: Object.assign(Object.assign({}, parameters), { body: {} }),
+@@ -233,7 +251,7 @@ class Validator {
+         const isBodyBinary = (body === null || body === void 0 ? void 0 : body['format']) === 'binary';
+         const bodyProps = isBodyBinary ? {} : body;
+         const bodySchema = {
+-            paths: this.apiDoc.paths,
++            ...pathsFor(this.apiDoc),
+             components: this.apiDoc.components,
+             properties: {
+                 query: {},

@@ -184,6 +184,63 @@ const findUnclaimedRequests = (
   );
 };
 
+/** Read at once, within what a query may name. */
+const CHUNK = 400;
+
+const chunksOf = <T>(list: T[]): T[][] =>
+  Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) =>
+    list.slice(i * CHUNK, (i + 1) * CHUNK)
+  );
+
+/** The titles these requests are for as they are now, by id. */
+const mediaOf = async (
+  requests: MediaRequest[]
+): Promise<Map<number, Media>> => {
+  const ids = [
+    ...new Set(requests.flatMap(({ media }) => (media ? [media.id] : []))),
+  ];
+  const found = await getRepository(Media).find({
+    where: { id: In(ids) },
+    relations: { seasons: true },
+  });
+  return new Map(found.map((media) => [media.id, media]));
+};
+
+/**
+ * Series requests that may have caught up: partly here, and not announced yet,
+ * neither as caught up nor as fully available. Found in one query, as this
+ * runs every couple of minutes over every series ever requested. Episode
+ * availability is tracked only for the regular copy (episodeSync reads the
+ * regular Sonarr), so it can't say a 4K request caught up; the ordinary 4K
+ * notification still follows on completion.
+ */
+const mayHaveCaughtUp = async (): Promise<number[]> => {
+  const rows = await getRepository(MediaRequest)
+    .createQueryBuilder('request')
+    .innerJoin('request.media', 'media')
+    .select('request.id', 'id')
+    .where('request.type = :tv', { tv: MediaType.TV })
+    .andWhere('request.status IN (:...statuses)', {
+      statuses: [MediaRequestStatus.APPROVED, MediaRequestStatus.COMPLETED],
+    })
+    .andWhere('request.is4k = :is4k', { is4k: false })
+    .andWhere('media.status = :partly', {
+      partly: MediaStatus.PARTIALLY_AVAILABLE,
+    })
+    .andWhere(
+      `NOT EXISTS (
+        SELECT 1 FROM notification_delivery delivery
+        WHERE delivery."requestId" = request.id
+          AND delivery."type" = :type
+          AND delivery."userId" = 0
+          AND delivery."episodeKey" IN ('', :caughtUp)
+      )`,
+      { type: Notification.MEDIA_AVAILABLE, caughtUp: CAUGHT_UP_CLAIM_KEY }
+    )
+    .getRawMany<{ id: number }>();
+  return rows.map(({ id }) => id);
+};
+
 class NotificationReconciler {
   private running = false;
 
@@ -287,56 +344,24 @@ class NotificationReconciler {
    * announcing twice is noise.
    */
   private async reconcileCaughtUp(): Promise<void> {
-    const requests = await getRepository(MediaRequest).find({
-      where: {
-        type: MediaType.TV,
-        status: In([MediaRequestStatus.APPROVED, MediaRequestStatus.COMPLETED]),
-      },
-      relations: { media: true, requestedBy: true, seasons: true },
-    });
-
-    if (!requests.length) {
-      return;
+    for (const ids of chunksOf(await mayHaveCaughtUp())) {
+      const requests = await getRepository(MediaRequest).find({
+        where: { id: In(ids) },
+        relations: { media: true, requestedBy: true, seasons: true },
+      });
+      await this.tellCaughtUp(requests, await mediaOf(requests));
     }
+  }
 
-    const mediaRepository = getRepository(Media);
+  private async tellCaughtUp(
+    requests: MediaRequest[],
+    mediaById: Map<number, Media>
+  ): Promise<void> {
     const tmdb = new TheMovieDb();
     const now = Date.now();
 
     for (const request of requests) {
-      // Checked before any TMDB work: this runs every couple of minutes, and an
-      // already-announced series must not cost a lookup per season.
-      if (
-        (await hasDelivery(
-          request.id,
-          Notification.MEDIA_AVAILABLE,
-          0,
-          CAUGHT_UP_CLAIM_KEY
-        )) ||
-        // Already announced as fully available.
-        (await hasDelivery(request.id, Notification.MEDIA_AVAILABLE))
-      ) {
-        continue;
-      }
-
-      // A request can outlive its media row (library entry removed, request
-      // kept). Nothing to reconcile, and reading through it would fail the
-      // whole pass.
-      if (!request.media) {
-        continue;
-      }
-
-      // Episode availability is tracked only for the regular copy (episodeSync
-      // reads the regular Sonarr), so it can't say a 4K request caught up; the
-      // ordinary 4K notification still follows on completion.
-      if (request.is4k) {
-        continue;
-      }
-
-      const media = await mediaRepository.findOne({
-        where: { id: request.media.id },
-        relations: { seasons: true },
-      });
+      const media = mediaById.get(request.media?.id);
 
       if (!media || media.status !== MediaStatus.PARTIALLY_AVAILABLE) {
         continue;
@@ -413,6 +438,18 @@ class NotificationReconciler {
         continue;
       }
 
+      // The lookups take a while, and it may have become fully available, or
+      // been announced so, since the pass began.
+      if (
+        !(await getRepository(Media).existsBy({
+          id: media.id,
+          status: MediaStatus.PARTIALLY_AVAILABLE,
+        })) ||
+        (await hasDelivery(request.id, Notification.MEDIA_AVAILABLE))
+      ) {
+        continue;
+      }
+
       await deliverSafely(
         request,
         media,
@@ -437,27 +474,25 @@ class NotificationReconciler {
       Notification.MEDIA_AVAILABLE
     );
 
-    if (!requests.length) {
-      return;
-    }
+    for (const chunk of chunksOf(requests)) {
+      const mediaById = await mediaOf(chunk);
 
-    const mediaRepository = getRepository(Media);
+      for (const request of chunk) {
+        const media = mediaById.get(request.media?.id);
 
-    for (const request of requests) {
-      if (!request.media) {
-        continue;
+        if (!media || !(await isRequestAvailable(request, media))) {
+          continue;
+        }
+
+        // Sending takes a while, so the title is read again just before its
+        // own notification.
+        const now = (await mediaOf([request])).get(media.id);
+        if (!now || !(await isRequestAvailable(request, now))) {
+          continue;
+        }
+
+        await deliverSafely(request, now, Notification.MEDIA_AVAILABLE);
       }
-
-      const media = await mediaRepository.findOne({
-        where: { id: request.media.id },
-        relations: { seasons: true },
-      });
-
-      if (!media || !(await isRequestAvailable(request, media))) {
-        continue;
-      }
-
-      await deliverSafely(request, media, Notification.MEDIA_AVAILABLE);
     }
   }
 }

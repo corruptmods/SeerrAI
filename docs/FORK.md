@@ -550,6 +550,13 @@ cron-parser 5 hides, and without this every job runs only once. Schedules run at
 4; only a list that names a value twice (`1,1,2`) is now refused. Drop the
 patch and the override once node-schedule moves to cron-parser 5.
 
+express-openapi-validator is patched
+(`patches/express-openapi-validator@5.6.2.patch`) for speed only: each route's
+matcher is made once instead of for every request, and the document's paths are
+left out of a route's schema unless something in it points to them, which made
+each route's first request slow. 5.9 does both, but rewrites much of the
+checking; drop the patch when moving to it.
+
 TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
 query runner runs one query at a time on its connection
 (`whenClientIdle`, streams included). pg 8.19 deprecates queueing a query on

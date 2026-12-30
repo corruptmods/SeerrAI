@@ -495,3 +495,71 @@ describe('the size limit', () => {
     assert.equal(ImageProxy.sizeLimit(), 2048 * MB);
   });
 });
+
+describe('warming posters', () => {
+  const maxAge = {
+    'content-type': 'image/jpeg',
+    'cache-control': 'max-age=3600',
+  };
+
+  /** How often a warm looks the image up. */
+  const lookupsOf = (proxy: InstanceType<Module['default']>) =>
+    mock.method(proxy, 'getImage').mock;
+
+  it('leaves one already here in full alone, until images are removed', async () => {
+    const data = await jpeg(300, 450, 71);
+    const { proxy, calls } = proxyAnswering(() => ({ data, headers: maxAge }));
+    const poster = '/t/p/w300_and_h450_face/warm-once.jpg';
+
+    await proxy.warm(poster);
+    assert.equal(calls.length, 1);
+    const original = await proxy.getImage(poster);
+    const { status } = await proxy.getVariant(
+      poster,
+      { format: 'avif' },
+      original,
+      { convert: false }
+    );
+    assert.equal(status, 'ready', 'the copy browsers ask for is there too');
+
+    const lookups = lookupsOf(proxy);
+    await proxy.warm(poster);
+    assert.equal(lookups.callCount(), 0);
+
+    await ImageProxy.clearAll();
+    await proxy.warm(poster);
+    assert.equal(lookups.callCount(), 1);
+    assert.equal(calls.length, 2, 'fetched again once it is gone');
+  });
+
+  it('looks again for one that failed', async () => {
+    const data = await jpeg(300, 450, 72);
+    let up = false;
+    const { proxy, calls } = proxyAnswering(() =>
+      up ? { data, headers: maxAge } : { status: 500 }
+    );
+    const poster = '/t/p/w300_and_h450_face/warm-later.jpg';
+
+    await assert.rejects(proxy.warm(poster));
+    up = true;
+    await proxy.warm(poster);
+    assert.equal(calls.length, 2);
+  });
+
+  it('looks again once one is due to be asked for again', async () => {
+    const data = await jpeg(300, 450, 73);
+    const { proxy } = proxyAnswering(() => ({ data, headers: maxAge }));
+    const poster = '/t/p/w300_and_h450_face/warm-expired.jpg';
+    await proxy.warm(poster);
+
+    const lookups = lookupsOf(proxy);
+    const now = Date.now();
+    const clock = mock.method(Date, 'now', () => now + 11 * 60 * 1000);
+    try {
+      await proxy.warm(poster);
+    } finally {
+      clock.mock.restore();
+    }
+    assert.equal(lookups.callCount(), 1);
+  });
+});

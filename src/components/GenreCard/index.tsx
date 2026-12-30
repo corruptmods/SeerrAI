@@ -65,9 +65,9 @@ const GenreCard = ({ image, url, name, canExpand = false }: GenreCardProps) => {
 
 const GenreCardPlaceholder = () => {
   return (
-    <div
-      className={`relative h-16 w-40 animate-pulse rounded-xl bg-gray-700 sm:w-48`}
-    />
+    <div className="relative h-16 w-40 [content-visibility:auto] sm:w-48">
+      <div className="h-full w-full animate-pulse rounded-xl bg-gray-700" />
+    </div>
   );
 };
 

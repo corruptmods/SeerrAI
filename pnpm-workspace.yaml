@@ -20,7 +20,7 @@ overrides:
   '@types/react': '19.3.3'
   '@types/react-dom': '19.3.0'
   'handlebars': '>=4.7.10'
-  'tar': '>=8.1.6 <9'
+  'tar': '>=8.2.1 <9'
   'nodemailer': '10.6.3'
   'ip-address': '>=10.7.4'
   'qs': '>=6.16.1 <7'
@@ -37,9 +37,9 @@ overrides:
   'node-schedule>cron-parser': '5.10.7'
   'node-gyp>undici': '>=6.29.1 <7'
   'postcss-selector-parser': '>=6.1.6 <7'
-  '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1 <12'
+  '@typescript-eslint/typescript-estree>minimatch': '>=11.0.25 <12'
   'execa>cross-spawn': '>=7.1.0 <8'
-  'nodemon>minimatch': '>=11.0.8 <12'
+  'nodemon>minimatch': '>=11.0.25 <12'
 
 patchedDependencies:
   'deepmerge@4.3.1': 'patches/deepmerge@4.3.1.patch'

@@ -24,7 +24,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **The request window opens at its full height,** with the quality profile and folder in place instead of "Loading". A window that does change size glides to it, and closing sets off gently.
 - A window no longer vanishes in a single frame when it closes on a busy or slower phone.
 - A poster TMDB sends without saying it is a picture is shown, instead of staying blank ("Not an image (no type)" in the log).
-- Security update: tar 8.1.12 (a build tool's dependency).
+- Security update: tar 8.2.3 (a build tool's dependency).
 - What you pick in the request window is no longer put back when its choices are read again.
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
 - The buttons of a window with three choices fit on a phone.

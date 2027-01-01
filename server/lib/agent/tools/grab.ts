@@ -4,6 +4,16 @@ import BackfillJob from '@server/entity/BackfillJob';
 import type BackfillSeries from '@server/entity/BackfillSeries';
 import { wasHanded } from '@server/lib/agent/catch';
 import type { ProposedChange } from '@server/lib/agent/changes';
+import type { KeptGrab } from '@server/lib/agent/lower';
+import {
+  belowProfile,
+  episodesAreOld,
+  filmIsOld,
+  laterOf,
+  offerOf,
+  setKept,
+  withKept,
+} from '@server/lib/agent/lower';
 import { episodeByTitle } from '@server/lib/agent/numbering';
 import {
   checkMapping,
@@ -32,7 +42,11 @@ import {
   Refused,
   ToolError,
 } from '@server/lib/agent/tools/base';
-import { filesOf, releaseOf } from '@server/lib/agent/tools/search';
+import {
+  filesOf,
+  prowlarrUnavailable,
+  releaseOf,
+} from '@server/lib/agent/tools/search';
 import { musicOn, sameRelease } from '@server/lib/agent/tools/titles';
 import { judgeAlbumPack } from '@server/lib/backfill/albums';
 import backfill from '@server/lib/backfill/engine';
@@ -102,15 +116,20 @@ const filmTooNew = async (
 /**
  * On its own (no admin in the conversation) the agent takes only what the
  * title's quality profile takes, as Backfill's own searches do. A release
- * Sonarr or Radarr would turn down for its quality is left for an admin.
+ * Sonarr or Radarr would turn down for its quality is left for an admin;
+ * for an old title, one that is merely of lower quality is named back
+ * instead, for grab to decide on (see lower.ts).
  */
 const outsideProfile = (
   state: AgentState,
   profile: SonarrQualityProfile,
   quality: PlanEntry['quality'],
-  score: number
-): void => {
-  if (adminPresent(state.run)) return;
+  score: number,
+  isOld: boolean
+): string | undefined => {
+  if (adminPresent(state.run)) return undefined;
+  const lower = belowProfile(profile, quality);
+  if (lower && isOld && score >= profile.minFormatScore) return lower;
   const id = quality?.quality.id ?? 0;
   const why =
     !id || !qualityAllowed(profile, id)
@@ -123,7 +142,23 @@ const outsideProfile = (
       `Nothing was started: ${why}. Running on your own, you take only what the profile takes; leave this one for the admin and say so in your summary. If Backfill found this release, the admin can take it with Download … of lower quality on the title's Backfill page.`
     );
   }
+  return undefined;
 };
+
+/** Whether it ran both searches it has before settling for less. */
+const searchedBoth = (run: AgentState['run']): boolean => {
+  const made = (
+    (run.memory as { searched?: { name: string }[] } | null)?.searched ?? []
+  ).map((call) => call.name);
+  return (
+    made.includes('search_releases') &&
+    (made.includes('search_indexers') || !!prowlarrUnavailable())
+  );
+};
+
+/** At the day's limit, on its own: a checked grab can wait for tomorrow. */
+const mayWait = (state: AgentState, args: GrabInput): boolean =>
+  !adminPresent(state.run) && !args.replace;
 
 const grabInput = z.object({
   title: z.string(),
@@ -148,6 +183,7 @@ const grabInput = z.object({
   whole: z.boolean().optional(),
   replace: z.boolean().optional(),
   over_size: z.boolean().optional(),
+  lower_quality: z.boolean().optional(),
 });
 
 export type GrabInput = z.infer<typeof grabInput>;
@@ -252,6 +288,8 @@ interface PreparedGrab {
   doubts: string[];
   /** A running download of this release, to add these files to. */
   extend?: BackfillJob;
+  /** Its quality, when below the profile and no admin is there to say. */
+  lower?: string;
 }
 
 /**
@@ -296,6 +334,7 @@ const prepareWhole = async (
   };
   let name: string;
   let target: string;
+  let lower: string | undefined;
   if (title.kind === 'movie') {
     const movieCtx = await backfill.movieContext(row);
     const movie = movieCtx.movie;
@@ -320,11 +359,12 @@ const prepareWhole = async (
       movie.originalLanguage?.name
     );
     if (problem) throw new Refused(problem);
-    outsideProfile(
+    lower = outsideProfile(
       state,
       movieCtx.profile,
       parsed.parsedMovieInfo?.quality ?? UNKNOWN_QUALITY,
-      parsed.customFormatScore ?? 0
+      parsed.customFormatScore ?? 0,
+      filmIsOld(movie)
     );
     await filmTooNew(state, movieCtx.movie);
     Object.assign(entry, {
@@ -454,14 +494,15 @@ const prepareWhole = async (
     }
     const problem = languageProblem(parsed.languages, originalOf(series));
     if (problem) throw new Refused(problem);
-    outsideProfile(
+    const full = seriesCtx.episodes.filter((e) =>
+      taken.some((ep) => ep.id === e.id)
+    );
+    lower = outsideProfile(
       state,
       seriesCtx.profile,
       info?.quality ?? UNKNOWN_QUALITY,
-      parsed.customFormatScore ?? 0
-    );
-    const full = seriesCtx.episodes.filter((e) =>
-      taken.some((ep) => ep.id === e.id)
+      parsed.customFormatScore ?? 0,
+      episodesAreOld(full)
     );
     if (full.length && tooNew(state, title, full)) {
       throw new Refused(
@@ -502,6 +543,7 @@ const prepareWhole = async (
     bytes: known.size,
     targets: [target],
     doubts: [],
+    lower,
   };
 };
 
@@ -635,7 +677,10 @@ const prepareGrab = async (
   }
   const ready = backfill.readiness();
   if (!ready.ready) throw new ToolError(ready.problem ?? 'Backfill is off.');
-  if (state.grabsToday >= settings.agent.maxGrabsPerDay) {
+  if (
+    state.grabsToday >= settings.agent.maxGrabsPerDay &&
+    !mayWait(state, args)
+  ) {
     throw new ToolError(
       `The limit of ${settings.agent.maxGrabsPerDay} downloads a day is reached. Say what you would grab instead.`
     );
@@ -706,6 +751,7 @@ const prepareGrab = async (
   const plan: PlanEntry[] = [];
   const targets: string[] = [];
   const doubts: string[] = [];
+  let lower: string | undefined;
   let name: string;
   if (title.kind === 'movie') {
     const ctx = await backfill.movieContext(row);
@@ -743,11 +789,12 @@ const prepareGrab = async (
     const parsed = await ctx.radarr.parse(judgedAs).catch(() => null);
     const problem = languageProblem(parsed?.languages, original);
     if (problem) throw new Refused(problem);
-    outsideProfile(
+    lower = outsideProfile(
       state,
       ctx.profile,
       parsed?.parsedMovieInfo?.quality ?? UNKNOWN_QUALITY,
-      parsed?.customFormatScore ?? 0
+      parsed?.customFormatScore ?? 0,
+      filmIsOld(ctx.movie)
     );
     await filmTooNew(state, ctx.movie);
     plan.push({
@@ -878,12 +925,14 @@ const prepareGrab = async (
         // Only this file; the rest of the pack may be fine.
         throw new ToolError(`File #${file.index}: ${problem}`);
       }
-      outsideProfile(
-        state,
-        ctx.profile,
-        parsed?.parsedEpisodeInfo?.quality ?? UNKNOWN_QUALITY,
-        parsed?.customFormatScore ?? 0
-      );
+      lower =
+        outsideProfile(
+          state,
+          ctx.profile,
+          parsed?.parsedEpisodeInfo?.quality ?? UNKNOWN_QUALITY,
+          parsed?.customFormatScore ?? 0,
+          episodesAreOld(full.flatMap((e) => e ?? []))
+        ) ?? lower;
       if (tooNew(state, title, episodes)) {
         throw new Refused(
           `File #${file.index} is for an episode that ${airedUnder().toLowerCase()}: Sonarr gets new episodes first. Leave it out.`
@@ -927,6 +976,7 @@ const prepareGrab = async (
     bytes,
     targets,
     doubts,
+    lower,
     extend: before.running,
   };
 };
@@ -1199,6 +1249,11 @@ export const grab: AgentTool = {
         description:
           "Only after grab said the release is outside Sonarr's or Radarr's size limits, and you found no release within them with the files: asks the admin to approve this one. Nothing starts until they do.",
       },
+      lower_quality: {
+        type: 'boolean',
+        description:
+          'Only after grab said the release is below the quality profile, and both searches found nothing the profile takes with those episodes (or the movie).',
+      },
       replace: {
         type: 'boolean',
         description:
@@ -1230,6 +1285,25 @@ export const grab: AgentTool = {
       state.propose(replaceProposal(prepared, args, note));
       return "Not started yet: replacing files needs the admin's approval, and they have been asked. Stop here; you hear what they decided next.";
     }
+    if (prepared.lower) {
+      const below = `"${prepared.known.title}" is ${prepared.lower}, below the quality profile`;
+      if (note) {
+        throw new ToolError(`Not started. ${below}, and ${note}. Leave it.`);
+      }
+      if (!args.lower_quality || !searchedBoth(state.run)) {
+        throw new ToolError(
+          `Not started. ${below}. Look for ${prepared.targets.slice(0, 6).join('; ')} in a quality the profile takes first, with ${prowlarrUnavailable() ? 'search_releases' : 'search_releases and search_indexers'}. Only when nothing it takes has it, call grab again with lower_quality: true.`
+        );
+      }
+      if (!getSettings().backfill.agent.lowerQuality) {
+        const offer = offerOf(state.run);
+        setKept(state.run, 'offer', {
+          at: offer?.at ?? new Date().toISOString(),
+          grabs: withKept(offer?.grabs ?? [], keptOf(prepared, args)),
+        });
+        return `Not started: kept for the admin, who is asked about everything kept once you are done. Keep the other missing episodes you find only in lower quality the same way, then say where things stand.`;
+      }
+    }
     if (note) {
       if (!args.over_size) {
         throw new ToolError(
@@ -1239,8 +1313,47 @@ export const grab: AgentTool = {
       state.propose(oversizeProposal(prepared, args, note));
       return "Not started yet: it is outside the size limits, so the admin's approval is needed, and they have been asked. Stop here; you hear what they decided next.";
     }
+    const most = getSettings().backfill.agent.maxGrabsPerDay;
+    if (state.grabsToday >= most) {
+      const later = laterOf(state.run);
+      setKept(state.run, 'later', {
+        at: later?.at ?? new Date().toISOString(),
+        by: later?.by ?? 'AI agent',
+        grabs: withKept(later?.grabs ?? [], keptOf(prepared, args)),
+      });
+      return `Not started yet: today's ${most} downloads are used up. It is kept and starts by itself as the limit frees up. Do the same for the rest that is missing, then say where things stand.`;
+    }
     return commitGrab(state, prepared, 'AI agent');
   },
+};
+
+/** A checked grab, to be started later without asking the model again. */
+const keptOf = (prepared: PreparedGrab, args: GrabInput): KeptGrab => ({
+  grab: { ...args, certain: true },
+  release: prepared.known,
+  episodeIds: prepared.plan.flatMap((e) => e.episodeIds),
+  targets: prepared.targets,
+  ...(prepared.lower ? { quality: prepared.lower } : {}),
+});
+
+/**
+ * Starts a kept grab, rechecking everything as it is now. Throws ToolError
+ * when it no longer holds: an episode that has come since, say.
+ */
+export const startKeptGrab = async (
+  state: AgentState,
+  kept: KeptGrab,
+  by: string
+): Promise<string> => {
+  state.releases.set(kept.release.ref, kept.release);
+  const prepared = await prepareGrab(state, grabInput.parse(kept.grab));
+  if (prepared.lower && !kept.quality) {
+    throw new ToolError('Its quality is below the profile now.');
+  }
+  if (prepared.plan.some((e) => e.action === 'upgrade')) {
+    throw new ToolError('There is a file now.');
+  }
+  return commitGrab(state, prepared, by);
 };
 
 /**

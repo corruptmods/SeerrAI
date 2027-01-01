@@ -39,6 +39,10 @@ export interface AgentRunDetail extends Omit<AgentRunSummary, 'steps'> {
   steps: AgentStep[];
   /** Proposed changes awaiting admin approval. */
   proposal: AgentProposal | null;
+  /** Found only below the quality profile, for an admin to take or leave. */
+  lower: { count: number; qualities: string[] } | null;
+  /** Episodes (or movies) kept to start as the daily limit frees up. */
+  later: number;
   /** Its title's Backfill row id, once known. */
   backfillId: number | null;
   /** Its title's page path, once known. */

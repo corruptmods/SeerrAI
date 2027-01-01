@@ -129,6 +129,9 @@ const messages = defineMessages('components.Settings.SettingsBackfill', {
   agent: 'Admin agent',
   letAiStepIn: 'Let the AI step in',
   letAiStepInTip: 'When Backfill finds nothing',
+  lowerQuality: 'Let it take lower quality for older titles',
+  lowerQualityTip:
+    'When nothing meets the quality profile, missing episodes and films that came out over a year ago are downloaded in lower quality. Files you have are never replaced, and Sonarr and Radarr can still upgrade them. Off, you’re asked first.',
   agentAbout:
     'The Admin Agent looks further for requested and reported titles. It needs AI and Admin Agent on, and never replaces or deletes anything without your approval. With “Let the AI step in” off, it runs only when an admin asks, or for Catch New Episodes.',
   agentMaxAutoRunsPerDay: 'Times it may start on its own in a day',
@@ -392,6 +395,7 @@ const SettingsBackfill = () => {
               },
               agent: {
                 autoRun: values.agent.autoRun,
+                lowerQuality: !!values.agent.lowerQuality,
                 maxAutoRunsPerDay: Number(values.agent.maxAutoRunsPerDay),
                 maxGrabsPerDay: Number(values.agent.maxGrabsPerDay),
                 maxSizeGb: Number(values.agent.maxSizeGb),
@@ -458,6 +462,13 @@ const SettingsBackfill = () => {
                   label={messages.letAiStepIn}
                   tip={messages.letAiStepInTip}
                 />
+                {values.agent.autoRun && (
+                  <SwitchRow
+                    name="agent.lowerQuality"
+                    label={messages.lowerQuality}
+                    tip={messages.lowerQualityTip}
+                  />
+                )}
                 <DownloadCheck
                   initial={data.downloadCheck?.mode ?? 'off'}
                   hasTorrentClient={data.torrentClients.length > 0}

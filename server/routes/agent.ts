@@ -8,6 +8,12 @@ import type {
   AgentRunSummary,
 } from '@server/interfaces/api/agentInterfaces';
 import agent, { NoSuchRun, proposalOf } from '@server/lib/agent';
+import {
+  keptCount,
+  keptQualities,
+  laterOf,
+  offerOf,
+} from '@server/lib/agent/lower';
 import backfill from '@server/lib/backfill/engine';
 import { getSettings } from '@server/lib/settings';
 import type { NextFunction, Request, Response } from 'express';
@@ -136,6 +142,13 @@ agentRoutes.get<{ id: string }>('/:id', async (req, res, next) => {
           }
         : null;
     })(),
+    lower: (() => {
+      const grabs = offerOf(run)?.grabs;
+      return grabs
+        ? { count: keptCount(grabs), qualities: keptQualities(grabs) }
+        : null;
+    })(),
+    later: keptCount(laterOf(run)?.grabs ?? []),
     backfillId: row?.id ?? null,
     titlePage: !row
       ? null
@@ -275,6 +288,28 @@ const decision =
 
 agentRoutes.post<{ id: string }>('/:id/approve', decision(true));
 agentRoutes.post<{ id: string }>('/:id/decline', decision(false));
+
+/** Takes or leaves what it found only in lower quality. */
+agentRoutes.post<{ id: string }>('/:id/lower', async (req, res, next) => {
+  const body = z.object({ take: z.boolean() }).safeParse(req.body);
+  if (!body.success) {
+    return next({ status: 400, message: 'Say whether to take them.' });
+  }
+  if (!req.user) return next({ status: 403, message: 'Sign in first.' });
+  try {
+    const run = await agent.decideLower(
+      Number(req.params.id) || 0,
+      body.data.take,
+      req.user
+    );
+    return res.status(202).json(summaryOf(run));
+  } catch (e) {
+    return next({
+      status: e instanceof NoSuchRun ? 404 : 409,
+      message: e instanceof Error ? e.message : 'It cannot be decided now.',
+    });
+  }
+});
 
 agentRoutes.post('/clear', async (_req, res) => {
   const deleted = await agent.clearFinished();

@@ -25,6 +25,7 @@ All three go into the music library you have. Nothing in it is ever replaced.
 
 ### Added
 
+- **Old shows that only exist in lower quality.** When the admin agent looks on its own and everything it finds for an older title is below the quality profile (an old show only on DVD, say), it no longer just leaves it: you get a notification, and **Download all** on its conversation starts what it found, as the daily limit allows. Turn on **Settings → Backfill → Let it take lower quality for older titles** to have it do so without asking. Only for what came out over a year ago, never cinema recordings or screeners, never over a file you have, and Sonarr and Radarr can still upgrade it.
 - **More from its makers.** A series page has a row with what else its creators made, and a film's page what else its director (or, failing that, its writer) made. Titles of the page's own kind come first, and the arrow opens them all.
 - **Its universe.** Where a film or series shares a universe with others, such as spin-offs by other people, its page has a row for that too, the best known first. TMDB only groups films, so this comes from Wikidata, which is sent the title's TMDB number and nothing else.
 - **A home page row for a person.** Customize this page → **Add a row** → **By Creator, Director or Writer**: pick one or more people and give the row any name. New titles of theirs appear in it on their own.

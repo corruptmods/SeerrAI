@@ -424,6 +424,11 @@ export interface BackfillSettings {
      * day before it stops looking.
      */
     failedReplacementsPerDay: number;
+    /**
+     * On its own, fill what came out over a year ago with releases below the
+     * quality profile when nothing it takes exists (lib/agent/lower).
+     */
+    lowerQuality: boolean;
     /** Max tool calls per run. */
     maxSteps: number;
     /**
@@ -507,6 +512,7 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
     maxAutoRunsPerDay: 12,
     maxGrabsPerDay: 10,
     failedReplacementsPerDay: 3,
+    lowerQuality: false,
     maxSteps: 30,
     autoContinue: 3,
     maxSizeGb: 40,

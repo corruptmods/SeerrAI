@@ -561,6 +561,13 @@ export const startJobs = (): void => {
           errorMessage: e instanceof Error ? e.message : String(e),
         })
       );
+      // What the daily limit held back starts as it frees up (hourly).
+      void agent.takeLater().catch((e) =>
+        logger.warn('Could not start what the admin agent kept for later', {
+          label: 'Jobs',
+          errorMessage: e instanceof Error ? e.message : String(e),
+        })
+      );
       // Downloads the admin agent gave up on get a later round (hourly).
       void agent.retryGaveUp().catch((e) =>
         logger.warn('Could not give the admin agent a later round', {

@@ -1,3 +1,4 @@
+import LowerCard from '@app/components/Backfill/Agent/LowerCard';
 import ProposalCard from '@app/components/Backfill/Agent/ProposalCard';
 import { changeMessages } from '@app/components/Backfill/Agent/changeMessages';
 import {
@@ -506,6 +507,25 @@ const RunDetail = () => {
     }
   };
 
+  const decideLower = async (take: boolean) => {
+    if (sending) return;
+    setSending(true);
+    setFailed(undefined);
+    try {
+      await axios.post(`/api/v1/agent/${data.id}/lower`, { take });
+      pinned.current = true;
+    } catch (err) {
+      setFailed(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : intl.formatMessage(runMessages.decideFailed)
+      );
+    } finally {
+      await mutate();
+      setSending(false);
+    }
+  };
+
   const remove = async () => {
     try {
       await axios.delete(`/api/v1/agent/${data.id}`);
@@ -763,6 +783,19 @@ const RunDetail = () => {
           )}
         </form>
       </section>
+
+      {(data.lower || data.later > 0) && (
+        <div
+          id="lower"
+          className="scroll-mt-[calc(5rem+env(safe-area-inset-top))]"
+        >
+          <LowerCard
+            run={data}
+            busy={sending}
+            onDecide={(take) => void decideLower(take)}
+          />
+        </div>
+      )}
       <p className="mt-2 px-1 text-right text-[11px] text-gray-500">
         {intl.formatMessage(runMessages.tokens, {
           input: intl.formatNumber(data.inputTokens),

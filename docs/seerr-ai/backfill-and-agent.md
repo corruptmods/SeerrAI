@@ -131,7 +131,7 @@ An AI with tools that looks further when Backfill finds nothing usable for a req
 
 **Albums**, while Backfill does music: it finds an album in Lidarr by its name or its artist, sees which tracks are missing, and searches Lidarr and Prowlarr's music. An album that isn't in Lidarr it finds on MusicBrainz, and requests when you ask it to. When it takes a release, Backfill matches the files to the album's tracks, as it does for its own finds, and only missing tracks are downloaded. To replace a track, or block a release group, it asks you first, as for films and series.
 
-**It can't, on its own:** take a release the title's quality profile turns down (it leaves that for you); fetch an episode or film out more recently than that wait; replace or touch a file already on disk; download a language other than English or the title's original language; go past its size or daily limits.
+**It can't, on its own:** take a release the title's quality profile turns down (see [Only in lower quality](#only-in-lower-quality)); fetch an episode or film out more recently than that wait; replace or touch a file already on disk; download a language other than English or the title's original language; go past its size or daily limits.
 
 - **On its own** (on by default; **Let the AI step in** in Settings → Backfill): when Backfill finds nothing for a requested title, or someone reports a title missing and Sonarr, Radarr and Backfill find nothing. Once per title; after that Sonarr, Radarr and Backfill keep searching without it. [Catch New Episodes](#catch-new-episodes), if on, can also hand it a show's new episodes, each time some are missing.
 - **When asked:** from **Backfill → Agent**, or **Get it with AI** on a title's Backfill page.
@@ -156,6 +156,17 @@ Backfill first takes a good pack it already found for the same episodes. If ther
 - It isn't left there: a day after it stopped, or once its daily downloads free up, it gets a later round in the same conversation, told of the download it gave up on. A title gets 2 later rounds a week; after that Backfill's own scans carry on. A title with nothing missing any more is left alone.
 - If it finds nothing, you're told.
 - With **Replace failed downloads** off, nothing is replaced: the next pack is offered to you.
+
+### Only in lower quality
+
+Some old shows and films only exist below what your quality profile takes, such as DVD under a 1080p profile. When the agent looks on its own and finds nothing better with Sonarr's or Radarr's search or Prowlarr's:
+
+- **By default it asks.** Admins get a **Backfill** notification saying how many episodes it found and in what quality. Its conversation then has **Download all** and **Leave them**. What you take starts by itself, without using the AI again, and what the daily download limit holds back follows as the limit frees up.
+- **With "Let it take lower quality for older titles" on** (Settings → Backfill, under **Let the AI step in**), it downloads them without asking, the rest following on later days.
+
+Either way it only counts what came out over a year ago: newer titles may still get a proper release. It only fills what is missing, never replaces a file, and never takes cinema recordings, screeners, a release your custom formats score below the profile's minimum, or one outside the size limits. Sonarr and Radarr can swap them for better copies later, as far as the profile allows upgrades. What was found over two weeks ago is not started any more; ask the agent to look again.
+
+An agent you ask yourself takes lower quality when nothing better exists, as before.
 
 ### Catch New Episodes
 

@@ -19,6 +19,16 @@ import {
   compact,
   describe,
 } from '@server/lib/agent/conversation';
+import type { KeptGrab } from '@server/lib/agent/lower';
+import {
+  KEPT_FOR_MS,
+  keptCount,
+  keptQualities,
+  laterOf,
+  offerOf,
+  setKept,
+  withKept,
+} from '@server/lib/agent/lower';
 import type { AgentNote } from '@server/lib/agent/notes';
 import {
   addNotes,
@@ -35,6 +45,7 @@ import type {
 } from '@server/lib/agent/tools';
 import {
   TOOLS,
+  ToolError,
   boundTitle,
   decisionText,
   notLookedFor,
@@ -44,6 +55,7 @@ import {
   runTool,
   startApprovedArchiveGrab,
   startApprovedGrab,
+  startKeptGrab,
   titleRef,
 } from '@server/lib/agent/tools';
 import { aiFeatureOn, effortFor, modelFor } from '@server/lib/ai';
@@ -1156,6 +1168,9 @@ class Agent {
     // run never got to is dropped too: it was approved for then, not for
     // whenever the run is next replied to.
     const pending = proposalOf(run);
+    // What was kept for an admin's word is now talked about instead.
+    const offered = offerOf(run);
+    setKept(run, 'offer', undefined);
     const {
       proposal: _dropped,
       decision: undone,
@@ -1171,6 +1186,10 @@ class Agent {
       `${user.displayName} (admin) says: ${said}${
         pending
           ? '\n(What you proposed was not approved and nothing of it was done; propose again if it is still wanted.)'
+          : ''
+      }${
+        offered
+          ? '\n(What you kept below the quality profile was not started. Grab it if that is what they ask for.)'
           : ''
       }${
         undone
@@ -1745,7 +1764,11 @@ class Agent {
     }
     return `Someone requested ${run.title} (${ref}). ${
       run.kind === 'album' ? 'Lidarr' : 'Sonarr or Radarr'
-    } has not found it for a day or more, and ${backfillSearch()} found nothing it could use on its own. Find out what is missing and get it if you can.`;
+    } has not found it for a day or more, and ${backfillSearch()} found nothing it could use on its own. Find out what is missing and get it if you can.${
+      run.kind === 'album'
+        ? ''
+        : ' What came out long ago may only exist below the quality profile: when both searches find nothing it takes, call grab for those releases all the same; it says what to do.'
+    }`;
   }
 
   private async execute(id: number): Promise<void> {
@@ -2733,6 +2756,7 @@ class Agent {
         : `Asked by ${run.requestedByName ?? 'an admin'}${
             run.trigger === 'report' ? ', reporting it missing' : ''
           }`;
+      const offer = offerOf(run);
       const outcome =
         run.status === 'failed'
           ? `it could not finish: ${run.error ?? 'an error'}`
@@ -2740,7 +2764,9 @@ class Agent {
             ? `${did.join(', ')}${over ? '' : ', and is waiting on an admin'}`
             : run.actions.length > actions.length
               ? 'it found nothing more it could use'
-              : 'it found nothing it could use';
+              : offer
+                ? `it found ${this.amount(run, offer.grabs)}, but only in lower quality`
+                : 'it found nothing it could use';
       await recordMediaEvent({
         tmdbId: row.tmdbId,
         mediaType: run.kind === 'movie' ? MediaType.MOVIE : MediaType.TV,
@@ -2787,11 +2813,194 @@ class Agent {
     }
   }
 
+  /** "32 missing episodes", or the movie. */
+  private amount(run: AgentRun, grabs: KeptGrab[]): string {
+    const count = keptCount(grabs);
+    return run.kind === 'movie'
+      ? 'the movie'
+      : `${count} missing ${count === 1 ? 'episode' : 'episodes'}`;
+  }
+
+  /** Tells admins, once, what was found only below the quality profile. */
+  private async tellLower(run: AgentRun): Promise<void> {
+    const offer = offerOf(run);
+    if (!offer || offer.told || run.status === 'waiting') return;
+    notificationManager.sendNotification(Notification.BACKFILL, {
+      ...adminAgentEvent(),
+      notifyAdmin: true,
+      notifySystem: true,
+      subject: `${run.title ?? 'Admin agent'}: only in lower quality`,
+      message: `The admin agent found ${this.amount(run, offer.grabs)}, but only in ${keptQualities(offer.grabs).join(' and ')}. The quality profile doesn’t take that.`,
+      actionUrl: `/backfill/agent/${run.id}#lower`,
+      actionUrlTitle: 'Review',
+    });
+    setKept(run, 'offer', { ...offer, told: true });
+    await getRepository(AgentRun).update(run.id, {
+      memory: run.memory as object,
+    });
+  }
+
+  /**
+   * An admin's word on what was found only in lower quality: taken, as the
+   * daily limit allows, or left. Needs no AI either way.
+   */
+  public async decideLower(
+    id: number,
+    take: boolean,
+    user: User
+  ): Promise<AgentRun> {
+    const runs = getRepository(AgentRun);
+    const run = await runs.findOne({ where: { id } });
+    if (!run) throw new NoSuchRun('There is no such conversation.');
+    if (this.current === id || this.queue.includes(id)) {
+      throw new Error('It is busy; try again in a moment.');
+    }
+    const offer = offerOf(run);
+    if (!offer) throw new Error('It changed just now; reload and try again.');
+    setKept(run, 'offer', undefined);
+    if (take) {
+      const later = laterOf(run);
+      setKept(run, 'later', {
+        at: new Date().toISOString(),
+        by: user.displayName,
+        grabs: offer.grabs.reduce(withKept, later?.grabs ?? []),
+      });
+    }
+    run.steps.push({
+      at: new Date().toISOString(),
+      kind: 'reply',
+      text: decisionText(
+        user.displayName,
+        take,
+        `${this.amount(run, offer.grabs)} in lower quality`
+      ),
+      decision: true,
+    });
+    trimSteps(run);
+    await runs.save(run);
+    if (take) {
+      this.lastLater = 0;
+      void this.takeLater().catch((e) =>
+        logger.warn('Could not start what an admin chose', {
+          label: LABEL,
+          runId: id,
+          errorMessage: e instanceof Error ? e.message : String(e),
+        })
+      );
+    }
+    return run;
+  }
+
+  /** When takeLater last looked. */
+  private lastLater = 0;
+
+  /**
+   * Hourly, and when an admin takes an offer: starts grabs kept for when the
+   * daily limit frees up, oldest conversation first. Each was checked when it
+   * was kept and is checked again now; no AI is asked. Returns how many
+   * started.
+   */
+  public async takeLater(now = Date.now()): Promise<number> {
+    if (now - this.lastLater < 60 * 60_000 || this.running) return 0;
+    if (!backfill.readiness().ready) return 0;
+    this.lastLater = now;
+    // Nothing else of the agent's starts meanwhile, so the limit holds.
+    this.running = true;
+    let started = 0;
+    try {
+      const user = await owner();
+      if (!user) return 0;
+      const runs = getRepository(AgentRun);
+      const kept = await runs
+        .createQueryBuilder('run')
+        .where('run.status IN (:...over)', { over: ['done', 'failed'] })
+        .andWhere('run.memory LIKE :later', { later: '%"later":%' })
+        .orderBy('run.id', 'ASC')
+        .getMany();
+      const most = getSettings().backfill.agent.maxGrabsPerDay;
+      let today = kept.length ? await this.grabsToday() : 0;
+      for (const run of kept) {
+        if (!laterOf(run)) continue;
+        this.current = run.id;
+        const before = run.actions.length;
+        const state = this.keptState(run, user, today);
+        for (let later = laterOf(run); later; later = laterOf(run)) {
+          if (now - Date.parse(later.at) > KEPT_FOR_MS) {
+            setKept(run, 'later', undefined);
+            run.steps.push({
+              at: new Date().toISOString(),
+              kind: 'say',
+              text: `${this.amount(run, later.grabs)} kept for later were found too long ago by now. Ask for them to look again.`,
+            });
+            break;
+          }
+          if (state.grabsToday >= most) break;
+          const [next, ...rest] = later.grabs;
+          try {
+            await startKeptGrab(state, next, later.by);
+            started += 1;
+          } catch (e) {
+            // Not its turn yet: an app or indexer isn't answering.
+            if (!(e instanceof ToolError)) throw e;
+            run.steps.push({
+              at: new Date().toISOString(),
+              kind: 'error',
+              text: `${next.targets.join('; ')}: ${e.message}`.slice(0, 2000),
+            });
+          }
+          setKept(run, 'later', { ...later, grabs: rest });
+          // Counted by when its run last finished.
+          run.finishedAt = new Date();
+          trimSteps(run);
+          await runs.save(run);
+        }
+        if (!laterOf(run)) setKept(run, 'later', undefined);
+        today = state.grabsToday;
+        await runs.save(run);
+        const actions = run.actions.slice(before);
+        if (actions.length) {
+          await this.remember(run, actions);
+          await this.tell(run, actions).catch(() => undefined);
+        }
+      }
+    } finally {
+      this.current = undefined;
+      this.running = false;
+      void this.pump();
+    }
+    return started;
+  }
+
+  /** What a kept grab needs of a run, without a conversation. */
+  private keptState(run: AgentRun, user: User, grabsToday: number): AgentState {
+    return {
+      run,
+      user,
+      releases: new Map(),
+      files: new Map(),
+      series: new Map(),
+      movies: new Map(),
+      grabsToday,
+      bind: () => undefined,
+      act: (action) => {
+        run.actions.push(action);
+        run.steps.push({
+          at: new Date().toISOString(),
+          kind: 'action',
+          text: action.detail.slice(0, 2000),
+        });
+      },
+      ask: () => undefined,
+      propose: () => undefined,
+    };
+  }
+
   /**
    * Sends a question to admins at once. What it did is batched with
    * Backfill's other news, so a busy run is one notification among them.
    */
   private async tell(run: AgentRun, actions: AgentRun['actions']) {
+    await this.tellLower(run);
     if (!actions.length && run.status !== 'waiting') return;
     const name = run.title ?? 'Admin agent';
     if (run.status === 'waiting') {

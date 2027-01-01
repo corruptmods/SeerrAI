@@ -8176,6 +8176,36 @@ paths:
             application/json:
               schema:
                 type: object
+  /agent/{id}/lower:
+    post:
+      summary: 'Take or leave what the admin agent found only in lower quality'
+      description: Taken, they start as its daily download limit allows, without asking the AI again.
+      tags:
+        - backfill
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - take
+              properties:
+                take:
+                  type: boolean
+      responses:
+        '202':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                type: object
   /agent/{id}/approve:
     post:
       summary: 'Approve the changes the admin agent proposed'

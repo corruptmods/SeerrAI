@@ -15,7 +15,6 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **Windows and menus move better.** On a phone, windows slide up from the bottom and can be dragged back down to close, instead of appearing in the middle or from the side. Menus grow out of the button you press, frosted, with the page dimmed behind on a phone. On a computer, windows open and close more quickly and smoothly. A device set to reduce motion shows them without moving, and **Reduce see-through panels** keeps menus solid.
 - A choice's description in a menu is no longer cut off.
 - **Every page lines up** on phones, tablets and computers: titles keep the same distance from what is under them, buttons that belong together sit two to a row on a phone, and nothing is cut off at the edge. On a tablet, a profile's settings scroll to the tab that is open.
-
 - **Lighter and faster.** After a restart the first page opens sooner, as checking each API request no longer goes through the whole API description. Posters already here aren't read again for every page. Cards still loading off the screen no longer keep animating, for smoother scrolling. The check for missed notifications, every two minutes, reads the database a few times instead of for each series request.
 
 ### Fixed
@@ -23,6 +22,7 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **Nothing on the page moves while a window opens or closes.** The Request button dropped over the one below it until the window had gone, and the title and its buttons shifted when a request's status appeared. This covers every window.
 - **The request window opens at its full height,** with the quality profile and folder in place instead of "Loading". A window that does change size glides to it, and closing sets off gently.
 - A window no longer vanishes in a single frame when it closes on a busy or slower phone.
+- A playlist song with words starred out ("Glass H****s") is found, instead of **Not found on MusicBrainz**: Seerr AI looks for the artist's one song that fits, as long as the playlist says. Press **Try again** on those already listed.
 - A poster TMDB sends without saying it is a picture is shown, instead of staying blank ("Not an image (no type)" in the log).
 - Security update: tar 8.2.3 (a build tool's dependency).
 - What you pick in the request window is no longer put back when its choices are read again.

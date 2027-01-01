@@ -10,6 +10,7 @@ import {
   forgetChartMatches,
   plainName,
   songNamed,
+  starredTitle,
   trending,
 } from '@server/lib/music/charts';
 import { setupTestDb } from '@server/test/db';
@@ -210,5 +211,70 @@ describe('a song a playlist names', () => {
     );
     assert.ok(song);
     assert.deepEqual(asked, ['Lanterns, Salt and Sand', 'Lanterns, Salt Sand']);
+  });
+
+  const starredHits = (...hits: ReturnType<typeof recording>[]) =>
+    mock.method(MusicBrainz.prototype, 'searchRecordingsByWords', async () => ({
+      count: hits.length,
+      offset: 0,
+      recordings: hits,
+    })).mock;
+  const HEARTS = recording(
+    'a1b2c3d4-0005-4000-8000-000000000005',
+    'Glass Hearts',
+    164_000
+  );
+  const HOUNDS = recording(
+    'a1b2c3d4-0006-4000-8000-000000000006',
+    'Glass Hounds',
+    201_000
+  );
+  const PART_TWO = recording(
+    'a1b2c3d4-0007-4000-8000-000000000007',
+    'Glass Hearts Pt. 2',
+    165_000
+  );
+
+  it('is found with a word starred out, by what is left and its length', async () => {
+    useMusicBrainz();
+    const hits = starredHits(PART_TWO, HOUNDS, HEARTS);
+    const song = await songNamed(
+      'Glass H****s',
+      'Glasswing',
+      undefined,
+      165_000
+    );
+    assert.equal(song?.versions[0].mbId, HEARTS.id);
+    assert.deepEqual(hits.calls[0].arguments.slice(0, 2), [
+      ['glass', 'h*'],
+      ARTIST,
+    ]);
+  });
+
+  it('is not guessed when a starred title fits several, or none', async () => {
+    useMusicBrainz();
+    starredHits(HEARTS, HOUNDS);
+    assert.equal(await songNamed('Glass H****s', 'Glasswing'), null);
+    assert.equal(
+      await songNamed('Glass H****s', 'Glasswing', undefined, 90_000),
+      null
+    );
+    // Stars are never searched for in a title without any.
+    const hits = starredHits(HEARTS);
+    assert.equal(await songNamed('Glass Houses', 'Glasswing'), null);
+    assert.equal(hits.callCount(), 0);
+  });
+
+  it('reads which letters are starred out', () => {
+    const fits = (title: string, name: string) =>
+      starredTitle(title)?.matches(name);
+    assert.equal(fits('L*****n Song', 'Lantern Song'), true);
+    assert.equal(fits('L*****n Song', 'London Song'), true);
+    assert.equal(fits('L*****n Song', 'Lanterns Song'), false);
+    assert.equal(fits('L*****n Song', 'Lantern Song Reprise'), false);
+    assert.equal(fits('(L***) Song', 'Lantern Song'), true);
+    assert.equal(fits('***** Song', 'Lantern Song'), true);
+    assert.equal(starredTitle('Lantern Song'), null);
+    assert.equal(starredTitle('*****'), null);
   });
 });

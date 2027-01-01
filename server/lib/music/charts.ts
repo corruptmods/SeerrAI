@@ -196,6 +196,72 @@ const artistFor = async (artistName: string): Promise<ChartArtist | null> => {
   return null;
 };
 
+/** Letters with stars among or after them: "H****s", "f**k", "s***". */
+const STARRED = /[\p{L}\p{N}]\*+|\*{2,}/u;
+
+/**
+ * For a title some stores star words out of ("Glass H****s"): the words to
+ * search for, and a test for the titles it can stand for. Null when nothing is
+ * starred out, or nothing is left to search for.
+ */
+export const starredTitle = (
+  title: string
+): { words: string[]; matches: (name: string) => boolean } | null => {
+  if (!STARRED.test(title)) return null;
+  const words: string[] = [];
+  const parts: string[] = [];
+  for (const typed of title.split(/\s+/)) {
+    if (!STARRED.test(typed)) {
+      const plain = takeWords(typed).split(' ').filter(Boolean);
+      words.push(...plain);
+      parts.push(...plain);
+      continue;
+    }
+    const pieces = typed.split(/\*+/).map((piece) => takeWords(piece));
+    // Stars stand for at least one letter, in the one word.
+    parts.push(pieces.join('[\\p{L}\\p{N}]+'));
+    if (/^[\p{L}\p{N}]+$/u.test(pieces[0])) words.push(`${pieces[0]}*`);
+  }
+  if (!words.length) return null;
+  const pattern = new RegExp(`^${parts.join(' ')}$`, 'u');
+  return { words, matches: (name) => pattern.test(plainName(name)) };
+};
+
+/** A starred title's song may be this far from the length given. */
+const STARRED_SLACK_MS = 4000;
+
+/**
+ * The artist's one song a starred title can stand for, as long as the length
+ * given when there is one. Null when several fit: better none than another.
+ */
+const starredSong = async (
+  title: string,
+  artistId: string,
+  length?: number | null
+): Promise<{ song: Song; recordings: MbRecording[] } | null> => {
+  const starred = starredTitle(title);
+  if (!starred) return null;
+  const found = await musicBrainz().searchRecordingsByWords(
+    starred.words,
+    artistId,
+    'background'
+  );
+  const recordings = found.recordings ?? [];
+  const songs = groupSongs(recordings, title, [artistId], {
+    songs: 50,
+    versions: 50,
+  }).filter(
+    (song) =>
+      starred.matches(song.title) &&
+      (!length ||
+        song.versions.some(
+          (v) =>
+            v.length != null && Math.abs(v.length - length) <= STARRED_SLACK_MS
+        ))
+  );
+  return songs.length === 1 ? { song: songs[0], recordings } : null;
+};
+
 /**
  * Finds a song by title and artist among the artist's MusicBrainz
  * recordings, or null. Uses the background queue, behind user requests.
@@ -207,7 +273,9 @@ export const songNamed = async (
    * Version that will be requested; its recording is cached so the request
    * needs no second lookup. Defaults to the best known.
    */
-  pick: (song: Song) => SongVersion | undefined = (song) => song.versions[0]
+  pick: (song: Song) => SongVersion | undefined = (song) => song.versions[0],
+  /** Milliseconds; tells apart the songs a starred title can stand for. */
+  length?: number | null
 ): Promise<Song | null> => {
   const artist = await artistFor(artistName);
   if (!artist) return null;
@@ -240,6 +308,10 @@ export const songNamed = async (
       versions: 50,
     }).find((s) => plainName(s.title) === wanted);
     if (song) break;
+  }
+  if (!song) {
+    const starred = await starredSong(songTitle, artist.id, length);
+    if (starred) ({ song, recordings } = starred);
   }
   if (!song) return null;
   // Narrow to versions titled exactly as given, when only some are.

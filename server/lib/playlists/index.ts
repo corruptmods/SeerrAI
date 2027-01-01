@@ -728,7 +728,12 @@ class Playlists {
           !fetchable(byCode) &&
           !byCode.releaseGroups.some((group) => group.byArtist)
         ) {
-          const named = await songNamed(song.title, song.artistName, pick);
+          const named = await songNamed(
+            song.title,
+            song.artistName,
+            pick,
+            song.length
+          );
           const own = named && pick(named);
           if (
             own &&
@@ -740,7 +745,12 @@ class Playlists {
             found = named;
           }
         }
-        found ??= await songNamed(song.title, song.artistName, pick);
+        found ??= await songNamed(
+          song.title,
+          song.artistName,
+          pick,
+          song.length
+        );
       } catch (e) {
         // MusicBrainz unreachable: retry next pass.
         logger.debug('Could not match a playlist song', {

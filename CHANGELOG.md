@@ -27,6 +27,8 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - A playlist song with words starred out ("Glass H****s") is found, instead of **Not found on MusicBrainz**: Seerr AI looks for the artist's one song that fits, as long as the playlist says. Press **Try again** on those already listed.
 - A poster TMDB sends without saying it is a picture is shown, instead of staying blank ("Not an image (no type)" in the log).
 - Security update: tar 8.2.3 (a build tool's dependency).
+- **Song downloads are cleaned up fully.** One that couldn't be removed, say because the download client or slskd didn't answer, is tried again each hour instead of staying for good. With slskd, the part that came of a given-up file and song folders left from before go too. **Settings → Health** says when slskd isn't set to allow it (`remote_file_management`).
+- Security update: js-yaml 4.3.3, which reads Seerr AI's own API description at start.
 - What you pick in the request window is no longer put back when its choices are read again.
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.
 - The buttons of a window with three choices fit on a phone.

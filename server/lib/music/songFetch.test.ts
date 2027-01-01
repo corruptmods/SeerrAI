@@ -46,6 +46,7 @@ import {
   albumsWaitingToSearch,
   searchAgainNow,
 } from '@server/lib/music/songFetchWaits';
+import { cleanupRefused, partialPath } from '@server/lib/music/soulseekCleanup';
 import { Permission } from '@server/lib/permissions';
 import {
   BACKFILL_DEFAULTS,
@@ -2389,6 +2390,11 @@ describe('taking a song from Soulseek', () => {
   let state: SlskdTransfer['state'];
   let removedTransfers: string[];
   let removedFolders: string[];
+  let removedPartials: string[];
+  /** What slskd lists in Seerr's folder. */
+  let left: { name: string; modifiedAt?: string }[];
+  let slskdDown: boolean;
+  let mayDelete: boolean;
 
   beforeEach(() => {
     getSettings().music.soulseek = {
@@ -2457,9 +2463,25 @@ describe('taking a song from Soulseek', () => {
       SlskdAPI.prototype,
       'removeDownloadFolder',
       async (folder: string) => {
+        if (slskdDown) throw new Error('connect ECONNREFUSED');
+        if (!mayDelete) return false;
         removedFolders.push(folder);
+        return true;
       }
     );
+    removedPartials = [];
+    left = [];
+    slskdDown = false;
+    mayDelete = true;
+    songFetcher.tidySoon();
+    mock.method(
+      SlskdAPI.prototype,
+      'removeIncompleteFile',
+      async (path: string) => {
+        removedPartials.push(path);
+      }
+    );
+    mock.method(SlskdAPI.prototype, 'downloadFolders', async () => left);
   });
 
   it('asks a sharer for only the song’s file, and Lidarr moves it in', async () => {
@@ -2646,6 +2668,94 @@ describe('taking a song from Soulseek', () => {
     await startFetching();
     assert.deepEqual(searched, []);
     assert.equal((await fetchOf()).release, null);
+  });
+
+  describe('cleans up', () => {
+    const declineAll = () =>
+      getRepository(MediaRequest).update(
+        { type: MediaType.MUSIC },
+        { status: MediaRequestStatus.DECLINED }
+      );
+
+    it('after a download that is called off, and the part that came', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      state = 'InProgress';
+      await declineAll();
+      await songFetcher.tick();
+      assert.deepEqual(removedTransfers, ['t-1']);
+      assert.deepEqual(removedPartials, [
+        'collector/Music/Glasswing/1997 - Static Garden/02 - Lantern Song.flac',
+      ]);
+      assert.deepEqual(removedFolders, [asked[0].folder]);
+    });
+
+    it('later, when slskd does not answer right then', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      await declineAll();
+      slskdDown = true;
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, []);
+
+      slskdDown = false;
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, [], 'not every minute');
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, [asked[0].folder]);
+      // Nothing is kept of it, nor removed twice.
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.equal(removedFolders.length, 1);
+      assert.equal(await getRepository(SongFetch).count(), 1);
+    });
+
+    it('song folders left behind, never one in use, new or not its own', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      const old = new Date(Date.now() - 48 * 60 * 60_000).toISOString();
+      left = [
+        { name: asked[0].folder.split('/')[1], modifiedAt: old },
+        { name: 'song-7-abc123', modifiedAt: old },
+        { name: 'song-8-abc123', modifiedAt: new Date().toISOString() },
+        { name: 'song-9-abc123' },
+        { name: 'My Music', modifiedAt: old },
+      ];
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, ['seerr-ai/song-7-abc123']);
+    });
+
+    it('as far as slskd allows, and says when it doesn’t', async () => {
+      mayDelete = false;
+      await requestSongs([LANTERN]);
+      await startFetching();
+      await declineAll();
+      await songFetcher.tick();
+      assert.equal(cleanupRefused(), true);
+      assert.deepEqual(removedTransfers, ['t-1']);
+
+      mayDelete = true;
+      left = [
+        {
+          name: 'song-7-abc123',
+          modifiedAt: new Date(Date.now() - 48 * 60 * 60_000).toISOString(),
+        },
+      ];
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.equal(cleanupRefused(), false);
+    });
+
+    it('no file by a path that leaves its folder', () => {
+      const of = (username: string, filename: string) =>
+        partialPath({ username, filename });
+      assert.equal(of('a', 'Music\\x.flac'), 'a/Music/x.flac');
+      assert.equal(of('a', 'Music\\..\\..\\x.flac'), undefined);
+      assert.equal(of('..', 'x.flac'), undefined);
+      assert.equal(of('a/b', 'x.flac'), undefined);
+    });
   });
 
   describe('only on others’ compilations', () => {

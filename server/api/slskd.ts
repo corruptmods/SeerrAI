@@ -107,6 +107,10 @@ export const endedByRestart = (transfer: SlskdTransfer) =>
 export const slskdNewEnough = (version: string): boolean =>
   newer(version, SLSKD_MIN_VERSION);
 
+/** A file or folder as slskd takes one in an address. */
+const inPath = (path: string) =>
+  encodeURIComponent(Buffer.from(path, 'utf8').toString('base64'));
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 class SlskdAPI extends ExternalAPI {
@@ -258,16 +262,35 @@ class SlskdAPI extends ExternalAPI {
   }
 
   /**
-   * Deletes a folder under slskd's downloads once Lidarr moved its contents.
-   * Needs slskd's remote file management; without it the empty folder stays.
+   * Deletes a folder under slskd's downloads, whatever is in it. False when
+   * slskd's remote file management is off: the folder stays.
    */
-  public async removeDownloadFolder(folder: string): Promise<void> {
-    await this.axios.delete(
-      `/files/downloads/directories/${encodeURIComponent(
-        Buffer.from(folder, 'utf8').toString('base64')
-      )}`,
+  public async removeDownloadFolder(folder: string): Promise<boolean> {
+    const res = await this.axios.delete(
+      `/files/downloads/directories/${inPath(folder)}`,
       { validateStatus: (s) => s < 300 || s === 403 || s === 404 }
     );
+    return res.status !== 403;
+  }
+
+  /** Deletes the part that came of a file whose download was given up. */
+  public async removeIncompleteFile(path: string): Promise<void> {
+    await this.axios.delete(`/files/incomplete/files/${inPath(path)}`, {
+      // 400: a path slskd won't take, which then isn't there either.
+      validateStatus: (s) => s < 300 || [400, 403, 404].includes(s),
+    });
+  }
+
+  /** The folders in a folder under slskd's downloads; none if it's missing. */
+  public async downloadFolders(
+    folder: string
+  ): Promise<{ name: string; modifiedAt?: string }[]> {
+    const res = await this.axios.get<{
+      directories?: { name: string; modifiedAt?: string }[] | null;
+    }>(`/files/downloads/directories/${inPath(folder)}`, {
+      validateStatus: (s) => s === 200 || s === 404,
+    });
+    return res.status === 404 ? [] : (res.data.directories ?? []);
   }
 }
 

@@ -80,6 +80,24 @@ const folderNamed = async (
   )?.name;
 };
 
+/**
+ * Gives something new the music folder's group, which may change it, so Lidarr
+ * and the rest can manage it as their own. As far as the file system allows.
+ */
+const shareWithGroup = async (
+  made: string,
+  root: string,
+  mode: number
+): Promise<void> => {
+  try {
+    const [own, library] = await Promise.all([fs.stat(made), fs.stat(root)]);
+    if (own.gid !== library.gid) await fs.chown(made, own.uid, library.gid);
+    await fs.chmod(made, mode);
+  } catch {
+    // Left as it was made: still readable.
+  }
+};
+
 /** Which of these artists has a folder in the library, the first that does. */
 export const artistInLibrary = async (
   names: string[]
@@ -127,7 +145,16 @@ export const addToLibrary = async (
     (await folderNamed(path.join(root, artist), tags.album)) ??
     safeName(tags.album);
   const folder = path.join(root, artist, album);
-  await fs.mkdir(folder, { recursive: true });
+  for (const made of [path.join(root, artist), folder]) {
+    const created = await fs.mkdir(made).then(
+      () => true,
+      (e: NodeJS.ErrnoException) => {
+        if (e.code === 'EEXIST') return false;
+        throw e;
+      }
+    );
+    if (created) await shareWithGroup(made, root, 0o775);
+  }
 
   const title = plainName(tags.title);
   const there = (await fs.readdir(folder)).find(
@@ -144,6 +171,7 @@ export const addToLibrary = async (
   );
   try {
     await fs.writeFile(partial, file, { flag: 'wx', mode: 0o664 });
+    await shareWithGroup(partial, root, 0o664);
     await fs.rename(partial, target);
   } catch (e) {
     await fs.unlink(partial).catch(() => undefined);

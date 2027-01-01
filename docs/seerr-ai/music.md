@@ -69,7 +69,14 @@ services:
       - /mnt/downloads/soulseek:/data/soulseek/complete
 ```
 
-The container runs as user and group 1000 unless you changed it, and that user must be able to write to the music folder. If a group owns it, `group_add: ["<its number>"]` in the same service is enough.
+The container runs as user and group 1000 unless you changed it, and that user must be able to write to the music folder. `ls -ldn /mnt/music` shows the folder's user and group as numbers. If its group may write (`rwxrwx`), let Seerr AI join it rather than change the folder or the container's user:
+
+```yaml
+    group_add:
+      - "3000" # the music folder's group
+```
+
+What Seerr AI adds gets that group too, so Lidarr can still manage it. The downloads folder is only read, so it can be mounted read-only (`:ro` at the end of its line). A path with spaces goes in quotes.
 
 Then turn on **Settings → Music → Save Other Songs Directly**. It is saved only once Seerr AI can open both folders and write to the music folder; otherwise it says which one it can't use.
 

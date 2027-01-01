@@ -289,6 +289,7 @@ describe('songs Lidarr has nowhere to put', () => {
 
   it('are found by their length, named, and saved into the artist’s folder', async () => {
     await fs.mkdir(path.join(music, 'static garden'));
+    if (process.getuid?.() === 0) await fs.chown(music, 0, 3000);
     const song = await addSong();
     await directSongs.tick();
     assert.deepEqual(searched, ['static garden worst of the weather']);
@@ -310,6 +311,15 @@ describe('songs Lidarr has nowhere to put', () => {
       'static garden/Worst of the Weather/Worst of the Weather.flac',
     ]);
     const saved = await fs.readFile(path.join(music, (await library())[0]));
+    // The library's group may change what was added.
+    for (const [made, mode] of [
+      ['static garden/Worst of the Weather', 0o775],
+      ['static garden/Worst of the Weather/Worst of the Weather.flac', 0o664],
+    ] as const) {
+      const stat = await fs.stat(path.join(music, made));
+      assert.equal(stat.mode & 0o777, mode);
+      assert.equal(stat.gid, (await fs.stat(music)).gid);
+    }
     assert.ok(saved.includes('TITLE=Worst of the Weather'));
     assert.ok(!saved.includes('01 wow'));
     assert.equal((await songNow(song)).state, 'here');

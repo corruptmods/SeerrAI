@@ -19,6 +19,7 @@ import { featureEnabled } from '@server/lib/features';
 import type { CatalogSong } from '@server/lib/music/catalogSong';
 import { catalogOn, catalogSong } from '@server/lib/music/catalogSong';
 import { plainName, songByIsrc, songNamed } from '@server/lib/music/charts';
+import directSongs from '@server/lib/music/directSongs';
 import type { SongCovered } from '@server/lib/music/requestSongs';
 import {
   NotTheArtistsSongError,
@@ -266,6 +267,7 @@ class Playlists {
       return;
     }
     if (song.state !== 'unmatched' && song.state !== 'failed') return;
+    if (song.directId) await directSongs.searchNow(song.directId);
     await getRepository(MediaListSong).update(song.id, {
       state: 'matching',
       problem: null,

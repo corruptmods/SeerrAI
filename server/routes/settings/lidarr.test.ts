@@ -12,8 +12,10 @@ import type { AxiosInstance } from 'axios';
 import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import assert from 'node:assert/strict';
+import { promises as fs } from 'node:fs';
 import type { Server } from 'node:http';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   after,
@@ -307,6 +309,7 @@ describe('music settings', () => {
       maxAlbumsPerRequest: 50,
       songRequests: true,
       songsFromAlbums: true,
+      directSongs: false,
       songQuota: { quotaLimit: 0, quotaDays: 7 },
       playlists: { overLimit: 'wait', approveOver: 25, importing: true },
       hasTheAudioDbApiKey: true,
@@ -340,6 +343,49 @@ describe('music settings', () => {
       ],
       false
     );
+  });
+
+  it('let Seerr save songs itself only once it can use the folders', async () => {
+    const root = await fs.mkdtemp(path.join(tmpdir(), 'seerr-folders-'));
+    const turnOn = () => call('POST', '/settings/music', { directSongs: true });
+    const refused = async (why: RegExp) => {
+      const res = await turnOn();
+      assert.equal(res.status, 400);
+      assert.match((res.body as { message: string }).message, why);
+      assert.ok(!getSettings().music.directSongs);
+    };
+    const before = getSettings().lidarr;
+    try {
+      await refused(/Soulseek is not set up/);
+      getSettings().music.soulseek = {
+        url: 'http://slskd',
+        apiKey: 'k',
+        downloadsPath: path.join(root, 'downloads'),
+      };
+      getSettings().lidarr = [
+        {
+          ...(server() as unknown as LidarrSettings),
+          id: 0,
+          isDefault: true,
+          activeDirectory: path.join(root, 'music'),
+        },
+      ];
+      await refused(/can’t open .*music.*at the same path/);
+      await fs.mkdir(path.join(root, 'music'));
+      await refused(/can’t open .*downloads/);
+      await fs.mkdir(path.join(root, 'downloads'));
+      assert.equal((await turnOn()).status, 200);
+      assert.equal(getSettings().music.directSongs, true);
+      assert.deepEqual(await fs.readdir(path.join(root, 'music')), []);
+
+      // Kept when it isn't sent, whatever became of the folders.
+      await fs.rm(path.join(root, 'music'), { recursive: true });
+      await call('POST', '/settings/music', { musicbrainzUrl: '' });
+      assert.equal(getSettings().music.directSongs, true);
+    } finally {
+      getSettings().lidarr = before;
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it('turn playlist importing off and on, and keep it when it isn’t sent', async () => {

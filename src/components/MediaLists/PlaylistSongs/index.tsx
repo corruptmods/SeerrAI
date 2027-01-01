@@ -80,6 +80,11 @@ const messages = defineMessages('components.MediaLists.PlaylistSongs', {
   progressDownloading: 'Downloading from “{release}”, {percent}%',
   progressDownloadingStarted: 'Downloading from “{release}”',
   progressImporting: 'Importing from “{release}”',
+  directSearching: 'Looking on Soulseek',
+  directDownloading: 'From Soulseek, {percent}%',
+  directWaiting: 'Looking again {time}',
+  directHere: 'Saved by Seerr AI, outside Lidarr',
+  notFoundYet: 'Not found yet',
 });
 
 /** The badge an in-progress song shows instead of Requested. */
@@ -92,6 +97,17 @@ const STEP_LABEL = {
   downloading: 'stepDownloading',
   importing: 'stepImporting',
 } as const satisfies Record<SongProgress['step'], keyof typeof messages>;
+
+/** The same for one Seerr AI gets itself. */
+const DIRECT_LABEL = {
+  searching: 'stepSearching',
+  waiting: 'notFoundYet',
+  downloading: 'stepDownloading',
+  here: 'here',
+} as const satisfies Record<
+  NonNullable<PlaylistSongView['direct']>['step'],
+  keyof typeof messages
+>;
 
 const BADGE: Record<
   PlaylistSongShown,
@@ -143,8 +159,10 @@ const PlaylistSongs = ({
   const intl = useIntl();
   const { currentSettings } = useSettings();
   const [isChecking, setChecking] = useState(false);
-  const found = playlist.songs.filter((s) => s.state !== 'unmatched');
-  const notFound = playlist.songs.filter((s) => s.state === 'unmatched');
+  // One Seerr AI keeps looking for itself isn't a dead end.
+  const isLeft = (s: PlaylistSongView) => s.state === 'unmatched' && !s.direct;
+  const found = playlist.songs.filter((s) => !isLeft(s));
+  const notFound = playlist.songs.filter(isLeft);
   const count = (states: PlaylistSongShown[]) =>
     playlist.songs.filter((s) => states.includes(s.state)).length;
 
@@ -183,6 +201,30 @@ const PlaylistSongs = ({
     }
   };
 
+  /** How Seerr AI's own download of a song is going, in words. */
+  const directText = ({
+    step,
+    percent,
+    searchAgainAt,
+  }: NonNullable<PlaylistSongView['direct']>): string => {
+    switch (step) {
+      case 'searching':
+        return intl.formatMessage(messages.directSearching);
+      case 'downloading':
+        return intl.formatMessage(messages.directDownloading, {
+          percent: percent ?? 0,
+        });
+      case 'waiting':
+        return intl.formatMessage(messages.directWaiting, {
+          time: intl.formatDate(searchAgainAt ?? undefined, {
+            weekday: 'long',
+          }),
+        });
+      case 'here':
+        return intl.formatMessage(messages.directHere);
+    }
+  };
+
   const onItsWay = playlist.songs.filter(
     (song) => song.state === 'requested' && song.progress
   );
@@ -191,11 +233,17 @@ const PlaylistSongs = ({
 
   const row = (song: PlaylistSongView) => {
     const progress = song.state === 'requested' ? song.progress : null;
+    const direct = song.direct;
     const label = intl.formatMessage(
-      progress ? messages[STEP_LABEL[progress.step]] : messages[song.state]
+      direct
+        ? messages[DIRECT_LABEL[direct.step]]
+        : progress
+          ? messages[STEP_LABEL[progress.step]]
+          : messages[song.state]
     );
-    const tip =
-      song.state === 'limit'
+    const tip = direct
+      ? undefined
+      : song.state === 'limit'
         ? intl.formatMessage(messages.limitTip)
         : song.state === 'unmatched'
           ? intl.formatMessage(messages.unmatchedTip)
@@ -235,9 +283,9 @@ const PlaylistSongs = ({
             )}
             {song.length ? ` · ${trackLength(song.length)}` : ''}
           </div>
-          {progress && (
+          {(direct || progress) && (
             <div className="mt-0.5 text-xs wrap-break-word text-muted">
-              {progressText(progress)}
+              {direct ? directText(direct) : progressText(progress!)}
             </div>
           )}
           {song.addToMusicBrainz && (
@@ -270,10 +318,11 @@ const PlaylistSongs = ({
           ) : (
             <Badge
               badgeType={
+                direct?.step === 'downloading' ||
                 progress?.step === 'downloading' ||
                 progress?.step === 'importing'
                   ? 'success'
-                  : progress?.step === 'waiting'
+                  : direct?.step === 'waiting' || progress?.step === 'waiting'
                     ? 'warning'
                     : BADGE[song.state]
               }

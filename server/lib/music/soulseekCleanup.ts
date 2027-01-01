@@ -14,8 +14,8 @@ const LABEL = 'Song Fetch';
 
 /** slskd subfolder for song files, under its downloads folder. */
 export const SOULSEEK_FOLDER = 'seerr-ai';
-/** A song's folder there: its fetch's id, then when it was asked for. */
-const SONG_FOLDER = /^song-\d+-[0-9a-z]+$/;
+/** A song's folder there: its fetch's (or DirectSong's) id, then when it was asked for. */
+const SONG_FOLDER = /^(?:song|one)-\d+-[0-9a-z]+$/;
 /**
  * Folders no fetch here uses are removed this long after they last changed,
  * in case another Seerr AI shares this slskd.

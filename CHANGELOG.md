@@ -4,13 +4,31 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ## Coming next
 
+### Playlist songs that couldn't be had before
+
+Far fewer playlist songs end as **Can't be requested** or **Not found**. What each kind does now ([guide](./docs/seerr-ai/music.md#songs-lidarr-cant-get)):
+
+| The song | Before | Now |
+| --- | --- | --- |
+| Has words starred out ("Glass H****s") | Not found | Found by the letters left, the artist and the length |
+| Is only on Various Artists compilations, and the artist has another recording of it on a release of their own | Can't be requested | Downloaded from Soulseek by its exact length, and imported by Lidarr as that release's track |
+| Isn't on MusicBrainz, or has no release of the artist's own at all | Not found, or can't be requested | **New, off until you turn it on:** downloaded from Soulseek and saved into your music library by Seerr AI itself, with the right artist and title in the file |
+
+All three go into the music library you have. Nothing in it is ever replaced.
+
+**What to do after updating**
+
+1. Have **Soulseek** set up (Settings → Services). The first kind needs nothing.
+2. Set `remote_file_management: true` in slskd's configuration, or `SLSKD_REMOTE_FILE_MANAGEMENT=true` in its environment, so finished downloads can be removed.
+3. For the last kind, give Seerr AI's container the music folder and slskd's downloads folder, at the same paths Lidarr uses ([how](./docs/seerr-ai/music.md#letting-seerr-ai-save-songs-itself)), then turn on **Settings → Music → Save Other Songs Directly**.
+4. Press **Try again** on songs already listed as not found. Those refused for being only on compilations are asked for again by themselves.
+
 ### Added
 
 - **More from its makers.** A series page has a row with what else its creators made, and a film's page what else its director (or, failing that, its writer) made. Titles of the page's own kind come first, and the arrow opens them all.
 - **Its universe.** Where a film or series shares a universe with others, such as spin-offs by other people, its page has a row for that too, the best known first. TMDB only groups films, so this comes from Wikidata, which is sent the title's TMDB number and nothing else.
 - **A home page row for a person.** Customize this page → **Add a row** → **By Creator, Director or Writer**: pick one or more people and give the row any name. New titles of theirs appear in it on their own.
 
-- **Songs only on compilations can come through Lidarr.** When a song is only on Various Artists albums, which Lidarr can't add, but the artist has a release of their own with the same song in another recording, Seerr AI gets the song from Soulseek by its exact length and Lidarr imports it as that release's track, into your music library like any other. A file Lidarr already has is never replaced. Needs **Take Songs from Albums** and Soulseek. Playlist songs refused for this are asked for again after the update.
 
 ### Changed
 
@@ -21,13 +39,12 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
 ### Fixed
 
+- **Song downloads are cleaned up fully.** One that couldn't be removed, say because the download client or slskd didn't answer, is tried again each hour instead of staying for good. With slskd, the part that came of a given-up file and song folders left from before go too. **Settings → Health** says when slskd isn't set to allow it (`remote_file_management`).
 - **Nothing on the page moves while a window opens or closes.** The Request button dropped over the one below it until the window had gone, and the title and its buttons shifted when a request's status appeared. This covers every window.
 - **The request window opens at its full height,** with the quality profile and folder in place instead of "Loading". A window that does change size glides to it, and closing sets off gently.
 - A window no longer vanishes in a single frame when it closes on a busy or slower phone.
-- A playlist song with words starred out ("Glass H****s") is found, instead of **Not found on MusicBrainz**: Seerr AI looks for the artist's one song that fits, as long as the playlist says. Press **Try again** on those already listed.
 - A poster TMDB sends without saying it is a picture is shown, instead of staying blank ("Not an image (no type)" in the log).
 - Security update: tar 8.2.3 (a build tool's dependency).
-- **Song downloads are cleaned up fully.** One that couldn't be removed, say because the download client or slskd didn't answer, is tried again each hour instead of staying for good. With slskd, the part that came of a given-up file and song folders left from before go too. **Settings → Health** says when slskd isn't set to allow it (`remote_file_management`).
 - Security update: js-yaml 4.3.3, which reads Seerr AI's own API description at start.
 - What you pick in the request window is no longer put back when its choices are read again.
 - An issue with a long file name in it no longer makes the whole page scroll sideways on a phone.

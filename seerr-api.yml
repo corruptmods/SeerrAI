@@ -3018,6 +3018,9 @@ components:
         songsFromAlbums:
           type: boolean
           description: A song on no single is taken from its album, through Backfill's indexers and download client, with only the song imported by Lidarr.
+        directSongs:
+          type: boolean
+          description: Playlist songs Lidarr has nowhere to put are downloaded from Soulseek and saved into the music library by Seerr itself.
         songQuota:
           $ref: '#/components/schemas/SongQuota'
         playlists:
@@ -10352,6 +10355,9 @@ paths:
                 songsFromAlbums:
                   type: boolean
                   description: Songs on no single are taken from their album through Backfill. Left as it is when not sent.
+                directSongs:
+                  type: boolean
+                  description: Songs Lidarr can't take are saved into the music library by Seerr itself. Turned on only once Seerr can open slskd's downloads and write to the music folder. Left as it is when not sent.
                 songQuota:
                   $ref: '#/components/schemas/SongQuota'
                 playlists:

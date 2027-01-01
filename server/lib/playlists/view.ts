@@ -1,5 +1,6 @@
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import DirectSong from '@server/entity/DirectSong';
 import type { MediaList, PlaylistSongState } from '@server/entity/MediaList';
 import { MediaListSong } from '@server/entity/MediaList';
 import { MediaRequest } from '@server/entity/MediaRequest';
@@ -8,6 +9,7 @@ import type { User } from '@server/entity/User';
 import { featureEnabled } from '@server/lib/features';
 import { musicReady } from '@server/lib/music/access';
 import { addToMusicBrainzUrl } from '@server/lib/music/catalogSong';
+import { directSongsOn } from '@server/lib/music/directSongs';
 import { albumsWaitingToSearch } from '@server/lib/music/songFetchWaits';
 import type { SongProgress } from '@server/lib/music/songProgress';
 import { songProgress } from '@server/lib/music/songProgress';
@@ -56,6 +58,12 @@ export interface PlaylistSongView {
   problem: string | null;
   /** Progress of a requested song, when known. */
   progress: SongProgress | null;
+  /** Its download by Seerr itself, when Lidarr can't take it. */
+  direct: {
+    step: 'searching' | 'waiting' | 'downloading' | 'here';
+    percent: number | null;
+    searchAgainAt: Date | null;
+  } | null;
   /**
    * Harmony link prefilling MusicBrainz's add form from Deezer, for songs
    * MusicBrainz lacks but Deezer has.
@@ -106,6 +114,9 @@ const shownState = (
   }
   return song.state as PlaylistSongShown;
 };
+
+/** States of a song Seerr itself may be getting. */
+const DIRECT_STATES: PlaylistSongState[] = ['unmatched', 'failed', 'matching'];
 
 /** A playlist's source and songs in order, for its page. */
 export const playlistView = async (list: MediaList): Promise<PlaylistView> => {
@@ -218,6 +229,41 @@ export const songViews = async (
       song.state === 'here' && song.albumMbid ? [song.albumMbid] : []
     )
   );
+  const directIds = songs.flatMap((song) => song.directId ?? []);
+  const directs = new Map(
+    (directIds.length
+      ? await getRepository(DirectSong).find({
+          where: { id: In([...new Set(directIds)]) },
+        })
+      : []
+    ).map((direct) => [direct.id, direct])
+  );
+  const directOf = (song: MediaListSong): PlaylistSongView['direct'] => {
+    const direct = song.directId ? directs.get(song.directId) : undefined;
+    if (!direct) return null;
+    if (direct.status === 'done') {
+      return song.state === 'here'
+        ? { step: 'here', percent: null, searchAgainAt: null }
+        : null;
+    }
+    // Stopped with the setting; kept for when it is on again.
+    if (!directSongsOn() || !DIRECT_STATES.includes(song.state)) return null;
+    return {
+      step:
+        direct.status === 'downloading'
+          ? 'downloading'
+          : direct.searches > 0
+            ? 'waiting'
+            : 'searching',
+      percent: direct.percent,
+      searchAgainAt: direct.searchAgainAt,
+    };
+  };
+  /** Being looked for or downloaded: on its way, as a requested song is. */
+  const onItsWay = (song: MediaListSong) => {
+    const step = directOf(song)?.step;
+    return step === 'searching' || step === 'downloading';
+  };
   return songs.map((song) => ({
     id: song.id,
     title: song.title,
@@ -229,7 +275,10 @@ export const songViews = async (
     state:
       song.state === 'here' && song.albumMbid && coming.has(song.albumMbid)
         ? 'requested'
-        : shownState(song, song.requestId ? statusOf(song) : undefined),
+        : onItsWay(song)
+          ? 'requested'
+          : shownState(song, song.requestId ? statusOf(song) : undefined),
+    direct: directOf(song),
     problem:
       song.state === 'failed' ||
       (song.state === 'waiting' && song.problem && song.problem !== 'limit')

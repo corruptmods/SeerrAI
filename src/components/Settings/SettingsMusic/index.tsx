@@ -47,6 +47,9 @@ export const messages = defineMessages('components.Settings.SettingsMusic', {
   songsFromAlbums: 'Take Songs from Albums',
   songsFromAlbumsTip:
     'When a song has no single, its album is downloaded through Backfill’s indexers and download client. Lidarr imports only the song and the rest is deleted. Needs Backfill set up.',
+  directSongs: 'Save Other Songs Directly',
+  directSongsTip:
+    'When Lidarr has nowhere to put a playlist song, Seerr AI downloads it from Soulseek and saves it into your music library itself. Its container needs the music folder and slskd’s downloads folder, at the same paths Lidarr uses. Only for people whose music requests need no approval.',
   songQuota: 'Song Limit',
   songQuotaTip:
     'How many songs each person can request. With Unlimited, each song counts as one album against their music limit.',
@@ -77,6 +80,7 @@ export interface ShownMusicSettings {
   maxAlbumsPerRequest: number;
   songRequests: boolean;
   songsFromAlbums: boolean;
+  directSongs: boolean;
   songQuota: { quotaLimit: number; quotaDays: number };
   playlists: {
     overLimit: 'wait' | 'approve';
@@ -97,6 +101,7 @@ export interface MusicSourceValues {
   maxAlbumsPerRequest: number | string;
   songRequests: boolean;
   songsFromAlbums: boolean;
+  directSongs: boolean;
   songQuotaLimit: number;
   songQuotaDays: number;
   playlistImporting: boolean;
@@ -120,6 +125,7 @@ export const musicSourceValues = (
   maxAlbumsPerRequest: data.maxAlbumsPerRequest,
   songRequests: data.songRequests,
   songsFromAlbums: data.songsFromAlbums,
+  directSongs: !!data.directSongs,
   songQuotaLimit: data.songQuota.quotaLimit,
   songQuotaDays: data.songQuota.quotaDays,
   playlistImporting: data.playlists?.importing !== false,
@@ -226,6 +232,17 @@ const MusicSources = ({
                   id="songsFromAlbums"
                   name="songsFromAlbums"
                 />
+              </div>
+            </div>
+            <div className="form-row">
+              <label htmlFor="directSongs" className="checkbox-label">
+                {intl.formatMessage(messages.directSongs)}
+                <span className="label-tip">
+                  {intl.formatMessage(messages.directSongsTip)}
+                </span>
+              </label>
+              <div className="form-input-area">
+                <Field type="checkbox" id="directSongs" name="directSongs" />
               </div>
             </div>
             <div className="form-row">

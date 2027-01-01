@@ -3,6 +3,7 @@ import type { MediaServerKind } from '@server/constants/server';
 import { MEDIA_SERVER_KINDS, USER_ID } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
+import DirectSong from '@server/entity/DirectSong';
 import { Watchlist } from '@server/entity/Watchlist';
 import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
 import PreparedEmail, { emailLogoUrl } from '@server/lib/email';
@@ -25,6 +26,7 @@ import {
   AfterLoad,
   Column,
   Entity,
+  MoreThan,
   Not,
   OneToMany,
   OneToOne,
@@ -591,7 +593,17 @@ export class User {
         )
         .select('COUNT(quotaItem.id)', 'itemCount')
         .getRawOne<{ itemCount: string | null }>();
-      return Number(counted?.itemCount ?? 0);
+      const songs = Number(counted?.itemCount ?? 0);
+      // Those Seerr saves itself, without a request.
+      return kind === 'songs'
+        ? songs +
+            (await getRepository(DirectSong).count({
+              where: {
+                userId: this.id,
+                ...(date ? { createdAt: MoreThan(date) } : {}),
+              },
+            }))
+        : songs;
     };
 
     const musicQuotaUsed = musicQuotaLimit

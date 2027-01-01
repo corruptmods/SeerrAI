@@ -412,6 +412,13 @@ class PlexAPI extends ExternalAPI {
     return items;
   }
 
+  /** Has Plex look through a library's folders for what is new. */
+  public async scanLibrary(sectionId: string): Promise<void> {
+    await this.axios.get(
+      `/library/sections/${encodeURIComponent(sectionId)}/refresh`
+    );
+  }
+
   /** One page of a music library's artists or albums, with matched ids. */
   public async getMusicItems(
     sectionId: string,

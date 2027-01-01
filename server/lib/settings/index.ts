@@ -217,6 +217,7 @@ export const musicDefaults = (): MusicSettings => ({
   maxAlbumsPerRequest: 100,
   songRequests: true,
   songsFromAlbums: true,
+  directSongs: false,
   songQuota: { quotaLimit: 0, quotaDays: 7 },
   playlists: { overLimit: 'wait', approveOver: 25, importing: true },
   soulseek: { url: '', apiKey: '', downloadsPath: '' },
@@ -696,6 +697,11 @@ export interface MusicSettings {
    * imports only the song.
    */
   songsFromAlbums: boolean;
+  /**
+   * Songs Lidarr has nowhere to put are downloaded from Soulseek and saved into
+   * the music library by Seerr itself, which needs access to it.
+   */
+  directSongs?: boolean;
   /**
    * Per-user song limit per period. 0 counts each song against the music limit
    * instead.

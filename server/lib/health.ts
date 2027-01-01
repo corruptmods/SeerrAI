@@ -51,6 +51,7 @@ import {
 import { lidarrApi, musicReady } from '@server/lib/music/access';
 import { lidarrOnly } from '@server/lib/music/availability';
 import { heldBack, heldBackReason } from '@server/lib/music/blockedImports';
+import { directSongsProblem } from '@server/lib/music/directSongs';
 import { cleanupRefused } from '@server/lib/music/soulseekCleanup';
 import { canFix, fixingOn } from '@server/lib/plexFixMatch';
 import type { PlexMatchProblem } from '@server/lib/plexMatchCheck';
@@ -767,19 +768,23 @@ const soulseekCheck = async (slskd: SlskdAPI): Promise<HealthCheck> => {
   const check = await serviceCheck('soulseek', 'Soulseek', () =>
     slskd.getApplication()
   );
-  return check.status === 'ok' && cleanupRefused()
-    ? {
-        ...check,
-        status: 'warning',
-        count: 1,
-        items: [
-          {
-            title: 'Finished downloads stay in slskd’s folder',
-            detail:
-              'slskd doesn’t let Seerr AI remove them. Set remote_file_management: true in slskd’s configuration.',
-          },
-        ],
-      }
+  const items: HealthItem[] = [];
+  if (cleanupRefused()) {
+    items.push({
+      title: 'Finished downloads stay in slskd’s folder',
+      detail:
+        'slskd doesn’t let Seerr AI remove them. Set remote_file_management: true in slskd’s configuration.',
+    });
+  }
+  const unsaved = directSongsProblem();
+  if (unsaved) {
+    items.push({
+      title: 'Songs can’t be saved into the music library',
+      detail: unsaved,
+    });
+  }
+  return check.status === 'ok' && items.length
+    ? { ...check, status: 'warning', count: items.length, items }
     : check;
 };
 

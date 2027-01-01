@@ -23,6 +23,7 @@ import {
   MediaType,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import DirectSong from '@server/entity/DirectSong';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
@@ -396,7 +397,14 @@ class SongFetcher {
     const active = await repo.find({ where: { status: In(ACTIVE) } });
     await clearLeftFolders(
       new SlskdAPI(soulseek),
-      new Set(active.flatMap((fetch) => fetch.release?.folder ?? [])),
+      new Set([
+        ...active.flatMap((fetch) => fetch.release?.folder ?? []),
+        ...(
+          await getRepository(DirectSong).find({
+            where: { status: 'downloading' },
+          })
+        ).flatMap((song) => song.download?.folder ?? []),
+      ]),
       now
     ).catch((e) =>
       logger.debug('Could not look for song folders left in slskd', {

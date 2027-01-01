@@ -274,12 +274,14 @@ const clientById = (id: number | null): DownloadClientSettings => {
 /** A song's Lidarr track, by recording id, else by title. */
 export const trackOf = (
   tracks: LidarrTrack[],
-  song: Pick<SongRequest, 'recordingMbid' | 'title' | 'version'>
+  song: Pick<SongRequest, 'recordingMbid' | 'title' | 'version'> &
+    Partial<Pick<SongRequest, 'filedAsMbid'>>
 ): LidarrTrack | undefined => {
-  const byRecording = tracks.find(
-    (t) => t.foreignRecordingId === song.recordingMbid
-  );
+  const recording = song.filedAsMbid ?? song.recordingMbid;
+  const byRecording = tracks.find((t) => t.foreignRecordingId === recording);
   if (byRecording) return byRecording;
+  // Another recording's track is never guessed at by its name.
+  if (song.filedAsMbid) return undefined;
   const named = normalizeTitle(
     song.version ? `${song.title} (${song.version})` : song.title
   );
@@ -619,7 +621,7 @@ class SongFetcher {
     const release = await releaseForSongs(
       lidarr,
       album.id,
-      songs.map((song) => song.recordingMbid)
+      songs.map((song) => song.filedAsMbid ?? song.recordingMbid)
     );
     if (!release) {
       fetch.stage = 'Waiting for Lidarr to list the album’s releases';
@@ -644,19 +646,48 @@ class SongFetcher {
         `Lidarr’s ${fetch.albumTitle} has no “${unknown[0].title}”.`
       );
     }
+    await this.keepTheirs(fetch, songs, tracks);
     // Songs already on file are left to the scans.
     const wanted = songs.filter((song) => {
       const track = trackOf(tracks, song);
       return track && !track.hasFile;
     });
     if (!wanted.length) {
-      await this.end(fetch, 'done', null);
+      await this.endWithout(fetch);
       return;
     }
     fetch.status = 'searching';
     fetch.stage = 'Searching for the album';
     await getRepository(SongFetch).save(fetch);
     await this.search(fetch, wanted);
+  }
+
+  /**
+   * Fails songs to be imported as another recording's track once Lidarr has
+   * a file for it: that recording's file is never replaced, nor taken for
+   * the song.
+   */
+  private async keepTheirs(
+    fetch: SongFetch,
+    songs: SongRequest[],
+    tracks: LidarrTrack[]
+  ): Promise<void> {
+    const held = songs.filter(
+      (song) => song.filedAsMbid && trackOf(tracks, song)?.hasFile
+    );
+    if (!held.length) return;
+    await this.failSongs(
+      held,
+      `Lidarr already has another version of “${held[0].title}” where this one would go.`,
+      fetch
+    );
+  }
+
+  /** Ends a fetch left with nothing to download. */
+  private async endWithout(fetch: SongFetch): Promise<void> {
+    await (fetch.recordings.length
+      ? this.end(fetch, 'done', null)
+      : this.end(fetch, 'failed', 'None of its songs could be taken.'));
   }
 
   /**
@@ -808,15 +839,27 @@ class SongFetcher {
   private async search(fetch: SongFetch, songs: SongRequest[]): Promise<void> {
     const lidarr = this.lidarr(fetch);
     const tracks = await this.tracksOf(lidarr, fetch);
-    const wanted = songs
+    await this.keepTheirs(fetch, songs, tracks);
+    const open = songs
       .map((song) => ({ song, track: trackOf(tracks, song) }))
       .filter(
         (w): w is { song: SongRequest; track: LidarrTrack } =>
           !!w.track && !w.track.hasFile
       );
-    if (!wanted.length) {
-      await this.end(fetch, 'done', null);
+    if (!open.length) {
+      await this.endWithout(fetch);
       return;
+    }
+    // Songs imported as another recording's track come from Soulseek alone,
+    // after the album's own songs: left out here, they are planned again.
+    const wanted = open.filter(({ song }) => !song.filedAsMbid);
+    if (!wanted.length) {
+      await this.searchByLength(fetch, open);
+      return;
+    }
+    if (wanted.length < open.length) {
+      const own = new Set(wanted.map(({ song }) => song.recordingMbid));
+      fetch.recordings = fetch.recordings.filter((id) => own.has(id));
     }
     const prowlarr = new ProwlarrAPI(getSettings().backfill.prowlarr);
     // Only music indexers that aren't resting, since a search waits on
@@ -1008,30 +1051,108 @@ class SongFetcher {
       });
     }
     if (!best && !shared) {
-      const wait = SEARCH_AGAIN_MS[fetch.searches ?? 0];
-      if (wait !== undefined) {
-        fetch.searches = (fetch.searches ?? 0) + 1;
-        fetch.searchAgainAt = new Date(Date.now() + wait);
-        fetch.stage = SEARCHING_AGAIN;
-        await getRepository(SongFetch).save(fetch);
-        logger.info('No release with the songs yet; looking again later', {
-          label: LABEL,
-          fetchId: fetch.id,
-          album: fetch.albumTitle,
-          searches: fetch.searches,
-          searchAgainAt: fetch.searchAgainAt.toISOString(),
-        });
-        return;
-      }
-      await this.failSongs(
+      await this.nothingFound(
+        fetch,
         needed,
-        `No release of ${fetch.albumTitle} with “${needed[0].title}” was found.`,
-        fetch
+        `No release of ${fetch.albumTitle} with “${needed[0].title}” was found.`
       );
-      await this.end(fetch, 'failed', 'No release with the songs was found.');
       return;
     }
-    const files = shared?.files ?? best!.files;
+    if (shared) {
+      await this.take(fetch, needed, shared.release, shared.files);
+      return;
+    }
+    const { release, hash, files } = best!;
+    await this.take(
+      fetch,
+      needed,
+      {
+        guid: release.guid,
+        title: release.title,
+        indexer: release.indexer,
+        indexerId: release.indexerId,
+        protocol: release.protocol,
+        size: release.size,
+        downloadUrl: release.downloadUrl,
+        magnetUrl: release.magnetUrl,
+        infoHash: hash ?? release.infoHash?.toLowerCase(),
+      },
+      files
+    );
+  }
+
+  /**
+   * Searches Soulseek for songs to be imported as another recording's track
+   * (see standIn), told apart from it by their own length.
+   */
+  private async searchByLength(
+    fetch: SongFetch,
+    wanted: { song: SongRequest; track: LidarrTrack }[]
+  ): Promise<void> {
+    const songs = wanted.map(({ song }) => song);
+    const shared = await this.fromSoulseek(
+      fetch,
+      wanted.map(({ song, track }) => ({
+        song,
+        track: {
+          ...track,
+          title: song.version ? `${song.title} (${song.version})` : song.title,
+          duration: song.length ?? undefined,
+        },
+      })),
+      { byLength: true }
+    );
+    if (shared === 'unreachable') {
+      await this.searchSoon(
+        fetch,
+        'slskd isn’t answering',
+        SOULSEEK_DOWN_WAIT_MS
+      );
+      return;
+    }
+    if (!shared) {
+      await this.nothingFound(
+        fetch,
+        songs,
+        `Nobody on Soulseek shares this version of “${songs[0].title}”.`
+      );
+      return;
+    }
+    await this.take(fetch, songs, shared.release, shared.files);
+  }
+
+  /** Searches again later, or fails the songs once that was done enough. */
+  private async nothingFound(
+    fetch: SongFetch,
+    songs: SongRequest[],
+    reason: string
+  ): Promise<void> {
+    const wait = SEARCH_AGAIN_MS[fetch.searches ?? 0];
+    if (wait !== undefined) {
+      fetch.searches = (fetch.searches ?? 0) + 1;
+      fetch.searchAgainAt = new Date(Date.now() + wait);
+      fetch.stage = SEARCHING_AGAIN;
+      await getRepository(SongFetch).save(fetch);
+      logger.info('No release with the songs yet; looking again later', {
+        label: LABEL,
+        fetchId: fetch.id,
+        album: fetch.albumTitle,
+        searches: fetch.searches,
+        searchAgainAt: fetch.searchAgainAt.toISOString(),
+      });
+      return;
+    }
+    await this.failSongs(songs, reason, fetch);
+    await this.end(fetch, 'failed', 'No release with the songs was found.');
+  }
+
+  /** Downloads the songs' files from the release chosen. */
+  private async take(
+    fetch: SongFetch,
+    needed: SongRequest[],
+    release: FetchRelease,
+    files: SongFetchFile[]
+  ): Promise<void> {
     // Songs missing from the chosen release are dropped from this fetch
     // and searched again on their own once it's done.
     const missed = new Set(
@@ -1045,24 +1166,8 @@ class SongFetcher {
     if (missed.size) {
       fetch.recordings = fetch.recordings.filter((id) => !missed.has(id));
     }
-
     fetch.searchAgainAt = null;
-    if (shared) {
-      fetch.release = shared.release;
-    } else {
-      const { release, hash } = best!;
-      fetch.release = {
-        guid: release.guid,
-        title: release.title,
-        indexer: release.indexer,
-        indexerId: release.indexerId,
-        protocol: release.protocol,
-        size: release.size,
-        downloadUrl: release.downloadUrl,
-        magnetUrl: release.magnetUrl,
-        infoHash: hash ?? release.infoHash?.toLowerCase(),
-      };
-    }
+    fetch.release = release;
     fetch.files = files;
     await this.start(fetch);
   }
@@ -1075,7 +1180,8 @@ class SongFetcher {
    */
   private async fromSoulseek(
     fetch: SongFetch,
-    wanted: { song: SongRequest; track: LidarrTrack }[]
+    wanted: { song: SongRequest; track: LidarrTrack }[],
+    { byLength = false }: { byLength?: boolean } = {}
   ): Promise<
     | { release: FetchRelease; files: SongFetchFile[] }
     | 'unreachable'
@@ -1112,7 +1218,8 @@ class SongFetcher {
       wanted,
       fetch.albumTitle,
       fetch.artistName,
-      tried
+      tried,
+      { byLength }
     );
     if (!choice) {
       logger.info('No Soulseek sharer has the songs by name', {

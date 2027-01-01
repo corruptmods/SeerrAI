@@ -10,6 +10,8 @@ Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 - **Its universe.** Where a film or series shares a universe with others, such as spin-offs by other people, its page has a row for that too, the best known first. TMDB only groups films, so this comes from Wikidata, which is sent the title's TMDB number and nothing else.
 - **A home page row for a person.** Customize this page → **Add a row** → **By Creator, Director or Writer**: pick one or more people and give the row any name. New titles of theirs appear in it on their own.
 
+- **Songs only on compilations can come through Lidarr.** When a song is only on Various Artists albums, which Lidarr can't add, but the artist has a release of their own with the same song in another recording, Seerr AI gets the song from Soulseek by its exact length and Lidarr imports it as that release's track, into your music library like any other. A file Lidarr already has is never replaced. Needs **Take Songs from Albums** and Soulseek. Playlist songs refused for this are asked for again after the update.
+
 ### Changed
 
 - **Windows and menus move better.** On a phone, windows slide up from the bottom and can be dragged back down to close, instead of appearing in the middle or from the side. Menus grow out of the button you press, frosted, with the page dimmed behind on a phone. On a computer, windows open and close more quickly and smoothly. A device set to reduce motion shows them without moving, and **Reduce see-through panels** keeps menus solid.

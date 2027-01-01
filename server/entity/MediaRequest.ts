@@ -25,6 +25,8 @@ import { songFetchProblem } from '@server/lib/music/songFetchReady';
 import type { SongRelease, SongVersion } from '@server/lib/music/songs';
 import { albumFor, singleFor } from '@server/lib/music/songs';
 import { songSourceWanted } from '@server/lib/music/songSource';
+import type { StandIn } from '@server/lib/music/standIn';
+import { standInFor } from '@server/lib/music/standIn';
 import { claimDelivery } from '@server/lib/notificationDelivery';
 import notificationManager, { Notification } from '@server/lib/notifications';
 import type { NotificationEvent } from '@server/lib/notifications/eventTitles';
@@ -558,8 +560,25 @@ export class MediaRequest {
     // Music allows and Backfill is set up, taken from one of the artist's
     // albums.
     const fromAlbums = !songFetchProblem();
+    // One only on others' compilations is imported as the artist's own
+    // release of the song, when they have one.
+    const standIns = new Map<string, StandIn>();
+    const wantedReleases = [...wanted];
+    for (const song of songs) {
+      if (singleFor(song) || albumFor(song)) continue;
+      const standIn = await standInFor(song, wantedReleases);
+      if (standIn) {
+        standIns.set(song.mbId, standIn);
+        wantedReleases.push(standIn.release.mbId);
+      }
+    }
+    /** The album a song without a single is taken from. */
+    const sourceFor = (song: SongVersion): SongRelease | null =>
+      singleFor(song)
+        ? null
+        : (albumFor(song) ?? standIns.get(song.mbId)?.release ?? null);
     const unfetchable = songs.find(
-      (song) => !singleFor(song) && !(fromAlbums && albumFor(song))
+      (song) => !singleFor(song) && !(fromAlbums && sourceFor(song))
     );
     if (unfetchable) {
       throw new InvalidMusicRequestError(
@@ -685,7 +704,7 @@ export class MediaRequest {
     // Likewise the album a song without a single is taken from.
     await songSourceWanted(
       songs.flatMap((song) => {
-        const album = singleFor(song) ? null : albumFor(song);
+        const album = sourceFor(song);
         return album ? [album.mbId] : [];
       })
     );
@@ -738,12 +757,9 @@ export class MediaRequest {
             albumTitle: song.from?.title ?? null,
             singleMbid: singleFor(song)?.mbId ?? null,
             singleTitle: singleFor(song)?.title ?? null,
-            sourceAlbumMbid: singleFor(song)
-              ? null
-              : (albumFor(song)?.mbId ?? null),
-            sourceAlbumTitle: singleFor(song)
-              ? null
-              : (albumFor(song)?.title ?? null),
+            sourceAlbumMbid: sourceFor(song)?.mbId ?? null,
+            sourceAlbumTitle: sourceFor(song)?.title ?? null,
+            filedAsMbid: standIns.get(song.mbId)?.recordingMbid ?? null,
             releaseGroups: song.releaseGroups.map((group) => group.mbId),
             status,
           })

@@ -66,6 +66,13 @@ class SongRequest {
   @Column({ type: 'varchar', nullable: true })
   public sourceAlbumTitle: string | null;
 
+  /**
+   * For a song only on others' compilations: the recording whose track on
+   * the source album it is imported as (see lib/music/standIn).
+   */
+  @Column({ type: 'varchar', nullable: true })
+  public filedAsMbid: string | null;
+
   /** Every album and single it's on, best known first. */
   @Column({ type: 'simple-array', default: '' })
   public releaseGroups: string[];

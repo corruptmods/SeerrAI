@@ -2,7 +2,7 @@
 
 Newest first. The [guide](./docs/seerr-ai/README.md) explains each feature.
 
-## Coming next
+## 2027.1.1 (1 January 2027)
 
 ### Playlist songs that couldn't be had before
 

@@ -415,9 +415,9 @@ const PlaylistSongs = ({
     },
     {
       key: 'notFound',
-      count: notFound.length,
+      count: count(['unmatched']),
       label: messages.unmatched,
-      tone: notFound.length
+      tone: count(['unmatched'])
         ? 'text-red-400 light:text-danger-text'
         : 'text-strong',
     },

@@ -325,7 +325,9 @@ const TvDetails = ({ tv }: TvDetailsProps) => {
       .reduce((requestedSeasons, request) => {
         return [
           ...requestedSeasons,
-          ...request.seasons.map((sr) => sr.seasonNumber),
+          ...request.seasons
+            .filter((sr) => sr.status !== MediaRequestStatus.COMPLETED)
+            .map((sr) => sr.seasonNumber),
         ];
       }, [] as number[]);
 

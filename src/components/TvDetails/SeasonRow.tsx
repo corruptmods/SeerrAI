@@ -24,7 +24,7 @@ import {
   ArrowDownTrayIcon,
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
-import { MediaStatus } from '@server/constants/media';
+import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { TvDetails } from '@server/models/Tv';
 import { useIntl } from 'react-intl';
 
@@ -122,7 +122,12 @@ const SeasonRow = ({
       .filter(
         (r) =>
           r.is4k === is4k &&
-          r.seasons.some((s) => s.seasonNumber === seasonNumber)
+          r.status !== MediaRequestStatus.DECLINED &&
+          r.seasons.some(
+            (s) =>
+              s.seasonNumber === seasonNumber &&
+              s.status !== MediaRequestStatus.COMPLETED
+          )
       )
       .sort(
         (a, b) =>

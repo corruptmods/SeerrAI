@@ -1,8 +1,18 @@
 import type { PlexLibraryItem } from '@server/api/plexapi';
 import PlexAPI from '@server/api/plexapi';
+import {
+  MediaRequestStatus,
+  MediaStatus,
+  MediaType,
+} from '@server/constants/media';
 import { MediaServerType } from '@server/constants/server';
+import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
+import { MediaRequest } from '@server/entity/MediaRequest';
+import { User } from '@server/entity/User';
 import { plexRecentScanner } from '@server/lib/scanners/plex';
 import { RETRY_FOR_MS, RecentRetries } from '@server/lib/scanners/plex/recent';
+import type { RadarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
@@ -193,5 +203,51 @@ describe('the recently added scan', () => {
     assert.deepEqual(asked, []);
     assert.deepEqual(processed, []);
     assert.equal(plexRecentScanner.status().running, false);
+  });
+
+  it('reads again a title here in HD that someone asked for in 4K', async () => {
+    getSettings().radarr = [{ id: 0, is4k: true } as RadarrSettings];
+    const media = await getRepository(Media).save(
+      ['601', '602', '603'].map(
+        (ratingKey, i) =>
+          new Media({
+            tmdbId: 770001 + i,
+            mediaType: MediaType.MOVIE,
+            status: MediaStatus.AVAILABLE,
+            ratingKey,
+          })
+      )
+    );
+    const owner = await getRepository(User).findOneByOrFail({ id: 1 });
+    // Asked for in 4K; the same, in a library that is off; in HD only.
+    await getRepository(MediaRequest).save(
+      media.map(
+        (title, i) =>
+          new MediaRequest({
+            media: title,
+            type: MediaType.MOVIE,
+            status: MediaRequestStatus.APPROVED,
+            is4k: i < 2,
+            requestedBy: owner,
+          })
+      ),
+      { listeners: false }
+    );
+    let read: string[] = [];
+    mock.method(PlexAPI.prototype, 'getItems', async (keys: string[]) => {
+      read = keys;
+      return keys.map((key) => ({
+        ...movie(`plex://movie/${key}`),
+        ratingKey: key,
+        librarySectionID: key === '601' ? 1 : 2,
+      }));
+    });
+    try {
+      await scan(now);
+      assert.deepEqual(read.sort(), ['601', '602']);
+      assert.deepEqual(processed, ['plex://movie/601']);
+    } finally {
+      getSettings().radarr = [];
+    }
   });
 });

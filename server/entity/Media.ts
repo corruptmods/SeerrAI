@@ -418,12 +418,12 @@ class Media {
     const id4k = given?.id4k !== undefined ? given.id4k : this[idColumn4k];
     const link: PlayLink = { server: kind, name: serverName(kind) };
     if (id) {
-      const { url, iosUrl } = serverItemLinks(kind, id);
+      const { url, iosUrl } = serverItemLinks(kind, id, this.mediaType);
       link.url = url;
       if (iosUrl) link.iosUrl = iosUrl;
     }
     if (id4k) {
-      const { url, iosUrl } = serverItemLinks(kind, id4k);
+      const { url, iosUrl } = serverItemLinks(kind, id4k, this.mediaType);
       link.url4k = url;
       if (iosUrl) link.iosUrl4k = iosUrl;
     }

@@ -6,6 +6,8 @@ interface CoveringRequest {
   status: MediaRequestStatus;
   seasons: {
     seasonNumber: number;
+    /** Where this season's part of the request stands. */
+    status?: MediaRequestStatus;
     episodes?: { episodeNumber: number }[] | null;
   }[];
 }
@@ -35,7 +37,11 @@ export const seasonTaken = (
       if (season.seasonNumber !== seasonNumber) continue;
       if (season.episodes?.length) {
         byEpisode = true;
-      } else if (request.status !== MediaRequestStatus.COMPLETED) {
+      } else if (
+        // One that has come, and may be gone again, is asked for no more.
+        request.status !== MediaRequestStatus.COMPLETED &&
+        season.status !== MediaRequestStatus.COMPLETED
+      ) {
         return true;
       }
     }
@@ -63,7 +69,11 @@ export const episodesAsked = (
           request.status !== MediaRequestStatus.COMPLETED
       )
       .flatMap((request) => request.seasons ?? [])
-      .filter((season) => season.seasonNumber === seasonNumber)
+      .filter(
+        (season) =>
+          season.seasonNumber === seasonNumber &&
+          season.status !== MediaRequestStatus.COMPLETED
+      )
       .flatMap((season) => season.episodes ?? [])
       .map((episode) => episode.episodeNumber)
   );

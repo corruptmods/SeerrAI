@@ -40,6 +40,13 @@ All three go into the music library you have. Nothing in it is ever replaced.
 
 ### Fixed
 
+- **Play on Plex opens the Plex app on phones again**, now on Android too. New versions of the app use a different kind of link. Without the app, Android opens Plex's web page.
+- An empty `settings.json`, left by a power cut or a full disk, is no longer replaced with the default settings. Seerr AI stops and says how to restore it, and now writes the file in a way that can't leave it empty.
+- Sending a series request again no longer downloads seasons that had arrived and were deleted since. Those can be requested again.
+- Two requests for one series at the same moment no longer undo each other's seasons in Sonarr.
+- Declining a film request no longer shows the film as not requested while someone else's request for it is open.
+- A 4K copy added next to a film or series Plex already has is seen by the recently added scan, not only by the nightly one.
+- A page of results TMDB keeps failing on no longer stops Movies, Series and other lists from loading further.
 - **Song downloads are cleaned up fully.** One that couldn't be removed, say because the download client or slskd didn't answer, is tried again each hour instead of staying for good. With slskd, the part that came of a given-up file and song folders left from before go too. **Settings → Health** says when slskd isn't set to allow it (`remote_file_management`).
 - **Nothing on the page moves while a window opens or closes.** The Request button dropped over the one below it until the window had gone, and the title and its buttons shifted when a request's status appeared. This covers every window.
 - **The request window opens at its full height,** with the quality profile and folder in place instead of "Loading". A window that does change size glides to it, and closing sets off gently.

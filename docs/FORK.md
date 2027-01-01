@@ -10,8 +10,24 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `324893f7` (20 December 2026).
-Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
+Upstream `develop` has been read through `c2b60ff4` (1 January 2027).
+Start the next read from that commit.
+
+From `324893f7` to `c2b60ff4`:
+- Taken: #3805 (seasons of a request that have come are not sent again, nor
+  counted as requested once deleted; here through `seasonsToCome` and
+  `seasonTaken`) and #3796 (an empty settings.json stops the start, and
+  settings files are flushed to disk before they take the old one's place).
+- Already here: #3810. Docs only: #3834, #3817.
+- Taken from open pull requests: #3807 (one update at a time per Sonarr
+  series), #3832 (Plex's new phone app links, Android included; albums keep
+  the old link), #3763 (declining a film leaves it requested while another
+  request for it is open), #3829 (the recently added scan reads again titles
+  with an open request for the other quality), and from #3656 passing over a
+  list page TMDB keeps failing on.
+- Already here: #3830, #3808, #3800, and the rest of #3656.
+
+Before that: From `a60e1da6`, only `c8d804c1`
 (#3792, user notification tokens) landed. Its access check was already
 here (`mayEditUser` on the notification settings route); taken: tokens are
 masked (`maskedToken`) in that route's answers, sent back masked they keep

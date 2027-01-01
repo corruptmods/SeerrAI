@@ -3,6 +3,7 @@ import { afterEach, describe, it, mock } from 'node:test';
 
 import type { AxiosInstance } from 'axios';
 
+import type { AddSeriesOptions } from '@server/api/servarr/sonarr';
 import SonarrAPI from '@server/api/servarr/sonarr';
 
 function buildSonarr(): SonarrAPI {
@@ -115,5 +116,52 @@ describe('SonarrAPI getSeriesByTvdbId', () => {
     await assert.rejects(() => sonarr.getSeriesByTvdbId(1234), {
       message: 'Series not found',
     });
+  });
+});
+
+describe('SonarrAPI addSeries', () => {
+  it('keeps the seasons of two requests sent at once', async () => {
+    let stored = {
+      id: 7,
+      title: 'Glasswing',
+      tags: [] as number[],
+      seasons: [1, 2, 3].map((seasonNumber) => ({
+        seasonNumber,
+        monitored: false,
+      })),
+    };
+    const soon = () => new Promise((resolve) => setTimeout(resolve, 10));
+    const api = () => {
+      const sonarr = new SonarrAPI({
+        url: 'http://sonarr.invalid/api/v3',
+        apiKey: 'x',
+      });
+      mock.method(sonarr, 'getSeriesByTvdbId', async () => {
+        await soon();
+        return structuredClone(stored);
+      });
+      mock.method(sonarr, 'getEpisodes', async () => []);
+      const { axios } = sonarr as unknown as {
+        axios: { put: (url: string, data: typeof stored) => unknown };
+      };
+      mock.method(axios, 'put', async (_url: string, data: typeof stored) => {
+        await soon();
+        stored = structuredClone(data);
+        return { data: stored };
+      });
+      return sonarr;
+    };
+    const ask = (seasons: number[]) =>
+      api().addSeries({
+        tvdbid: 4242,
+        title: 'Glasswing',
+        seasons,
+        monitored: true,
+      } as AddSeriesOptions);
+    await Promise.all([ask([1]), ask([3])]);
+    assert.deepEqual(
+      stored.seasons.filter((s) => s.monitored).map((s) => s.seasonNumber),
+      [1, 3]
+    );
   });
 });

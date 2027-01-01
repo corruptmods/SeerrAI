@@ -7,7 +7,9 @@ import type {
   TmdbTvDetails,
   TmdbTvScanDetails,
 } from '@server/api/themoviedb/interfaces';
+import { MediaRequestStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import { User } from '@server/entity/User';
 import { detectAnime } from '@server/lib/animeDecision';
 import type { SeenQuality } from '@server/lib/mediaQuality';
@@ -29,7 +31,7 @@ import {
 } from '@server/lib/scanners/unidentified';
 import type { Library } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
-import { uniqWith } from 'lodash';
+import { chunk, uniq, uniqWith } from 'lodash';
 
 const imdbRegex = new RegExp(/imdb:\/\/(tt[0-9]+)/);
 const tmdbRegex = new RegExp(/tmdb:\/\/([0-9]+)/);
@@ -212,6 +214,7 @@ class PlexScanner
           settings.plex.libraries = newLibraries;
           await settings.save();
         }
+        await this.checkOtherVersions(sessionId);
       } else {
         for (const library of this.libraries) {
           if (!this.stillEnabled(library)) continue;
@@ -241,6 +244,55 @@ class PlexScanner
     } finally {
       this.libraryItems?.end();
       this.endRun(sessionId);
+    }
+  }
+
+  /**
+   * A 4K copy added to a film or series Plex already had (or the other way
+   * round) isn't recently added there, so titles here in one quality with an
+   * open request for the other are read again.
+   */
+  private async checkOtherVersions(sessionId: string): Promise<void> {
+    if (!this.enable4kMovie && !this.enable4kShow) return;
+    const waiting = await getRepository(Media)
+      .createQueryBuilder('media')
+      .select(['media.id', 'media.ratingKey', 'media.ratingKey4k'])
+      .innerJoin('media.requests', 'request')
+      .where('request.status IN (:...open)', {
+        open: [
+          MediaRequestStatus.PENDING,
+          MediaRequestStatus.APPROVED,
+          MediaRequestStatus.FAILED,
+        ],
+      })
+      .andWhere(
+        '((request.is4k = :yes AND media.ratingKey IS NOT NULL) OR (request.is4k = :no AND media.ratingKey4k IS NOT NULL))',
+        { yes: true, no: false }
+      )
+      .getMany();
+    const keys = uniq(
+      waiting
+        .flatMap((media) => [media.ratingKey, media.ratingKey4k])
+        .filter((key) => !!key)
+    ) as string[];
+
+    for (const some of chunk(keys, this.protectedBundleSize)) {
+      const items = await this.plexClient.getItems(some);
+      for (const library of this.libraries) {
+        this.items = items.filter(
+          (item) => String(item.librarySectionID) === library.id
+        );
+        if (!this.items.length || !this.stillEnabled(library)) continue;
+        this.currentLibrary = library;
+        await this.libraryItems?.begin(library.id);
+        await this.loop(
+          async (item) => {
+            await this.processItem(item);
+          },
+          { sessionId }
+        );
+        this.libraryItems?.end();
+      }
     }
   }
 

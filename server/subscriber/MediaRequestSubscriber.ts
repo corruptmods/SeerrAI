@@ -133,6 +133,18 @@ const pause = (ms: number): Promise<void> =>
 const namesEpisodes = (entity: MediaRequest): boolean =>
   !!entity.seasons?.some((season) => season.episodes?.length);
 
+/**
+ * The seasons of a request still to come. One that has come is not sent again:
+ * if it was deleted since, Sonarr would download it once more.
+ */
+const seasonsToCome = (entity: MediaRequest): number[] => [
+  ...new Set(
+    entity.seasons
+      .filter((season) => season.status !== MediaRequestStatus.COMPLETED)
+      .map((season) => season.seasonNumber)
+  ),
+];
+
 /** The Sonarr a request goes to: the one chosen on it, or the default. */
 const sonarrOf = (entity: MediaRequest): SonarrSettings | undefined => {
   const servers = getSettings().sonarr;
@@ -180,9 +192,7 @@ export const applySeasonMonitoring = async (
       return;
     }
 
-    const seasonNumbers = [
-      ...new Set(entity.seasons.map((season) => season.seasonNumber)),
-    ];
+    const seasonNumbers = seasonsToCome(entity);
 
     const toMonitor: number[] = [];
     const toUnmonitor: number[] = [];
@@ -904,6 +914,13 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           return;
         }
 
+        // Everything it asked for has come, though some is gone again.
+        if (entity.seasons.length > 0 && !seasonsToCome(entity).length) {
+          entity.status = MediaRequestStatus.COMPLETED;
+          await manager.getRepository(MediaRequest).save(entity);
+          return;
+        }
+
         const serverIssue = requestServerIssue(entity, settings);
         if (serverIssue) {
           await markUndispatchable(
@@ -1081,7 +1098,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           rootFolderPath: rootFolder,
           title: series.name,
           tvdbid: tvdbId,
-          seasons: entity.seasons.map((season) => season.seasonNumber),
+          seasons: seasonsToCome(entity),
           seasonFolder: sonarrSettings.enableSeasonFolders,
           seriesType,
           tags,
@@ -1773,8 +1790,21 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       media[statusKey] !== MediaStatus.AVAILABLE &&
       media[statusKey] !== MediaStatus.DELETED
     ) {
-      media[statusKey] = MediaStatus.UNKNOWN;
-      await mediaRepository.save(media);
+      // Nor about one someone else's open request still wants.
+      const stillWanted = await requestRepository.exists({
+        where: {
+          media: { id: media.id },
+          status: Not(
+            In([MediaRequestStatus.DECLINED, MediaRequestStatus.COMPLETED])
+          ),
+          is4k: entity.is4k,
+          id: Not(entity.id),
+        },
+      });
+      if (!stillWanted) {
+        media[statusKey] = MediaStatus.UNKNOWN;
+        await mediaRepository.save(media);
+      }
     }
 
     // Declining a TV request: only reset if it's the sole pending request and

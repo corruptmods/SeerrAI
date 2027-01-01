@@ -2556,6 +2556,14 @@ class Settings {
       await this.save();
     }
 
+    // Left empty by a full disk or a power cut: the defaults must not be saved
+    // over what may still be restored.
+    if (data !== undefined && !data.trim()) {
+      throw new Error(
+        `${SETTINGS_PATH} is empty, and Seerr AI won't overwrite it. Restore it from a backup (settings.old.json next to it may hold an older copy), or delete it to set up again.`
+      );
+    }
+
     let change = false;
     if (data) {
       const parsedJson = JSON.parse(data);
@@ -2650,11 +2658,9 @@ class Settings {
   }
 
   public async save(): Promise<void> {
-    const savePromise = this.saveLock.then(async () => {
-      const tmp = SETTINGS_PATH + '.tmp';
-      await writeSettingsFile(tmp, this.serialize(this.data));
-      await fs.rename(tmp, SETTINGS_PATH);
-    });
+    const savePromise = this.saveLock.then(() =>
+      writeSettingsFile(SETTINGS_PATH, this.serialize(this.data))
+    );
 
     this.saveLock = savePromise.catch(() => {
       // Keep the chain alive so a failed save doesn't block later ones.

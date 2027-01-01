@@ -113,4 +113,14 @@ describe('loading settings', () => {
     read.mock.restore();
     assert.equal(await fs.readFile(SETTINGS_PATH, 'utf-8'), before);
   });
+
+  it('stops at an empty settings.json rather than saving the defaults over it', async () => {
+    for (const left of ['', '\n ']) {
+      await fs.writeFile(SETTINGS_PATH, left);
+      await assert.rejects(new Settings().load(), /is empty/);
+      await assert.rejects(new Settings().load(undefined, true), /is empty/);
+      assert.equal(await fs.readFile(SETTINGS_PATH, 'utf-8'), left);
+    }
+    await fs.writeFile(SETTINGS_PATH, JSON.stringify(installed()));
+  });
 });

@@ -11,6 +11,7 @@ import {
   returnedPagesReady,
 } from '@app/utils/discoverPages';
 import { readAhead } from '@app/utils/readAhead';
+import { skipFailedPage } from '@app/utils/skipFailedPage';
 import { encodeURIExtraParams } from '@app/utils/tmdbSearch';
 import { MediaStatus } from '@server/constants/media';
 import { useEffect, useRef, useState } from 'react';
@@ -104,17 +105,22 @@ const useDiscover = <
   const { fetcher, cache } = useSWRConfig();
   const urlOf = useRef(pageUrl);
   urlOf.current = pageUrl;
-  const [read] = useState(() =>
-    readAhead(
-      fetcher as (url: string) => Promise<BaseSearchResult<T> & S>,
-      (url) =>
+  const [read] = useState(() => {
+    const readPage = fetcher as (
+      url: string
+    ) => Promise<BaseSearchResult<T> & S>;
+    return skipFailedPage(
+      readAhead(readPage, (url) =>
         url === urlOf.current(1)
           ? Array.from({ length: firstPages - 1 }, (_, i) =>
               urlOf.current(i + 2)
             ).filter((later) => cache.get(later)?.data === undefined)
           : []
-    )
-  );
+      ),
+      readPage,
+      (url) => Number(/[?&]page=(\d+)/.exec(url)?.[1]) || undefined
+    );
+  });
 
   const {
     data,

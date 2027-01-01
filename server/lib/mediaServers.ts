@@ -130,20 +130,26 @@ export const externalHostFor = (
     : jellyfinFamily(kind).externalHostname) || hostnameFor(kind);
 
 /**
- * Links to open one item: its page in the server's web app, plus the iOS app
- * for Plex.
+ * Links to open one item: its page in the server's web app, plus the phone
+ * app for Plex (`iosUrl`, which Android uses too). The app opens films and
+ * series by their library address; music keeps the older one.
  */
 export const serverItemLinks = (
   kind: MediaServerKind,
-  itemId: string
+  itemId: string,
+  type: 'movie' | 'tv' | 'music' = 'movie'
 ): { url: string; iosUrl?: string } => {
   if (kind === 'plex') {
     const { machineId, webAppUrl } = getSettings().plex;
+    const key = `%2Flibrary%2Fmetadata%2F${itemId}`;
     return {
       url: `${
         webAppUrl ? webAppUrl : 'https://app.plex.tv/desktop'
-      }#!/server/${machineId}/details?key=%2Flibrary%2Fmetadata%2F${itemId}`,
-      iosUrl: `plex://preplay/?metadataKey=%2Flibrary%2Fmetadata%2F${itemId}&server=${machineId}`,
+      }#!/server/${machineId}/details?key=${key}`,
+      iosUrl:
+        type === 'music'
+          ? `plex://preplay/?metadataKey=${key}&server=${machineId}`
+          : `plex://libraries/${machineId}/unmatched/${type === 'tv' ? 'tv/' : ''}${key}`,
     };
   }
   if (kind === 'silo') {
@@ -173,7 +179,7 @@ export const albumPlayLinks = (
     const column = MUSIC_ALBUM_ID[kind];
     const itemId = albums.find((album) => album[column])?.[column];
     if (!itemId) return [];
-    const { url, iosUrl } = serverItemLinks(kind, itemId);
+    const { url, iosUrl } = serverItemLinks(kind, itemId, 'music');
     return [
       {
         server: kind,

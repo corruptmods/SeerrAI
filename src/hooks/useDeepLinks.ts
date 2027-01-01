@@ -1,21 +1,21 @@
-import type { PlayLink } from '@app/utils/playLinks';
-import { isAppleTouchDevice, withAppLinks } from '@app/utils/playLinks';
+import type { PhoneKind, PlayLink } from '@app/utils/playLinks';
+import { phoneKind, withAppLinks } from '@app/utils/playLinks';
 import { useEffect, useMemo, useState } from 'react';
 
 /**
- * Play links for this device: Plex app links on iPhone/iPad. The first render
+ * Play links for this device: Plex app links on phones and tablets. The first render
  * has web links, since the device is only known in the browser.
  */
 const useDeepLinks = (links: PlayLink[]): PlayLink[] => {
-  const [appleTouch, setAppleTouch] = useState(false);
+  const [phone, setPhone] = useState<PhoneKind>();
 
   useEffect(() => {
-    setAppleTouch(isAppleTouchDevice(navigator));
+    setPhone(phoneKind(navigator));
   }, []);
 
   return useMemo(
-    () => (appleTouch ? links.map(withAppLinks) : links),
-    [appleTouch, links]
+    () => (phone ? links.map((link) => withAppLinks(link, phone)) : links),
+    [phone, links]
   );
 };
 

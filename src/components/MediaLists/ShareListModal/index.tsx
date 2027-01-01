@@ -1,11 +1,11 @@
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useAi from '@app/hooks/useAi';
 import useDebouncedState from '@app/hooks/useDebouncedState';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import defineMessages from '@app/utils/defineMessages';
 import { detailOf } from '@app/utils/detailOf';
-import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -125,18 +125,7 @@ const ShareListModal = ({
   };
 
   return (
-    // Modal renders a <Transition.Child>, which throws without a parent
-    // <Transition>.
-    <Transition
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show
-    >
+    <ModalTransition show>
       <Modal
         backgroundClickable={false}
         loading={isSaving}
@@ -205,7 +194,7 @@ const ShareListModal = ({
           </p>
         )}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

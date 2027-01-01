@@ -7,6 +7,7 @@ import type { DownloadingItem } from '@server/lib/downloadtracker';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  downloadsOf,
   getRequestDownloadStatus,
   refreshIntervalHelper,
   watchMedia,
@@ -261,16 +262,50 @@ describe('watching a request', () => {
     );
   });
 
-  it('still shows a download in progress', () => {
-    assert.equal(
-      interval({
+  it('leaves a second copy of what is already here alone', () => {
+    const done = {
+      status: MediaRequestStatus.COMPLETED,
+      type: 'tv',
+      seasons: [{ seasonNumber: 1 }],
+      media: {
+        status: MediaStatus.AVAILABLE,
+        downloadStatus: [createDownloadItem({ downloadId: 'y' })],
+      },
+    };
+    assert.deepEqual(downloadsOf(done), []);
+    assert.equal(interval(done), 0);
+  });
+
+  it('shows a download while the request is not done, or its files are gone', () => {
+    const item = createDownloadItem({ downloadId: 'y' });
+    for (const [status, here] of [
+      [MediaRequestStatus.APPROVED, MediaStatus.PARTIALLY_AVAILABLE],
+      [MediaRequestStatus.COMPLETED, MediaStatus.DELETED],
+    ] as const) {
+      const request = {
+        status,
+        type: 'movie',
+        media: { status: here, downloadStatus: [item] },
+      };
+      assert.deepEqual(downloadsOf(request), [item]);
+      assert.equal(interval(request), 5_000);
+    }
+  });
+
+  it('goes by the 4K copy for a 4K request', () => {
+    const item = createDownloadItem({ downloadId: 'y' });
+    assert.deepEqual(
+      downloadsOf({
         status: MediaRequestStatus.COMPLETED,
+        type: 'movie',
+        is4k: true,
         media: {
-          status: MediaStatus.PARTIALLY_AVAILABLE,
-          downloadStatus: [createDownloadItem({ downloadId: 'y' })],
+          status: MediaStatus.AVAILABLE,
+          status4k: MediaStatus.PROCESSING,
+          downloadStatus4k: [item],
         },
       }),
-      5_000
+      [item]
     );
   });
 });

@@ -448,6 +448,32 @@ export class MusicBrainz extends ExternalAPI {
   }
 
   /**
+   * Recordings by this artist with every one of these words in the title, a
+   * word ending in `*` by its beginning: for a title with starred-out words.
+   */
+  public searchRecordingsByWords(
+    words: string[],
+    artistId: string,
+    priority: MbPriority = 'background'
+  ): Promise<MbRecordingSearchResponse> {
+    const asked = words
+      .map((word) => word.toLowerCase())
+      .map((word) =>
+        word.endsWith('*')
+          ? `${searchText(word.slice(0, -1))}*`
+          : searchText(word)
+      )
+      .join(' AND ');
+    const artist = requireMbid(artistId);
+    return this.searched(`search-rec-words:${artist}:${asked}`, () =>
+      this.request<MbRecordingSearchResponse>(priority, '/ws/2/recording', {
+        query: `recording:(${asked}) AND arid:${artist}`,
+        limit: 50,
+      })
+    );
+  }
+
+  /**
    * Recordings with this ISRC, which identifies the exact take a store
    * lists. Not every MusicBrainz recording has one.
    */

@@ -316,6 +316,22 @@ class PlexAPI extends ExternalAPI {
     return response.MediaContainer.Metadata[0];
   }
 
+  /** Several items at once; those Plex no longer has are left out. */
+  public async getItems(ratingKeys: string[]): Promise<PlexLibraryItem[]> {
+    try {
+      const response = await this.get<PlexLibraryResponse>(
+        `/library/metadata/${ratingKeys.join(',')}`
+      );
+      return response.MediaContainer.Metadata ?? [];
+    } catch (e) {
+      // Plex answers 404 only when it has none of them.
+      if ((e as { response?: { status?: number } }).response?.status === 404) {
+        return [];
+      }
+      throw e;
+    }
+  }
+
   /**
    * One movie or show with its matched ids, a movie's files and a show's
    * folders. Undefined once it is gone.
@@ -410,6 +426,13 @@ class PlexAPI extends ExternalAPI {
       if (page.length < RECENT_PAGE_SIZE) break;
     }
     return items;
+  }
+
+  /** Has Plex look through a library's folders for what is new. */
+  public async scanLibrary(sectionId: string): Promise<void> {
+    await this.axios.get(
+      `/library/sections/${encodeURIComponent(sectionId)}/refresh`
+    );
   }
 
   /** One page of a music library's artists or albums, with matched ids. */

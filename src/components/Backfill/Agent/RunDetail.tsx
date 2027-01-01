@@ -1,3 +1,4 @@
+import LowerCard from '@app/components/Backfill/Agent/LowerCard';
 import ProposalCard from '@app/components/Backfill/Agent/ProposalCard';
 import { changeMessages } from '@app/components/Backfill/Agent/changeMessages';
 import {
@@ -506,6 +507,25 @@ const RunDetail = () => {
     }
   };
 
+  const decideLower = async (take: boolean) => {
+    if (sending) return;
+    setSending(true);
+    setFailed(undefined);
+    try {
+      await axios.post(`/api/v1/agent/${data.id}/lower`, { take });
+      pinned.current = true;
+    } catch (err) {
+      setFailed(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : intl.formatMessage(runMessages.decideFailed)
+      );
+    } finally {
+      await mutate();
+      setSending(false);
+    }
+  };
+
   const remove = async () => {
     try {
       await axios.delete(`/api/v1/agent/${data.id}`);
@@ -551,14 +571,10 @@ const RunDetail = () => {
             <RunMeta run={{ ...data, steps: data.steps.length }} />
           </div>
         </div>
-        <div className="flex flex-none gap-2">
+        <div className="button-grid flex-none sm:flex-nowrap!">
           {data.titlePage && (
             <Link href={data.titlePage} passHref legacyBehavior>
-              <Button
-                as="a"
-                buttonType="default"
-                className="flex-1 sm:flex-none"
-              >
+              <Button as="a" buttonType="default" className="w-full sm:w-auto">
                 {intl.formatMessage(runMessages.openPage)}
               </Button>
             </Link>
@@ -569,11 +585,7 @@ const RunDetail = () => {
               passHref
               legacyBehavior
             >
-              <Button
-                as="a"
-                buttonType="default"
-                className="flex-1 sm:flex-none"
-              >
+              <Button as="a" buttonType="default" className="w-full sm:w-auto">
                 {intl.formatMessage(runMessages.openTitle)}
               </Button>
             </Link>
@@ -583,7 +595,7 @@ const RunDetail = () => {
               buttonType="danger"
               onClick={() => void stop()}
               disabled={stopping}
-              className="flex-1 sm:flex-none"
+              className="w-full sm:w-auto"
             >
               <StopCircleIcon />
               <span>
@@ -597,7 +609,7 @@ const RunDetail = () => {
             <ConfirmButton
               onClick={remove}
               confirmText={intl.formatMessage(runMessages.confirmDelete)}
-              className="flex-1 sm:flex-none"
+              className="w-full sm:w-auto"
             >
               <TrashIcon />
               <span>{intl.formatMessage(runMessages.delete)}</span>
@@ -771,6 +783,19 @@ const RunDetail = () => {
           )}
         </form>
       </section>
+
+      {(data.lower || data.later > 0) && (
+        <div
+          id="lower"
+          className="scroll-mt-[calc(5rem+env(safe-area-inset-top))]"
+        >
+          <LowerCard
+            run={data}
+            busy={sending}
+            onDecide={(take) => void decideLower(take)}
+          />
+        </div>
+      )}
       <p className="mt-2 px-1 text-right text-[11px] text-gray-500">
         {intl.formatMessage(runMessages.tokens, {
           input: intl.formatNumber(data.inputTokens),

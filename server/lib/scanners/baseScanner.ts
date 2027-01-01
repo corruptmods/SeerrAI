@@ -80,6 +80,8 @@ export interface ProcessableSeason {
   episodes4k: number;
   is4kOverride?: boolean;
   processing?: boolean;
+  /** Numbers of the episodes a media server lists, where the scan knows them. */
+  listed?: Set<number>;
 }
 
 /**
@@ -412,14 +414,14 @@ class BaseScanner<T> {
       if (media && isBlocklisted(media)) {
         return;
       }
-      this.listed(media, 'series', is4k, !!item);
+      this.listed(media, 'series', is4k, !!item, seasons);
       // A media server reports both qualities of a series at once.
       if (
         !is4k &&
         this.enable4kShow &&
         seasons.some((season) => season.episodes4k > 0)
       ) {
-        this.listed(media, 'series', true, !!item);
+        this.listed(media, 'series', true, !!item, seasons);
       }
 
       const newSeasons: Season[] = [];
@@ -1087,13 +1089,15 @@ class BaseScanner<T> {
 
   /**
    * The media server lists this title, so downloads Radarr or Sonarr
-   * imported for it before this scan began stop showing as on their way.
+   * imported for it before this scan began stop showing as on their way. An
+   * episode it doesn't list yet stays, so the scan soon looks again.
    */
   private listed(
     media: Media | null | undefined,
     kind: 'movie' | 'series',
     is4k: boolean,
-    fromMediaServer: boolean
+    fromMediaServer: boolean,
+    seasons: ProcessableSeason[] = []
   ) {
     if (!media || !fromMediaServer) return;
     const serverId = is4k ? media.serviceId4k : media.serviceId;
@@ -1105,7 +1109,15 @@ class BaseScanner<T> {
       kind,
       serverId,
       externalId,
-      this.runStartedAt || Date.now()
+      this.runStartedAt || Date.now(),
+      (number, episode) => {
+        const season = seasons.find((s) => s.seasonNumber === number);
+        // All there by count, however its episodes are numbered.
+        const whole =
+          !!season &&
+          (is4k ? season.episodes4k : season.episodes) >= season.totalEpisodes;
+        return whole ? true : season?.listed?.has(episode);
+      }
     );
   }
 

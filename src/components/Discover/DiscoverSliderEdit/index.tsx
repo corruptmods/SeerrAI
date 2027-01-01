@@ -7,6 +7,7 @@ import CreateSlider from '@app/components/Discover/CreateSlider';
 import { sliderTitles } from '@app/components/Discover/constants';
 import GenreTag from '@app/components/GenreTag';
 import KeywordTag from '@app/components/KeywordTag';
+import PersonTag from '@app/components/PersonTag';
 import { WatchProviderTags } from '@app/components/Selector';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -207,6 +208,8 @@ const DiscoverSliderEdit = ({
         return intl.formatMessage(sliderTitles.tmdbstudio);
       case DiscoverSliderType.TMDB_NETWORK:
         return intl.formatMessage(sliderTitles.tmdbnetwork);
+      case DiscoverSliderType.TMDB_PERSON:
+        return intl.formatMessage(sliderTitles.tmdbperson);
       case DiscoverSliderType.TMDB_SEARCH:
         return intl.formatMessage(sliderTitles.tmdbsearch);
       case DiscoverSliderType.TMDB_MOVIE_STREAMING_SERVICES:
@@ -302,6 +305,16 @@ const DiscoverSliderEdit = ({
                   }
                   genreId={Number(slider.data)}
                 />
+              )}
+              {slider.type === DiscoverSliderType.TMDB_PERSON && (
+                <div className="flex flex-wrap gap-2">
+                  {slider.data.split(',').map((personId) => (
+                    <PersonTag
+                      key={`slider-person-${slider.id}-${personId}`}
+                      personId={Number(personId)}
+                    />
+                  ))}
+                </div>
               )}
               {slider.type === DiscoverSliderType.TMDB_SEARCH && (
                 <Tag iconSvg={<MagnifyingGlassIcon />}>{slider.data}</Tag>

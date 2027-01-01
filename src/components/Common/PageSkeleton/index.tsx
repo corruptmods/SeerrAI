@@ -99,7 +99,7 @@ export const MediaPageSkeleton = ({ known }: { known?: KnownTitle }) => (
 /** Requests and issues: a page heading over a column of cards. */
 export const CardListSkeleton = ({ cards = 6 }: { cards?: number }) => (
   <div aria-busy="true" aria-live="polite">
-    <div className="mt-1 mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
+    <div className="mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
       <Bar className="h-9 w-40" />
       <Bar className="mt-2 h-10 w-full lg:mt-0 lg:w-96" />
     </div>
@@ -115,7 +115,7 @@ export const CardListSkeleton = ({ cards = 6 }: { cards?: number }) => (
 /** The watch lists page: a grid of list cards. */
 export const ListCardsSkeleton = ({ cards = 6 }: { cards?: number }) => (
   <div aria-busy="true" aria-live="polite">
-    <div className="mt-1 mb-4 flex items-end justify-between">
+    <div className="mb-4 flex items-end justify-between">
       <Bar className="h-9 w-40" />
       <Bar className="h-10 w-28" />
     </div>

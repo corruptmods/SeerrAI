@@ -124,7 +124,7 @@ const DiscoverAnime = () => {
   return (
     <>
       <PageTitle title={title} />
-      <div className="mt-1 mb-5 flex flex-col justify-between lg:flex-row lg:items-end">
+      <div className="mb-4 flex flex-col justify-between lg:flex-row lg:items-end">
         <Header subtext={subtext}>{title}</Header>
         <div className="mt-2 flex grow flex-col gap-2 sm:flex-row lg:grow-0">
           <div className="flex grow">

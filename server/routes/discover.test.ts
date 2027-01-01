@@ -256,6 +256,74 @@ describe('pages of films and series', () => {
   });
 });
 
+describe('what one or more people made', () => {
+  before(() => {
+    stub(
+      'getPersonCombinedCredits',
+      async ({ personId }: { personId: number }) => {
+        if (personId === 404) throw new Error('not found');
+        return {
+          id: personId,
+          cast: [],
+          crew: [
+            {
+              id: personId * 10,
+              media_type: 'tv',
+              job: 'Creator',
+              name: `Series ${personId}`,
+              first_air_date: `20${10 + personId}-01-01`,
+              poster_path: '/p.jpg',
+              vote_count: 100,
+            },
+            {
+              id: 5,
+              media_type: 'movie',
+              job: 'Director',
+              title: 'Glasswing',
+              release_date: '2024-01-01',
+              poster_path: '/p.jpg',
+              vote_count: 100,
+            },
+          ],
+        };
+      }
+    );
+  });
+
+  const titlesOf = async (query: string) => {
+    const response = await get(`/people?${query}`);
+    const body = (response.ok ? await response.json() : {}) as {
+      totalResults: number;
+      results: { mediaType: string; id: number }[];
+    };
+    return {
+      status: response.status,
+      titles: body.results?.map((r) => `${r.mediaType}-${r.id}`),
+      total: body.totalResults,
+    };
+  };
+
+  it('lists everyone’s titles once, the page’s own left out', async () => {
+    assert.deepEqual(await titlesOf('ids=1%2C2&first=tv'), {
+      status: 200,
+      titles: ['tv-20', 'tv-10', 'movie-5'],
+      total: 3,
+    });
+    assert.deepEqual((await titlesOf('ids=1&first=tv&except=tv-10')).titles, [
+      'movie-5',
+    ]);
+  });
+
+  it('refuses what isn’t a list of people', async () => {
+    assert.equal((await titlesOf('ids=one')).status, 400);
+    assert.equal((await titlesOf('ids=1&except=5')).status, 400);
+  });
+
+  it('says so when TMDB can’t', async () => {
+    assert.equal((await titlesOf('ids=404')).status, 500);
+  });
+});
+
 describe('Trending', () => {
   it('gives a film and a series with one id each its own status', async () => {
     stub('getAllTrending', async () => ({

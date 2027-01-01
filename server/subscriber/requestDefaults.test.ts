@@ -10,6 +10,7 @@ import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import Season from '@server/entity/Season';
+import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import { UserSettings } from '@server/entity/UserSettings';
 import { Permission } from '@server/lib/permissions';
@@ -286,5 +287,94 @@ describe('a series TMDB has no TVDB ID for', () => {
     });
     assert.equal(media.requests[0].status, MediaRequestStatus.FAILED);
     assert.equal(media.status, MediaStatus.PROCESSING);
+  });
+});
+
+describe('sending a request again', () => {
+  const TMDB_ID = 880101;
+  const sent = async (seasons: [number, MediaRequestStatus][]) => {
+    stub(TheMovieDb.prototype, 'getTvShow', series(TMDB_ID, false));
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: TMDB_ID,
+        tvdbId: TMDB_ID + 1000,
+        mediaType: MediaType.TV,
+        status: MediaStatus.PROCESSING,
+      })
+    );
+    const requests = getRepository(MediaRequest);
+    const { id } = await requests.save(
+      new MediaRequest({
+        media,
+        type: MediaType.TV,
+        status: MediaRequestStatus.FAILED,
+        requestedBy: requester,
+        is4k: false,
+        seasons: seasons.map(
+          ([seasonNumber, status]) =>
+            new SeasonRequest({ seasonNumber, status })
+        ),
+      }),
+      { listeners: false }
+    );
+    const request = await requests.findOneByOrFail({ id });
+    request.status = MediaRequestStatus.APPROVED;
+    await requests.save(request);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return requests.findOneByOrFail({ id });
+  };
+  const { APPROVED, COMPLETED, FAILED } = MediaRequestStatus;
+
+  it('leaves out the seasons that have come, which may be deleted since', async () => {
+    await sent([
+      [1, COMPLETED],
+      [2, FAILED],
+    ]);
+    assert.deepEqual(
+      added.map((options) => options.seasons),
+      [[2]]
+    );
+  });
+
+  it('sends nothing when all of them have come', async () => {
+    const request = await sent([[1, COMPLETED]]);
+    assert.equal(added.length, 0);
+    assert.equal(request.status, COMPLETED);
+    assert.notEqual(request.status, APPROVED);
+  });
+});
+
+describe('declining a film request', () => {
+  it('leaves the film requested while another request for it is open', async () => {
+    const requests = getRepository(MediaRequest);
+    const media = await getRepository(Media).save(
+      new Media({
+        tmdbId: 880102,
+        mediaType: MediaType.MOVIE,
+        status: MediaStatus.PENDING,
+      })
+    );
+    const [first, second] = await requests.save(
+      [1, 2].map(
+        () =>
+          new MediaRequest({
+            media,
+            type: MediaType.MOVIE,
+            status: MediaRequestStatus.PENDING,
+            requestedBy: requester,
+            is4k: false,
+          })
+      ),
+      { listeners: false }
+    );
+    const decline = async (id: number) => {
+      const request = await requests.findOneByOrFail({ id });
+      request.status = MediaRequestStatus.DECLINED;
+      await requests.save(request);
+      return (await getRepository(Media).findOneByOrFail({ id: media.id }))
+        .status;
+    };
+    assert.equal(await decline(first.id), MediaStatus.PENDING);
+    assert.equal(await decline(second.id), MediaStatus.UNKNOWN);
   });
 });

@@ -61,6 +61,7 @@ const messages = defineMessages('components.Backfill.JobDetail', {
   state_here: 'Already there',
   state_failed: 'Not imported',
   activity: 'Activity',
+  noActivity: 'Nothing yet.',
   failed: 'That did not work.',
 });
 
@@ -200,7 +201,7 @@ const JobDetail = () => {
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-start gap-2">
+            <div className="button-grid flex-none sm:flex-nowrap!">
               {data.series && titleHref(data.series) && (
                 <Link href={titleHref(data.series)!} passHref legacyBehavior>
                   <Button as="a" buttonType="default">
@@ -390,7 +391,14 @@ const JobDetail = () => {
           <h2 className="border-b border-gray-700 px-5 py-4 text-lg font-semibold text-strong">
             {intl.formatMessage(messages.activity)}
           </h2>
-          <div className="relative min-h-[16rem] flex-1">
+          <div
+            className={`relative flex-1 ${data.log?.length ? 'min-h-[16rem]' : ''}`}
+          >
+            {!data.log?.length && (
+              <p className="p-5 text-sm text-gray-400">
+                {intl.formatMessage(messages.noActivity)}
+              </p>
+            )}
             <ol className="space-y-1 max-h-[36rem] overflow-y-auto p-5 font-mono text-xs leading-6 xl:absolute xl:inset-0 xl:max-h-none">
               {[...(data.log ?? [])].reverse().map((line, i) => (
                 <li key={`${line.at}-${i}`} className="flex gap-3">

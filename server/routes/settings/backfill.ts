@@ -80,6 +80,7 @@ const body = z.object({
   agent: z
     .object({
       autoRun: z.boolean(),
+      lowerQuality: z.boolean().default(false),
       maxAutoRunsPerDay: z.coerce.number().int().min(0).max(200),
       maxGrabsPerDay: z.coerce.number().int().min(0).max(200),
       failedReplacementsPerDay: z.coerce
@@ -96,6 +97,7 @@ const body = z.object({
     })
     .default({
       autoRun: true,
+      lowerQuality: false,
       maxAutoRunsPerDay: 12,
       maxGrabsPerDay: 10,
       failedReplacementsPerDay: 3,

@@ -1538,9 +1538,13 @@ requestRoutes.put<{ requestId: string }>(
                       r.status !== MediaRequestStatus.COMPLETED
                   )
                   .reduce((seasons, r) => {
-                    const combinedSeasons = r.seasons.map(
-                      (season) => season.seasonNumber
-                    );
+                    // Not those that have come: they may be gone again.
+                    const combinedSeasons = r.seasons
+                      .filter(
+                        (season) =>
+                          season.status !== MediaRequestStatus.COMPLETED
+                      )
+                      .map((season) => season.seasonNumber);
 
                     return [...seasons, ...combinedSeasons];
                   }, [] as number[]);

@@ -213,6 +213,29 @@ searchRoutes.get('/keyword', async (req, res, next) => {
   }
 });
 
+searchRoutes.get('/person', async (req, res, next) => {
+  const tmdb = new TheMovieDb();
+
+  try {
+    const results = await tmdb.searchPerson({
+      query: req.query.query as string,
+      page: Number(req.query.page) || 1,
+    });
+
+    return res.status(200).json(results);
+  } catch (e) {
+    logger.debug('Something went wrong retrieving person search results', {
+      label: 'API',
+      errorMessage: e.message,
+      query: req.query.query,
+    });
+    return next({
+      status: 500,
+      message: 'Unable to retrieve person search results.',
+    });
+  }
+});
+
 searchRoutes.get('/company', async (req, res, next) => {
   const tmdb = new TheMovieDb();
 

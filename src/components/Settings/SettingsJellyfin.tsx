@@ -254,6 +254,15 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
 
   return (
     <>
+      <div className="mb-6">
+        <h3 className="heading">{mediaServerName}</h3>
+        <p className="description">
+          {intl.formatMessage(
+            messages.jellyfinsettingsDescription,
+            mediaServerFormatValues
+          )}
+        </p>
+      </div>
       {!isSetupSettings && data?.connected === false && (
         <div className="mb-6">
           <Alert
@@ -272,15 +281,6 @@ const SettingsJellyfin: React.FC<SettingsJellyfinProps> = ({
           />
         </div>
       )}
-      <div className="mb-6">
-        <h3 className="heading">{mediaServerName}</h3>
-        <p className="description">
-          {intl.formatMessage(
-            messages.jellyfinsettingsDescription,
-            mediaServerFormatValues
-          )}
-        </p>
-      </div>
       <LibraryList
         libraries={data.libraries}
         syncing={isSyncing}

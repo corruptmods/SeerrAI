@@ -1,6 +1,7 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import SaveBar from '@app/components/Common/SaveBar';
 import {
@@ -20,7 +21,6 @@ import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import type { MediaServerKind } from '@server/constants/server';
 import type { MainSettings } from '@server/lib/settings';
@@ -681,16 +681,7 @@ const SettingsUsers = () => {
           }}
         </Formik>
       </div>
-      <Transition
-        as="div"
-        show={!!importing}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={!!importing}>
         {importing === 'plex' && plexImport && (
           <plexImport.default
             onCancel={() => setImporting(undefined)}
@@ -704,7 +695,7 @@ const SettingsUsers = () => {
             onComplete={() => setImporting(undefined)}
           />
         )}
-      </Transition>
+      </ModalTransition>
     </>
   );
 };

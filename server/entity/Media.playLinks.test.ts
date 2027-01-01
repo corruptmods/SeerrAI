@@ -55,7 +55,7 @@ const title = () =>
   });
 
 describe('play links', () => {
-  it('keeps the Plex links of a Plex server exactly as they were', () => {
+  it('links to Plex’s web page and its phone app', () => {
     const settings = getSettings();
     settings.main.mediaServerType = MediaServerType.PLEX;
     settings.tautulli.externalUrl = 'https://tautulli.example.com';
@@ -68,7 +68,7 @@ describe('play links', () => {
     );
     assert.equal(
       media.iOSPlexUrl,
-      'plex://preplay/?metadataKey=%2Flibrary%2Fmetadata%2F111&server=machine-1'
+      'plex://libraries/machine-1/unmatched/%2Flibrary%2Fmetadata%2F111'
     );
     assert.equal(
       media.mediaUrl4k,
@@ -76,7 +76,7 @@ describe('play links', () => {
     );
     assert.equal(
       media.iOSPlexUrl4k,
-      'plex://preplay/?metadataKey=%2Flibrary%2Fmetadata%2F222&server=machine-1'
+      'plex://libraries/machine-1/unmatched/%2Flibrary%2Fmetadata%2F222'
     );
     assert.equal(
       media.tautulliUrl,

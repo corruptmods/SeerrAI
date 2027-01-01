@@ -217,6 +217,7 @@ export const musicDefaults = (): MusicSettings => ({
   maxAlbumsPerRequest: 100,
   songRequests: true,
   songsFromAlbums: true,
+  directSongs: false,
   songQuota: { quotaLimit: 0, quotaDays: 7 },
   playlists: { overLimit: 'wait', approveOver: 25, importing: true },
   soulseek: { url: '', apiKey: '', downloadsPath: '' },
@@ -423,6 +424,11 @@ export interface BackfillSettings {
      * day before it stops looking.
      */
     failedReplacementsPerDay: number;
+    /**
+     * On its own, fill what came out over a year ago with releases below the
+     * quality profile when nothing it takes exists (lib/agent/lower).
+     */
+    lowerQuality: boolean;
     /** Max tool calls per run. */
     maxSteps: number;
     /**
@@ -506,6 +512,7 @@ export const BACKFILL_DEFAULTS: BackfillSettings = {
     maxAutoRunsPerDay: 12,
     maxGrabsPerDay: 10,
     failedReplacementsPerDay: 3,
+    lowerQuality: false,
     maxSteps: 30,
     autoContinue: 3,
     maxSizeGb: 40,
@@ -696,6 +703,11 @@ export interface MusicSettings {
    * imports only the song.
    */
   songsFromAlbums: boolean;
+  /**
+   * Songs Lidarr has nowhere to put are downloaded from Soulseek and saved into
+   * the music library by Seerr itself, which needs access to it.
+   */
+  directSongs?: boolean;
   /**
    * Per-user song limit per period. 0 counts each song against the music limit
    * instead.
@@ -2544,6 +2556,14 @@ class Settings {
       await this.save();
     }
 
+    // Left empty by a full disk or a power cut: the defaults must not be saved
+    // over what may still be restored.
+    if (data !== undefined && !data.trim()) {
+      throw new Error(
+        `${SETTINGS_PATH} is empty, and Seerr AI won't overwrite it. Restore it from a backup (settings.old.json next to it may hold an older copy), or delete it to set up again.`
+      );
+    }
+
     let change = false;
     if (data) {
       const parsedJson = JSON.parse(data);
@@ -2638,11 +2658,9 @@ class Settings {
   }
 
   public async save(): Promise<void> {
-    const savePromise = this.saveLock.then(async () => {
-      const tmp = SETTINGS_PATH + '.tmp';
-      await writeSettingsFile(tmp, this.serialize(this.data));
-      await fs.rename(tmp, SETTINGS_PATH);
-    });
+    const savePromise = this.saveLock.then(() =>
+      writeSettingsFile(SETTINGS_PATH, this.serialize(this.data))
+    );
 
     this.saveLock = savePromise.catch(() => {
       // Keep the chain alive so a failed save doesn't block later ones.

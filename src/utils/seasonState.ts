@@ -18,7 +18,11 @@ export const seasonState = (
     case MediaStatus.PENDING:
       return 'pending';
     case MediaStatus.DELETED:
-      return request === MediaRequestStatus.APPROVED ? 'requested' : 'deleted';
+      return request === MediaRequestStatus.APPROVED
+        ? 'requested'
+        : request === MediaRequestStatus.PENDING
+          ? 'pending'
+          : 'deleted';
     case undefined:
     case MediaStatus.UNKNOWN:
       return request === MediaRequestStatus.APPROVED

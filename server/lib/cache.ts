@@ -9,6 +9,7 @@ export type AvailableCacheIds =
   | 'musicbrainz'
   | 'listenbrainz'
   | 'applecharts'
+  | 'wikidata'
   | 'rt'
   | 'imdb'
   | 'github'
@@ -46,6 +47,9 @@ const MUSICBRAINZ_MAX_KEYS = 2000;
 const LISTENBRAINZ_MAX_KEYS = 32;
 /** Two charts (songs, albums) for a country or two. */
 const APPLE_CHARTS_MAX_KEYS = 8;
+
+// One key per title whose page was opened, most of them in no universe.
+const WIKIDATA_MAX_KEYS = 2000;
 
 // One key per searched title, each holding twenty search hits.
 const RT_MAX_KEYS = 500;
@@ -291,6 +295,7 @@ class CacheManager {
       stdTtl: 21600,
       max: APPLE_CHARTS_MAX_KEYS,
     }),
+    wikidata: new Cache('wikidata', 'Wikidata', { max: WIKIDATA_MAX_KEYS }),
     rt: new Cache('rt', 'Rotten Tomatoes API', {
       stdTtl: 43200,
       max: RT_MAX_KEYS,

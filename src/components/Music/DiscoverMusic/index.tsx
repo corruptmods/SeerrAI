@@ -268,7 +268,7 @@ const DiscoverMusic = ({ notes }: MusicRowsProps) => {
       <PageTitle
         title={row ? [title, intl.formatMessage(messages.music)] : title}
       />
-      <div className="mt-1 mb-4">
+      <div className="mb-4">
         <Header>{title}</Header>
       </div>
       <div className="mb-5 flex">

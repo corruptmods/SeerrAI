@@ -1,6 +1,10 @@
 import logger from '@server/logger';
+import AsyncLock from '@server/utils/asyncLock';
 import type { AxiosResponse } from 'axios';
 import ServarrBase from './base';
+
+/** One at a time per series: each update sends the whole series back. */
+const seriesLock = new AsyncLock();
 
 export interface SonarrSeason {
   seasonNumber: number;
@@ -267,7 +271,21 @@ class SonarrAPI extends ServarrBase<{
     return response.data[0];
   }
 
+  /**
+   * Adds a series, or updates the one Sonarr has. Two requests for a series at
+   * once take turns: each reads it and sends all of it back, so the later one
+   * would otherwise undo the seasons the other had just turned on.
+   */
   public async addSeries(options: AddSeriesOptions): Promise<SonarrSeries> {
+    return seriesLock.dispatch(
+      `${this.axios.defaults.baseURL}:${options.tvdbid}`,
+      () => this.addOrUpdateSeries(options)
+    );
+  }
+
+  private async addOrUpdateSeries(
+    options: AddSeriesOptions
+  ): Promise<SonarrSeries> {
     try {
       const series = await this.getSeriesByTvdbId(options.tvdbid);
 

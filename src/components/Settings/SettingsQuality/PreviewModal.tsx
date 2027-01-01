@@ -2,6 +2,7 @@ import { ProgressBar } from '@app/components/Backfill/shared';
 import Badge from '@app/components/Common/Badge';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import { errorOf } from '@app/components/Settings/errorOf';
 import { postAndFollow } from '@app/components/Settings/SettingsQuality/jobs';
 import {
@@ -11,7 +12,6 @@ import {
 } from '@app/components/Settings/SettingsQuality/labels';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { ArrowDownIcon, ArrowUpIcon } from '@heroicons/react/20/solid';
 import type {
   ApplyProgress,
@@ -382,7 +382,7 @@ const PreviewModal = ({
   const withTitles = (preview?.ownProfiles ?? []).filter((p) => p.titles > 0);
 
   return (
-    <Transition as="div" appear show>
+    <ModalTransition show>
       <Modal
         title={intl.formatMessage(messages.title, { server: serverName })}
         subTitle={intl.formatMessage(
@@ -550,7 +550,7 @@ const PreviewModal = ({
           </div>
         )}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

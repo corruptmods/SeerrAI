@@ -9,8 +9,10 @@ import {
 } from '@server/api/themoviedb/constants';
 import type {
   TmdbKeyword,
+  TmdbMovieResult,
   TmdbSearchMovieResponse,
   TmdbSearchTvResponse,
+  TmdbTvResult,
 } from '@server/api/themoviedb/interfaces';
 import { MediaType } from '@server/constants/media';
 import { leftOutServices } from '@server/constants/streamingServices';
@@ -23,21 +25,27 @@ import type {
   WatchlistResponse,
 } from '@server/interfaces/api/discoverInterfaces';
 import { featureEnabled } from '@server/lib/features';
+import { worksOf } from '@server/lib/peopleWork';
 import { savedWatchlistPage } from '@server/lib/savedWatchlist';
 import type { SearchKey } from '@server/lib/searchText';
 import { getSearchText } from '@server/lib/searchText';
 import { getSettings } from '@server/lib/settings';
 import { getSuggestions } from '@server/lib/suggestions';
+import { universeOf, universeTitles } from '@server/lib/universe';
 import logger from '@server/logger';
 import { mapProductionCompany } from '@server/models/Movie';
 import {
   mapCollectionResult,
+  mapMovieDetailsToResult,
   mapMovieResult,
   mapPersonResult,
+  mapTvDetailsToResult,
   mapTvResult,
 } from '@server/models/Search';
 import { mapNetwork } from '@server/models/Tv';
+import { movieWithOverview } from '@server/routes/movie';
 import { withCards } from '@server/routes/titles';
+import { seriesWithOverview } from '@server/routes/tv';
 import {
   parseSeasonKey,
   seasonDates,
@@ -1000,6 +1008,163 @@ discoverRoutes.get<Record<string, unknown>, WatchlistResponse>(
     });
   }
 );
+
+/** A list of numbers in the address, at most ten. */
+const idList = z
+  .string()
+  .regex(/^\d+(,\d+){0,9}$/)
+  .transform((ids) => [...new Set(ids.split(',').map(Number))]);
+
+const peopleQuery = z.object({
+  ids: idList,
+  first: z.enum(['movie', 'tv']).optional(),
+  /** The title the row is shown on, as "tv-1001". */
+  except: z
+    .string()
+    .regex(/^(movie|tv)-\d+$/)
+    .optional(),
+});
+
+/** What one or more people made: "More from …" and an admin's own rows. */
+discoverRoutes.get('/people', async (req, res, next) => {
+  const itemsPerPage = 20;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const query = peopleQuery.safeParse(req.query);
+  if (!query.success) {
+    return next({ status: 400, message: 'Say whose titles to list.' });
+  }
+  const { ids, first, except } = query.data;
+  const [type, id] = except?.split('-') ?? [];
+
+  try {
+    const tmdb = new TheMovieDb();
+    const works = worksOf(
+      await Promise.all(
+        ids.map((personId) =>
+          tmdb.getPersonCombinedCredits({
+            personId,
+            language: (req.query.language as string) ?? req.locale,
+          })
+        )
+      ),
+      {
+        first,
+        except: except
+          ? { type: type as 'movie' | 'tv', id: Number(id) }
+          : undefined,
+      }
+    );
+    const shown = works.slice((page - 1) * itemsPerPage, page * itemsPerPage);
+    const media = await Media.getRelatedMedia(
+      req.user,
+      shown.map((work) => ({
+        tmdbId: work.id,
+        mediaType: work.media_type === 'movie' ? MediaType.MOVIE : MediaType.TV,
+      })),
+      { includeActiveRequest: true }
+    );
+
+    return res.status(200).json({
+      page,
+      totalPages: Math.max(1, Math.ceil(works.length / itemsPerPage)),
+      totalResults: works.length,
+      results: shown.map((work) => {
+        const mediaType =
+          work.media_type === 'movie' ? MediaType.MOVIE : MediaType.TV;
+        const related = media.find(
+          (m) => m.tmdbId === work.id && m.mediaType === mediaType
+        );
+        return mediaType === MediaType.MOVIE
+          ? mapMovieResult(work as unknown as TmdbMovieResult, related)
+          : mapTvResult(work as unknown as TmdbTvResult, related);
+      }),
+    });
+  } catch (e) {
+    logger.debug('Something went wrong retrieving what people made', {
+      label: 'API',
+      errorMessage: e.message,
+      people: ids,
+    });
+    return next({ status: 500, message: 'Unable to retrieve their titles.' });
+  }
+});
+
+const universeQuery = z.object({
+  type: z.enum(['movie', 'tv']),
+  id: z.coerce.number().int().positive(),
+});
+
+/**
+ * The other titles of the universe a film or series is in, with its name;
+ * `whole=true` keeps the title itself. Empty when it is in none.
+ */
+discoverRoutes.get('/universe', async (req, res, next) => {
+  const itemsPerPage = 20;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const query = universeQuery.safeParse(req.query);
+  if (!query.success) {
+    return next({ status: 400, message: 'Say which title’s universe.' });
+  }
+  const title = query.data;
+
+  try {
+    const universe = await universeOf(title);
+    const titles = universe
+      ? universeTitles(universe, {
+          first: title.type,
+          except: String(req.query.whole) === 'true' ? undefined : title,
+        })
+      : [];
+    const shown = titles.slice((page - 1) * itemsPerPage, page * itemsPerPage);
+    const [cards, media] = await Promise.all([
+      Promise.all(
+        shown.map(async ({ type, id }) => {
+          try {
+            return type === 'movie'
+              ? mapMovieDetailsToResult(await movieWithOverview(id, req.locale))
+              : mapTvDetailsToResult(await seriesWithOverview(id, req.locale));
+          } catch {
+            // One TMDB no longer has.
+            return null;
+          }
+        })
+      ),
+      Media.getRelatedMedia(
+        req.user,
+        shown.map(({ type, id }) => ({
+          tmdbId: id,
+          mediaType: type === 'movie' ? MediaType.MOVIE : MediaType.TV,
+        })),
+        { includeActiveRequest: true }
+      ),
+    ]);
+
+    return res.status(200).json({
+      name: universe?.name ?? null,
+      page,
+      totalPages: Math.max(1, Math.ceil(titles.length / itemsPerPage)),
+      totalResults: titles.length,
+      results: cards.flatMap((card) => {
+        if (!card?.poster_path) return [];
+        const mediaType =
+          card.media_type === 'movie' ? MediaType.MOVIE : MediaType.TV;
+        const related = media.find(
+          (m) => m.tmdbId === card.id && m.mediaType === mediaType
+        );
+        return card.media_type === 'movie'
+          ? mapMovieResult(card, related)
+          : mapTvResult(card, related);
+      }),
+    });
+  } catch (e) {
+    logger.debug('Something went wrong retrieving a universe', {
+      label: 'API',
+      errorMessage: e.message,
+      ...title,
+    });
+    return next({ status: 500, message: 'Unable to retrieve its universe.' });
+  }
+});
 
 /**
  * Titles like this person's recent watch history. Empty instead of an error

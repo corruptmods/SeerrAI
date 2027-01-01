@@ -4,7 +4,7 @@ import {
   MediaStatus,
   MediaType,
 } from '@server/constants/media';
-import { getRepository } from '@server/datasource';
+import dataSource, { getRepository } from '@server/datasource';
 import Episode from '@server/entity/Episode';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
@@ -18,7 +18,7 @@ import { Notification } from '@server/lib/notifications';
 import { Permission } from '@server/lib/permissions';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { beforeEach, describe, it, mock } from 'node:test';
 
 const stubTmdb = () => {
   const stub = (name: string, value: unknown) =>
@@ -448,5 +448,60 @@ describe('series caught-up notifications', () => {
     fail = false;
     await notificationReconciler.run();
     assert.equal(caughtUp().length, 1, 'and the next pass sent it');
+  });
+
+  it('asks the database no more for many announced series than for one', async () => {
+    const queriesOfAPass = async () => {
+      const query = mock.method(
+        Object.getPrototypeOf(dataSource.createQueryRunner()),
+        'query'
+      );
+      try {
+        await notificationReconciler.run();
+        return query.mock.callCount();
+      } finally {
+        query.mock.restore();
+      }
+    };
+    const announced = async (count: number, from: number) => {
+      const user = await getRepository(User).findOneOrFail({
+        where: { plexUsername: 'partial-user' },
+      });
+      for (let i = 0; i < count; i++) {
+        const title = await getRepository(Media).save(
+          new Media({
+            tmdbId: from + i,
+            mediaType: MediaType.TV,
+            status: MediaStatus.PARTIALLY_AVAILABLE,
+          })
+        );
+        const request = await getRepository(MediaRequest).save(
+          new MediaRequest({
+            media: title,
+            requestedBy: user,
+            type: MediaType.TV,
+            status: MediaRequestStatus.APPROVED,
+            is4k: false,
+          })
+        );
+        await getRepository(NotificationDelivery).insert({
+          requestId: request.id,
+          type: Notification.MEDIA_AVAILABLE,
+          userId: 0,
+          episodeKey: i % 2 ? 'caught-up' : '',
+        });
+      }
+    };
+
+    await announced(1, 81000);
+    await notificationReconciler.run();
+    const one = await queriesOfAPass();
+    await announced(6, 82000);
+    const many = await queriesOfAPass();
+
+    assert.ok(one > 0);
+    // Requests that can be completed are still looked at one by one.
+    assert.ok(many <= one + 12, `${one} for one, ${many} for seven`);
+    assert.equal(caughtUp().length, 0);
   });
 });

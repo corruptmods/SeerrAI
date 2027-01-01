@@ -2,6 +2,7 @@ import LogExplain from '@app/components/Ai/LogExplain';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import { SettingsState } from '@app/components/Common/SettingsCards';
 import Tooltip from '@app/components/Common/Tooltip';
@@ -12,7 +13,6 @@ import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -28,7 +28,7 @@ import type {
 } from '@server/interfaces/api/settingsInterfaces';
 import copy from 'copy-to-clipboard';
 import { useRouter } from 'next/router';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -176,17 +176,7 @@ const SettingsLogs = () => {
           intl.formatMessage(globalMessages.settings),
         ]}
       />
-      <Transition
-        as={Fragment}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        appear
-        show={activeLog.isOpen}
-      >
+      <ModalTransition show={activeLog.isOpen}>
         <Modal
           title={intl.formatMessage(messages.logDetails)}
           onCancel={() => setActiveLog({ log: activeLog.log, isOpen: false })}
@@ -261,7 +251,7 @@ const SettingsLogs = () => {
             </>
           )}
         </Modal>
-      </Transition>
+      </ModalTransition>
       <div className="mb-2">
         <h3 className="heading">{intl.formatMessage(messages.logs)}</h3>
         <p className="description">

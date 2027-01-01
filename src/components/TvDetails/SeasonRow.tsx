@@ -7,6 +7,8 @@ import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
+import { SERVER_NAMES } from '@app/utils/mediaServerAccounts';
+import { viewerServer } from '@app/utils/playLinks';
 import {
   airedEpisodes,
   seasonState,
@@ -22,7 +24,7 @@ import {
   ArrowDownTrayIcon,
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
-import { MediaStatus } from '@server/constants/media';
+import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { TvDetails } from '@server/models/Tv';
 import { useIntl } from 'react-intl';
 
@@ -32,6 +34,7 @@ const messages = defineMessages('components.TvDetails.SeasonRow', {
   next: 'next {date}',
   status4k: '4K {status}',
   allHere: 'All here',
+  waitingFor: 'Waiting for {server}',
   missing: '{count} missing',
   toCome: '{count} to come',
   downloading: 'Downloading',
@@ -97,7 +100,8 @@ const SeasonRow = ({
 }: SeasonRowProps) => {
   const intl = useIntl();
   const settings = useSettings();
-  const { hasPermission } = useUser();
+  const { user, hasPermission } = useUser();
+  const watchServer = viewerServer(user, settings.currentSettings.mediaServers);
   const { seasonNumber, episodeCount, episodesHere: here } = season;
 
   const show4k =
@@ -118,7 +122,12 @@ const SeasonRow = ({
       .filter(
         (r) =>
           r.is4k === is4k &&
-          r.seasons.some((s) => s.seasonNumber === seasonNumber)
+          r.status !== MediaRequestStatus.DECLINED &&
+          r.seasons.some(
+            (s) =>
+              s.seasonNumber === seasonNumber &&
+              s.status !== MediaRequestStatus.COMPLETED
+          )
       )
       .sort(
         (a, b) =>
@@ -163,15 +172,26 @@ const SeasonRow = ({
                 label: intl.formatMessage(messages.missing, { count: missing }),
                 tone: 'warning',
               }
-            : {
-                label:
-                  episodeCount > here!
-                    ? intl.formatMessage(messages.toCome, {
-                        count: episodeCount - here!,
-                      })
-                    : intl.formatMessage(messages.allHere),
-                tone: 'success',
-              };
+            : episodeCount > here!
+              ? {
+                  label: intl.formatMessage(messages.toCome, {
+                    count: episodeCount - here!,
+                  }),
+                  tone: 'success',
+                }
+              : // Every file is in, but the media server doesn't list them all
+                // yet: what the title's own status goes by.
+                watchServer
+                ? {
+                    label: intl.formatMessage(messages.waitingFor, {
+                      server: SERVER_NAMES[watchServer],
+                    }),
+                    tone: 'accent',
+                  }
+                : {
+                    label: intl.formatMessage(messages.allHere),
+                    tone: 'success',
+                  };
       case 'requested':
         return {
           label: intl.formatMessage(globalMessages.requested),

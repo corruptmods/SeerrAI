@@ -21,6 +21,46 @@ export const getRequestDownloadStatus = (
   );
 };
 
+interface RequestDownloads {
+  status: MediaRequestStatus;
+  type?: string;
+  is4k?: boolean;
+  seasons?: { seasonNumber: number }[];
+  media?: {
+    status?: MediaStatus;
+    status4k?: MediaStatus;
+    downloadStatus?: DownloadingItem[];
+    downloadStatus4k?: DownloadingItem[];
+  };
+}
+
+/**
+ * Whether what was asked for is here. A download still running then only
+ * replaces a file already there (an upgrade, or a second copy Sonarr took), so
+ * it must not hide that the title can be watched. Once the files are gone, a
+ * download is news again.
+ */
+const isHere = ({ status, is4k, media }: RequestDownloads) => {
+  const here = media?.[is4k ? 'status4k' : 'status'];
+  return (
+    status === MediaRequestStatus.COMPLETED &&
+    (here === MediaStatus.AVAILABLE || here === MediaStatus.PARTIALLY_AVAILABLE)
+  );
+};
+
+/** The downloads a request's card or row shows. */
+export const downloadsOf = (
+  request: RequestDownloads | undefined
+): DownloadingItem[] =>
+  !request || isHere(request)
+    ? []
+    : getRequestDownloadStatus(
+        request.media?.[request.is4k ? 'downloadStatus4k' : 'downloadStatus'],
+        request.type === 'tv'
+          ? (request.seasons ?? []).map((season) => season.seasonNumber)
+          : []
+      );
+
 /** While downloading: progress moves in seconds. */
 const DOWNLOADING_MS = 5_000;
 /** Requested, not yet downloading: soon enough to see a download start. */
@@ -91,13 +131,14 @@ export const watchMusic = ({
 /**
  * `watchMedia` for a request card, until the request is done. Completed or
  * declined requests stop waiting even if the title stays partly available
- * (only some seasons requested), which would otherwise poll forever. Active
- * downloads still show.
+ * (only some seasons requested), which would otherwise poll forever.
  */
-export const watchRequest = (request: {
-  status: MediaRequestStatus;
-  media?: Parameters<typeof watchMedia>[0];
-}): Watched | undefined => {
+export const watchRequest = (
+  request: RequestDownloads & { media?: Parameters<typeof watchMedia>[0] }
+): Watched | undefined => {
+  if (isHere(request)) {
+    return undefined;
+  }
   const watched = watchMedia(request.media);
   if (
     watched &&

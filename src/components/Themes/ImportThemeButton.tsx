@@ -1,8 +1,8 @@
 import Button from '@app/components/Common/Button';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useLazyModule, { preloadModule } from '@app/hooks/useLazyModule';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import type { Appearance } from '@server/constants/theme';
 import type { ThemeFile } from '@server/constants/themeFile';
@@ -46,16 +46,7 @@ const ImportThemeButton = ({
         <ArrowUpTrayIcon />
         <span>{intl.formatMessage(messages.importTheme)}</span>
       </Button>
-      <Transition
-        as="div"
-        show={open}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={open}>
         {importer && (
           <importer.default
             base={base}
@@ -66,7 +57,7 @@ const ImportThemeButton = ({
             }}
           />
         )}
-      </Transition>
+      </ModalTransition>
     </>
   );
 };

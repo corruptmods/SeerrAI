@@ -1,8 +1,8 @@
 import type { TitleKind } from '@app/components/Backfill/types';
 import Alert from '@app/components/Common/Alert';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { useRouter } from 'next/router';
@@ -148,16 +148,7 @@ const StartSearchModal = ({
   };
 
   return (
-    <Transition
-      as="div"
-      show={show}
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show={show}>
       <Modal
         title={intl.formatMessage(messages.title)}
         subTitle={target?.title}
@@ -305,7 +296,7 @@ const StartSearchModal = ({
           </p>
         </div>
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

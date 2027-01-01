@@ -83,7 +83,7 @@ const NavItemMenu = ({ id, name, active = false }: NavItemMenuProps) => {
       <MenuItems
         anchor={{ to: 'bottom start', gap: 6 }}
         transition
-        className="z-50 w-56 origin-top-left rounded-md bg-surface/panel p-1 shadow-lg ring-1 ring-subtle backdrop-blur-md transition duration-100 ease-out outline-none data-closed:scale-95 data-closed:opacity-0 motion-reduce:transition-none"
+        className="pop-menu pop-menu-glass z-50 w-56 origin-top-left! rounded-2xl p-1.5 shadow-xl ring-1 ring-subtle outline-none"
       >
         <MenuItem>
           <button

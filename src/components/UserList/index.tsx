@@ -4,6 +4,7 @@ import CachedImage from '@app/components/Common/CachedImage';
 import Dropdown from '@app/components/Common/Dropdown';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import PageTitle from '@app/components/Common/PageTitle';
 import RowMenu from '@app/components/Common/RowMenu';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
@@ -26,7 +27,6 @@ import {
   accountServers,
   mainServerOf,
 } from '@app/utils/mediaServerAccounts';
-import { Transition } from '@headlessui/react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -370,16 +370,7 @@ const UserList = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.users)} />
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={deleteModal.isOpen}
-      >
+      <ModalTransition show={deleteModal.isOpen}>
         <Modal
           onOk={() => deleteUser()}
           okText={
@@ -424,18 +415,9 @@ const UserList = () => {
             </div>
           )}
         </Modal>
-      </Transition>
+      </ModalTransition>
 
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={createModal.isOpen}
-      >
+      <ModalTransition show={createModal.isOpen}>
         <Formik
           initialValues={{
             username: '',
@@ -614,18 +596,9 @@ const UserList = () => {
             );
           }}
         </Formik>
-      </Transition>
+      </ModalTransition>
 
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={showBulkEditModal}
-      >
+      <ModalTransition show={showBulkEditModal}>
         <BulkEditModal
           onCancel={() => setShowBulkEditModal(false)}
           onComplete={() => {
@@ -637,18 +610,9 @@ const UserList = () => {
           selectedUserIds={selectedUsers}
           users={data.results}
         />
-      </Transition>
+      </ModalTransition>
 
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={!!importFrom}
-      >
+      <ModalTransition show={!!importFrom}>
         {importFrom === 'plex' ? (
           <PlexImportModal
             onCancel={() => setImportFrom(undefined)}
@@ -667,7 +631,7 @@ const UserList = () => {
             }}
           />
         ) : null}
-      </Transition>
+      </ModalTransition>
 
       <div className="mt-6 max-w-[67.5rem] text-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">

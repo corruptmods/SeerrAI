@@ -10,6 +10,7 @@ import AlbumRequest from '@server/entity/AlbumRequest';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
+import SongFetch from '@server/entity/SongFetch';
 import SongRequest from '@server/entity/SongRequest';
 import { lidarrApi } from '@server/lib/music/access';
 import { songFetchProblem } from '@server/lib/music/songFetchReady';
@@ -116,7 +117,9 @@ const songOnFile = async (
       !t.duration ||
       Math.abs(t.duration - song.length) <= SAME_LENGTH_MS;
     const track =
-      tracks.find((t) => t.foreignRecordingId === song.recordingMbid) ??
+      tracks.find(
+        (t) => t.foreignRecordingId === (song.filedAsMbid ?? song.recordingMbid)
+      ) ??
       tracks.find(
         (t) =>
           sameLength(t) &&
@@ -135,6 +138,21 @@ const songOnFile = async (
     return null;
   }
 };
+
+/**
+ * Whether a song imported as another recording's track was: the track's file
+ * is otherwise that recording's.
+ */
+const wasFiled = async (song: SongRequest): Promise<boolean> =>
+  (
+    await getRepository(SongFetch).find({
+      select: { id: true, recordings: true },
+      where: {
+        albumMbid: song.sourceAlbumMbid as string,
+        status: In(['importing', 'done']),
+      },
+    })
+  ).some((fetch) => fetch.recordings.includes(song.recordingMbid));
 
 /** Track name for a song: "Song (radio edit)". */
 const songName = (song: Pick<SongRequest, 'title' | 'version'>): string =>
@@ -264,7 +282,7 @@ export const completeMusicRequests = async (
           continue;
         }
         const row = own.find((r) => r.mbId === sourceOf(song));
-        if (!row) {
+        if (!row || (song.filedAsMbid && !(await wasFiled(song)))) {
           continue;
         }
         if (row.status === MediaStatus.DELETED) {

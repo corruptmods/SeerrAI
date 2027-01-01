@@ -1,4 +1,5 @@
 import type { Keyword } from '@server/models/common';
+import type { PersonDetails } from '@server/models/Person';
 import axios from 'axios';
 
 /** encodeURIComponent, plus the reserved characters it leaves and the API rejects. */
@@ -9,11 +10,11 @@ export const encodeURIExtraParams = (text: string): string =>
   );
 
 /**
- * Where to search TMDB keywords or companies. In the address, not axios
+ * Where to search TMDB keywords, companies or people. In the address, not axios
  * `params`, which would encode it again.
  */
 export const tmdbSearchUrl = (
-  kind: 'keyword' | 'company',
+  kind: 'keyword' | 'company' | 'person',
   text: string
 ): string => `/api/v1/search/${kind}?query=${encodeURIExtraParams(text)}`;
 
@@ -45,3 +46,26 @@ export const keywordOptions = async (
     label: name,
     value: id,
   }));
+
+/**
+ * Select options for a saved comma-separated list of person IDs. Someone who
+ * can't be looked up keeps their ID as the name, so they aren't dropped.
+ */
+export const personOptions = (
+  ids: string
+): Promise<{ label: string; value: number }[]> =>
+  Promise.all(
+    ids
+      .split(',')
+      .filter(Boolean)
+      .map(async (id) => {
+        try {
+          const { data } = await axios.get<PersonDetails>(
+            `/api/v1/person/${id}`
+          );
+          return { label: data.name, value: data.id };
+        } catch {
+          return { label: `#${id}`, value: Number(id) };
+        }
+      })
+  );

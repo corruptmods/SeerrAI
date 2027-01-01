@@ -600,9 +600,226 @@ input:where([type='checkbox']):indeterminate {
   );
 }
 
-.slideover {
-  padding-top: calc(0.75rem + env(safe-area-inset-top)) !important;
-  padding-bottom: calc(0.75rem + env(safe-area-inset-top)) !important;
+/*
+ * How windows and menus move. A menu grows out of the button that opened it.
+ * A window comes up from the bottom of a phone, as a sheet that a finger drags
+ * back down (useSheetDrag), and otherwise in its place: a dialog in the
+ * middle, a panel from the side. Headless UI sets data-closed at both ends of
+ * a transition and data-leave while going away.
+ */
+:root {
+  --settle: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.pop-menu {
+  transform-origin: top right;
+  transition:
+    transform 320ms var(--settle),
+    opacity 160ms ease-out,
+    filter 160ms ease-out;
+}
+
+.pop-menu[data-closed] {
+  opacity: 0;
+  filter: blur(4px);
+  transform: scale(0.4);
+}
+
+.pop-menu[data-leave] {
+  transition-duration: 160ms;
+}
+
+/* Frosted: what is behind shows through, too blurred to read. */
+.pop-menu-glass {
+  background-color: rgb(var(--surface) / var(--panel-opacity));
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+
+/*
+ * Windows come and go by animations, which need nothing of the page while
+ * they run; usePresence keeps a window until its leaving one is over.
+ */
+.sheet {
+  animation: var(--sheet-in) 440ms var(--settle);
+  /* Back up, when dragged down and let go. */
+  transition: transform 440ms var(--settle);
+}
+
+/* From where it is, such as dragged half down. It sets off gently: from full
+ * speed, it seemed to skip. */
+.sheet[data-leave],
+.sheet-overlay[data-leave] .sheet {
+  animation: var(--sheet-out) 300ms cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-from-side {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-to-side {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-settle {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+}
+
+@keyframes sheet-fade {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+}
+
+@keyframes sheet-overlay-in {
+  from {
+    background-color: rgb(var(--overlay) / 0);
+  }
+}
+
+@keyframes sheet-overlay-out {
+  to {
+    background-color: rgb(var(--overlay) / 0);
+  }
+}
+
+@keyframes sheet-wait {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet-grab {
+  display: none;
+}
+
+/* Behind a window: its colour comes and goes, not the window's own. */
+.sheet-overlay {
+  background-color: rgb(var(--overlay) / 0.7);
+  animation: sheet-overlay-in 300ms ease;
+}
+
+/* The page behind can be used again at once. */
+.sheet-overlay[data-leave] {
+  animation: sheet-overlay-out 300ms ease forwards;
+  pointer-events: none;
+}
+
+/* Only for a window that takes a moment. */
+.sheet-wait {
+  animation: sheet-wait 200ms ease 150ms backwards;
+}
+
+/* The page behind an open menu, on a phone. */
+.menu-dim {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .sheet {
+    --sheet-in: sheet-up;
+    --sheet-out: sheet-down;
+  }
+
+  /* Its own colour goes on under it, for while it glides to a new height. */
+  .sheet-middle {
+    --tw-shadow: 0 16rem 0 rgb(var(--surface)) !important;
+  }
+
+  /* The heading drags it too, instead of scrolling. */
+  .sheet-grab,
+  .sheet-heading {
+    touch-action: none;
+  }
+
+  .sheet-grab {
+    display: grid;
+    place-items: center;
+    height: 1.5rem;
+    flex: none;
+  }
+
+  .sheet-grab::before {
+    content: '';
+    width: 2.25rem;
+    height: 0.3125rem;
+    border-radius: 999px;
+    background-color: rgb(var(--text-muted) / 0.45);
+  }
+
+  .slideover {
+    margin-top: calc(2.75rem + env(safe-area-inset-top));
+  }
+
+  .menu-dim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    pointer-events: none;
+    background-color: rgb(var(--overlay) / 0.5);
+    transition: opacity 200ms ease;
+  }
+
+  .menu-dim[data-closed] {
+    opacity: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .slideover {
+    padding-top: calc(0.75rem + env(safe-area-inset-top));
+    padding-bottom: calc(0.75rem + env(safe-area-inset-top));
+  }
+
+  .sheet-side {
+    --sheet-in: sheet-from-side;
+    --sheet-out: sheet-to-side;
+  }
+
+  .sheet-middle {
+    --sheet-in: sheet-settle;
+    --sheet-out: sheet-fade;
+    animation-duration: 280ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-menu,
+  .sheet {
+    transition-duration: 1ms;
+  }
+
+  .sheet,
+  .sheet-overlay,
+  .sheet[data-leave],
+  .sheet-overlay[data-leave] .sheet {
+    animation-duration: 1ms !important;
+  }
+
+  .pop-menu[data-closed] {
+    filter: none;
+    transform: none;
+  }
 }
 
 .sidebar-close-button {
@@ -799,7 +1016,7 @@ a.slider-title {
 }
 
 a.slider-title svg {
-  @apply ml-2 h-6 w-6;
+  @apply ml-2 h-6 w-6 flex-none;
 }
 
 /* Poster mosaic on list cards: up to three tiles, each turning over its
@@ -927,6 +1144,15 @@ a.slider-title svg {
  */
 .media-status {
   @apply mb-2 flex flex-wrap items-center justify-center gap-2 2xl:justify-start;
+}
+
+/* Under the poster, a pill's height even without one: once a title was
+ * requested, its pill moved the title and the buttons down. (Beside the
+ * poster the title stands at the bottom, so nothing moves there.) */
+@media (width < 96rem) {
+  .media-status {
+    min-height: 1.375rem;
+  }
 }
 
 /*
@@ -1232,6 +1458,8 @@ h1 .media-year {
     right: auto;
     left: 0;
     margin-right: 0;
+    /* Its arrow, near the end of the button. */
+    transform-origin: 65% 0;
   }
 }
 
@@ -1468,6 +1696,20 @@ img.avatar-sm {
 
 .section {
   @apply mt-6 mb-10 text-strong;
+}
+
+/*
+ * Buttons that belong together: two to a row on a phone, the odd last one
+ * across, so they line up; side by side from a tablet up.
+ */
+.button-grid {
+  @apply grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-start;
+}
+
+@media (max-width: 639px) {
+  .button-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .form-row {

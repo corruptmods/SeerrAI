@@ -289,7 +289,9 @@ const RequestList = () => {
         >
           {intl.formatMessage(messages.requests)}
         </Header>
-        <div className={`mt-2 grid grid-cols-1 gap-2 ${filterGrid.columns}`}>
+        <div
+          className={`mt-2 grid grid-cols-1 gap-2 lg:max-2xl:mt-4 ${filterGrid.columns}`}
+        >
           <div className={`flex min-w-0 ${filterGrid.search}`}>
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
               <MagnifyingGlassIcon className="h-6 w-6" />

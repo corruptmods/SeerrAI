@@ -1,9 +1,9 @@
 import type { JobStatus } from '@app/components/Backfill/types';
 import Button from '@app/components/Common/Button';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { useState } from 'react';
@@ -83,21 +83,16 @@ const CancelJob = ({
           {intl.formatMessage(messages.cancel)}
         </button>
       ) : (
-        <Button buttonType="danger" onClick={() => setAsking(true)}>
+        <Button
+          buttonType="danger"
+          className="w-full sm:w-auto"
+          onClick={() => setAsking(true)}
+        >
           <XMarkIcon />
           <span>{intl.formatMessage(messages.cancel)}</span>
         </Button>
       )}
-      <Transition
-        as="div"
-        show={asking}
-        enter="transition-opacity ease-in-out duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity ease-in-out duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={asking}>
         <Modal
           title={intl.formatMessage(messages.title)}
           onCancel={() => setAsking(false)}
@@ -112,7 +107,7 @@ const CancelJob = ({
         >
           {intl.formatMessage(series ? messages.body : messages.bodyOther)}
         </Modal>
-      </Transition>
+      </ModalTransition>
     </>
   );
 };

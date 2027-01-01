@@ -154,10 +154,14 @@ const MusicSettingsForm = () => {
             appearance: 'success',
             autoDismiss: true,
           });
-        } catch {
-          addToast(intl.formatMessage(sourceMessages.saveFailed), {
+        } catch (e) {
+          // Says which folder Seerr AI can't use, for one.
+          const why = axios.isAxiosError(e)
+            ? (e.response?.data as { message?: string } | undefined)?.message
+            : undefined;
+          addToast(why || intl.formatMessage(sourceMessages.saveFailed), {
             appearance: 'error',
-            autoDismiss: true,
+            autoDismiss: !why,
           });
         }
       }}

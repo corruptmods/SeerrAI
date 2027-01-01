@@ -31,7 +31,7 @@ const UpcomingMovies = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.upcomingmovies)} />
-      <div className="mt-1 mb-5">
+      <div className="mb-4">
         <Header>{intl.formatMessage(messages.upcomingmovies)}</Header>
       </div>
       <ListView

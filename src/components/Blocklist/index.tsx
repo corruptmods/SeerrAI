@@ -204,7 +204,7 @@ const Blocklist = () => {
             </select>
           </div>
 
-          <div className="mb-2 flex grow sm:mr-2 sm:mb-0 md:grow-0">
+          <div className="mb-2 flex grow sm:mb-0 lg:grow-0">
             <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-sm text-gray-100">
               <MagnifyingGlassIcon className="h-6 w-6" />
             </span>
@@ -389,7 +389,7 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
   };
 
   return (
-    <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-4 text-gray-400 shadow-md ring-1 ring-gray-700 xl:h-28 xl:flex-row">
+    <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-4 text-gray-400 shadow-md ring-1 ring-gray-700 xl:min-h-28 xl:flex-row">
       {title && title.backdropPath && (
         <div className="absolute inset-0 z-0 w-full bg-cover bg-center xl:w-2/3">
           <CachedImage
@@ -450,7 +450,7 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
           </div>
         </div>
 
-        <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1 xl:pr-0">
+        <div className="z-10 mt-4 ml-4 flex w-full flex-col justify-center overflow-hidden pr-4 text-sm sm:mt-0 sm:ml-2 xl:flex-1">
           <div className="card-field">
             <span className="card-field-name">
               {intl.formatMessage(globalMessages.status)}
@@ -458,6 +458,19 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
             <Badge badgeType="danger">
               {intl.formatMessage(globalMessages.blocklisted)}
             </Badge>
+            {item.mediaType === 'movie' ? (
+              <div className="pointer-events-none z-40 ml-2 rounded-full border border-blue-500 bg-blue-600/fill shadow-md">
+                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
+                  {intl.formatMessage(globalMessages.movie)}
+                </div>
+              </div>
+            ) : (
+              <div className="pointer-events-none z-40 ml-2 rounded-full border border-purple-600 bg-purple-600/fill shadow-md">
+                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
+                  {intl.formatMessage(globalMessages.tvshow)}
+                </div>
+              </div>
+            )}
           </div>
 
           {item.createdAt && (
@@ -507,33 +520,18 @@ const BlocklistedItem = ({ item, revalidateList }: BlocklistedItemProps) => {
             </div>
           )}
           {item.reason && (
-            <div className="card-field">
+            <div className="card-field items-start">
               <span className="card-field-name">
                 {intl.formatMessage(messages.reason)}
               </span>
               <span
-                className="min-w-0 text-sm wrap-break-word text-gray-300 xl:truncate"
+                className="min-w-0 text-sm wrap-break-word text-gray-300 xl:line-clamp-2 xl:whitespace-normal"
                 title={item.reason}
               >
                 {item.reason}
               </span>
             </div>
           )}
-          <div className="card-field">
-            {item.mediaType === 'movie' ? (
-              <div className="pointer-events-none z-40 self-start rounded-full border border-blue-500 bg-blue-600/fill shadow-md">
-                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
-                  {intl.formatMessage(globalMessages.movie)}
-                </div>
-              </div>
-            ) : (
-              <div className="pointer-events-none z-40 self-start rounded-full border border-purple-600 bg-purple-600/fill shadow-md">
-                <div className="flex h-4 items-center px-2 py-2 text-center text-xs font-medium tracking-wider text-white uppercase sm:h-5">
-                  {intl.formatMessage(globalMessages.tvshow)}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
       <div className="z-10 space-y-2 mt-4 flex w-full flex-col justify-center pr-4 pl-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">

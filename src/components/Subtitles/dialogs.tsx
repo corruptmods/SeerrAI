@@ -1,9 +1,9 @@
+import ModalTransition from '@app/components/Common/ModalTransition';
 import type { SubtitleSearchModalProps } from '@app/components/Subtitles/SubtitleSearchModal';
 import type { TranscribeModalProps } from '@app/components/Subtitles/TranscribeModal';
 import useLazyModule from '@app/hooks/useLazyModule';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import type { ReactNode } from 'react';
 import { useIntl } from 'react-intl';
 
@@ -23,18 +23,7 @@ const loadTranscribe = () =>
   import('@app/components/Subtitles/TranscribeModal');
 
 const Fade = ({ show, children }: { show: boolean; children: ReactNode }) => (
-  <Transition
-    as="div"
-    show={show}
-    enter="transition-opacity duration-300"
-    enterFrom="opacity-0"
-    enterTo="opacity-100"
-    leave="transition-opacity duration-300"
-    leaveFrom="opacity-100"
-    leaveTo="opacity-0"
-  >
-    {children}
-  </Transition>
+  <ModalTransition show={show}>{children}</ModalTransition>
 );
 
 const useCouldNotOpen = (onClose: () => void) => {

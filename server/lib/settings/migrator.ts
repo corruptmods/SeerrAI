@@ -6,15 +6,25 @@ import path from 'path';
 const migrationsDir = path.join(__dirname, 'migrations');
 
 /**
- * Writes a settings file readable only by Seerr's own user. chmod covers a
- * file that already existed; not every filesystem supports it.
+ * Writes a settings file readable only by Seerr's own user: a full copy next
+ * to it, on the disk before it takes the file's place, so a crash or power cut
+ * leaves the old file or the new one and never an empty one. chmod covers a
+ * copy left from before; not every filesystem supports it.
  */
 export const writeSettingsFile = async (
   file: string,
   data: string
 ): Promise<void> => {
-  await fs.writeFile(file, data, { mode: 0o600 });
-  await fs.chmod(file, 0o600).catch(() => undefined);
+  const tmp = `${file}.tmp`;
+  const handle = await fs.open(tmp, 'w', 0o600);
+  try {
+    await handle.chmod(0o600).catch(() => undefined);
+    await handle.writeFile(data);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await fs.rename(tmp, file);
 };
 
 /**

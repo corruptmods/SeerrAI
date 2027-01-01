@@ -24,6 +24,7 @@ import ExternalLinkBlock from '@app/components/ExternalLinkBlock';
 import IssueModal from '@app/components/IssueModal';
 import ManageSlideOver from '@app/components/ManageSlideOver/LazyManageSlideOver';
 import MediaSlider from '@app/components/MediaSlider';
+import MoreFrom from '@app/components/MoreFrom';
 import PersonCard from '@app/components/PersonCard';
 import PlexMatchWarning from '@app/components/PlexMatchWarning';
 import QualityBadges from '@app/components/QualityBadges';
@@ -37,6 +38,7 @@ import Keywords from '@app/components/TitlePage/Keywords';
 import MoreFacts from '@app/components/TitlePage/MoreFacts';
 import TitleMenu from '@app/components/TitlePage/TitleMenu';
 import TrailerModal from '@app/components/TrailerModal';
+import UniverseRow from '@app/components/UniverseRow';
 import WatchedBy from '@app/components/WatchedBy';
 import useLocale from '@app/hooks/useLocale';
 import usePlayLinks from '@app/hooks/usePlayLinks';
@@ -47,7 +49,7 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import blocklistAction from '@app/utils/blocklistAction';
-import { sortCrewPriority } from '@app/utils/creditHelpers';
+import { makersOf, sortCrewPriority } from '@app/utils/creditHelpers';
 import defineMessages from '@app/utils/defineMessages';
 import { knownTitle } from '@app/utils/knownTitle';
 import { hasAccountOn } from '@app/utils/mediaServerAccounts';
@@ -1142,6 +1144,12 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           />
         </>
       )}
+      <UniverseRow mediaType="movie" tmdbId={data.id} />
+      <MoreFrom
+        makers={makersOf(data.credits.crew)}
+        mediaType="movie"
+        tmdbId={data.id}
+      />
       <MediaSlider
         sliderKey="recommendations"
         title={intl.formatMessage(messages.recommendations)}

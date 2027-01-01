@@ -195,7 +195,7 @@ const AddCollectionToList = ({
         and its end on wider screens (at the page edge).
       */}
       {isOpen && (
-        <div className="media-action-menu absolute start-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-700 bg-gray-800 p-2 shadow-lg sm:start-auto sm:end-0">
+        <div className="media-action-menu pop-menu-glass absolute start-0 z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-subtle p-2.5 shadow-xl sm:start-auto sm:end-0">
           {lists?.length ? (
             <ul className="space-y-1 max-h-56 overflow-y-auto">
               {lists.map((list) => {

@@ -23,6 +23,7 @@ import {
   MediaType,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import DirectSong from '@server/entity/DirectSong';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import MusicAlbum from '@server/entity/MusicAlbum';
@@ -67,6 +68,11 @@ import {
   singleFor,
   toVersion,
 } from '@server/lib/music/songs';
+import {
+  SOULSEEK_FOLDER,
+  clearDownload,
+  clearLeftFolders,
+} from '@server/lib/music/soulseekCleanup';
 import {
   chooseSharer,
   mergeResponses,
@@ -200,8 +206,6 @@ const SOULSEEK_QUEUE_GIVE_UP_MS = 2 * 60 * 60_000;
 const MAX_SOULSEEK_RESUMES = 5;
 /** Retry delay while slskd isn't answering. */
 const SOULSEEK_DOWN_WAIT_MS = 30 * 60_000;
-/** slskd subfolder for song files, under its downloads folder. */
-const SOULSEEK_FOLDER = 'seerr-ai';
 /** slskd batch ids of a Soulseek fetch, oldest first. */
 const soulseekBatches = (fetch: SongFetch): string[] =>
   (fetch.downloadId ?? '').split(',').filter(Boolean);
@@ -228,6 +232,15 @@ const SEARCH_SOON_MS = 10 * 60_000;
 const SEARCHING_AGAIN = 'Nothing found yet; looking again later';
 /** How long a fetch may keep erroring before it gives up. */
 const STUMBLE_GIVE_UP_MS = 24 * 60 * 60_000;
+
+/**
+ * Stage of a failed fetch kept only for its download, which couldn't be
+ * removed: tried again each hour, for a week.
+ */
+const LEFT_BEHIND = 'Its download is still to be removed';
+const LEFT_BEHIND_GIVE_UP_MS = 7 * 24 * 60 * 60_000;
+/** How often what downloads left behind is looked for. */
+const TIDY_EVERY_MS = 60 * 60_000;
 
 /** Statuses of an in-progress fetch. */
 export const ACTIVE: SongFetch['status'][] = [
@@ -274,12 +287,14 @@ const clientById = (id: number | null): DownloadClientSettings => {
 /** A song's Lidarr track, by recording id, else by title. */
 export const trackOf = (
   tracks: LidarrTrack[],
-  song: Pick<SongRequest, 'recordingMbid' | 'title' | 'version'>
+  song: Pick<SongRequest, 'recordingMbid' | 'title' | 'version'> &
+    Partial<Pick<SongRequest, 'filedAsMbid'>>
 ): LidarrTrack | undefined => {
-  const byRecording = tracks.find(
-    (t) => t.foreignRecordingId === song.recordingMbid
-  );
+  const recording = song.filedAsMbid ?? song.recordingMbid;
+  const byRecording = tracks.find((t) => t.foreignRecordingId === recording);
   if (byRecording) return byRecording;
+  // Another recording's track is never guessed at by its name.
+  if (song.filedAsMbid) return undefined;
   const named = normalizeTitle(
     song.version ? `${song.title} (${song.version})` : song.title
   );
@@ -346,8 +361,92 @@ class SongFetcher {
         }
       }
       this.showDownloads(fetches);
+      await this.tidy();
     } finally {
       this.ticking = false;
+    }
+  }
+
+  private tidiedAt = 0;
+
+  /**
+   * Hourly: removes downloads that couldn't be when their songs were done
+   * with, and song folders left in slskd.
+   */
+  private async tidy(now = Date.now()): Promise<void> {
+    if (now - this.tidiedAt < TIDY_EVERY_MS) return;
+    this.tidiedAt = now;
+    const repo = getRepository(SongFetch);
+    for (const left of await repo.find({
+      where: { status: 'failed', stage: LEFT_BEHIND },
+    })) {
+      try {
+        await this.removeDownload(left);
+      } catch (e) {
+        if (now - left.createdAt.getTime() < LEFT_BEHIND_GIVE_UP_MS) continue;
+        logger.warn('Gave up removing a song download', {
+          label: LABEL,
+          release: left.release?.title,
+          errorMessage: message(e),
+        });
+      }
+      await repo.delete(left.id);
+    }
+    const soulseek = soulseekOf(getSettings().music);
+    if (!soulseek) return;
+    const active = await repo.find({ where: { status: In(ACTIVE) } });
+    await clearLeftFolders(
+      new SlskdAPI(soulseek),
+      new Set([
+        ...active.flatMap((fetch) => fetch.release?.folder ?? []),
+        ...(
+          await getRepository(DirectSong).find({
+            where: { status: 'downloading' },
+          })
+        ).flatMap((song) => song.download?.folder ?? []),
+      ]),
+      now
+    ).catch((e) =>
+      logger.debug('Could not look for song folders left in slskd', {
+        label: LABEL,
+        errorMessage: message(e),
+      })
+    );
+  }
+
+  /** For tests: what was left behind is looked for at the next tick. */
+  public tidySoon(): void {
+    this.tidiedAt = 0;
+  }
+
+  /** Removes a fetch's download, or keeps it to be removed later. */
+  private async discard(fetch: SongFetch): Promise<void> {
+    try {
+      await this.removeDownload(fetch);
+    } catch (e) {
+      logger.warn('Could not remove a song download yet; trying again later', {
+        label: LABEL,
+        fetchId: fetch.id,
+        errorMessage: message(e),
+      });
+      await getRepository(SongFetch).save(
+        new SongFetch({
+          albumMbid: fetch.albumMbid,
+          albumTitle: fetch.albumTitle,
+          artistMbid: fetch.artistMbid,
+          artistName: fetch.artistName,
+          recordings: [],
+          status: 'failed',
+          stage: LEFT_BEHIND,
+          lidarrId: fetch.lidarrId,
+          release: fetch.release,
+          files: [],
+          tried: [],
+          clientId: fetch.clientId,
+          downloadId: fetch.downloadId,
+          finishedAt: new Date(),
+        })
+      );
     }
   }
 
@@ -496,7 +595,7 @@ class SongFetcher {
   private async advance(fetch: SongFetch): Promise<void> {
     const songs = await this.songsOf(fetch);
     if (!songs.length) {
-      await this.removeDownload(fetch).catch(() => undefined);
+      await this.discard(fetch);
       // Scans can complete its songs before it ends (while Lidarr imports).
       const finished = fetch.recordings.length
         ? await getRepository(SongRequest).count({
@@ -619,7 +718,7 @@ class SongFetcher {
     const release = await releaseForSongs(
       lidarr,
       album.id,
-      songs.map((song) => song.recordingMbid)
+      songs.map((song) => song.filedAsMbid ?? song.recordingMbid)
     );
     if (!release) {
       fetch.stage = 'Waiting for Lidarr to list the album’s releases';
@@ -644,19 +743,48 @@ class SongFetcher {
         `Lidarr’s ${fetch.albumTitle} has no “${unknown[0].title}”.`
       );
     }
+    await this.keepTheirs(fetch, songs, tracks);
     // Songs already on file are left to the scans.
     const wanted = songs.filter((song) => {
       const track = trackOf(tracks, song);
       return track && !track.hasFile;
     });
     if (!wanted.length) {
-      await this.end(fetch, 'done', null);
+      await this.endWithout(fetch);
       return;
     }
     fetch.status = 'searching';
     fetch.stage = 'Searching for the album';
     await getRepository(SongFetch).save(fetch);
     await this.search(fetch, wanted);
+  }
+
+  /**
+   * Fails songs to be imported as another recording's track once Lidarr has
+   * a file for it: that recording's file is never replaced, nor taken for
+   * the song.
+   */
+  private async keepTheirs(
+    fetch: SongFetch,
+    songs: SongRequest[],
+    tracks: LidarrTrack[]
+  ): Promise<void> {
+    const held = songs.filter(
+      (song) => song.filedAsMbid && trackOf(tracks, song)?.hasFile
+    );
+    if (!held.length) return;
+    await this.failSongs(
+      held,
+      `Lidarr already has another version of “${held[0].title}” where this one would go.`,
+      fetch
+    );
+  }
+
+  /** Ends a fetch left with nothing to download. */
+  private async endWithout(fetch: SongFetch): Promise<void> {
+    await (fetch.recordings.length
+      ? this.end(fetch, 'done', null)
+      : this.end(fetch, 'failed', 'None of its songs could be taken.'));
   }
 
   /**
@@ -808,15 +936,27 @@ class SongFetcher {
   private async search(fetch: SongFetch, songs: SongRequest[]): Promise<void> {
     const lidarr = this.lidarr(fetch);
     const tracks = await this.tracksOf(lidarr, fetch);
-    const wanted = songs
+    await this.keepTheirs(fetch, songs, tracks);
+    const open = songs
       .map((song) => ({ song, track: trackOf(tracks, song) }))
       .filter(
         (w): w is { song: SongRequest; track: LidarrTrack } =>
           !!w.track && !w.track.hasFile
       );
-    if (!wanted.length) {
-      await this.end(fetch, 'done', null);
+    if (!open.length) {
+      await this.endWithout(fetch);
       return;
+    }
+    // Songs imported as another recording's track come from Soulseek alone,
+    // after the album's own songs: left out here, they are planned again.
+    const wanted = open.filter(({ song }) => !song.filedAsMbid);
+    if (!wanted.length) {
+      await this.searchByLength(fetch, open);
+      return;
+    }
+    if (wanted.length < open.length) {
+      const own = new Set(wanted.map(({ song }) => song.recordingMbid));
+      fetch.recordings = fetch.recordings.filter((id) => own.has(id));
     }
     const prowlarr = new ProwlarrAPI(getSettings().backfill.prowlarr);
     // Only music indexers that aren't resting, since a search waits on
@@ -1008,30 +1148,108 @@ class SongFetcher {
       });
     }
     if (!best && !shared) {
-      const wait = SEARCH_AGAIN_MS[fetch.searches ?? 0];
-      if (wait !== undefined) {
-        fetch.searches = (fetch.searches ?? 0) + 1;
-        fetch.searchAgainAt = new Date(Date.now() + wait);
-        fetch.stage = SEARCHING_AGAIN;
-        await getRepository(SongFetch).save(fetch);
-        logger.info('No release with the songs yet; looking again later', {
-          label: LABEL,
-          fetchId: fetch.id,
-          album: fetch.albumTitle,
-          searches: fetch.searches,
-          searchAgainAt: fetch.searchAgainAt.toISOString(),
-        });
-        return;
-      }
-      await this.failSongs(
+      await this.nothingFound(
+        fetch,
         needed,
-        `No release of ${fetch.albumTitle} with “${needed[0].title}” was found.`,
-        fetch
+        `No release of ${fetch.albumTitle} with “${needed[0].title}” was found.`
       );
-      await this.end(fetch, 'failed', 'No release with the songs was found.');
       return;
     }
-    const files = shared?.files ?? best!.files;
+    if (shared) {
+      await this.take(fetch, needed, shared.release, shared.files);
+      return;
+    }
+    const { release, hash, files } = best!;
+    await this.take(
+      fetch,
+      needed,
+      {
+        guid: release.guid,
+        title: release.title,
+        indexer: release.indexer,
+        indexerId: release.indexerId,
+        protocol: release.protocol,
+        size: release.size,
+        downloadUrl: release.downloadUrl,
+        magnetUrl: release.magnetUrl,
+        infoHash: hash ?? release.infoHash?.toLowerCase(),
+      },
+      files
+    );
+  }
+
+  /**
+   * Searches Soulseek for songs to be imported as another recording's track
+   * (see standIn), told apart from it by their own length.
+   */
+  private async searchByLength(
+    fetch: SongFetch,
+    wanted: { song: SongRequest; track: LidarrTrack }[]
+  ): Promise<void> {
+    const songs = wanted.map(({ song }) => song);
+    const shared = await this.fromSoulseek(
+      fetch,
+      wanted.map(({ song, track }) => ({
+        song,
+        track: {
+          ...track,
+          title: song.version ? `${song.title} (${song.version})` : song.title,
+          duration: song.length ?? undefined,
+        },
+      })),
+      { byLength: true }
+    );
+    if (shared === 'unreachable') {
+      await this.searchSoon(
+        fetch,
+        'slskd isn’t answering',
+        SOULSEEK_DOWN_WAIT_MS
+      );
+      return;
+    }
+    if (!shared) {
+      await this.nothingFound(
+        fetch,
+        songs,
+        `Nobody on Soulseek shares this version of “${songs[0].title}”.`
+      );
+      return;
+    }
+    await this.take(fetch, songs, shared.release, shared.files);
+  }
+
+  /** Searches again later, or fails the songs once that was done enough. */
+  private async nothingFound(
+    fetch: SongFetch,
+    songs: SongRequest[],
+    reason: string
+  ): Promise<void> {
+    const wait = SEARCH_AGAIN_MS[fetch.searches ?? 0];
+    if (wait !== undefined) {
+      fetch.searches = (fetch.searches ?? 0) + 1;
+      fetch.searchAgainAt = new Date(Date.now() + wait);
+      fetch.stage = SEARCHING_AGAIN;
+      await getRepository(SongFetch).save(fetch);
+      logger.info('No release with the songs yet; looking again later', {
+        label: LABEL,
+        fetchId: fetch.id,
+        album: fetch.albumTitle,
+        searches: fetch.searches,
+        searchAgainAt: fetch.searchAgainAt.toISOString(),
+      });
+      return;
+    }
+    await this.failSongs(songs, reason, fetch);
+    await this.end(fetch, 'failed', 'No release with the songs was found.');
+  }
+
+  /** Downloads the songs' files from the release chosen. */
+  private async take(
+    fetch: SongFetch,
+    needed: SongRequest[],
+    release: FetchRelease,
+    files: SongFetchFile[]
+  ): Promise<void> {
     // Songs missing from the chosen release are dropped from this fetch
     // and searched again on their own once it's done.
     const missed = new Set(
@@ -1045,24 +1263,8 @@ class SongFetcher {
     if (missed.size) {
       fetch.recordings = fetch.recordings.filter((id) => !missed.has(id));
     }
-
     fetch.searchAgainAt = null;
-    if (shared) {
-      fetch.release = shared.release;
-    } else {
-      const { release, hash } = best!;
-      fetch.release = {
-        guid: release.guid,
-        title: release.title,
-        indexer: release.indexer,
-        indexerId: release.indexerId,
-        protocol: release.protocol,
-        size: release.size,
-        downloadUrl: release.downloadUrl,
-        magnetUrl: release.magnetUrl,
-        infoHash: hash ?? release.infoHash?.toLowerCase(),
-      };
-    }
+    fetch.release = release;
     fetch.files = files;
     await this.start(fetch);
   }
@@ -1075,7 +1277,8 @@ class SongFetcher {
    */
   private async fromSoulseek(
     fetch: SongFetch,
-    wanted: { song: SongRequest; track: LidarrTrack }[]
+    wanted: { song: SongRequest; track: LidarrTrack }[],
+    { byLength = false }: { byLength?: boolean } = {}
   ): Promise<
     | { release: FetchRelease; files: SongFetchFile[] }
     | 'unreachable'
@@ -1112,7 +1315,8 @@ class SongFetcher {
       wanted,
       fetch.albumTitle,
       fetch.artistName,
-      tried
+      tried,
+      { byLength }
     );
     if (!choice) {
       logger.info('No Soulseek sharer has the songs by name', {
@@ -2023,13 +2227,7 @@ class SongFetcher {
     }
     // Only the songs were wanted and Lidarr has its copies, so remove the
     // download whatever landed.
-    await this.removeDownload(fetch).catch((e) =>
-      logger.warn('Could not remove a finished song download', {
-        label: LABEL,
-        fetchId: fetch.id,
-        errorMessage: message(e),
-      })
-    );
+    await this.discard(fetch);
     if (landed.length) {
       logger.info('Took songs from an album', {
         label: LABEL,
@@ -2080,7 +2278,7 @@ class SongFetcher {
       // Reset progress tracking for the next release.
       this.watch.forget(fetch.id);
       this.troubleSince.delete(fetch.id);
-      await this.removeDownload(fetch).catch(() => undefined);
+      await this.discard(fetch);
       if (fetch.release) {
         fetch.tried = [
           ...fetch.tried,
@@ -2132,7 +2330,7 @@ class SongFetcher {
     if (Date.now() - since > STUMBLE_GIVE_UP_MS) {
       const songs = await this.songsOf(fetch);
       await this.failSongs(songs, message(e), fetch);
-      await this.removeDownload(fetch).catch(() => undefined);
+      await this.discard(fetch);
       await this.end(fetch, 'failed', message(e));
       return;
     }
@@ -2152,15 +2350,11 @@ class SongFetcher {
       if (!fetch.downloadId || !soulseek) return;
       // Removing the folder deletes whatever Lidarr didn't move.
       const slskd = new SlskdAPI(soulseek);
+      const transfers: SlskdTransfer[] = [];
       for (const id of soulseekBatches(fetch)) {
-        const batch = await slskd.getBatch(id);
-        for (const transfer of batch?.transfers ?? []) {
-          await slskd.removeTransfer(transfer.username, transfer.id);
-        }
+        transfers.push(...((await slskd.getBatch(id))?.transfers ?? []));
       }
-      if (fetch.release.folder) {
-        await slskd.removeDownloadFolder(fetch.release.folder);
-      }
+      await clearDownload(slskd, transfers, fetch.release.folder);
       return;
     }
     if (!fetch.downloadId || fetch.clientId == null) return;

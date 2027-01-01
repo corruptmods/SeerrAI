@@ -1,9 +1,9 @@
 import Alert from '@app/components/Common/Alert';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import { useQuickConnect } from '@app/hooks/useQuickConnect';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.Common.QuickConnectModal', {
@@ -64,17 +64,7 @@ const QuickConnectModal = ({
   };
 
   return (
-    <Transition
-      as="div"
-      appear
-      show={show}
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show={show}>
       <Modal
         onCancel={handleCancel}
         title={title}
@@ -145,7 +135,7 @@ const QuickConnectModal = ({
           </div>
         )}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

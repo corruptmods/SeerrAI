@@ -6,11 +6,16 @@ import { WatchProviderSelector } from '@app/components/Selector';
 import { encodeURIExtraParams } from '@app/hooks/useDiscover';
 import useToasts from '@app/hooks/useToasts';
 import defineMessages from '@app/utils/defineMessages';
-import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
+import {
+  keywordOptions,
+  personOptions,
+  tmdbSearchUrl,
+} from '@app/utils/tmdbSearch';
 import type {
   TmdbCompanySearchResponse,
   TmdbGenre,
   TmdbKeywordSearchResponse,
+  TmdbSearchPersonResponse,
 } from '@server/api/themoviedb/interfaces';
 import { DiscoverSliderType } from '@server/constants/discover';
 import {
@@ -37,6 +42,8 @@ const messages = defineMessages('components.Discover.CreateSlider', {
   providetmdbsearch: 'Provide a search query',
   providetmdbstudio: 'Provide TMDB Studio ID',
   providetmdbnetwork: 'Provide TMDB Network ID',
+  peopleTip:
+    'Series they created, and films they directed or wrote. New ones appear on their own.',
   addsuccess: 'Row created and saved.',
   addfail: 'Failed to create new row.',
   editsuccess: 'Row updated and saved.',
@@ -48,6 +55,7 @@ const messages = defineMessages('components.Discover.CreateSlider', {
   searchKeywords: 'Search keywords',
   searchGenres: 'Search genres',
   searchStudios: 'Search studios',
+  searchPeople: 'Search people',
   starttyping: 'Start typing to search.',
   nooptions: 'No results.',
 });
@@ -138,6 +146,9 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
         case DiscoverSliderType.TMDB_STUDIO:
           loadDefaultCompany();
           break;
+        case DiscoverSliderType.TMDB_PERSON:
+          void personOptions(slider.data ?? '').then(setDefaultDataValue);
+          break;
       }
     }
   }, [slider]);
@@ -185,6 +196,25 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
       label: result.name,
       value: result.id,
     }));
+  };
+
+  const loadPersonOptions = async (inputValue: string) => {
+    if (inputValue === '') {
+      return [];
+    }
+
+    const results = await axios.get<TmdbSearchPersonResponse>(
+      tmdbSearchUrl('person', inputValue)
+    );
+
+    return results.data.results
+      .filter((person) => !person.adult)
+      .map((person) => ({
+        label: person.known_for_department
+          ? `${person.name} (${person.known_for_department})`
+          : person.name,
+        value: person.id,
+      }));
   };
 
   const loadMovieGenreOptions = async () => {
@@ -253,6 +283,13 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
       dataUrl: '/api/v1/discover/tv/network/$value',
       titlePlaceholderText: intl.formatMessage(messages.slidernameplaceholder),
       dataPlaceholderText: intl.formatMessage(messages.providetmdbnetwork),
+    },
+    {
+      type: DiscoverSliderType.TMDB_PERSON,
+      title: intl.formatMessage(sliderTitles.tmdbperson),
+      dataUrl: '/api/v1/discover/people',
+      params: 'ids=$value&first=tv',
+      titlePlaceholderText: intl.formatMessage(messages.slidernameplaceholder),
     },
     {
       type: DiscoverSliderType.TMDB_SEARCH,
@@ -362,6 +399,39 @@ const CreateSlider = ({ onCreate, slider }: CreateSliderProps) => {
                   setFieldValue('data', keywords);
                 }}
               />
+            );
+            break;
+          case DiscoverSliderType.TMDB_PERSON:
+            dataInput = (
+              <div>
+                <AsyncSelect
+                  key={`person-select-${defaultDataValue}`}
+                  inputId="data"
+                  isMulti
+                  isOptionDisabled={() =>
+                    (values.data ?? '').split(',').length >= 10
+                  }
+                  className="react-select-container"
+                  classNamePrefix="react-select"
+                  noOptionsMessage={({ inputValue }) =>
+                    inputValue === ''
+                      ? intl.formatMessage(messages.starttyping)
+                      : intl.formatMessage(messages.nooptions)
+                  }
+                  defaultValue={defaultDataValue}
+                  loadOptions={loadPersonOptions}
+                  placeholder={intl.formatMessage(messages.searchPeople)}
+                  onChange={(value) => {
+                    setFieldValue(
+                      'data',
+                      value.map((item) => item.value).join(',')
+                    );
+                  }}
+                />
+                <p className="mt-1.5 text-xs text-muted">
+                  {intl.formatMessage(messages.peopleTip)}
+                </p>
+              </div>
             );
             break;
           case DiscoverSliderType.TMDB_MOVIE_GENRE:

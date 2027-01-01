@@ -46,6 +46,7 @@ import {
   albumsWaitingToSearch,
   searchAgainNow,
 } from '@server/lib/music/songFetchWaits';
+import { cleanupRefused, partialPath } from '@server/lib/music/soulseekCleanup';
 import { Permission } from '@server/lib/permissions';
 import {
   BACKFILL_DEFAULTS,
@@ -2389,6 +2390,11 @@ describe('taking a song from Soulseek', () => {
   let state: SlskdTransfer['state'];
   let removedTransfers: string[];
   let removedFolders: string[];
+  let removedPartials: string[];
+  /** What slskd lists in Seerr's folder. */
+  let left: { name: string; modifiedAt?: string }[];
+  let slskdDown: boolean;
+  let mayDelete: boolean;
 
   beforeEach(() => {
     getSettings().music.soulseek = {
@@ -2457,9 +2463,25 @@ describe('taking a song from Soulseek', () => {
       SlskdAPI.prototype,
       'removeDownloadFolder',
       async (folder: string) => {
+        if (slskdDown) throw new Error('connect ECONNREFUSED');
+        if (!mayDelete) return false;
         removedFolders.push(folder);
+        return true;
       }
     );
+    removedPartials = [];
+    left = [];
+    slskdDown = false;
+    mayDelete = true;
+    songFetcher.tidySoon();
+    mock.method(
+      SlskdAPI.prototype,
+      'removeIncompleteFile',
+      async (path: string) => {
+        removedPartials.push(path);
+      }
+    );
+    mock.method(SlskdAPI.prototype, 'downloadFolders', async () => left);
   });
 
   it('asks a sharer for only the song’s file, and Lidarr moves it in', async () => {
@@ -2646,5 +2668,333 @@ describe('taking a song from Soulseek', () => {
     await startFetching();
     assert.deepEqual(searched, []);
     assert.equal((await fetchOf()).release, null);
+  });
+
+  describe('cleans up', () => {
+    const declineAll = () =>
+      getRepository(MediaRequest).update(
+        { type: MediaType.MUSIC },
+        { status: MediaRequestStatus.DECLINED }
+      );
+
+    it('after a download that is called off, and the part that came', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      state = 'InProgress';
+      await declineAll();
+      await songFetcher.tick();
+      assert.deepEqual(removedTransfers, ['t-1']);
+      assert.deepEqual(removedPartials, [
+        'collector/Music/Glasswing/1997 - Static Garden/02 - Lantern Song.flac',
+      ]);
+      assert.deepEqual(removedFolders, [asked[0].folder]);
+    });
+
+    it('later, when slskd does not answer right then', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      await declineAll();
+      slskdDown = true;
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, []);
+
+      slskdDown = false;
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, [], 'not every minute');
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, [asked[0].folder]);
+      // Nothing is kept of it, nor removed twice.
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.equal(removedFolders.length, 1);
+      assert.equal(await getRepository(SongFetch).count(), 1);
+    });
+
+    it('song folders left behind, never one in use, new or not its own', async () => {
+      await requestSongs([LANTERN]);
+      await startFetching();
+      const old = new Date(Date.now() - 48 * 60 * 60_000).toISOString();
+      left = [
+        { name: asked[0].folder.split('/')[1], modifiedAt: old },
+        { name: 'song-7-abc123', modifiedAt: old },
+        { name: 'song-8-abc123', modifiedAt: new Date().toISOString() },
+        { name: 'song-9-abc123' },
+        { name: 'My Music', modifiedAt: old },
+      ];
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.deepEqual(removedFolders, ['seerr-ai/song-7-abc123']);
+    });
+
+    it('as far as slskd allows, and says when it doesn’t', async () => {
+      mayDelete = false;
+      await requestSongs([LANTERN]);
+      await startFetching();
+      await declineAll();
+      await songFetcher.tick();
+      assert.equal(cleanupRefused(), true);
+      assert.deepEqual(removedTransfers, ['t-1']);
+
+      mayDelete = true;
+      left = [
+        {
+          name: 'song-7-abc123',
+          modifiedAt: new Date(Date.now() - 48 * 60 * 60_000).toISOString(),
+        },
+      ];
+      songFetcher.tidySoon();
+      await songFetcher.tick();
+      assert.equal(cleanupRefused(), false);
+    });
+
+    it('no file by a path that leaves its folder', () => {
+      const of = (username: string, filename: string) =>
+        partialPath({ username, filename });
+      assert.equal(of('a', 'Music\\x.flac'), 'a/Music/x.flac');
+      assert.equal(of('a', 'Music\\..\\..\\x.flac'), undefined);
+      assert.equal(of('..', 'x.flac'), undefined);
+      assert.equal(of('a/b', 'x.flac'), undefined);
+    });
+  });
+
+  describe('only on others’ compilations', () => {
+    const HITS = 'b7d1e6a2-3c54-4f8b-9a10-5e2c7d9f6b31';
+    const ON_HITS = 'a1b2c3d4-0021-4000-8000-000000000021';
+    const DUET = 'a1b2c3d4-0022-4000-8000-000000000022';
+    const DUET_SINGLE = 'c8e2f7b3-4d65-4a9c-8b21-6f3d8e0a7c42';
+    const FULL_LENGTH = 'Music\\Glasswing\\Lantern Song.flac';
+    const onRelease = (
+      id: string,
+      title: string,
+      length: number,
+      group: { id: string; title: string; type: string; secondary?: string[] },
+      by = 'Glasswing'
+    ): MbRecording => {
+      const credit = [
+        {
+          name: by,
+          artist: {
+            id:
+              by === 'Glasswing'
+                ? ARTIST
+                : '89ad4ac3-39f7-470e-963a-56509c546377',
+            name: by,
+          },
+        },
+      ];
+      return {
+        ...recording(id, title),
+        length,
+        releases: [
+          {
+            id: `r-${group.id.slice(0, 8)}`,
+            title: group.title,
+            status: 'Official',
+            date: '2021-11-12',
+            'artist-credit': credit,
+            'release-group': {
+              id: group.id,
+              title: group.title,
+              'primary-type': group.type,
+              'secondary-types': group.secondary ?? [],
+            },
+          },
+        ],
+      };
+    };
+    const compiled = onRelease(
+      ON_HITS,
+      'Lantern Song',
+      214_000,
+      { id: HITS, title: 'Hits', type: 'Album', secondary: ['Compilation'] },
+      'Various Artists'
+    );
+    const duet = onRelease(DUET, 'Lantern Song', 181_000, {
+      id: DUET_SINGLE,
+      title: 'Lantern Song',
+      type: 'Single',
+    });
+    let artists: MbRecording[];
+
+    beforeEach(() => {
+      artists = [compiled, duet];
+      const known: Record<string, MbRecording> = {
+        [ON_HITS]: compiled,
+        [DUET]: duet,
+      };
+      mock.method(
+        MusicBrainz.prototype,
+        'getRecording',
+        async (id: string) => known[id] ?? RECORDINGS[id] ?? null
+      );
+      mock.method(MusicBrainz.prototype, 'searchRecordings', async () => ({
+        count: artists.length,
+        offset: 0,
+        recordings: artists,
+      }));
+      lidarr.lookupAlbums.set(DUET_SINGLE, {
+        id: 0,
+        title: 'Lantern Song',
+        foreignAlbumId: DUET_SINGLE,
+        artistId: 0,
+        monitored: false,
+        releases: [
+          {
+            id: 21,
+            albumId: 0,
+            foreignReleaseId: `r-${DUET_SINGLE.slice(0, 8)}`,
+            title: 'Lantern Song',
+            monitored: true,
+          },
+        ],
+      });
+      lidarr.tracksOnAdd.set(DUET_SINGLE, [
+        {
+          id: 701,
+          title: 'Lantern Song',
+          foreignRecordingId: DUET,
+          duration: 181_000,
+          hasFile: false,
+        },
+      ]);
+      answers = [
+        {
+          ...sharer('duet-fan', ['Music\\Glasswing\\Duet\\Lantern Song.flac']),
+          files: [
+            {
+              filename: 'Music\\Glasswing\\Duet\\Lantern Song.flac',
+              size: 30 * MB,
+              length: 181,
+            },
+            // Its length isn't said, so it may be either.
+            {
+              filename: 'Music\\Glasswing\\Lantern Song.mp3',
+              size: 5 * MB,
+            },
+          ],
+        },
+        {
+          ...sharer('collector', [FULL_LENGTH], { queueLength: 4 }),
+          files: [{ filename: FULL_LENGTH, size: 40 * MB, length: 214 }],
+        },
+      ];
+    });
+
+    it('is imported as the artist’s own release of the song, by its length', async () => {
+      // A release named as the single would hold the other recording.
+      found = [{ ...RELEASE, title: 'Glasswing - Lantern Song (2021) [FLAC]' }];
+      const request = await requestSongs([ON_HITS]);
+      const [song] = request.songs;
+      assert.equal(song.sourceAlbumMbid, DUET_SINGLE);
+      assert.equal(song.filedAsMbid, DUET);
+      assert.equal(song.length, 214_000);
+
+      await startFetching();
+      assert.equal(searches(), 0);
+      assert.deepEqual(
+        asked.map((a) => [a.username, a.files]),
+        [['collector', [FULL_LENGTH]]]
+      );
+      const added = lidarr.calls.find(
+        (c) => c.method === 'POST' && c.path === '/api/v1/album'
+      );
+      assert.equal(added?.body?.monitored, false);
+
+      state = 'Completed, Succeeded';
+      const folder = `/data/soulseek/complete/${asked[0].folder}`;
+      lidarr.folders.set(folder, [{ path: `${folder}/Lantern Song.flac` }]);
+      await songFetcher.tick();
+      const imported = lidarr.calls.find(
+        (c) =>
+          c.method === 'POST' &&
+          c.path === '/api/v1/command' &&
+          c.body?.name === 'ManualImport'
+      );
+      assert.deepEqual(
+        (imported?.body?.files as { trackIds: number[] }[]).map(
+          (f) => f.trackIds
+        ),
+        [[701]]
+      );
+      await songFetcher.tick();
+      assert.equal((await fetchOf()).status, 'done');
+
+      await getRepository(MusicAlbum).update(
+        { mbId: DUET_SINGLE },
+        { status: MediaStatus.AVAILABLE }
+      );
+      await completeMusicRequests([request.media.id]);
+      assert.equal(
+        (await getRepository(SongRequest).findOneByOrFail({ id: song.id }))
+          .status,
+        MediaRequestStatus.COMPLETED
+      );
+    });
+
+    it('never replaces, or is taken for, the recording Lidarr has there', async () => {
+      lidarr.tracksOnAdd.set(DUET_SINGLE, [
+        {
+          id: 701,
+          title: 'Lantern Song',
+          foreignRecordingId: DUET,
+          duration: 181_000,
+          hasFile: true,
+        },
+      ]);
+      const request = await requestSongs([ON_HITS]);
+      await startFetching();
+      await getRepository(MusicAlbum).update(
+        { mbId: DUET_SINGLE },
+        { status: MediaStatus.AVAILABLE }
+      );
+      await completeMusicRequests([request.media.id]);
+
+      assert.deepEqual(asked, []);
+      assert.ok(!lidarr.calls.some((c) => c.body?.name === 'ManualImport'));
+      const [song] = await getRepository(SongRequest).find();
+      assert.equal(song.status, MediaRequestStatus.FAILED);
+      assert.equal((await fetchOf()).status, 'failed');
+    });
+
+    it('looks again later when nobody shares that version', async () => {
+      answers = [answers[0]];
+      await requestSongs([ON_HITS]);
+      await startFetching();
+      assert.deepEqual(asked, []);
+      const fetch = await fetchOf();
+      assert.equal(fetch.status, 'searching');
+      assert.equal(fetch.searches, 1);
+      assert.ok(fetch.searchAgainAt);
+    });
+
+    it('is refused with nowhere for it to go', async () => {
+      const refused = () =>
+        assert.rejects(
+          requestSongs([ON_HITS]),
+          (e: Error) =>
+            e instanceof InvalidMusicRequestError &&
+            /only on compilations/.test(e.message)
+        );
+      // No other release of the song, or only a live one.
+      artists = [
+        compiled,
+        onRelease(DUET, 'Lantern Song (live)', 214_000, {
+          id: DUET_SINGLE,
+          title: 'Lantern Song (live)',
+          type: 'Single',
+        }),
+      ];
+      await refused();
+
+      artists = [compiled, duet];
+      getSettings().music.soulseek = { url: '', apiKey: '', downloadsPath: '' };
+      await refused();
+    });
+
+    it('is refused when that release is already here or asked for', async () => {
+      await requestSongs([DUET]);
+      await assert.rejects(requestSongs([ON_HITS]), /only on compilations/);
+    });
   });
 });

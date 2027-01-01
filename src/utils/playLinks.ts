@@ -64,22 +64,52 @@ export const playLinksOf = (
   ];
 };
 
-/** On iPhone/iPad, Plex links open the Plex app instead of the web. */
-export const withAppLinks = (link: PlayLink): PlayLink =>
-  link.server === 'plex'
-    ? { ...link, url: link.iosUrl, url4k: link.iosUrl4k }
-    : link;
+export type PhoneKind = 'apple' | 'android';
 
-/** iPhone or iPad, including iPads reporting as Mac. */
-export const isAppleTouchDevice = ({
+/**
+ * A Plex app link the way Android's browsers open apps: it falls back to the
+ * web page where the app isn't installed. Music has no such link that the
+ * Android app is known to open, so it stays on the web.
+ */
+const androidLink = (app?: string, web?: string): string | undefined =>
+  app?.startsWith('plex://libraries/')
+    ? [
+        `intent://${app.slice('plex://'.length)}#Intent`,
+        'scheme=plex',
+        'package=com.plexapp.android',
+        ...(web ? [`S.browser_fallback_url=${encodeURIComponent(web)}`] : []),
+        'end',
+      ].join(';')
+    : web;
+
+/** On a phone or tablet, Plex links open the Plex app instead of the web. */
+export const withAppLinks = (link: PlayLink, phone: PhoneKind): PlayLink => {
+  if (link.server !== 'plex') {
+    return link;
+  }
+  const forPhone = (app?: string, web?: string) =>
+    phone === 'android' ? androidLink(app, web) : (app ?? web);
+  return {
+    ...link,
+    url: forPhone(link.iosUrl, link.url),
+    url4k: forPhone(link.iosUrl4k, link.url4k),
+  };
+};
+
+/** The phone or tablet this is, including iPads reporting as Mac. */
+export const phoneKind = ({
   userAgent,
   maxTouchPoints,
 }: {
   userAgent: string;
   maxTouchPoints: number;
-}): boolean =>
+}): PhoneKind | undefined =>
   /iPad|iPhone|iPod/.test(userAgent) ||
-  (userAgent.includes('Mac') && maxTouchPoints > 1);
+  (userAgent.includes('Mac') && maxTouchPoints > 1)
+    ? 'apple'
+    : /Android/.test(userAgent)
+      ? 'android'
+      : undefined;
 
 /** Links on the viewer's servers first, otherwise in server order (primary first). */
 export const orderPlayLinks = (

@@ -1,9 +1,9 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import Tooltip from '@app/components/Common/Tooltip';
 import CopyButton from '@app/components/Settings/CopyButton';
 import defineMessages from '@app/utils/defineMessages';
 import { keywordOptions, tmdbSearchUrl } from '@app/utils/tmdbSearch';
-import { Transition } from '@headlessui/react';
 import { ArrowDownIcon } from '@heroicons/react/24/solid';
 import type { TmdbKeywordSearchResponse } from '@server/api/themoviedb/interfaces';
 import type { Keyword } from '@server/models/common';
@@ -179,16 +179,7 @@ const BlocklistedTagsImportButton = ({
 
   return (
     <>
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={show}
-      >
+      <ModalTransition show={show}>
         <Modal
           title={intl.formatMessage(messages.blocklistedTagImportTitle)}
           okText="Confirm"
@@ -197,7 +188,7 @@ const BlocklistedTagsImportButton = ({
         >
           <BlocklistedTagImportForm ref={formRef} setSelector={setSelector} />
         </Modal>
-      </Transition>
+      </ModalTransition>
 
       <Tooltip
         content={intl.formatMessage(messages.importBlocklistedTagsTip)}
@@ -353,16 +344,7 @@ const VerifyClearIndicator = <
       >
         <components.CrossIcon />
       </button>
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={show}
-      >
+      <ModalTransition show={show}>
         <Modal
           subTitle={intl.formatMessage(messages.clearBlocklistedTagsConfirm)}
           okText={intl.formatMessage(messages.yes)}
@@ -373,7 +355,7 @@ const VerifyClearIndicator = <
           <form />{' '}
           {/* Form prevents accidentally saving settings when pressing enter */}
         </Modal>
-      </Transition>
+      </ModalTransition>
     </>
   );
 };

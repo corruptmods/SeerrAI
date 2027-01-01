@@ -1,8 +1,8 @@
 import Alert from '@app/components/Common/Alert';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -147,17 +147,7 @@ const SiloCodeModal = ({
   const ended = state === 'denied' || state === 'expired' || state === 'failed';
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Modal
         title={intl.formatMessage(
           linking ? messages.linkTitle : messages.title
@@ -221,7 +211,7 @@ const SiloCodeModal = ({
           />
         )}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

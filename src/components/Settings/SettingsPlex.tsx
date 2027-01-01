@@ -36,7 +36,7 @@ const messages = defineMessages('components.Settings', {
   serverSecure: 'secure',
   serverpresetManualMessage: 'Manual configuration',
   serverpresetRefreshing: 'Retrieving servers',
-  serverpresetLoad: 'Use the button to load your servers',
+  serverpresetLoad: 'Not loaded yet',
   toastPlexRefresh: 'Retrieving server list from Plex',
   toastPlexRefreshSuccess: 'Plex server list retrieved successfully!',
   toastPlexRefreshFailure: 'Failed to retrieve Plex server list.',

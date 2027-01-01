@@ -18,6 +18,8 @@ import { takeWords } from '@server/lib/music/songs';
 
 /** Max length difference between a file and its track. */
 const SAME_LENGTH_MS = 8000;
+/** The same when only the length tells two recordings apart. */
+const EXACT_LENGTH_MS = 3000;
 const LOSSLESS = /\.(flac|alac|wav|aiff?|ape|wv)$/i;
 
 /** Soulseek query: artist and song title as plain words. */
@@ -41,7 +43,9 @@ export const chooseSharer = (
   album: string,
   artist: string,
   /** Sharers already tried for these songs. */
-  passOver: Set<string>
+  passOver: Set<string>,
+  /** Only files known to be as long as the track. */
+  { byLength = false }: { byLength?: boolean } = {}
 ): SoulseekChoice | undefined => {
   const choices = responses
     .filter((r) => r.username && !passOver.has(r.username))
@@ -60,9 +64,10 @@ export const chooseSharer = (
           (file) =>
             !picked.some((p) => p.index === file.index) &&
             namesArtist(file.path, artist) &&
-            (!track.duration ||
-              !file.length ||
-              Math.abs(file.length * 1000 - track.duration) <= SAME_LENGTH_MS)
+            (track.duration && file.length
+              ? Math.abs(file.length * 1000 - track.duration) <=
+                (byLength ? EXACT_LENGTH_MS : SAME_LENGTH_MS)
+              : !byLength)
         );
         const file = fileInCatalog(rest, track.title, album, artist);
         if (file) {

@@ -1,4 +1,4 @@
-import { Transition } from '@headlessui/react';
+import ModalTransition from '@app/components/Common/ModalTransition';
 
 /** A dialog that fades in and out. */
 const Fade = ({
@@ -7,19 +7,6 @@ const Fade = ({
 }: {
   show: boolean;
   children: React.ReactNode;
-}) => (
-  <Transition
-    as="div"
-    show={show}
-    enter="transition-opacity duration-300"
-    enterFrom="opacity-0"
-    enterTo="opacity-100"
-    leave="transition-opacity duration-300"
-    leaveFrom="opacity-100"
-    leaveTo="opacity-0"
-  >
-    {children}
-  </Transition>
-);
+}) => <ModalTransition show={show}>{children}</ModalTransition>;
 
 export default Fade;

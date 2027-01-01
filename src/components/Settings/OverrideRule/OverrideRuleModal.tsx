@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import LanguageSelector from '@app/components/LanguageSelector';
 import {
   GenreSelector,
@@ -12,7 +13,6 @@ import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import type OverrideRule from '@server/entity/OverrideRule';
 import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
 import axios from 'axios';
@@ -177,17 +177,7 @@ const OverrideRuleModal = ({
   ]);
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Formik
         initialValues={{
           radarrServiceId: rule?.radarrServiceId,
@@ -740,7 +730,7 @@ const OverrideRuleModal = ({
           );
         }}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

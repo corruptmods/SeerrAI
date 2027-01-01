@@ -10,8 +10,24 @@ merged back in.
 there, or to cherry-pick a fix worth having. Nothing is expected to merge
 cleanly, and nothing has to.
 
-Upstream `develop` has been read through `324893f7` (20 December 2026).
-Start the next read from that commit. From `a60e1da6`, only `c8d804c1`
+Upstream `develop` has been read through `c2b60ff4` (1 January 2027).
+Start the next read from that commit.
+
+From `324893f7` to `c2b60ff4`:
+- Taken: #3805 (seasons of a request that have come are not sent again, nor
+  counted as requested once deleted; here through `seasonsToCome` and
+  `seasonTaken`) and #3796 (an empty settings.json stops the start, and
+  settings files are flushed to disk before they take the old one's place).
+- Already here: #3810. Docs only: #3834, #3817.
+- Taken from open pull requests: #3807 (one update at a time per Sonarr
+  series), #3832 (Plex's new phone app links, Android included; albums keep
+  the old link), #3763 (declining a film leaves it requested while another
+  request for it is open), #3829 (the recently added scan reads again titles
+  with an open request for the other quality), and from #3656 passing over a
+  list page TMDB keeps failing on.
+- Already here: #3830, #3808, #3800, and the rest of #3656.
+
+Before that: From `a60e1da6`, only `c8d804c1`
 (#3792, user notification tokens) landed. Its access check was already
 here (`mayEditUser` on the notification settings route); taken: tokens are
 masked (`maskedToken`) in that route's answers, sent back masked they keep
@@ -512,9 +528,11 @@ below it on its own (`pnpm why <package>`).
 |---|---|---|
 | `handlebars >=4.7.10` | [CVE-2026-106446](https://github.com/advisories/GHSA-8r5x-fm3f-whwj), [CVE-2026-106445](https://github.com/advisories/GHSA-p8wg-vrv2-v86f), [CVE-2026-106444](https://github.com/advisories/GHSA-xw65-4hp5-5hc7), and the 4.7.8 advisories ([GHSA-2w6w-674q-4c4q](https://github.com/advisories/GHSA-2w6w-674q-4c4q) and others) | Only through eslint-plugin-formatjs (ts-jest), a development tool; nothing in the image uses it |
 | `follow-redirects >=1.16.2` | [GHSA-mrwp-f3q8-3g9p](https://github.com/advisories/GHSA-mrwp-f3q8-3g9p), and before it [CVE-2026-111756](https://github.com/advisories/GHSA-q3jh-wrc6-jgq8), [CVE-2026-111755](https://github.com/advisories/GHSA-8r9p-f939-6h3c) | Through axios: credential headers sent on after a cross-origin redirect |
-| `@typescript-eslint/typescript-estree>minimatch >=11.0.1 <12`, `nodemon>minimatch >=11.0.8 <12` | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | Development tools only: the TypeScript ESLint parser and nodemon (`pnpm dev`). copyfiles and commitizen, which brought glob 7, are gone: `bin/copy-server-assets.mjs` copies the server's templates and translations |
+| `@typescript-eslint/typescript-estree>minimatch >=11.0.25 <12`, `nodemon>minimatch >=11.0.25 <12` | [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) | Development tools only: the TypeScript ESLint parser and nodemon (`pnpm dev`). copyfiles and commitizen, which brought glob 7, are gone: `bin/copy-server-assets.mjs` copies the server's templates and translations |
 | `source-map-js >=1.2.2` | [CVE-2026-93749](https://github.com/advisories/GHSA-68fv-2mgg-jv7q) | Through Next's PostCSS; build only |
-| `tar >=8.1.5 <9` | [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) and the earlier tar advisories fixed only in 8 | Through node-gyp, which builds better-sqlite3. node-gyp 13.1.0 asks for tar 7, and with tar 8 its download of Node.js headers fails ("extract needs input or file"), so better-sqlite3 is always built with `--nodedir` against the headers that come with Node.js and tar is never used: the Dockerfile and the build-from-source guide both do. The image deletes node-gyp and tar |
+| `tar >=8.2.1 <9` | [GHSA-q375-c72j-q2hj](https://github.com/advisories/GHSA-q375-c72j-q2hj), [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) and the earlier tar advisories fixed only in 8 | Through node-gyp, which builds better-sqlite3. node-gyp 13.1.0 asks for tar 7, and with tar 8 its download of Node.js headers fails ("extract needs input or file"), so better-sqlite3 is always built with `--nodedir` against the headers that come with Node.js and tar is never used: the Dockerfile and the build-from-source guide both do. The image deletes node-gyp and tar |
+| `js-yaml@4 >=4.3.3 <5` | [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) | Through express-openapi-validator, which reads Seerr AI's own API description at start, and build tools. Seerr AI itself uses 5 |
+| `ws@7 >=7.5.16 <8` | [GHSA-rx28-c24h-x234](https://github.com/advisories/GHSA-rx28-c24h-x234), [GHSA-w7p6-25gg-jppr](https://github.com/advisories/GHSA-w7p6-25gg-jppr), [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w), [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525) | Through Cypress, for browser tests only |
 | `execa>cross-spawn` `>=7.1.0 <8` | [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) | Through email-templates' preview-email, which only opens email previews in development |
 | `nodemailer 10.1.4` | [GHSA-8c8m-p3m8-cjg8](https://github.com/advisories/GHSA-8c8m-p3m8-cjg8), [GHSA-m943-m63m-w62w](https://github.com/advisories/GHSA-m943-m63m-w62w), [GHSA-85x2-q946-cp5h](https://github.com/advisories/GHSA-85x2-q946-cp5h), and before them [GHSA-v53p-9fqp-m79j](https://github.com/advisories/GHSA-v53p-9fqp-m79j), [GHSA-6vj9-mwq6-2f5v](https://github.com/advisories/GHSA-6vj9-mwq6-2f5v), [GHSA-8vvx-rff5-p5rq](https://github.com/advisories/GHSA-8vvx-rff5-p5rq) and the 9.x advisories | Sends every email |
 | `body-parser >=2.4.0` | [GHSA-27r3-jxmh-p828](https://github.com/advisories/GHSA-27r3-jxmh-p828) | Through Express: reads every request body |
@@ -549,6 +567,13 @@ from a one-time one by its schedule's class: node-schedule looks at a field
 cron-parser 5 hides, and without this every job runs only once. Schedules run at the same times as with
 4; only a list that names a value twice (`1,1,2`) is now refused. Drop the
 patch and the override once node-schedule moves to cron-parser 5.
+
+express-openapi-validator is patched
+(`patches/express-openapi-validator@5.6.2.patch`) for speed only: each route's
+matcher is made once instead of for every request, and the document's paths are
+left out of a route's schema unless something in it points to them, which made
+each route's first request slow. 5.9 does both, but rewrites much of the
+checking; drop the patch when moving to it.
 
 TypeORM is 1.1, patched too (`patches/typeorm@1.1.4.patch`): its Postgres
 query runner runs one query at a time on its connection

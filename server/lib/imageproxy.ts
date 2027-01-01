@@ -109,6 +109,13 @@ const CONVERT_FAILED_FOR_MS = 10 * 60 * 1000;
 const CONVERT_FAILED_LIMIT = 2000;
 
 /**
+ * How long a poster known to be here isn't checked again when warmed. Short,
+ * so one deleted outside Seerr is soon fetched again.
+ */
+const READY_FOR_MS = 10 * 60 * 1000;
+const READY_LIMIT = 20000;
+
+/**
  * How long a request waits for conversion. After that the original is sent
  * (uncached) and the conversion finishes for next time.
  */
@@ -200,6 +207,19 @@ export const maxAgeOf = (cacheControl: unknown): number | null => {
     typeof cacheControl === 'string' ? cacheControl : ''
   );
   return match ? Number(match[1]) : null;
+};
+
+/**
+ * The type of a picture by its first bytes, for a host that didn't say:
+ * TMDB sends the odd poster, in one size only, without a type. Undefined for
+ * anything else, such as an error page.
+ */
+export const pictureTypeOf = (bytes: Buffer): string | undefined => {
+  const text = (from: number, to: number) => bytes.toString('latin1', from, to);
+  if (text(0, 3) === '\xff\xd8\xff') return 'image/jpeg';
+  if (text(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
+  if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'image/webp';
+  return undefined;
 };
 
 /** Media type for a stored extension: jpg is image/jpeg, svg image/svg+xml. */
@@ -345,6 +365,9 @@ class ImageProxy {
       });
     }
 
+    if (deletedImages) {
+      ImageProxy.forgetReady();
+    }
     logger.info(`Cleared ${deletedImages} stale image(s) from cache '${key}'`, {
       label: 'Image Cache',
     });
@@ -445,6 +468,7 @@ class ImageProxy {
       }
     }
     ImageProxy.knownSize = undefined;
+    ImageProxy.forgetReady();
     ImageProxy.touched.clear();
     ImageProxy.missing.clear();
     logger.info('Cleared the image cache', { label: 'Image Cache' });
@@ -526,6 +550,7 @@ class ImageProxy {
       removed += 1;
     }
     ImageProxy.knownSize = total;
+    ImageProxy.forgetReady();
 
     logger.info(
       `Removed the ${removed} least recently used image(s) to keep the image cache under its limit`,
@@ -549,6 +574,17 @@ class ImageProxy {
     if (ImageProxy.knownSize > sizeLimitBytes()) {
       ImageProxy.trimToLimit().catch(() => undefined);
     }
+  }
+
+  /** Warmed images known to be here in every form, with until when. */
+  private static ready = new Map<string, number>();
+  /** Goes up when images are removed, so a warming under way isn't noted. */
+  private static removals = 0;
+
+  /** Called after images are removed: each is checked again when warmed. */
+  private static forgetReady() {
+    ImageProxy.removals += 1;
+    ImageProxy.ready.clear();
   }
 
   /** When this process last marked each cached file used. */
@@ -656,6 +692,46 @@ class ImageProxy {
   }
 
   /**
+   * Gets an image here before the browser asks, with the AVIF copy current
+   * browsers request. One found here in full isn't read again for a while:
+   * every page of titles warms its posters, most of them already here.
+   */
+  public async warm(path: string): Promise<void> {
+    const cacheKey = this.getCacheKey(path);
+    if ((ImageProxy.ready.get(cacheKey) ?? 0) > Date.now()) {
+      return;
+    }
+    const { removals } = ImageProxy;
+    const original = await this.getImage(path);
+    // Only while the converter has room; actual requests come first.
+    if (conversions.queued >= WARM_CONVERSIONS_QUEUED_LIMIT) {
+      return;
+    }
+    const { status } = await this.getVariant(
+      path,
+      { format: 'avif' },
+      original,
+      { convert: true }
+    );
+    if (
+      status === 'pending' ||
+      original.meta.isStale ||
+      removals !== ImageProxy.removals
+    ) {
+      return;
+    }
+    if (ImageProxy.ready.size >= READY_LIMIT) {
+      ImageProxy.ready.clear();
+    }
+    // Never past its expiry, when it is due to be asked for again.
+    const { storedAt, curRevalidate } = original.meta;
+    ImageProxy.ready.set(
+      cacheKey,
+      Math.min(Date.now() + READY_FOR_MS, storedAt + curRevalidate * 1000)
+    );
+  }
+
+  /**
    * The cached copy, if any, without fetching; a stale copy is returned and
    * refreshed in the background.
    */
@@ -719,6 +795,7 @@ class ImageProxy {
       const files = await promises.readdir(directory);
 
       await promises.rm(directory, { recursive: true });
+      ImageProxy.forgetReady();
 
       logger.debug(`Cleared ${files[0]} from cache 'avatar'`, {
         label: 'Image Cache',
@@ -855,7 +932,9 @@ class ImageProxy {
 
       const buffer = Buffer.from(response.data, 'binary');
 
-      const contentType = String(response.headers['content-type'] || '');
+      const contentType = String(
+        response.headers['content-type'] || pictureTypeOf(buffer) || ''
+      );
 
       // Only cache images: otherwise a 200 error page would be served as a
       // poster.
@@ -1208,18 +1287,7 @@ export const IMAGE_CACHES = [
  */
 const warmImages = (proxy: ImageProxy, paths: string[]) => {
   for (const path of paths) {
-    proxy
-      .getImage(path)
-      .then((original) =>
-        // Also the AVIF copy current browsers request, while the converter
-        // has room; actual requests come first.
-        conversions.queued < WARM_CONVERSIONS_QUEUED_LIMIT
-          ? proxy.getVariant(path, { format: 'avif' }, original, {
-              convert: true,
-            })
-          : undefined
-      )
-      .catch(() => undefined);
+    proxy.warm(path).catch(() => undefined);
   }
 };
 

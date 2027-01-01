@@ -1,5 +1,6 @@
 import SlskdAPI, { slskdNewEnough } from '@server/api/slskd';
 import { defaultLidarr, lidarrApi } from '@server/lib/music/access';
+import { folderProblem } from '@server/lib/music/musicFolder';
 import { songPace } from '@server/lib/music/songPace';
 import type { ServiceAddress } from '@server/lib/savedSecret';
 import { keptSecret } from '@server/lib/savedSecret';
@@ -45,6 +46,7 @@ const musicBody = z.object({
   maxAlbumsPerRequest: z.coerce.number().int().min(1).max(1000).default(100),
   songRequests: z.boolean().optional(),
   songsFromAlbums: z.boolean().optional(),
+  directSongs: z.boolean().optional(),
   songQuota: z
     .object({
       quotaLimit: z.coerce.number().int().min(0).max(1000),
@@ -73,6 +75,7 @@ const shown = (music: MusicSettings) => ({
   maxAlbumsPerRequest: music.maxAlbumsPerRequest,
   songRequests: !!music.songRequests,
   songsFromAlbums: !!music.songsFromAlbums,
+  directSongs: !!music.directSongs,
   songQuota: music.songQuota,
   playlists: music.playlists,
   hasTheAudioDbApiKey: !!music.theAudioDbApiKey,
@@ -96,6 +99,11 @@ musicSettingsRoutes.post('/', async (req, res, next) => {
   const body = parsed.data;
   const settings = getSettings();
   const saved = settings.music;
+  // Turned on only once Seerr has the folders it needs.
+  if (body.directSongs && !saved.directSongs) {
+    const problem = await folderProblem();
+    if (problem) return next({ status: 400, message: problem });
+  }
   settings.music = {
     musicbrainzUrl: body.musicbrainzUrl,
     contactEmail: body.contactEmail,
@@ -104,6 +112,7 @@ musicSettingsRoutes.post('/', async (req, res, next) => {
     maxAlbumsPerRequest: body.maxAlbumsPerRequest,
     songRequests: body.songRequests ?? !!saved.songRequests,
     songsFromAlbums: body.songsFromAlbums ?? !!saved.songsFromAlbums,
+    directSongs: body.directSongs ?? !!saved.directSongs,
     songQuota: body.songQuota ?? saved.songQuota,
     playlists: body.playlists
       ? {

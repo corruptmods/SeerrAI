@@ -3,8 +3,8 @@ import type { PlayLink } from '@server/entity/Media';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  isAppleTouchDevice,
   orderPlayLinks,
+  phoneKind,
   pickPlayLink,
   playLinksOf,
   viewerServer,
@@ -15,7 +15,7 @@ const plex: PlayLink = {
   server: 'plex',
   name: 'Plex',
   url: 'https://app.plex.tv/plex-1',
-  iosUrl: 'plex://plex-1',
+  iosUrl: 'plex://libraries/m1/unmatched/%2Flibrary%2Fmetadata%2F1',
 };
 const jellyfin: PlayLink = {
   server: 'jellyfin',
@@ -156,40 +156,59 @@ describe('a title’s play links', () => {
   });
 });
 
-describe('play links on an iPhone or iPad', () => {
+describe('play links on a phone or tablet', () => {
   it('open Plex’s app', () => {
-    assert.deepEqual(withAppLinks(plex), {
+    assert.deepEqual(withAppLinks(plex, 'apple'), {
       ...plex,
-      url: 'plex://plex-1',
+      url: plex.iosUrl,
       url4k: undefined,
     });
   });
 
   it('leave Jellyfin and Emby as they are', () => {
-    assert.equal(withAppLinks(jellyfin), jellyfin);
+    assert.equal(withAppLinks(jellyfin, 'apple'), jellyfin);
+    assert.equal(withAppLinks(jellyfin, 'android'), jellyfin);
   });
 
-  it('are used on iPhones, iPads and iPads that say they are Macs', () => {
+  it('open Plex’s app on Android, and the web page where it is missing', () => {
+    const link = withAppLinks(plex, 'android');
     assert.equal(
-      isAppleTouchDevice({
+      link.url,
+      `intent://libraries/m1/unmatched/%2Flibrary%2Fmetadata%2F1#Intent;scheme=plex;package=com.plexapp.android;S.browser_fallback_url=${encodeURIComponent(plex.url ?? '')};end`
+    );
+    // Music's older link isn't known to open there.
+    const album = { ...plex, iosUrl: 'plex://preplay/?metadataKey=1' };
+    assert.equal(withAppLinks(album, 'android').url, plex.url);
+  });
+
+  it('are used on iPhones, iPads and iPads that say they are Macs, and Android', () => {
+    assert.equal(
+      phoneKind({
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
         maxTouchPoints: 5,
       }),
-      true
+      'apple'
     );
     assert.equal(
-      isAppleTouchDevice({
+      phoneKind({
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         maxTouchPoints: 5,
       }),
-      true
+      'apple'
     );
     assert.equal(
-      isAppleTouchDevice({
+      phoneKind({
         userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
         maxTouchPoints: 0,
       }),
-      false
+      undefined
+    );
+    assert.equal(
+      phoneKind({
+        userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9)',
+        maxTouchPoints: 5,
+      }),
+      'android'
     );
   });
 });

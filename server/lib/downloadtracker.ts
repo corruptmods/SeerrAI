@@ -325,6 +325,13 @@ const IMPORT_OVERLAP_MS = 60_000;
 /** Stages from which leaving the queue means it was imported. */
 const DONE_STAGES: DownloadStage[] = ['importing', 'finishing'];
 
+/**
+ * How long an imported episode is still waited for once its series is listed
+ * without it. Past that, its number is likely not the server's (anime), so it
+ * is no longer shown as on its way.
+ */
+export const EPISODE_WAIT_MS = 6 * 60_000;
+
 /** A download that left the queue imported, held a while. */
 export interface ImportedDownload {
   kind: 'movie' | 'series' | 'music';
@@ -727,20 +734,29 @@ class DownloadTracker {
 
   /**
    * The media server listed a title: stop showing its imported downloads.
-   * Those imported after the scan began stay until the next one.
+   * Those imported after the scan began stay until the next one, and so does an
+   * episode the server doesn't list yet, for a while: `listed` says which
+   * episodes it has, where the scan knows.
    */
   public forgetImported(
     kind: ImportedDownload['kind'],
     serverId: number,
     externalId: number,
-    before = Date.now()
+    before = Date.now(),
+    listed?: (season: number, episode: number) => boolean | undefined
   ) {
     for (const [key, held] of this.imported) {
+      const { episode } = held.item;
+      const awaited =
+        !!episode &&
+        Date.now() - held.at < EPISODE_WAIT_MS &&
+        listed?.(episode.seasonNumber, episode.episodeNumber) === false;
       if (
         held.kind === kind &&
         heldFor(held, serverId) &&
         held.item.externalId === externalId &&
-        held.at <= before
+        held.at <= before &&
+        !awaited
       ) {
         this.imported.delete(key);
       }

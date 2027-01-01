@@ -522,7 +522,8 @@ describe('a linked playlist', () => {
   });
 
   it('carries on by itself when MusicBrainz stops answering partway through', async () => {
-    playlists.stallRetryMs = 20;
+    // Long enough that no slow database lets it run before it is looked at.
+    playlists.stallRetryMs = 1_000;
     let busy = 2;
     const search = MusicBrainz.prototype.searchRecordings;
     mock.method(
@@ -541,7 +542,7 @@ describe('a linked playlist', () => {
       assert.equal((await songsOf(list))['Night Swim'], 'matching');
       assert.equal(playlists.retryState().waiting, true, 'a retry waits');
       // Nobody presses Check for New Songs: the retries find the rest.
-      const until = Date.now() + 5_000;
+      const until = Date.now() + 15_000;
       while (
         (await songsOf(list))['Night Swim'] === 'matching' &&
         Date.now() < until

@@ -68,9 +68,12 @@ const AgentList = () => {
           {intl.formatMessage(pageMessages.backfill)}
         </Link>
       </div>
-      <Header subtext={intl.formatMessage(messages.description)}>
-        {intl.formatMessage(messages.agent)}
-      </Header>
+      {/* As close under the way back as on a conversation's own page. */}
+      <div className="-mt-5">
+        <Header subtext={intl.formatMessage(messages.description)}>
+          {intl.formatMessage(messages.agent)}
+        </Header>
+      </div>
       {!data ? (
         <LoadingSpinner />
       ) : (

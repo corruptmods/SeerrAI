@@ -1,4 +1,5 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import { SearchDialog } from '@app/components/Subtitles/dialogs';
 import {
   GroupLabel,
@@ -19,7 +20,6 @@ import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { formatOf, isCovered, isTranscribed } from '@app/utils/subtitles';
-import { Transition } from '@headlessui/react';
 import {
   MagnifyingGlassIcon,
   SpeakerWaveIcon,
@@ -448,16 +448,7 @@ export const EpisodeSubtitlePanel = ({
           }}
         />
       )}
-      <Transition
-        as="div"
-        show={!!toDelete}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-      >
+      <ModalTransition show={!!toDelete}>
         <Modal
           title={intl.formatMessage(messages.deleteTitle)}
           onCancel={() => setToDelete(null)}
@@ -470,7 +461,7 @@ export const EpisodeSubtitlePanel = ({
             mediaServerName,
           })}
         </Modal>
-      </Transition>
+      </ModalTransition>
     </div>
   );
 };

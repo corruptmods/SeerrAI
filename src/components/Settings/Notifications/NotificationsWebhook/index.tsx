@@ -492,20 +492,24 @@ const NotificationsWebhook = () => {
                       </div>
                     )
                   )}
-                  <Button
-                    buttonType="default"
-                    buttonSize="sm"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setFieldValue('customHeaders', [
-                        ...values.customHeaders,
-                        { key: '', value: '' },
-                      ]);
-                    }}
-                  >
-                    <PlusIcon />
-                    <span>{intl.formatMessage(messages.customHeadersAdd)}</span>
-                  </Button>
+                  <div className="flex sm:justify-end">
+                    <Button
+                      buttonType="default"
+                      buttonSize="sm"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setFieldValue('customHeaders', [
+                          ...values.customHeaders,
+                          { key: '', value: '' },
+                        ]);
+                      }}
+                    >
+                      <PlusIcon />
+                      <span>
+                        {intl.formatMessage(messages.customHeadersAdd)}
+                      </span>
+                    </Button>
+                  </div>
                 </div>
                 {errors.customHeaders &&
                   touched.customHeaders &&

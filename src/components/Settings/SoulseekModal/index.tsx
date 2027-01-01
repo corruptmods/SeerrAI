@@ -1,9 +1,9 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import axios, { isAxiosError } from 'axios';
 import { Field, Formik } from 'formik';
 import { useState } from 'react';
@@ -136,17 +136,7 @@ const SoulseekModal = ({ soulseek, onClose, onSave }: SoulseekModalProps) => {
   };
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Formik<FormValues>
         initialValues={{
           url: soulseek?.url ?? '',
@@ -295,7 +285,7 @@ const SoulseekModal = ({ soulseek, onClose, onSave }: SoulseekModalProps) => {
           </Modal>
         )}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

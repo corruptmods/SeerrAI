@@ -53,7 +53,7 @@ export type {
   KnownRelease,
   TitleRef,
 } from '@server/lib/agent/tools/base';
-export { startApprovedGrab } from '@server/lib/agent/tools/grab';
+export { startApprovedGrab, startKeptGrab } from '@server/lib/agent/tools/grab';
 export type { GrabInput } from '@server/lib/agent/tools/grab';
 export {
   forgetSearches,

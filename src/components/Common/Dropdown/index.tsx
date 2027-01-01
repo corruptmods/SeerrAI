@@ -1,14 +1,7 @@
 import { withProperties } from '@app/utils/typeHelpers';
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  Transition,
-} from '@headlessui/react';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { ChevronDownIcon } from '@heroicons/react/24/solid';
 import {
-  Fragment,
   useRef,
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
@@ -28,7 +21,7 @@ const DropdownItem = ({
     <MenuItem>
       <a
         className={[
-          'button-md menu-item flex cursor-pointer items-center rounded-sm px-4 py-2 text-sm leading-5 focus:outline-hidden',
+          'button-md menu-item flex cursor-pointer items-center rounded-xl px-4 py-2 text-sm leading-5 focus:outline-hidden',
           buttonType === 'ghost'
             ? 'bg-transparent from-indigo-600 to-purple-600 text-strong hover:bg-linear-to-br/srgb hover:text-on-accent focus:border-gray-500'
             : 'bg-accent text-on-accent hover:bg-accent-hover focus:border-indigo-700',
@@ -52,28 +45,19 @@ const DropdownItems = ({
   ...props
 }: DropdownItemsProps) => {
   return (
-    <Transition
-      as={Fragment}
-      enter="transition ease-out duration-100"
-      enterFrom="opacity-0 scale-95"
-      enterTo="opacity-100 scale-100"
-      leave="transition ease-in duration-75"
-      leaveFrom="opacity-100 scale-100"
-      leaveTo="opacity-0 scale-95"
+    <MenuItems
+      transition
+      className={[
+        'pop-menu absolute right-0 z-40 mt-2 -mr-1 w-56 rounded-2xl p-1.5 shadow-xl outline-none!',
+        dropdownType === 'ghost'
+          ? 'pop-menu-glass border border-subtle'
+          : 'bg-accent',
+        className,
+      ].join(' ')}
+      {...props}
     >
-      <MenuItems
-        className={[
-          'absolute right-0 z-40 mt-2 -mr-1 w-56 origin-top-right rounded-md p-1 shadow-lg',
-          dropdownType === 'ghost'
-            ? 'border border-gray-700 bg-gray-800/80 backdrop-blur-sm'
-            : 'bg-accent',
-          className,
-        ].join(' ')}
-        {...props}
-      >
-        <div className="py-1">{children}</div>
-      </MenuItems>
-    </Transition>
+      {children}
+    </MenuItems>
   );
 };
 

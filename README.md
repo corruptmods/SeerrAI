@@ -9,7 +9,7 @@
 
 ## Highlights
 
-- **Bring in a playlist**: paste a Spotify or Apple Music share link and every song is found and requested, then kept up to date each day. Songs that were never a single are taken from their album, so you get the song, not the whole album.
+- **Bring in a playlist**: paste a Spotify or Apple Music share link and every song is found and requested, then kept up to date each day. Songs that were never a single are taken from their album, so you get the song, not the whole album; ones Lidarr can't get at all can come from Soulseek, straight into your music library.
 - **AI Search and the admin agent**: describe a title or show a photo; report a problem in plain words and it gets fixed; an agent that finds what Sonarr, Radarr and Lidarr can't, with nothing changed until you approve.
 - **Backfill and Download Check**: stuck titles and albums found through Prowlarr, and fake or wrong downloads turned away before they land.
 - **Catch New Episodes**: when a new episode airs and Sonarr can't get it, the AI goes and finds it.

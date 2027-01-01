@@ -35,7 +35,7 @@ With one server, nothing changes.
 
 ### Playing a title
 
-On a film's or series' page, the main button plays it on one server: **Play on Plex**, say, on a server you have an account on. The arrow beside it lists the others (**Play on Jellyfin**, **Play on Emby**, **Play on Silo**, or **Play 4K on …**). Each server's logo also sits beside the TMDB and IMDb links. On an iPhone or iPad, Plex links open the Plex app. Silo's link opens the title in Silo's web app.
+On a film's or series' page, the main button plays it on one server: **Play on Plex**, say, on a server you have an account on. The arrow beside it lists the others (**Play on Jellyfin**, **Play on Emby**, **Play on Silo**, or **Play 4K on …**). Each server's logo also sits beside the TMDB and IMDb links. On a phone or tablet, Plex links open the Plex app. Silo's link opens the title in Silo's web app.
 
 Elsewhere (status badges, request cards, issues) there's one Play link, on a server you have an account on.
 

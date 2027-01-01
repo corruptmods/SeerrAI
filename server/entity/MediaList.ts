@@ -269,6 +269,11 @@ export class MediaListSong {
   @Column({ type: 'integer', nullable: true })
   public requestId?: number | null;
 
+  /** Its download by Seerr itself, when Lidarr can't take it (DirectSong). */
+  @Column({ type: 'integer', nullable: true })
+  @Index()
+  public directId?: number | null;
+
   /** Who it's requested for: who added it, or who linked the playlist. */
   @Column({ type: 'integer', nullable: true })
   public requestForId?: number | null;

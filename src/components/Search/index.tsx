@@ -186,7 +186,7 @@ const Search = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.search)} />
-      <div className="mt-1 mb-4">
+      <div className="mb-4">
         <Header>{intl.formatMessage(messages.searchresults)}</Header>
       </div>
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

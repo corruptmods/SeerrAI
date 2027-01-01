@@ -8,6 +8,7 @@ import BackfillJob from '@server/entity/BackfillJob';
 import BackfillSeries from '@server/entity/BackfillSeries';
 import { Blocklist } from '@server/entity/Blocklist';
 import CatchNewShow from '@server/entity/CatchNewShow';
+import DirectSong from '@server/entity/DirectSong';
 import DiscordApprovalMessage from '@server/entity/DiscordApprovalMessage';
 import DiscoverSlider from '@server/entity/DiscoverSlider';
 import DownloadCheck from '@server/entity/DownloadCheck';
@@ -119,6 +120,7 @@ const entities = [
   Season,
   SeasonRequest,
   Session,
+  DirectSong,
   SongFetch,
   SiloEpisode,
   SiloPlay,

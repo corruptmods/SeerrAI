@@ -14,6 +14,7 @@ import SonarrAPI from '@server/api/servarr/sonarr';
 import type SiloAPI from '@server/api/silo/client';
 import { SiloError, toSiloError } from '@server/api/silo/client';
 import { SiloIncompatibleError } from '@server/api/silo/compat';
+import SlskdAPI from '@server/api/slskd';
 import TautulliAPI from '@server/api/tautulli';
 import TheMovieDb from '@server/api/themoviedb';
 import {
@@ -50,6 +51,8 @@ import {
 import { lidarrApi, musicReady } from '@server/lib/music/access';
 import { lidarrOnly } from '@server/lib/music/availability';
 import { heldBack, heldBackReason } from '@server/lib/music/blockedImports';
+import { directSongsProblem } from '@server/lib/music/directSongs';
+import { cleanupRefused } from '@server/lib/music/soulseekCleanup';
 import { canFix, fixingOn } from '@server/lib/plexFixMatch';
 import type { PlexMatchProblem } from '@server/lib/plexMatchCheck';
 import plexMatchCheck, { problemKey } from '@server/lib/plexMatchCheck';
@@ -62,7 +65,7 @@ import {
   unreadableReason,
 } from '@server/lib/secrets';
 import type { DownloadClientSettings } from '@server/lib/settings';
-import { aiReady, getSettings } from '@server/lib/settings';
+import { aiReady, getSettings, soulseekOf } from '@server/lib/settings';
 import { siloClient } from '@server/lib/silo';
 import { passDatabaseSecrets } from '@server/lib/storedSecrets';
 import { mapWithConcurrency } from '@server/utils/mapWithConcurrency';
@@ -760,6 +763,31 @@ const musicBrainzCheck = (): HealthCheck => {
   };
 };
 
+/** slskd: whether it answers, and lets finished downloads be removed. */
+const soulseekCheck = async (slskd: SlskdAPI): Promise<HealthCheck> => {
+  const check = await serviceCheck('soulseek', 'Soulseek', () =>
+    slskd.getApplication()
+  );
+  const items: HealthItem[] = [];
+  if (cleanupRefused()) {
+    items.push({
+      title: 'Finished downloads stay in slskd’s folder',
+      detail:
+        'slskd doesn’t let Seerr AI remove them. Set remote_file_management: true in slskd’s configuration.',
+    });
+  }
+  const unsaved = directSongsProblem();
+  if (unsaved) {
+    items.push({
+      title: 'Songs can’t be saved into the music library',
+      detail: unsaved,
+    });
+  }
+  return check.status === 'ok' && items.length
+    ? { ...check, status: 'warning', count: items.length, items }
+    : check;
+};
+
 export const serviceChecks = async (): Promise<HealthCheck[]> => {
   const settings = getSettings();
   const pending: Promise<HealthCheck>[] = [];
@@ -838,6 +866,10 @@ export const serviceChecks = async (): Promise<HealthCheck[]> => {
     }
     if (musicReady()) {
       pending.push(Promise.resolve(musicBrainzCheck()));
+    }
+    const soulseek = soulseekOf(settings.music);
+    if (soulseek) {
+      pending.push(soulseekCheck(new SlskdAPI(soulseek)));
     }
   }
 

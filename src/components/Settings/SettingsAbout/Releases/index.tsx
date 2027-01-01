@@ -1,6 +1,7 @@
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import {
   SettingsGroup,
   SettingsMore,
@@ -9,11 +10,10 @@ import {
 } from '@app/components/Common/SettingsCards';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { PROJECT_REPO } from '@server/constants/project';
 import { isCurrentRelease, latestRelease } from '@server/utils/releases';
 import dynamic from 'next/dynamic';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR from 'swr';
 
@@ -69,16 +69,7 @@ const Release = ({ currentVersion, release, isLatest }: ReleaseProps) => {
 
   return (
     <>
-      <Transition
-        as={Fragment}
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        show={isModalOpen}
-      >
+      <ModalTransition show={isModalOpen}>
         <Modal
           onCancel={() => setModalOpen(false)}
           title={intl.formatMessage(messages.versionChangelog, {
@@ -94,7 +85,7 @@ const Release = ({ currentVersion, release, isLatest }: ReleaseProps) => {
             <ReactMarkdown>{release.body}</ReactMarkdown>
           </div>
         </Modal>
-      </Transition>
+      </ModalTransition>
       <SettingsRow
         title={
           <span className="flex flex-wrap items-center gap-x-3">

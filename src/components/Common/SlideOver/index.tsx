@@ -1,9 +1,10 @@
 /* eslint-disable jsx-a11y/click-events-have-key-events */
 import { useLockBodyScroll } from '@app/hooks/useLockBodyScroll';
+import usePresence from '@app/hooks/usePresence';
+import useSheetDrag from '@app/hooks/useSheetDrag';
 import globalMessages from '@app/i18n/globalMessages';
-import { Transition, TransitionChild } from '@headlessui/react';
 import { XMarkIcon } from '@heroicons/react/24/outline';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useIntl } from 'react-intl';
 
@@ -28,7 +29,10 @@ const SlideOver = ({
   const intl = useIntl();
   const [isMounted, setIsMounted] = useState(false);
   const slideoverRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const drag = useSheetDrag(sheetRef, onClose);
   useLockBodyScroll(show);
+  const { present, leaving } = usePresence(show);
 
   useEffect(() => {
     setIsMounted(true);
@@ -49,94 +53,77 @@ const SlideOver = ({
     return () => clearTimeout(timer);
   }, [show, isMounted]);
 
-  if (!isMounted) {
+  if (!isMounted || !present) {
     return null;
   }
 
   return ReactDOM.createPortal(
-    <Transition
-      as={Fragment}
-      show={show}
-      appear
-      enter="transition-opacity ease-in-out duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity ease-in-out duration-500 sm:duration-700"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div
+      data-leave={leaving || undefined}
+      className="sheet-overlay fixed inset-0 z-50 overflow-hidden"
+      onClick={() => onClose()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          onClose();
+        }
+      }}
     >
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-      <div
-        className={`fixed inset-0 z-50 overflow-hidden bg-overlay/70`}
-        onClick={() => onClose()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            onClose();
-          }
-        }}
-      >
-        <div className="absolute inset-0 overflow-hidden">
-          <section className="absolute inset-y-0 right-0 flex max-w-full">
-            <TransitionChild
-              as="div"
-              enter="transition-transform ease-in-out duration-500 sm:duration-700"
-              enterFrom="translate-x-full"
-              enterTo="translate-x-0"
-              leave="transition-transform ease-in-out duration-500 sm:duration-700"
-              leaveFrom="translate-x-0"
-              leaveTo="translate-x-full"
+      <div className="absolute inset-0 overflow-hidden">
+        <section className="absolute inset-y-0 right-0 flex max-w-full">
+          <div ref={sheetRef} className="sheet sheet-side flex">
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+            <div
+              className="slideover relative w-screen outline-none sm:max-w-md sm:px-3"
+              ref={slideoverRef}
+              tabIndex={-1}
+              onClick={(e) => e.stopPropagation()}
             >
-              {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
               <div
-                className="slideover relative h-full w-screen max-w-md p-2 outline-none sm:p-3"
-                ref={slideoverRef}
-                tabIndex={-1}
-                onClick={(e) => e.stopPropagation()}
+                className="flex h-full flex-col rounded-t-3xl bg-surface/panel pb-[env(safe-area-inset-bottom)] shadow-xl ring-1 ring-subtle backdrop-blur-sm sm:rounded-2xl sm:pb-0"
+                data-seerr="slide-over"
               >
-                <div
-                  className="flex h-full flex-col rounded-lg bg-surface/panel shadow-xl ring-1 ring-subtle backdrop-blur-sm"
-                  data-seerr="slide-over"
+                <div className="sheet-grab" aria-hidden="true" {...drag} />
+                <header
+                  className="sheet-heading space-y-1 border-b border-subtle px-4 pt-1 pb-4 sm:pt-4"
+                  {...drag}
                 >
-                  <header className="space-y-1 border-b border-subtle px-4 py-4">
-                    <div className="space-x-3 flex items-center justify-between">
-                      <h2 className="text-overseerr text-2xl leading-7 font-bold">
-                        {title}
-                      </h2>
-                      <div className="flex h-7 items-center">
-                        <button
-                          aria-label={intl.formatMessage(globalMessages.close)}
-                          className="text-gray-200 transition duration-150 ease-in-out hover:text-strong"
-                          onClick={() => onClose()}
-                        >
-                          <XMarkIcon className="h-6 w-6" />
-                        </button>
-                      </div>
-                    </div>
-                    {subText && (
-                      <div>
-                        <p className="leading-5 font-semibold text-default">
-                          {subText}
-                        </p>
-                      </div>
-                    )}
-                  </header>
-                  <div className="hide-scrollbar flex flex-1 flex-col overflow-y-auto">
-                    <div className="flex-1 px-4 py-6 text-strong">
-                      {children}
+                  <div className="space-x-3 flex items-center justify-between">
+                    <h2 className="text-overseerr text-2xl leading-7 font-bold">
+                      {title}
+                    </h2>
+                    <div className="flex h-7 items-center">
+                      <button
+                        aria-label={intl.formatMessage(globalMessages.close)}
+                        className="text-gray-200 transition duration-150 ease-in-out hover:text-strong"
+                        onClick={() => onClose()}
+                      >
+                        <XMarkIcon className="h-6 w-6" />
+                      </button>
                     </div>
                   </div>
-                  {footer && (
-                    <div className="border-t border-subtle px-4 py-3">
-                      {footer}
+                  {subText && (
+                    <div>
+                      <p className="leading-5 font-semibold text-default">
+                        {subText}
+                      </p>
                     </div>
                   )}
+                </header>
+                <div className="hide-scrollbar flex flex-1 flex-col overflow-y-auto">
+                  <div className="flex-1 px-4 py-6 text-strong">{children}</div>
                 </div>
+                {footer && (
+                  <div className="border-t border-subtle px-4 py-3">
+                    {footer}
+                  </div>
+                )}
               </div>
-            </TransitionChild>
-          </section>
-        </div>
+            </div>
+          </div>
+        </section>
       </div>
-    </Transition>,
+    </div>,
     document.body
   );
 };

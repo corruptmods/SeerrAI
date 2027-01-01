@@ -32,7 +32,7 @@ const MovieCrew = () => {
   return (
     <>
       <PageTitle title={[intl.formatMessage(messages.fullcrew), data.title]} />
-      <div className="mt-1 mb-5">
+      <div className="mb-4">
         <Header
           subtext={
             <Link href={`/movie/${data.id}`} className="hover:underline">

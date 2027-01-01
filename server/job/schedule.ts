@@ -16,6 +16,7 @@ import type { MediaServerKind } from '@server/lib/mediaServers';
 import { connectedServers, serverName } from '@server/lib/mediaServers';
 import { musicReady } from '@server/lib/music/access';
 import blockedImports from '@server/lib/music/blockedImports';
+import directSongs from '@server/lib/music/directSongs';
 import songFetcher from '@server/lib/music/songFetch';
 import notificationReconciler from '@server/lib/notificationReconciler';
 import playlists from '@server/lib/playlists';
@@ -545,11 +546,25 @@ export const startJobs = (): void => {
         backfill.tick(),
         songFetcher.tick(),
       ]);
+      // After the other songs, which share slskd; it logs its own trouble.
+      void directSongs.tick().catch((e) =>
+        logger.warn('Songs saved directly could not move along', {
+          label: 'Jobs',
+          errorMessage: e instanceof Error ? e.message : String(e),
+        })
+      );
       // Catch New Episodes paces itself (every 15 minutes) and logs its
       // own trouble; it never holds up the downloads.
       void catchNew.tick().catch((e) =>
         logger.warn('Catch New Episodes could not look', {
           label: 'Catch New Episodes',
+          errorMessage: e instanceof Error ? e.message : String(e),
+        })
+      );
+      // What the daily limit held back starts as it frees up (hourly).
+      void agent.takeLater().catch((e) =>
+        logger.warn('Could not start what the admin agent kept for later', {
+          label: 'Jobs',
           errorMessage: e instanceof Error ? e.message : String(e),
         })
       );

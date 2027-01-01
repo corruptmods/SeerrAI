@@ -438,6 +438,11 @@ const NotificationsNtfy = () => {
                 <span className="label-tip">
                   {intl.formatMessage(messages.approvalButtonsTip)}
                 </span>
+                {!applicationUrl && (
+                  <span className="error block">
+                    {intl.formatMessage(messages.approvalButtonsNeedUrl)}
+                  </span>
+                )}
               </label>
               <div className="form-input-area">
                 <Field
@@ -446,11 +451,6 @@ const NotificationsNtfy = () => {
                   name="approvalButtons"
                   disabled={!applicationUrl && !values.approvalButtons}
                 />
-                {!applicationUrl && (
-                  <div className="error">
-                    {intl.formatMessage(messages.approvalButtonsNeedUrl)}
-                  </div>
-                )}
               </div>
             </div>
             {values.approvalButtons && (

@@ -1,10 +1,9 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import { useNotice } from '@app/context/NoticeQueue';
 import useAppStatus from '@app/hooks/useAppStatus';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
-import { Fragment } from 'react';
 import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.StatusChecker', {
@@ -30,17 +29,7 @@ const StatusChecker = () => {
   }
 
   return (
-    <Transition
-      as={Fragment}
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      appear
-      show={wanted && myTurn}
-    >
+    <ModalTransition show={wanted && myTurn}>
       <Modal
         title={intl.formatMessage(messages.appUpdated, {
           applicationTitle: settings.currentSettings.applicationTitle,
@@ -53,7 +42,7 @@ const StatusChecker = () => {
       >
         {intl.formatMessage(messages.appUpdatedDescription)}
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 

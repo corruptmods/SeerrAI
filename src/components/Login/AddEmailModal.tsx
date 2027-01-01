@@ -1,8 +1,8 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
-import { Transition } from '@headlessui/react';
 import { ApiErrorCode } from '@server/constants/error';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
@@ -45,17 +45,7 @@ const AddEmailModal: React.FC<AddEmailModalProps> = ({ onClose, onSave }) => {
   });
 
   return (
-    <Transition
-      as="div"
-      appear
-      show
-      enter="transition ease-in-out duration-300 transform opacity-0"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition ease-in-out duration-300 transform opacity-100"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-    >
+    <ModalTransition show>
       <Formik
         initialValues={{ email: '' }}
         validationSchema={EmailSchema}
@@ -127,7 +117,7 @@ const AddEmailModal: React.FC<AddEmailModalProps> = ({ onClose, onSave }) => {
           </Modal>
         )}
       </Formik>
-    </Transition>
+    </ModalTransition>
   );
 };
 

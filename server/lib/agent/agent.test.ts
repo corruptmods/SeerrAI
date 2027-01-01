@@ -21,6 +21,13 @@ import { MediaEvent, MediaEventType } from '@server/entity/MediaEvent';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import agent, { NoSuchRun, compact, forgetDeleted } from '@server/lib/agent';
+import {
+  belowProfile,
+  filmIsOld,
+  keptCount,
+  laterOf,
+  offerOf,
+} from '@server/lib/agent/lower';
 import type { AgentNote } from '@server/lib/agent/notes';
 import { notesOf } from '@server/lib/agent/notes';
 import {
@@ -262,6 +269,9 @@ beforeEach(async () => {
   filePrio = [];
   backfillNotices.flush();
   sent = [];
+  // Loading a title polls download clients, which an earlier test's
+  // downloads would send to the network.
+  mock.method(downloadTracker, 'keepFresh', () => undefined);
   const settings = getSettings();
   settings.ai = {
     enabled: true,
@@ -3894,9 +3904,6 @@ describe('the admin agent keeping its conversations whole', () => {
     t.after(() => {
       delete (TheMovieDb.prototype as { getTvShow?: unknown }).getTvShow;
     });
-    // Loading the issue's title polls download clients, which an earlier
-    // test's downloads would send to the network.
-    mock.method(downloadTracker, 'keepFresh', () => undefined);
     mock.method(BackfillSonarr.prototype, 'getCommands', async () => []);
     const me = await admin();
     const media = await getRepository(Media).save(
@@ -5799,6 +5806,247 @@ describe('what the admin agent takes on its own', () => {
     assert.equal(refused.isError, true);
     assert.match(refused.text, /DVD is not in the quality profile/);
     assert.match(refused.text, /leave this one for the admin/);
+  });
+
+  describe('when only lower quality exists', () => {
+    const TITLE = `series:0:${SERIES_ID}`;
+    /** DVD is under what the profile takes; a cinema recording more so. */
+    const wantsHd = (minFormatScore = 0) =>
+      mock.method(BackfillSonarr.prototype, 'getQualityProfile', async () => ({
+        id: 11,
+        name: 'HD',
+        upgradeAllowed: true,
+        cutoff: 9,
+        items: [
+          { quality: { id: 1, name: 'SDTV' }, allowed: false },
+          { quality: { id: 2, name: 'DVD' }, allowed: false },
+          { quality: { id: 9, name: 'HDTV-1080p' }, allowed: true },
+          { quality: { id: 18, name: 'Bluray-2160p' }, allowed: false },
+        ],
+        minFormatScore,
+        cutoffFormatScore: 0,
+      }));
+    const lower = (episode: number, more: Record<string, unknown> = {}) => ({
+      title: TITLE,
+      release: 'r1',
+      files: [{ index: episode === 1 ? 1 : 2, season: 1, episode }],
+      reason: 'nothing better exists',
+      certain: true,
+      lower_quality: true,
+      ...more,
+    });
+    const requested = async () => {
+      const row = await getRepository(BackfillSeries).save(
+        new BackfillSeries({
+          kind: 'series',
+          serverId: 0,
+          arrId: SERIES_ID,
+          tmdbId: 371849,
+          title: 'Wendle the Gentle Lantern',
+          status: 'none',
+          missing: 2,
+          searchTerms: [],
+        })
+      );
+      const media = await getRepository(Media).save(
+        new Media({
+          tmdbId: 371849,
+          mediaType: MediaType.TV,
+          status: MediaStatus.PROCESSING,
+        })
+      );
+      await getRepository(MediaRequest).save(
+        new MediaRequest({
+          media,
+          type: MediaType.TV,
+          status: MediaRequestStatus.APPROVED,
+          requestedBy: await admin(),
+        }),
+        { listeners: false }
+      );
+      return row;
+    };
+    // The second episode joins the first one's download.
+    beforeEach(() => {
+      mock.method(backfill, 'extendJob', async (id: number) => ({ id }));
+      // Sonarr's own search finds nothing its profile takes.
+      mock.method(BackfillSonarr.prototype, 'getReleases', async () => []);
+    });
+    const searches = () =>
+      toolUses(
+        ['search_releases', { title: TITLE, season: 1 }],
+        ['search_indexers', { query: 'Wendle', kind: 'series' }]
+      );
+    /** A run of its own that finds both missing episodes, on DVD only. */
+    const ranAlone = async (told: RegExp) => {
+      script = [
+        searches,
+        () => toolUses(['grab', lower(1)], ['grab', lower(2)]),
+        (body) => {
+          const messages = body.messages as { content: unknown }[];
+          assert.match(JSON.stringify(messages.at(-1)?.content), told);
+          return say('Both are only on DVD.');
+        },
+      ];
+      const run = await agent.afterEmptySearch(await requested());
+      const done = await waitForRun(run!.id);
+      assert.equal(done.status, 'done', done.error ?? '');
+      return done;
+    };
+    const grabs = (run: AgentRun) =>
+      run.actions.filter((action) => action.type === 'grab').length;
+    const setAgent = (
+      changes: Partial<ReturnType<typeof getSettings>['backfill']['agent']>
+    ) => {
+      const settings = getSettings();
+      settings.backfill = {
+        ...settings.backfill,
+        agent: { ...settings.backfill.agent, ...changes },
+      };
+    };
+    const idle = async () => {
+      for (let i = 0; i < 200 && agent.isBusy(); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    };
+    const now = (run: AgentRun) =>
+      getRepository(AgentRun).findOneByOrFail({ id: run.id });
+
+    it('asks admins once, and one press starts it all without the AI', async () => {
+      wantsHd();
+      const run = await ranAlone(/kept for the admin/);
+      assert.equal(grabs(run), 0);
+      const offer = offerOf(await now(run));
+      assert.equal(keptCount(offer!.grabs), 2);
+      assert.equal(sent.length, 1);
+      assert.match(sent[0].subject ?? '', /only in lower quality/);
+      assert.match(
+        sent[0].message ?? '',
+        /2 missing episodes, but only in DVD/
+      );
+      assert.equal(sent[0].actionUrl, `/backfill/agent/${run.id}#lower`);
+
+      const asked = bodies.length;
+      await agent.decideLower(run.id, true, await admin());
+      await idle();
+      const taken = await now(run);
+      assert.equal(grabs(taken), 2);
+      assert.equal(offerOf(taken), undefined);
+      assert.equal(laterOf(taken), undefined);
+      assert.equal(bodies.length, asked, 'no AI was asked');
+      // Approving isn't an admin joining the conversation.
+      assert.equal(adminPresent(taken), false);
+      await assert.rejects(agent.decideLower(run.id, true, await admin()));
+    });
+
+    it('starts nothing when they are left', async () => {
+      wantsHd();
+      const run = await ranAlone(/kept for the admin/);
+      await agent.decideLower(run.id, false, await admin());
+      await idle();
+      const left = await now(run);
+      assert.equal(grabs(left), 0);
+      assert.equal(offerOf(left), undefined);
+      assert.match(left.steps.at(-1)?.text ?? '', /declined: 2 missing/);
+    });
+
+    it('takes them by itself when told it may, the rest as the limit allows', async () => {
+      wantsHd();
+      setAgent({ lowerQuality: true });
+      setAgent({ maxGrabsPerDay: 1 });
+      const run = await ranAlone(/starts by itself as the limit frees up/);
+      assert.equal(grabs(run), 1);
+      assert.equal(keptCount(laterOf(await now(run))!.grabs), 1);
+      assert.ok(!sent.some((s) => /lower quality/.test(s.subject ?? '')));
+
+      // Nothing more today, nor does it look every minute.
+      const hour = 60 * 60_000;
+      await agent.takeLater(Date.now() + hour);
+      assert.equal(grabs(await now(run)), 1);
+      setAgent({ maxGrabsPerDay: 2 });
+      assert.equal(await agent.takeLater(Date.now() + hour + 60_000), 0);
+      assert.equal(await agent.takeLater(Date.now() + 3 * hour), 1);
+      const all = await now(run);
+      assert.equal(grabs(all), 2);
+      assert.equal(laterOf(all), undefined);
+    });
+
+    it('drops what was found too long ago', async () => {
+      wantsHd();
+      setAgent({ lowerQuality: true });
+      setAgent({ maxGrabsPerDay: 1 });
+      const run = await ranAlone(/starts by itself/);
+      setAgent({ maxGrabsPerDay: 5 });
+      await agent.takeLater(Date.now() + 15 * 24 * 60 * 60_000);
+      const over = await now(run);
+      assert.equal(grabs(over), 1);
+      assert.equal(laterOf(over), undefined);
+    });
+
+    it('looks for better first, and leaves new, blocked and worthless ones', async () => {
+      setAgent({ lowerQuality: true });
+      const state = await onItsOwn();
+      const searched = async (...names: string[]) => {
+        state.run.memory = { searched: names.map((name) => ({ name })) };
+        await runTool(state, 'search_indexers', {
+          query: 'Wendle',
+          kind: 'series',
+        });
+      };
+      const both = ['search_releases', 'search_indexers'];
+      const refused = async (why: RegExp, input = lower(1)) => {
+        const result = await runTool(state, 'grab', input);
+        assert.equal(result.isError, true);
+        assert.match(result.text, why);
+      };
+      wantsHd();
+      await searched('search_indexers');
+      await refused(/Only when nothing it takes has it/);
+      await searched(...both);
+      await refused(
+        /Only when nothing it takes has it/,
+        lower(1, { lower_quality: undefined })
+      );
+      // Below what its formats must score: turned down for more than quality.
+      wantsHd(50);
+      await refused(/not in the quality profile/);
+
+      wantsHd();
+      const lastMonth = new Date(Date.now() - 30 * 86_400_000).toISOString();
+      mock.method(BackfillSonarr.prototype, 'getSeriesEpisodes', async () =>
+        EPISODES.map((e) => ({ ...e, airDateUtc: lastMonth }))
+      );
+      await refused(/not in the quality profile/);
+    });
+
+    it('knows what is below a profile, and worth having', async () => {
+      wantsHd();
+      const profile = await BackfillSonarr.prototype.getQualityProfile(11);
+      const of = (id: number, name: string) =>
+        belowProfile(profile, {
+          quality: { id, name },
+          revision: { version: 1 },
+        } as never);
+      assert.equal(of(2, 'DVD'), 'DVD');
+      assert.equal(of(9, 'HDTV-1080p'), undefined, 'taken anyway');
+      assert.equal(of(18, 'Bluray-2160p'), undefined, 'above it');
+      assert.equal(of(0, 'Unknown'), undefined);
+      profile.items.unshift({
+        quality: { id: 25, name: 'CAM' },
+        allowed: false,
+      } as never);
+      assert.equal(of(25, 'CAM'), undefined, 'filmed off a screen');
+      const year = new Date().getUTCFullYear();
+      assert.equal(filmIsOld({ year: year - 5 } as never), true);
+      assert.equal(filmIsOld({ year: year - 1 } as never), false);
+      assert.equal(
+        filmIsOld({
+          year: year - 5,
+          digitalRelease: new Date().toISOString(),
+        } as never),
+        false
+      );
+    });
   });
 
   it('leaves an episode that aired under 12 hours ago to Sonarr', async () => {

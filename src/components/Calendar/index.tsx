@@ -175,7 +175,7 @@ const Calendar = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.calendar)} />
-      <div className="mb-2">
+      <div className="mb-4">
         <Header subtext={intl.formatMessage(messages.subtitle)}>
           {intl.formatMessage(messages.calendar)}
         </Header>

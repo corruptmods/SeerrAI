@@ -1,7 +1,7 @@
 import Modal from '@app/components/Common/Modal';
+import ModalTransition from '@app/components/Common/ModalTransition';
 import defineMessages from '@app/utils/defineMessages';
 import { detailOf } from '@app/utils/detailOf';
-import { Transition } from '@headlessui/react';
 import axios from 'axios';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -52,17 +52,7 @@ const PlaylistLinkModal = ({
   };
 
   return (
-    <Transition
-      appear
-      as="div"
-      enter="transition-opacity duration-300"
-      enterFrom="opacity-0"
-      enterTo="opacity-100"
-      leave="transition-opacity duration-300"
-      leaveFrom="opacity-100"
-      leaveTo="opacity-0"
-      show
-    >
+    <ModalTransition show>
       <Modal
         backgroundClickable={false}
         loading={busy}
@@ -95,7 +85,7 @@ const PlaylistLinkModal = ({
           value={url}
         />
       </Modal>
-    </Transition>
+    </ModalTransition>
   );
 };
 
